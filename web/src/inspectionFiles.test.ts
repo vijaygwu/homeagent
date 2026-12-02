@@ -67,6 +67,12 @@ const PHOTOGRAPHS = [
   "105-agents-inspection-card",
 ];
 
+// The photographs `web/e2e/zz-look.spec.ts` gained after this piece's own
+// four, by name. `web/src/ownerEmailFiles.test.ts` holds the same list: a
+// later piece that adds a photograph to the look's file adds its name to
+// both.
+const LOOK_GAINED_SINCE = ["109-owner-assessments"];
+
 // protects=the browser files that were there meet the world they have always met, in which nothing was read and no proposal of a finding or of a closing waits: the first run of `make check` reads `web/e2e/`, where no file decides such a proposal or marks a photograph as looked at, and this piece's own file runs alone, by a config that changes the folder and nothing else, after the close desk's file and the script that has the agent read a round, and before the inbox's file, which stays the last;
 // fails_when=this piece's browser file is put under `web/e2e/`, a file of `web/e2e/`, `web/e2e-close/` or `web/e2e-inbox/` names the element of a proposed finding, of a proposed closing or of their buttons, presses "Mark as looked at" or sends `record_photograph_looked_at`, a file there but the helper of the rows names this folder, the helper does not name the file, the folder `web/e2e-inspections/` holds another file or none, the file there decides nothing, `playwright.inspections.config.ts` sets anything but `testDir` or does not take the first config's settings, `make check` does not end with the ten lines written here, runs the browser another number of times than five, or runs this file anywhere but third of the five, directly after `scripts/check_photograph_readings.sh`, which stands directly after `scripts/check_close_desk_closed.sh`;
 // no_claim=the files are read as text, with their comments: a press written another way would not be seen. That Playwright then runs what they say is `make check`'s own run, whose counts the progress file records.
@@ -161,7 +167,7 @@ test("the browser file of the readings stands outside the first run, and runs al
 });
 
 // protects=the four photographs of this piece are numbered after the look's last, `102` to `105`, in the order they are taken, and the file holds a run to that list, as `zz-look.spec.ts` holds a run to its own: the round as it opens, a photograph with a proposed finding, a violation with a proposed closing, and the agent's card with a run;
-// fails_when=the file names another photograph than the four, in another order, or one of them twice; it no longer keeps the list of the four or the test that holds what a run took to that list; the look's own list no longer ends at `101`; or another browser file names a photograph numbered `102` or above;
+// fails_when=the file names another photograph than the four, in another order, or one of them twice; it no longer keeps the list of the four or the test that holds what a run took to that list; a name of the list of what the look's file gained since does not stand in that file exactly once; the look's own list, with the numbers of those names set apart, no longer ends at `101`; the look's file names a photograph numbered `102` or above that is not one of those names; or another browser file names a photograph numbered `102` or above;
 // no_claim=the file is read as text: that a run then writes the four is the file's own last test, in `make check`; what a photograph shows is judged by eye.
 test("the browser file of the readings names its four photographs, numbered after the look's last", () => {
   const own = read(OWN);
@@ -181,17 +187,33 @@ test("the browser file of the readings names its four photographs, numbered afte
 
   // The look's own list ends at 101: this piece's four come after it.
   const look = read("e2e/zz-look.spec.ts");
+  // Every name the look's file gained since stands in it exactly once,
+  // with its quotation marks, so that the list above cannot go stale.
+  for (const gained of LOOK_GAINED_SINCE) {
+    expect(look.split(`"${gained}"`).length - 1, gained).toBe(1);
+  }
   const numbers = [...look.matchAll(/^\s*"(\d{2,3})-[a-z][a-z0-9-]*",$/gm)].map(
     (found) => Number(found[1]),
   );
   expect(numbers.length).toBeGreaterThan(90);
-  expect(Math.max(...numbers)).toBe(101);
-  // And no other browser file names a photograph of theirs or after.
+  // The numbers of the names it gained since are set apart before the
+  // greatest is held.
+  const since = LOOK_GAINED_SINCE.map((gained) => Number(gained.split("-")[0]));
+  const rest = numbers.filter((number) => !since.includes(number));
+  expect(Math.max(...rest)).toBe(101);
+  // And no other browser file names a photograph of theirs or after. The
+  // look's own file is held with exactly the names it gained since taken
+  // out, each with its quotation marks, and nothing else.
   for (const folder of ["e2e", "e2e-close", "e2e-inbox"]) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
-      expect(read(`${folder}/${name}`), name).not.toMatch(
-        /"1(0[2-9]|[1-9]\d)-/,
-      );
+      const text =
+        `${folder}/${name}` === "e2e/zz-look.spec.ts"
+          ? LOOK_GAINED_SINCE.reduce(
+              (left, gained) => left.replaceAll(`"${gained}"`, ""),
+              read(`${folder}/${name}`),
+            )
+          : read(`${folder}/${name}`);
+      expect(text, name).not.toMatch(/"1(0[2-9]|[1-9]\d)-/);
     }
   }
 });

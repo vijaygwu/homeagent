@@ -1849,6 +1849,13 @@ p.vendor-status + .vendor-figures {
   font-style: italic;
 }
 
+/* The link to where the assessments go: close under the association's
+   name, which keeps its own room, and as far above the balance as the
+   name was. */
+.portal-unit > .portal-where {
+  margin: -14px 0 20px;
+}
+
 /* --- The statements ------------------------------------------------------ */
 
 .statement-scope,
@@ -5236,6 +5243,94 @@ h1 + .list-note {
 /* The day a home's figures are of, above them. */
 .owner-emails-page .owner-email-as-of {
   margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* --- Where the assessments go, for an owner -------------------------------
+   (docs/specs/m3-4-where-the-assessments-go.md). Every rule of the page
+   begins with the class of its `main`, so that none reaches the owner's
+   home or a page of the staff, and stands outside the blocks for a small
+   window and for paper. Its tables stand in the card every table stands
+   in, and a row of totals is a table's foot. */
+
+/* The association's name under the title, as it stands under a home's. */
+.portal-dues .dues-association {
+  margin: 2px 0 14px;
+  color: var(--muted);
+}
+
+/* A link that leads away from the page: back to the homes, and to the
+   latest budget where the address names a year that has none. */
+.portal-dues .dues-back {
+  margin: 0 0 18px;
+}
+
+/* The years that have a budget: a row of links that wraps, the one in
+   view filled, as the tabs of the statements are. */
+.portal-dues .dues-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 18px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.portal-dues .dues-years a {
+  padding: 5px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.portal-dues .dues-years a:hover {
+  background: var(--line-soft);
+  text-decoration: none;
+}
+
+.portal-dues .dues-years a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* What the page says of the year in view and of each home: a sentence a
+   line, close to one another. */
+.portal-dues .dues-lines {
+  margin: 0 0 8px;
+}
+
+.portal-dues .dues-lines p {
+  margin: 0 0 8px;
+}
+
+/* A fund: its name, and its two tables under it. */
+.portal-dues .dues-fund h2 {
+  margin: 26px 0 12px;
+}
+
+.portal-dues .dues-fund .table-card {
+  margin-bottom: 14px;
+}
+
+/* A year's tables stand under one another: each column of figures takes
+   one share of a table's width in all of them, so that a figure stands
+   under the figure above it, and the account's name takes the rest. Where
+   a window is too small for that, a table is as wide as its figures need,
+   and its card scrolls. */
+.portal-dues .dues-fund th.number {
+  width: 17%;
+}
+
+/* The last line: what the figures are, and that the page gives no advice. */
+.portal-dues .dues-note {
+  margin: 22px 0 0;
   font-size: 13px;
   color: var(--muted);
 }

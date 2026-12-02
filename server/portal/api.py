@@ -2,10 +2,13 @@
 state of each person's access, and the taking of an invite's link; for
 anyone, what a link is for, setting a password with it, and signing in to
 one company's portal; for a signed-in owner, who they are, the units they
-own today and what each owes, and one unit's charges and payments.
+own today and what each owes, one unit's charges and payments, and where
+the assessments of an association they own a home in go: its adopted
+budgets, what its books hold through a closed month, and what was billed
+to their own homes.
 
 A staff session opens the first two and no other; an owner's session opens
-the last four and no other. Every answer of an endpoint under `/api/portal/`
+the last five and no other. Every answer of an endpoint under `/api/portal/`
 and of the taking of a link, a refusal included, is marked not to be stored.
 """
 
@@ -32,8 +35,9 @@ from accounts.api import CompanyOut, ErrorOut
 from accounts.auth import StaffRequest, StaffSessionAuth
 from actions.registry import ADMIN_MANAGER
 from audit.api import iso_utc
-from ledger.api import MAX_SAFE_CENTS, DetailOut
-from portal import logins
+from ledger.api import MAX_SAFE_CENTS, DetailOut, largest_magnitude
+from ledger.types import Month
+from portal import dues, logins
 from portal.auth import PortalRequest, PortalSessionAuth
 from portal.balances import ActivityPlace, unit_activity, unit_figures
 from portal.models import PortalUser, portal_username
@@ -45,6 +49,10 @@ from tenancy.models import Association, Unit
 router = Router()
 
 _NOT_FOUND = {"detail": "not found"}
+# What the reading of where the assessments go answers for a fiscal year
+# the association has no budget of, to an owner of a home of it.
+_NO_BUDGET_OF_THAT_YEAR = {"detail": "No budget of that year"}
+_TOO_LARGE = {"detail": "figure too large"}
 _INVALID_CREDENTIALS = {"error": "invalid_credentials"}
 # The backend a session of an owner is opened under: its path as
 # AUTHENTICATION_BACKENDS in the settings lists it.
@@ -589,3 +597,147 @@ def portal_activity(
             "next_cursor": next_cursor,
         },
     )
+
+
+# --- For a signed-in owner: where the assessments go ----------------------------
+
+
+class PortalDuesParams(Schema):
+    # The fiscal year to show, named by its first month, written YYYY-MM.
+    # Without it the latest year that has begun by the database's date.
+    first_month: Month | None = None
+
+
+class PortalDuesYearRef(Schema):
+    # Both written YYYY-MM. A fiscal year is named by its first month.
+    first_month: str
+    last_month: str
+
+
+class PortalDuesPreviousOut(Schema):
+    # The fiscal year before the one in view, written YYYY-MM.
+    first_month: str
+
+
+class PortalDuesThroughOut(Schema):
+    # The month, written YYYY-MM, and its first and last day.
+    label: str
+    first_day: datetime.date
+    last_day: datetime.date
+
+
+class PortalDuesFiguresOut(Schema):
+    # Whole cents. What the year's budget gives, over its twelve months.
+    budget_cents: int
+    # The same of the year before's budget; null where there is none.
+    previous_budget_cents: int | None
+    # The first less the second, signed; null where there is no year
+    # before.
+    change_cents: int | None
+    # What the books hold from the year's first day through its latest
+    # closed month, signed, on the natural side: null while no month of the
+    # year is closed.
+    so_far_cents: int | None
+
+
+class PortalDuesLineOut(PortalDuesFiguresOut):
+    code: str
+    name: str
+
+
+class PortalDuesFundOut(Schema):
+    code: str
+    name: str
+    # The fund's revenue accounts, and its expense accounts, by code.
+    comes_in: list[PortalDuesLineOut]
+    pays_for: list[PortalDuesLineOut]
+    # Each figure the sum of the lines' own.
+    comes_in_total: PortalDuesFiguresOut
+    pays_for_total: PortalDuesFiguresOut
+
+
+class PortalDuesYearOut(Schema):
+    first_month: str
+    last_month: str
+    # The day the year's budget was adopted.
+    adopted_on: datetime.date
+    # The year twelve months before, where it has a budget; else null.
+    previous: PortalDuesPreviousOut | None
+    # The latest closed month of the year; null while none is closed.
+    through: PortalDuesThroughOut | None
+    funds: list[PortalDuesFundOut]
+
+
+class PortalDuesChargesOut(Schema):
+    # Charges of one amount and one reserve part, and how many they are.
+    amount_cents: int
+    # The part of each that is revenue of the reserve fund.
+    reserve_cents: int
+    count: int
+
+
+class PortalDuesHomeOut(Schema):
+    unit: OwnerUnitRef
+    # The first day of the person's unbroken ownership of the unit.
+    owned_since: datetime.date
+    # The assessments billed to the unit that are due in the year in view,
+    # on or after `owned_since` and on or before the database's date.
+    charges: list[PortalDuesChargesOut]
+
+
+class PortalDuesOut(Schema):
+    association: PortalAssociationRef
+    # Every fiscal year that has a budget, oldest first.
+    years: list[PortalDuesYearRef]
+    # The year in view; null where `years` is empty.
+    year: PortalDuesYearOut | None
+    # The person's homes of this association; empty where `year` is null.
+    homes: list[PortalDuesHomeOut]
+
+
+@router.get(
+    "/portal/associations/{association_id}/assessments",
+    auth=PortalSessionAuth(),
+    response={200: PortalDuesOut, 404: DetailOut, 500: DetailOut},
+)
+@decorate_view(never_cache)
+def portal_assessments(
+    request: PortalRequest, association_id: UUID, params: Query[PortalDuesParams]
+) -> Status[dict[str, Any]]:
+    """Where the assessments of an association go, for a person who owns a
+    home of it today: the fiscal years that have an adopted budget, one
+    year's budget line by line with the year before's and the difference,
+    what the books hold through that year's latest closed month, and what
+    was billed to the person's own homes for that year, from the day their
+    ownership began. It reads, and writes nothing."""
+    # Asked first, before anything of a budget is read. One answer for an
+    # association the person owns no home in today, one of another company
+    # and an id that names nothing, whatever year is asked for.
+    owned_since = units_owned_today(request.auth.person_id)
+    units = list(
+        Unit.objects.filter(pk__in=list(owned_since), association_id=association_id)
+        .select_related("association")
+        # The order the units' own reading lists the homes of one
+        # association in: by label, by code point, then by id.
+        .order_by(Collate("label", "C"), "id")
+    )
+    if not units:
+        return Status(404, _NOT_FOUND)
+    first_month = None
+    if params.first_month is not None:
+        year, month = (int(part) for part in params.first_month.split("-"))
+        first_month = datetime.date(year, month, 1)
+    try:
+        body = dues.assessments(
+            association_id,
+            units[0].association.name,
+            [dues.Home(unit.id, unit.label, owned_since[unit.id]) for unit in units],
+            first_month,
+            database_date(),
+        )
+    except dues.NoBudgetOfThatYear:
+        return Status(404, _NO_BUDGET_OF_THAT_YEAR)
+    # Not sent: a browser would read a figure this large inexactly.
+    if largest_magnitude(body) > MAX_SAFE_CENTS:
+        return Status(500, _TOO_LARGE)
+    return Status(200, body)

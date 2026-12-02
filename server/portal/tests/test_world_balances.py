@@ -11,13 +11,18 @@ from uuid import UUID
 import pytest
 
 from conftest import PASSWORD, ApiClient, staff_actor
+from ledger.models import Account
+from ledger.statements import income_statement
 from portal import logins
 from portal.balances import unit_figures
 from portal.ownership import units_owned_today
+from portal.tests.dues_support import lines_by_code, read, totals
 from portal.tests.support import OWNER_PASSWORD, activate, invite
 from tenancy.context import set_company
 from world import oracle
+from world.budget import world_budget
 from world.generator import write_world
+from world.replay import adopt_world_budget
 from world.tests.conftest import Written, read_written
 from world.tests.loading import Json, read_id_map
 from world.tests.replaying import loaded_dir, replay
@@ -178,3 +183,82 @@ def test_a_world_owner_reads_the_oracles_balance(
             i["amount_cents"] for i in activity["items"] if i["kind"] == "payment"
         )
         assert charged - paid == balance_cents
+
+
+@pytest.mark.django_db
+def test_a_world_owner_reads_the_worlds_budget(
+    folder: Path, small_world: Written
+) -> None:
+    """protects=criterion 4 of where the assessments go
+    (docs/specs/m3-4-where-the-assessments-go.md), for the world: with
+    January 2025 of `assoc-001` replayed and the world's budget for 2025
+    adopted, the budget an owner of a home of it reads on every line is the
+    income statement's annual budget of that account, and twelve times the
+    monthly figure the world's rule gives the account's role;
+    fails_when=a line's `budget_cents` differs from `annual_budget_cents`
+    of the income statement of January 2025, or from twelve times the
+    figure of `world_budget`, one of the sixteen accounts is not read, or
+    a total is not the statement's;
+    no_claim=seed 1, small scale, one association and one year; the month
+    is replayed and not closed, so no year so far is read here.
+    """
+    world = small_world.world
+    ids = read_id_map(folder)
+    company_id = UUID(ids["company"])
+    association = ASSOCIATIONS[0]
+    association_id = UUID(ids["associations"][association])
+    ran = replay(folder, association, through=MONTH_ENDS[0].isoformat())
+    assert ran.exit_code == 0, ran.output
+    assert adopt_world_budget(folder, association, 2025).outcome == "executed"
+
+    # An owner of a home of that association, invited by the world's admin.
+    set_company(company_id)
+    admin = staff_actor(UUID(ids["staff"]["staff-admin"]))
+    units = _units_of(world, ids, association)
+    ownership = next(entry for entry in world["ownerships"] if entry["unit"] in units)
+    person_id = UUID(ids["persons"][ownership["persons"][0]])
+    assert units[ownership["unit"]] in units_owned_today(person_id)
+    token = logins.invite_token(company_id, invite(admin, person_id))
+    client = ApiClient()
+    signed = activate(client, token, OWNER_PASSWORD)
+    assert signed.status_code == 200, signed.content
+
+    body = read(client, association_id, "2025-01")
+    assert body["years"] == [{"first_month": "2025-01", "last_month": "2025-12"}]
+    assert body["year"]["previous"] is None
+    assert body["year"]["through"] is None
+    assert [listed["unit"]["id"] for listed in body["homes"]] == [
+        str(units[ownership["unit"]])
+    ]
+
+    set_company(company_id)
+    monthly = world_budget(world, association, 2025)
+    roles = dict(
+        Account.objects.filter(association_id=association_id).values_list(
+            "code", "role"
+        )
+    )
+    income = income_statement(association_id, WORLD_START)
+    assert income is not None
+    assert income["budget"] == {"first_month": "2025-01", "adopted_on": WORLD_START}
+    annual = {
+        account["code"]: account["annual_budget_cents"]
+        for fund in income["funds"]
+        for account in (*fund["revenue_accounts"], *fund["expense_accounts"])
+    }
+    lines = lines_by_code(body)
+    assert len(lines) == 16 and set(lines) == set(annual)
+    assert {roles[code] for code in lines} == set(monthly)
+    for code, line in lines.items():
+        assert line == (annual[code], None, None, None), code
+        assert line[0] == 12 * monthly[roles[code]], (code, roles[code])
+    # Fund by fund, the totals are the statement's own.
+    by_fund = {fund["code"]: fund for fund in income["funds"]}
+    assert totals(body) == {
+        (code, name): (by_fund[code][theirs]["annual_budget_cents"], None, None, None)
+        for code in by_fund
+        for name, theirs in (("comes_in", "revenue"), ("pays_for", "expenses"))
+    }
+    # The comparison was of something: every account of the world's budget
+    # for this association has an amount.
+    assert all(line[0] > 0 for line in lines.values()), lines

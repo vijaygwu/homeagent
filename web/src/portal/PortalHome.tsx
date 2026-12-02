@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { Link } from "react-router";
 import { formatCents } from "../money";
 import {
   type ActivityPage,
@@ -9,24 +10,34 @@ import {
   portalApi,
 } from "./client";
 import { signInAddress } from "./company";
+import { PortalHeader } from "./PortalHeader";
 import { PORTAL_DATA_KEY } from "./session";
+import { FAILED, LOADING } from "./texts";
 
 const PAGE_SIZE = 50;
-const LOADING = "Loading…";
-const FAILED = "Could not load. Reload the page to try again.";
 
 /** Thrown by a query whose request answered 401: the session is gone. */
-class SignedOut extends Error {}
+export class SignedOut extends Error {}
 
 /** When a request of the page answered 401, tell the app, which leads to
- * the portal's own sign-in page. */
-function useLeaveWhenSignedOut(error: Error | null, onSignedOut: () => void) {
+ * the portal's own sign-in page. The page of where the assessments go
+ * leaves as the home does, by this. */
+export function useLeaveWhenSignedOut(
+  error: Error | null,
+  onSignedOut: () => void,
+) {
   const signedOut = error instanceof SignedOut;
   useEffect(() => {
     if (signedOut) {
       onSignedOut();
     }
   }, [signedOut, onSignedOut]);
+}
+
+/** The address of the page of where an association's assessments go: with
+ * no year named it shows the latest budget that has begun. */
+export function duesPath(associationId: string): string {
+  return `/portal/associations/${associationId}/assessments`;
 }
 
 /** What the unit owes or has in credit, in one sentence. */
@@ -200,13 +211,7 @@ export function PortalHome({
 
   return (
     <>
-      <header className="app-header top">
-        <span className="brand">{owner.company.name}</span>
-        <span className="who">{owner.person.full_name}</span>
-        <button type="button" onClick={onSignOut}>
-          Sign out
-        </button>
-      </header>
+      <PortalHeader owner={owner} onSignOut={onSignOut} />
       <main>{content()}</main>
     </>
   );
@@ -234,6 +239,13 @@ export function PortalHome({
               {unit.unit.label}, {unit.unit.street}
             </h1>
             <p className="portal-association">{unit.association.name}</p>
+            {/* Under the association's name: what its budgets and its
+                books say, on a page of its own. */}
+            <p className="portal-where">
+              <Link to={duesPath(unit.association.id)}>
+                Where the assessments go
+              </Link>
+            </p>
             <p className="portal-balance">{balanceSentence(unit, asOf)}</p>
             {unit.has_ledger && (
               <Activity unit={unit} onSignedOut={onSignedOut} />

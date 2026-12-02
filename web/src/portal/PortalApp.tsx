@@ -3,9 +3,11 @@ import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Activate } from "./Activate";
 import { type PortalMe, portalApi } from "./client";
 import { rememberCompany, rememberedSignInPath } from "./company";
+import { PortalDues } from "./PortalDues";
 import { PortalHome } from "./PortalHome";
 import { NoSignInAddress, PortalSignIn } from "./PortalSignIn";
 import { forgetCached, PORTAL_SESSION_KEY, usePortalSession } from "./session";
+import { FAILED, LOADING } from "./texts";
 
 /**
  * The owners' app: every path under /portal. It never asks the staff app's
@@ -32,12 +34,12 @@ function SignedPages() {
   const session = usePortalSession();
 
   if (session.isPending) {
-    return <p className="status">Loading…</p>;
+    return <p className="status">{LOADING}</p>;
   }
   if (session.isError) {
     return (
       <p className="status" role="alert">
-        Could not load. Reload the page to try again.
+        {FAILED}
       </p>
     );
   }
@@ -94,6 +96,20 @@ function SignedPages() {
             // server: the owner leaves as if they had signed out.
             <PortalHome owner={owner} onSignOut={signOut} onSignedOut={leave} />
           ) : (
+            <Navigate to={rememberedSignInPath()} replace />
+          )
+        }
+      />
+      <Route
+        path="associations/:associationId/assessments"
+        element={
+          owner ? (
+            // Where the assessments of one association go. It leaves on a
+            // 401 as the home does.
+            <PortalDues owner={owner} onSignOut={signOut} onSignedOut={leave} />
+          ) : (
+            // A visitor with no session is led to sign in, as from any
+            // address of the portal, and from there to the owner's home.
             <Navigate to={rememberedSignInPath()} replace />
           )
         }

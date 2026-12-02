@@ -84,7 +84,7 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m4-7-2-photograph-reading.md), and the list's length with
 # this piece's two. Written out here, not taken from the code.
 BEFORE = 69
-ALL = 71
+ALL = 72
 BUILD = "build_owner_emails"
 LOAD = "load_owner_emails"
 # What a whole load executes after the first, apart from the steps: the two
@@ -97,6 +97,9 @@ MATCHING = "match_bank_statement"
 # setting aside; at the full scale 17, 4 and 1, which is 22.
 BY_COMMAND = {RECEIVE: 16, FINALIZE: 4, SET_ASIDE: 1}
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association.
+SECOND_BUDGET = 1
 # What the emails then come to by the one rule of a status: four replied,
 # one set aside, and eleven that are not finished, where the full world
 # has twelve.
@@ -213,13 +216,13 @@ def hosted_copy(folder: Path) -> tuple[Json, UUID]:
     return ids, company_id
 
 
-def test_the_two_steps_are_the_demos_last() -> None:
+def test_the_two_steps_are_the_demos_70th_and_71st() -> None:
     """protects=a copy that holds what the first 69 steps loaded gains the
     owners' emails at its next load, after its documents are recorded,
     since the two steps come after every step it holds;
-    fails_when=the list holds another number of steps than 71, one of the
-    two steps is missing or stands twice, the two stand anywhere but last,
-    as the 70th and the 71st, in that order, are given anything but the
+    fails_when=the list holds another number of steps than 72, one of the
+    two steps is missing or stands twice, the two stand anywhere but as
+    the 70th and the 71st, in that order, are given anything but the
     folder, the second writes another report than the one `load_demo`
     reads under `--expect-replay` or none, either is handed
     `--expect-replay`, one of the 69 before them is changed, moved or
@@ -235,7 +238,7 @@ def test_the_two_steps_are_the_demos_last() -> None:
         for one in demo.DEMO_STEPS
     ]
     # The two after the 69, with nothing after them.
-    assert lines[BEFORE:] == [
+    assert lines[BEFORE : BEFORE + 2] == [
         (BUILD, ["--dir", str(folder)], None),
         (LOAD, ["--dir", str(folder)], "owner-emails-report.json"),
     ]
@@ -257,7 +260,7 @@ def test_the_two_steps_are_the_demos_last() -> None:
     assert names.index("load_world") < names.index("load_documents") < BEFORE
     # Neither step is given an association, a month or a day, and neither
     # is handed `--expect-replay`: `load_demo` reads the second's report.
-    for the_step in demo.DEMO_STEPS[BEFORE:]:
+    for the_step in demo.DEMO_STEPS[BEFORE : BEFORE + 2]:
         assert the_step.arguments == ("--dir", demo.FOLDER)
         assert not the_step.takes_expect_replay
         assert the_step.command_line(folder, expect_replay=True) == [
@@ -284,7 +287,7 @@ def test_the_demo_gains_the_owners_emails_and_leaves_them_to_its_visitors(
     that replaces a section one of the four replies cites;
     fails_when=`--steps 69` leaves a file, a report, a row or a call of
     the owners' emails; the whole load on that database gains other audit
-    entries than 49, the 28 matchings and the 21 of the two steps: 16
+    entries than 50, the 28 matchings and the 21 of the two steps: 16
     emails taken in as the system actor, and 4 replies and 1 setting aside
     as the manager the world assigns; `--expect-replay` does not say of
     that load, with exit 1, that `load_owner_emails` executed 21 commands,
@@ -320,18 +323,19 @@ def test_the_demo_gains_the_owners_emails_and_leaves_them_to_its_visitors(
     # which of the steps that write a report executed a command: the
     # second of the two, and no other.
     ran = load_demo(folder, "--expect-replay")
-    assert OWNER_EMAILS == 21 and MATCHINGS + OWNER_EMAILS == 49
+    assert OWNER_EMAILS == 21 and MATCHINGS + OWNER_EMAILS + SECOND_BUDGET == 50
     assert ran.exit_code == 1, ran.output
-    assert ran.output.splitlines()[-4:] == [
+    assert ran.output.splitlines()[-5:] == [
         f"load_demo: step 70 ({BUILD}) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} ({LOAD}) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained 49 audit entries",
+        f"load_demo: step 71 ({LOAD}) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
+        f"load_demo: all {ALL} steps ran; the company gained 50 audit entries",
         f"load_demo: --expect-replay: {LOAD} executed 21 commands",
     ]
     # Exactly the commands of the two steps, each carried out, and the
     # matchings.
     assert entries_by_command(company_id) - before == Counter(
-        {MATCHING: MATCHINGS, **BY_COMMAND}
+        {MATCHING: MATCHINGS, **BY_COMMAND, "adopt_budget": SECOND_BUDGET}
     )
     assert sum(BY_COMMAND.values()) == OWNER_EMAILS
     # An email is taken in as the system actor, and a reply and the
@@ -520,10 +524,16 @@ def test_a_copy_a_visitor_used_before_the_two_steps_first_ran_still_ends_well(
         assert amended - before == Counter({"record_document": 1})
         over = passed(REPLY_LINE, "reply", FIRST_REPLIED, REPLACED)
 
-        assert gained(load_demo(folder)) == MATCHINGS + 20
+        assert gained(load_demo(folder)) == MATCHINGS + 20 + SECOND_BUDGET
         set_company(company_id)
         assert entries_by_command(company_id) - amended == Counter(
-            {MATCHING: MATCHINGS, RECEIVE: 16, FINALIZE: 3, SET_ASIDE: 1}
+            {
+                MATCHING: MATCHINGS,
+                RECEIVE: 16,
+                FINALIZE: 3,
+                SET_ASIDE: 1,
+                "adopt_budget": SECOND_BUDGET,
+            }
         )
         lines = written(folder)
         # The line the report names is the reply that cites that section,
@@ -612,7 +622,7 @@ def test_a_copy_a_visitor_used_before_the_two_steps_first_ran_still_ends_well(
             passed(REPLY_LINE, "reply", FIRST_REPLIED, EMAIL_PASSED_OVER),
         ]
 
-        assert gained(load_demo(folder)) == MATCHINGS + 19 + 1
+        assert gained(load_demo(folder)) == MATCHINGS + 19 + 1 + SECOND_BUDGET
         set_company(company_id)
         assert entries_by_command(company_id) - held == Counter(
             {
@@ -621,6 +631,7 @@ def test_a_copy_a_visitor_used_before_the_two_steps_first_ran_still_ends_well(
                 f"{RECEIVE} rejected_invalid": 1,
                 FINALIZE: 3,
                 SET_ASIDE: 1,
+                "adopt_budget": SECOND_BUDGET,
             }
         )
         report = report_of(folder)

@@ -144,6 +144,135 @@ test("at 390 by 844 the owner's home fits the window", async ({ page }) => {
   expect(bar?.y).toBe(0);
 });
 
+// protects=criterion 12 of docs/specs/m3-4-where-the-assessments-go.md: an owner can read where the assessments go on a telephone: nothing is cut off sideways, a table that is wider than its card scrolls inside the card, the heading, the link back to the homes and the choice of the year can be reached, and the year before and a year with no budget fit as well;
+// fails_when=at 390 by 844 the document is wider than the window on the page of where the assessments go, as it opens, after a table was scrolled to its last column, in the year before or for a year with no budget; a card reaches past an edge of the window; a card whose table is wider than it does not scroll inside itself, or no card does, with five columns in each table; the last column of such a table cannot be brought into view by the card alone; the heading, the link Back to your homes, the navigation Year or one of its two links cannot be brought wholly into view without the window moving sideways; the link of 2024 does not lead to that year, marked, with three columns in each table; or a year with no budget does not show its sentence and its two links;
+// no_claim=every request to /api/portal/ is answered by the test with made-up values: no owner signs in, and the answer for a year with no budget is the test's own; Chromium only; one size of window; a card at its end may leave a part of a pixel of its last column cut, which is let pass.
+test("at 390 by 844 the page of where the assessments go fits the window", async ({
+  page,
+}) => {
+  await page.setViewportSize(SMALL);
+  await answerPortal(page);
+  await page.goto("/portal");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: HOME_HEADING, exact: true }),
+  ).toBeVisible();
+
+  // The page, by the home's link: four tables of five columns each.
+  await main
+    .getByRole("link", { name: "Where the assessments go", exact: true })
+    .click();
+  const heading = main.getByRole("heading", {
+    name: "Where the assessments go",
+    exact: true,
+    level: 1,
+  });
+  await expect(heading).toBeVisible();
+  const cards = main.locator("div.table-card");
+  await expect(cards).toHaveCount(4);
+  for (let place = 0; place < 4; place += 1) {
+    await expect(
+      cards.nth(place).getByRole("columnheader"),
+      `table ${place + 1}`,
+    ).toHaveText(["Account", "Budget 2025", "Budget 2024", "Change", "So far"]);
+  }
+  await expectNoSidewaysScroll(page, "where the assessments go");
+
+  // Each table stands in a card that is inside the window. Where the
+  // table is wider than its card, the card scrolls inside itself; with
+  // five columns at least one is.
+  const stands = await cards.evaluateAll((elements) =>
+    elements.map((card) => {
+      const box = card.getBoundingClientRect();
+      return {
+        left: box.left,
+        right: box.right,
+        inside: card.clientWidth,
+        scrolls: card.scrollWidth,
+        table: card.querySelector("table")?.offsetWidth ?? 0,
+        overflow: getComputedStyle(card).overflowX,
+      };
+    }),
+  );
+  for (const [place, card] of stands.entries()) {
+    const where = `the card of table ${place + 1}`;
+    expect(card.left, where).toBeGreaterThanOrEqual(0);
+    expect(card.right, where).toBeLessThanOrEqual(SMALL.width);
+    expect(card.table, where).toBeGreaterThan(0);
+    expect(card.overflow, where).toBe("auto");
+    if (card.table > card.inside) {
+      expect(card.scrolls, where).toBeGreaterThan(card.inside);
+    }
+  }
+  const wide = stands.flatMap((card, place) =>
+    card.scrolls > card.inside ? [place] : [],
+  );
+  expect(wide.length).toBeGreaterThan(0);
+  // The last column of such a table is brought into view by its card,
+  // which moves, and the page still does not. A table is not a whole
+  // number of pixels wide, so a card at its end can leave a part of a
+  // pixel of the last column cut: ninety-nine hundredths of it show.
+  for (const place of wide) {
+    const where = `table ${place + 1} scrolled to its last column`;
+    const card = cards.nth(place);
+    const last = card.getByRole("columnheader", {
+      name: "So far",
+      exact: true,
+    });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last, where).toBeInViewport({ ratio: 0.99 });
+    expect(
+      await card.evaluate((element) => element.scrollLeft),
+      where,
+    ).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollX), where).toBe(0);
+    await expectNoSidewaysScroll(page, where);
+  }
+
+  // The heading, the link back and the choice of the year are reached
+  // without the window moving sideways.
+  const years = main.getByRole("navigation", { name: "Year", exact: true });
+  for (const [what, element] of [
+    ["the heading", heading],
+    [
+      "the link back",
+      main.getByRole("link", { name: "Back to your homes", exact: true }),
+    ],
+    ["the navigation Year", years],
+    ["the year 2024", years.getByRole("link", { name: "2024", exact: true })],
+    ["the year 2025", years.getByRole("link", { name: "2025", exact: true })],
+  ] as const) {
+    await element.scrollIntoViewIfNeeded();
+    await expect(element, what).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollX), what).toBe(0);
+  }
+  await expectNoSidewaysScroll(page, "where the assessments go, at its top");
+
+  // The year before, by its link: no year stands before it, so its
+  // tables have three columns, and the page still fits.
+  await years.getByRole("link", { name: "2024", exact: true }).click();
+  await expect(page).toHaveURL(/\/assessments\?first_month=2024-01$/);
+  await expect(years.locator('[aria-current="page"]')).toHaveText(["2024"]);
+  await expect(cards).toHaveCount(4);
+  for (let place = 0; place < 4; place += 1) {
+    await expect(
+      cards.nth(place).getByRole("columnheader"),
+      `table ${place + 1} of 2024`,
+    ).toHaveText(["Account", "Budget 2024", "So far"]);
+  }
+  await expectNoSidewaysScroll(page, "where the assessments go, in 2024");
+
+  // A year the association has no budget of: the page says so, with its
+  // two links, and fits.
+  await page.goto(`${new URL(page.url()).pathname}?first_month=2023-01`);
+  await expect(main.locator("p")).toHaveText([
+    "No budget is on record for that year.",
+    "The latest budget",
+    "Back to your homes",
+  ]);
+  await expectNoSidewaysScroll(page, "a year with no budget");
+});
+
 // protects=on a wide window sign-in is one card in the middle of the page, 380px wide;
 // fails_when=the card is wider or narrower than 380px, or does not stand in the middle;
 // no_claim=Chromium only; the owner's sign-in and sign-up pages have the same card by the same rule, and are not measured here.

@@ -8,7 +8,8 @@ packet recorded as given and ratified and a reconciliation as reviewed,
 then the inspections of one association with a rule line for each, then
 what the Inspection agent made of that association's latest round, then
 the emails of its owners with four of them replied to and one set aside,
-and how a load on a new disk finds its company again.
+then the budget of a second year for the association whose year is
+closed, and how a load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -88,6 +89,13 @@ section of the association's documents and no figure of an account, and
 one email set aside as needing no reply. Twelve emails are left for a
 person. Nothing is sent to anyone, no model is called, and neither step
 posts into any books.
+And after them one command that no script of `make check` runs
+(docs/specs/m3-4-where-the-assessments-go.md): the second association,
+whose fiscal year 2025 is closed, is given the world's budget for 2026, as
+the system actor, so that one association has the budgets of two years
+and an owner's page **Where the assessments go** has a change to show. It
+posts nothing into any books, and no month of 2026 is closed. The
+development database keeps one budget for each association that has one.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -116,7 +124,9 @@ is read, while a closing that has become possible since may be proposed;
 and an owner's email is taken in again as a replay, a reply and a setting
 aside the demo made are sent nothing more, and an email a visitor has
 replied to or set aside, or whose reply cites a section a visitor's
-amendment has replaced, is passed over and named in the step's report.
+amendment has replaced, is passed over and named in the step's report;
+and the second association's budget for 2026 is looked for and, where one
+stands, the demo's own or one a visitor adopted, nothing is sent.
 No step calls a model: the invoice emails are coded by a stand-in, the
 questionnaire and the two reports are drafted by one, the photographs are
 read by one, and the close is prepared and the closings are proposed by
@@ -368,6 +378,15 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # replaced: the report names each such line as passed over.
     DemoStep("build_owner_emails"),
     DemoStep("load_owner_emails", report=OWNER_EMAILS_REPORT_FILE),
+    # A second budget: the world's budget for the year after the closed
+    # one, for the association whose year is closed, adopted as the system
+    # actor, so that one association has two years to set side by side on
+    # the owner's page **Where the assessments go**. The step takes the
+    # folder alone: the association and the year are `YEAR_ASSOCIATION`
+    # and the year after `YEAR`. Where that association has a budget of
+    # that year, the demo's own or one a visitor adopted, it sends
+    # nothing. It writes no report.
+    DemoStep("seed_second_budget"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

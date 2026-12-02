@@ -57,7 +57,7 @@ MAKE = "make_board_packet"
 # the owners' emails (docs/specs/m4-2-1-owner-emails.md) last.
 BEFORE = 53
 PLACES = (54, 55)
-ALL = 71
+ALL = 72
 STEP = "seed_board_report"
 # What the two steps execute on a database that does not hold them: the
 # agent created, and for each month the packet proposed as the agent and
@@ -84,6 +84,10 @@ READINGS = 1 + 98 + 7 + 6 + 6
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association. It
+# leaves no proposal.
+SECOND_BUDGET = 1
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -295,6 +299,7 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
         + INSPECTIONS
         + READINGS
         + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     assert gained(ran) == whole
     # The steps are the 54th and the 55th, in this order, the four of the
@@ -305,7 +310,7 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
     # those, the one of the agent's reading after those, the two of the
     # owners' emails last, and the load says so.
     lines = ran.output.splitlines()
-    assert lines[-19:-17] == [
+    assert lines[-20:-18] == [
         (
             f"load_demo: step {PLACES[0]} ({STEP}) of {ALL}: --dir {folder} "
             f"--association {FIRST[0]} --period {FIRST[1]}"
@@ -315,7 +320,7 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
             f"--association {SECOND[0]} --period {SECOND[1]}"
         ),
     ]
-    assert [line.split(" of ")[0] for line in lines[-17:-1]] == [
+    assert [line.split(" of ")[0] for line in lines[-18:-1]] == [
         "load_demo: step 56 (replay_events)",
         "load_demo: step 57 (adopt_world_budget)",
         "load_demo: step 58 (import_statements)",
@@ -331,7 +336,8 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
         "load_demo: step 68 (load_inspections)",
         "load_demo: step 69 (seed_photograph_readings)",
         "load_demo: step 70 (build_owner_emails)",
-        f"load_demo: step {ALL} (load_owner_emails)",
+        "load_demo: step 71 (load_owner_emails)",
+        f"load_demo: step {ALL} (seed_second_budget)",
     ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
@@ -489,6 +495,7 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
         + INSPECTIONS
         + READINGS
         + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     set_company(company_id)
     (draft,) = BoardReportDraft.objects.select_related("period")

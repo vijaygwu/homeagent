@@ -67,7 +67,7 @@ FINALIZE = "finalize_lender_questionnaire"
 # (docs/specs/m4-2-1-owner-emails.md).
 BEFORE = 52
 PLACE = 53
-ALL = 71
+ALL = 72
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -105,6 +105,10 @@ READINGS = 1 + 98 + 7 + 6 + 6
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association. It
+# leaves no proposal.
+SECOND_BUDGET = 1
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -381,6 +385,7 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         + INSPECTIONS
         + READINGS
         + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     assert gained(ran) == whole
     # The step is the 53rd, the two after it are the board reports', the
@@ -391,10 +396,10 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # inspections', the one after those the agent's reading of the
     # photographs, the two after it the owners' emails', and the load
     # says so.
-    assert ran.output.splitlines()[-20] == (
+    assert ran.output.splitlines()[-21] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-19:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-20:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
         f"load_demo: step {PLACE + 2} (seed_board_report)",
         f"load_demo: step {PLACE + 3} (replay_events)",
@@ -412,7 +417,8 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         f"load_demo: step {PLACE + 15} (load_inspections)",
         f"load_demo: step {PLACE + 16} (seed_photograph_readings)",
         f"load_demo: step {PLACE + 17} (build_owner_emails)",
-        f"load_demo: step {ALL} (load_owner_emails)",
+        f"load_demo: step {PLACE + 18} (load_owner_emails)",
+        f"load_demo: step {ALL} (seed_second_budget)",
     ]
     assert ran.output.splitlines()[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"

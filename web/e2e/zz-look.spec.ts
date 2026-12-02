@@ -3,7 +3,14 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dayInWords, rounds, untouched } from "./inspections-rows";
 import { overdueOn, waitingBills } from "./zz-due-file";
 import { labelOf } from "./zz-names-file";
-import { answerPortal, BALANCE_SENTENCE, HOME_HEADING } from "./zz-portal-mock";
+import {
+  ASSOCIATION_NAME,
+  answerPortal,
+  BALANCE_SENTENCE,
+  DUES_SENTENCES,
+  DUES_TABLE,
+  HOME_HEADING,
+} from "./zz-portal-mock";
 import {
   associationName,
   associationPath,
@@ -15,7 +22,7 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// ninety-nine screens, eighteen of them in a window of 390 by 844 (`26`,
+// a hundred screens, eighteen of them in a window of 390 by 844 (`26`,
 // `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67`, `71`,
 // `78`, `84`, `85`, `92` and `101`), four
 // under print media (`45`, `64`, `91` and `100`) and the others at 1440 by 960, written
@@ -69,7 +76,12 @@ import { needingAttention } from "./zz-vendor-records-file";
 // condition is gone, and the first that is clean in both rounds. The
 // homes photographed here are two it does not change, the second of
 // the second kind and the second of the third, whose photographs,
-// violations and letters are as the world's load made them. Every
+// violations and letters are as the world's load made them. And `109`
+// is that of where the assessments go, for an owner
+// (docs/specs/m3-4-where-the-assessments-go.md, criterion 12): the page
+// with a year before and a change on each line, drawn whole from the
+// made-up values the owner's home is drawn from; `102` to `108` are
+// other browser files' own. Every
 // photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
@@ -188,7 +200,17 @@ const NAMES = [
   "99-violation-letter",
   "100-violation-letter-paper",
   "101-round-photograph-small",
+  // Where the assessments go, for an owner
+  // (docs/specs/m3-4-where-the-assessments-go.md). `102` to `108` are
+  // other browser files' own, taken after this one has run. The name is
+  // written here and nowhere else in this file:
+  // web/src/inspectionFiles.test.ts and web/src/ownerEmailFiles.test.ts
+  // hold it to this one place.
+  "109-owner-assessments",
 ];
+
+// The last photograph of the list, which the test of that page takes.
+const OWNER_ASSESSMENTS = NAMES[NAMES.length - 1] ?? "";
 
 // The photographs this run has taken, by name.
 const taken: string[] = [];
@@ -2957,6 +2979,143 @@ test("photographs the inspections: the rounds, a photograph, the finding form, t
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.
   expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+/** The whole cents of an amount as a cell of the page of where the
+ * assessments go writes it: its digits, with a `+` or a hyphen before
+ * them where it has one, read from the text and never as a fraction. */
+function centsOfCell(text: string): number {
+  const found = /^([+-]?)(\d{1,3}(?:,\d{3})*)\.(\d{2})$/.exec(text);
+  expect(found, `"${text}" is an amount`).not.toBeNull();
+  const [, sign = "", whole = "", hundredths = ""] = found ?? [];
+  const cents = Number(`${whole.replaceAll(",", "")}${hundredths}`);
+  expect(Number.isSafeInteger(cents), `"${text}" in whole cents`).toBe(true);
+  return sign === "-" ? 0 - cents : cents;
+}
+
+// protects=criterion 12 of docs/specs/m3-4-where-the-assessments-go.md: the founder can look at the page of where the assessments go as it is drawn with a year before: the owner's home shows the link to it under the association's name, and the page shows the choice of the year, the budget of 2025 beside that of 2024 with the change on each line, what the books hold so far and what was billed to the home;
+// fails_when=the home does not show the link under the association's name, or the link leads elsewhere; the page lacks its heading, the association's name, the navigation Year with 2025 marked, or one of its sentences; a table's header row is not Account, Budget 2025, Budget 2024, Change, So far; a change above zero is not written with `+`, one below zero not with a hyphen or one of zero not as 0.00; the lines of a table do not add up to its Total, column by column, in whole cents read from the page's text; at 1440 by 960 the document is wider than the window; or the photograph cannot be written;
+// no_claim=every request to /api/portal/ is answered by the test with made-up values: no owner signs in, and no figure is the product's; how the page looks is judged by eye, not here; Chromium only, at one size of window; the year 2024, which has no year before it, is not opened here. The page is photographed whole.
+test("photographs where the assessments go, with a year before and a change", async ({
+  page,
+}) => {
+  await answerPortal(page);
+  const main = page.getByRole("main");
+  const heading = (text: string, level: number) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+
+  // The owner's home: under the association's name stands the link to
+  // the page of that association.
+  await page.goto("/portal");
+  const home = main
+    .locator("section")
+    .filter({ has: heading(HOME_HEADING, 1) });
+  await expect(home).toHaveCount(1);
+  const association = home.getByText(ASSOCIATION_NAME, { exact: true });
+  const link = home.getByRole("link", {
+    name: "Where the assessments go",
+    exact: true,
+  });
+  await expect(association).toBeVisible();
+  await expect(link).toBeVisible();
+  const [named, linked] = [
+    await association.boundingBox(),
+    await link.boundingBox(),
+  ];
+  expect(named).not.toBeNull();
+  expect(linked).not.toBeNull();
+  expect(linked?.y ?? 0).toBeGreaterThanOrEqual(
+    (named?.y ?? 0) + (named?.height ?? 0),
+  );
+
+  // The page, by that link: its heading, the association's name, the two
+  // years with the later one marked, and what it says of the year and of
+  // the home.
+  await link.click();
+  await expect(page).toHaveURL(
+    /\/portal\/associations\/[0-9a-f-]{36}\/assessments$/,
+  );
+  await expect(
+    main.getByRole("heading", {
+      name: "Where the assessments go",
+      exact: true,
+      level: 1,
+    }),
+  ).toBeVisible();
+  await expect(main.getByText(ASSOCIATION_NAME, { exact: true })).toBeVisible();
+  const years = main.getByRole("navigation", { name: "Year", exact: true });
+  await expect(years.getByRole("link")).toHaveText(["2024", "2025"]);
+  await expect(years.locator('[aria-current="page"]')).toHaveText(["2025"]);
+  await expect(main.locator(".dues-lines p")).toHaveText(DUES_SENTENCES);
+
+  // Each fund's two tables, with the year before and the change beside
+  // the budget, and what the books hold so far.
+  const tables = main.getByRole("table");
+  await expect(tables).toHaveCount(4);
+  for (let place = 0; place < 4; place += 1) {
+    await expect(
+      tables.nth(place).getByRole("columnheader"),
+      `table ${place + 1}`,
+    ).toHaveText(["Account", "Budget 2025", "Budget 2024", "Change", "So far"]);
+  }
+  // The table that holds a change above zero, one below zero and one of
+  // zero: `+` before the first, a hyphen before the second, and "0.00".
+  const table = main
+    .locator("section")
+    .filter({ has: heading(DUES_TABLE.fund, 2) })
+    .getByRole("table", { name: DUES_TABLE.caption, exact: true });
+  for (const cells of DUES_TABLE.rows) {
+    const row = table.locator("tbody tr").filter({
+      has: page.getByRole("cell", { name: cells[0], exact: true }),
+    });
+    await expect(row.getByRole("cell"), cells[0]).toHaveText(cells);
+  }
+  expect(DUES_TABLE.rows.map((cells) => cells[3])).toEqual([
+    expect.stringMatching(/^\+\d/),
+    expect.stringMatching(/^-\d/),
+    "0.00",
+  ]);
+
+  // In every table the lines add up to the row Total, column by column,
+  // in whole cents read from the page's own text.
+  const read = await tables.evaluateAll((elements) =>
+    elements.map((element) => ({
+      lines: [...element.querySelectorAll("tbody tr")].map((row) =>
+        [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
+      ),
+      total: [...element.querySelectorAll("tfoot tr td")].map(
+        (cell) => cell.textContent ?? "",
+      ),
+    })),
+  );
+  expect(read).toHaveLength(4);
+  for (const [place, { lines, total }] of read.entries()) {
+    expect(lines.length, `table ${place + 1}`).toBeGreaterThanOrEqual(2);
+    expect(total, `table ${place + 1}`).toHaveLength(5);
+    expect(total[0], `table ${place + 1}`).toBe("Total");
+    for (let column = 1; column < 5; column += 1) {
+      const sum = lines.reduce(
+        (cents, cells) => cents + centsOfCell(cells[column] ?? ""),
+        0,
+      );
+      expect(sum, `table ${place + 1}, column ${column + 1}`).toBe(
+        centsOfCell(total[column] ?? ""),
+      );
+    }
+  }
+
+  // The page's last line is drawn, and nothing moves the page sideways.
+  await expect(
+    main.getByText(/This page states figures and gives no advice\.$/),
+  ).toBeVisible();
+  const widths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(widths.window).toBe(1440);
+  expect(widths.document).toBeLessThanOrEqual(widths.window);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await photographWhole(page, OWNER_ASSESSMENTS);
 });
 
 // protects=a run leaves every photograph of the list, so that none the founder looks at is an older run's;

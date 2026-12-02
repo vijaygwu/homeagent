@@ -76,6 +76,12 @@ const PHOTOGRAPHS = [
   "108-owner-email-replied",
 ];
 
+// The photographs `web/e2e/zz-look.spec.ts` gained after this piece's own
+// three, by name. `web/src/inspectionFiles.test.ts` holds the same list: a
+// later piece that adds a photograph to the look's file adds its name to
+// both.
+const LOOK_GAINED_SINCE = ["109-owner-assessments"];
+
 // protects=the browser files that were there meet the company they have always met, with no owner's email: the first run of `make check` reads `web/e2e/`, where no file sends one of the three commands of the owners' emails, nor does the close desk's file, the Inspection agent's or the inbox's, which runs after this piece's and opens no owner's email; and this piece's own file runs alone, by a config that changes the folder and nothing else, directly after the script that loads the world's owners' emails and directly before the inbox's file, which stays the last;
 // fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/` or `web/e2e-inbox/` names one of the three commands, the button "Add an owner's email", "Write a reply", "Review the letter" or "Finalize the reply", an address under `/owner-emails/`, the world's file owner-emails.jsonl, a class of the page that begins `owner-email-`, or this folder; the folder `web/e2e-owner-emails/` holds another file or none; the file there no longer holds the three commands' names and the buttons that send them; `playwright.owner-emails.config.ts` sets anything but `testDir` or does not take the first config's settings; `make check` does not end with the ten lines written here, runs the browser another number of times than five, or runs this file anywhere but fourth of the five, directly after `scripts/check_owner_emails.sh` and directly before the inbox's run;
 // no_claim=the files are read as text, with their comments: a press written another way would not be seen, as a file that came to an owner's email by the side link and a row's link found by no class of the page, and pressed "Set aside" there. That Playwright then runs what they say is `make check`'s own run, whose counts the progress file records.
@@ -177,7 +183,7 @@ test("the browser file of the owners' emails stands outside the first run, and r
 });
 
 // protects=the three photographs of this piece are numbered after the Inspection agent's last, `106` to `108`, in the order they are taken, and the file holds a run to that list, as the Inspection agent's own file holds a run to its own: the list as it opens, an open email with the reply's form, and a replied email, each taken in the zone of Los Angeles;
-// fails_when=the file names another photograph than the three, in another order, or one of them twice; it no longer keeps the list of the three or the test that holds what a run took to that list; it no longer sets the zone of Los Angeles; the Inspection agent's own list no longer ends at `105`; or another browser file names a photograph numbered `106` or above;
+// fails_when=the file names another photograph than the three, in another order, or one of them twice; it no longer keeps the list of the three or the test that holds what a run took to that list; it no longer sets the zone of Los Angeles; the Inspection agent's own list no longer ends at `105`; a name of the list of what the look's file gained since does not stand in that file exactly once; the look's file names a photograph numbered `106` or above that is not one of those names; or another browser file names a photograph numbered `106` or above;
 // no_claim=the file is read as text: that a run then writes the three is the file's own last test, in `make check`; what a photograph shows is judged by eye.
 test("the browser file of the owners' emails names its three photographs, numbered after the Inspection agent's last", () => {
   const own = read(OWN);
@@ -205,13 +211,25 @@ test("the browser file of the owners' emails names its three photographs, number
   );
   expect(numbers).toHaveLength(4);
   expect(Math.max(...numbers)).toBe(105);
+  // Every name the look's file gained since stands in it exactly once,
+  // with its quotation marks, so that the list above cannot go stale.
+  const look = read("e2e/zz-look.spec.ts");
+  for (const gained of LOOK_GAINED_SINCE) {
+    expect(look.split(`"${gained}"`).length - 1, gained).toBe(1);
+  }
   // And no other browser file names a photograph of this piece's or
-  // after.
+  // after. The look's own file is held with exactly the names it gained
+  // since taken out, each with its quotation marks, and nothing else.
   for (const folder of OTHERS) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
-      expect(read(`${folder}/${name}`), `${folder}/${name}`).not.toMatch(
-        /"1(0[6-9]|[1-9]\d)-/,
-      );
+      const text =
+        `${folder}/${name}` === "e2e/zz-look.spec.ts"
+          ? LOOK_GAINED_SINCE.reduce(
+              (left, gained) => left.replaceAll(`"${gained}"`, ""),
+              read(`${folder}/${name}`),
+            )
+          : read(`${folder}/${name}`);
+      expect(text, `${folder}/${name}`).not.toMatch(/"1(0[6-9]|[1-9]\d)-/);
     }
   }
 });

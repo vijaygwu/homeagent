@@ -47,7 +47,7 @@ LENDER = "Larkmoor Home Loans"
 # those: of its 98 readings the ten that did not pass a photograph as
 # clean are runs here; and the two of the owners' emails last, which the
 # system actor's and a person's commands carry out and no agent runs.
-ALL = 71
+ALL = 72
 # The file the 68th step writes beside the world: the id of every row its
 # lines made, by the line's key.
 INSPECTIONS_REPORT = "inspections-report.json"

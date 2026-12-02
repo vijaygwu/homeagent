@@ -12587,6 +12587,372 @@
         "title": "PortalAssociationRef",
         "type": "object"
       },
+      "PortalDuesChargesOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "reserve_cents",
+          "count"
+        ],
+        "title": "PortalDuesChargesOut",
+        "type": "object"
+      },
+      "PortalDuesFiguresOut": {
+        "properties": {
+          "budget_cents": {
+            "title": "Budget Cents",
+            "type": "integer"
+          },
+          "change_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Cents"
+          },
+          "previous_budget_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Budget Cents"
+          },
+          "so_far_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Far Cents"
+          }
+        },
+        "required": [
+          "budget_cents",
+          "previous_budget_cents",
+          "change_cents",
+          "so_far_cents"
+        ],
+        "title": "PortalDuesFiguresOut",
+        "type": "object"
+      },
+      "PortalDuesFundOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "comes_in": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDuesLineOut"
+            },
+            "title": "Comes In",
+            "type": "array"
+          },
+          "comes_in_total": {
+            "$ref": "#/components/schemas/PortalDuesFiguresOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pays_for": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDuesLineOut"
+            },
+            "title": "Pays For",
+            "type": "array"
+          },
+          "pays_for_total": {
+            "$ref": "#/components/schemas/PortalDuesFiguresOut"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "comes_in",
+          "pays_for",
+          "comes_in_total",
+          "pays_for_total"
+        ],
+        "title": "PortalDuesFundOut",
+        "type": "object"
+      },
+      "PortalDuesHomeOut": {
+        "properties": {
+          "charges": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDuesChargesOut"
+            },
+            "title": "Charges",
+            "type": "array"
+          },
+          "owned_since": {
+            "format": "date",
+            "title": "Owned Since",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/OwnerUnitRef"
+          }
+        },
+        "required": [
+          "unit",
+          "owned_since",
+          "charges"
+        ],
+        "title": "PortalDuesHomeOut",
+        "type": "object"
+      },
+      "PortalDuesLineOut": {
+        "properties": {
+          "budget_cents": {
+            "title": "Budget Cents",
+            "type": "integer"
+          },
+          "change_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Cents"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previous_budget_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Budget Cents"
+          },
+          "so_far_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Far Cents"
+          }
+        },
+        "required": [
+          "budget_cents",
+          "previous_budget_cents",
+          "change_cents",
+          "so_far_cents",
+          "code",
+          "name"
+        ],
+        "title": "PortalDuesLineOut",
+        "type": "object"
+      },
+      "PortalDuesOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/PortalAssociationRef"
+          },
+          "homes": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDuesHomeOut"
+            },
+            "title": "Homes",
+            "type": "array"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalDuesYearOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDuesYearRef"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association",
+          "years",
+          "year",
+          "homes"
+        ],
+        "title": "PortalDuesOut",
+        "type": "object"
+      },
+      "PortalDuesParams": {
+        "properties": {
+          "first_month": {
+            "anyOf": [
+              {
+                "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Month"
+          }
+        },
+        "title": "PortalDuesParams",
+        "type": "object"
+      },
+      "PortalDuesPreviousOut": {
+        "properties": {
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_month"
+        ],
+        "title": "PortalDuesPreviousOut",
+        "type": "object"
+      },
+      "PortalDuesThroughOut": {
+        "properties": {
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "first_day",
+          "last_day"
+        ],
+        "title": "PortalDuesThroughOut",
+        "type": "object"
+      },
+      "PortalDuesYearOut": {
+        "properties": {
+          "adopted_on": {
+            "format": "date",
+            "title": "Adopted On",
+            "type": "string"
+          },
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          },
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDuesFundOut"
+            },
+            "title": "Funds",
+            "type": "array"
+          },
+          "last_month": {
+            "title": "Last Month",
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalDuesPreviousOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "through": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalDuesThroughOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "first_month",
+          "last_month",
+          "adopted_on",
+          "previous",
+          "through",
+          "funds"
+        ],
+        "title": "PortalDuesYearOut",
+        "type": "object"
+      },
+      "PortalDuesYearRef": {
+        "properties": {
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          },
+          "last_month": {
+            "title": "Last Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_month",
+          "last_month"
+        ],
+        "title": "PortalDuesYearRef",
+        "type": "object"
+      },
       "PortalLoginIn": {
         "properties": {
           "company_id": {
@@ -28683,6 +29049,79 @@
           }
         },
         "summary": "Activate"
+      }
+    },
+    "/api/portal/associations/{association_id}/assessments": {
+      "get": {
+        "description": "Where the assessments of an association go, for a person who owns a\nhome of it today: the fiscal years that have an adopted budget, one\nyear's budget line by line with the year before's and the difference,\nwhat the books hold through that year's latest closed month, and what\nwas billed to the person's own homes for that year, from the day their\nownership began. It reads, and writes nothing.",
+        "operationId": "portal_api_portal_assessments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first_month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalDuesOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "Portal Assessments"
       }
     },
     "/api/portal/invite": {

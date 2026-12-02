@@ -77,6 +77,12 @@
 # every row as written, each stored letter the one the file's parts give,
 # and the last load a replay, and the company holds 17 emails, by the one
 # rule of an email's status 4 replied, 1 set aside and 12 not finished;
+# and the budgets, which the demo's 72nd step leaves
+# (docs/specs/m3-4-where-the-assessments-go.md): the world's budget for
+# 2026 is adopted for assoc-002, whose year 2025 is closed, so that the
+# company holds exactly four budgets, each adopted by the system actor on
+# the first day of its year: of 2025 and of 2026 for assoc-002, and of
+# 2025 alone for assoc-001 and for assoc-003;
 # the settings a host's services load take in no photograph
 # from a person; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
@@ -102,7 +108,8 @@
 # findings and six closings proposed, each waiting, and none carried out,
 # and the world's owners' emails, once, four of them replied to and one
 # set aside by the staff member the world assigns, and twelve left for a
-# person,
+# person, and a second budget for the association whose year is closed,
+# once,
 # serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
@@ -134,8 +141,13 @@
 # 71st leave, once: a row missing, altered or one too many, a stored
 # letter that is not the one the file's parts give, or another number of
 # emails than 17, of emails replied to than 4, of emails set aside than 1
-# or of emails not finished than 12, or another number of proposals that
-# wait than 24;
+# or of emails not finished than 12, or the budgets are not what its 72nd
+# leaves, once: assoc-002 with another budget than those of 2025 and of
+# 2026, assoc-001 or assoc-003 with another than that of 2025, a budget of
+# any other association, one adopted on another day than the first of its
+# year or by anyone but the system actor, or a later load that adopts,
+# is refused or writes an audit entry for that step, or another number of
+# proposals that wait than 24;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -285,8 +297,12 @@ $C up -d --wait prod-app
 # 17 as the system actor and 5 as a staff member, and at a later one issue
 # the 17 emails again as replays and send nothing for the five other
 # lines, whose own rows are there: a replay writes no entry
-# (docs/specs/m4-2-1-owner-emails.md). So the 28 and the 0 are what they
-# were.
+# (docs/specs/m4-2-1-owner-emails.md). And so does the step of the second
+# budget, which executes one command at the first load, the adoption of
+# the world's budget for 2026 for assoc-002, and at a later one finds that
+# budget there and sends nothing: not a replay either, so it adds no entry
+# (docs/specs/m3-4-where-the-assessments-go.md). So the 28 and the 0 are
+# what they were.
 #
 # Then, in the same container: the books and the statements of the two
 # closed months of assoc-001, the documents, the books and the statements
@@ -362,6 +378,15 @@ $C up -d --wait prod-app
 # and of which the company holds 17: by the one rule of an email's status
 # (server/correspondence/status.py) 4 replied, 1 set aside and 12 not
 # finished. None is a proposal, so the 24 that wait are what they were.
+# And what the demo's 72nd step leaves
+# (docs/specs/m3-4-where-the-assessments-go.md): the budgets of the
+# company, every one, each with its association, the first month of its
+# year, the day it was adopted and who adopted it: assoc-002 holds exactly
+# two, of 2025 and of 2026, and assoc-001 and assoc-003 one each, of 2025,
+# each adopted on the first day of its year by the system actor, and no
+# other association holds one. A budget posts nothing, so the books and
+# the statements checked above are what they were, and no month of 2026
+# is closed.
 # And the
 # inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
@@ -411,7 +436,7 @@ from correspondence.models import OwnerEmail
 from correspondence.status import owner_emails_not_finished, owner_emails_with_status
 from inspections.models import InspectionFinding, InspectionPhotograph, InspectionPhotographImage, InspectionPhotographWithdrawal, InspectionRound, InspectionRule, PhotographLook, PhotographReading, PhotographReadingProposal, Violation, ViolationClosing, ViolationClosingProposal, ViolationNotice
 from inspections.status import VIOLATION_STATUS_JOINS, VIOLATION_WAITING_SQL
-from ledger.models import BankMatch, BankReconciliation, JournalEntry, Period
+from ledger.models import BankMatch, BankReconciliation, Budget, JournalEntry, Period
 from packets.models import BoardPacket
 from signoffs.models import AnswerSheetDelivery, PacketDelivery, PacketRatification, ReconciliationReview
 from tenancy.context import set_company
@@ -496,9 +521,10 @@ with transaction.atomic():
     looked_at = PhotographLook.objects.count()
     by_an_agent = (InspectionFinding.objects.filter(recorded_by_type='agent').count(), ViolationClosing.objects.filter(closed_by_type='agent').count())
     owner_emails = (OwnerEmail.objects.count(), OwnerEmail.objects.filter(owner_emails_with_status('replied')).count(), OwnerEmail.objects.filter(owner_emails_with_status('set_aside')).count(), OwnerEmail.objects.filter(owner_emails_not_finished()).count())
+    budgets = sorted((str(of), str(first_month), str(adopted_on), by) for of, first_month, adopted_on, by in Budget.objects.values_list('association_id', 'first_month', 'adopted_on', 'adopted_by_type'))
 made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails}
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -540,6 +566,12 @@ wanted = {
     'photographs a person marked as looked at': 0,
     'findings and closings recorded as of an agent': (0, 0),
     'emails of owners, and those of them replied to, set aside and not finished': (17, 4, 1, 12),
+    'budgets, each with its association, its first month, the day it was adopted and who adopted it': sorted([
+        (association, '2025-01-01', '2025-01-01', 'system'),
+        (second, '2025-01-01', '2025-01-01', 'system'),
+        (second, '2026-01-01', '2026-01-01', 'system'),
+        (third, '2025-01-01', '2025-01-01', 'system'),
+    ]),
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)

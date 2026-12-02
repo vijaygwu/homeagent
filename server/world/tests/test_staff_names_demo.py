@@ -48,7 +48,7 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m4-2-1-owner-emails.md) last. Written out here, not taken
 # from the code.
 BEFORE = 62
-ALL = 71
+ALL = 72
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -67,6 +67,9 @@ READINGS = 1 + 98 + 7 + 6 + 6
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside.
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association.
+SECOND_BUDGET = 1
 # The full scale's read-only member, as world/params.py writes them.
 READ_ONLY = ("staff-readonly", "readonly@example.com", "read_only")
 COMMAND = "set_staff_name"
@@ -140,8 +143,9 @@ def test_the_two_steps_follow_the_62_and_stand_before_who_checked() -> None:
     agent's reading of the photographs, by
     `test_the_step_is_the_demos_69th` of
     agents/tests/test_photograph_readings_demo.py, and the two after
-    it, of the owners' emails, by `test_the_two_steps_are_the_demos_last`
-    of world/tests/test_owner_emails_demo.py.
+    it, of the owners' emails, by
+    `test_the_two_steps_are_the_demos_70th_and_71st` of
+    world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -149,12 +153,12 @@ def test_the_two_steps_follow_the_62_and_stand_before_who_checked() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The two after the 62, and before the seven steps that follow them.
+    # The two after the 62, and before the eight steps that follow them.
     assert lines[BEFORE : BEFORE + 2] == [
         ("build_staff_names", ["--dir", str(folder)], None),
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 7
+    assert len(lines[BEFORE + 2 :]) == 8
     assert REPORT_FILE == "staff-names-report.json"
     # The 62 before them are as they were, the vendors' records' two the
     # 60th and the 61st, and the step of the questionnaire with a
@@ -235,10 +239,16 @@ def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
         {"key": "staff-manager-1", "name": "Dana Whitcombe"},
     ]
     assert gained(ran) == (
-        MATCHINGS + len(lines) + 3 + INSPECTIONS + READINGS + OWNER_EMAILS
+        MATCHINGS
+        + len(lines)
+        + 3
+        + INSPECTIONS
+        + READINGS
+        + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     said = ran.output.splitlines()
-    assert said[-10:-8] == [
+    assert said[-11:-9] == [
         f"load_demo: step 63 (build_staff_names) of {ALL}: --dir {folder}",
         f"load_demo: step 64 (load_staff_names) of {ALL}: --dir {folder}",
     ]

@@ -73,7 +73,7 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m4-2-1-owner-emails.md). Written out here, not taken from
 # the code.
 BEFORE = 66
-ALL = 71
+ALL = 72
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -119,11 +119,15 @@ OWNER_EMAILS_BY_COMMAND = {
     "set_owner_email_aside": 1,
 }
 OWNER_EMAILS = 16 + 4 + 1
+# What the step after those executes on a database that does not hold it,
+# the 72nd: one budget adopted, the world's of 2026 for the second
+# association.
+SECOND_BUDGET = 1
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 # A step as `load_demo` announces it: its number, its command and what it
 # hands the command.
-STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 71: (.*)$")
+STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 72: (.*)$")
 # The file each step that says how many commands it executed says it in.
 # The loader's and the replays' hold one run for each time the step ran
 # since the generator's step last removed them; the five others hold the
@@ -264,9 +268,9 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     """protects=a copy that holds what the first 66 steps loaded gains the
     inspections at its next load, after its documents are recorded, since
     the two steps come after;
-    fails_when=the list holds another number of steps than 71, the two
+    fails_when=the list holds another number of steps than 72, the two
     steps are missing, stand anywhere but directly after the 66, as the
-    67th and the 68th, with another number of steps than three after them,
+    67th and the 68th, with another number of steps than four after them,
     are given anything but the folder, the second writes another report
     than the one `load_demo` reads under `--expect-replay`, one of the 66
     before them is changed, moved or renumbered, or `manage.py` has no
@@ -276,8 +280,9 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     the two, the agent's reading of the photographs, by
     `test_the_step_is_the_demos_69th` of
     agents/tests/test_photograph_readings_demo.py, and the two after
-    it, of the owners' emails, by `test_the_two_steps_are_the_demos_last`
-    of world/tests/test_owner_emails_demo.py.
+    it, of the owners' emails, by
+    `test_the_two_steps_are_the_demos_70th_and_71st` of
+    world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -290,7 +295,7 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
         ("build_inspections", ["--dir", str(folder)], None),
         ("load_inspections", ["--dir", str(folder)], "inspections-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 3
+    assert len(lines[BEFORE + 2 :]) == 4
     assert REPORT_FILE == "inspections-report.json"
     # The 66 before them are as they were, the two of who checked and what
     # was sent the 65th and the 66th.
@@ -391,10 +396,10 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     assert INSPECTIONS == 243 and MATCHINGS + INSPECTIONS == 271
     assert READINGS == 118 and MATCHINGS + INSPECTIONS + READINGS == 389
     assert OWNER_EMAILS == 21
-    assert MATCHINGS + INSPECTIONS + READINGS + OWNER_EMAILS == 410
+    assert MATCHINGS + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET == 411
     assert ran.exit_code == 1, ran.output
     said = ran.output.splitlines()
-    assert said[-7:] == [
+    assert said[-8:] == [
         f"load_demo: step 67 (build_inspections) of {ALL}: --dir {folder}",
         f"load_demo: step 68 (load_inspections) of {ALL}: --dir {folder}",
         (
@@ -402,8 +407,9 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
             f"--dir {folder} --association {WALKED}"
         ),
         f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained 410 audit entries",
+        f"load_demo: step 71 (load_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
+        f"load_demo: all {ALL} steps ran; the company gained 411 audit entries",
         (
             "load_demo: --expect-replay: load_inspections executed 243 commands, "
             "load_owner_emails executed 21 commands"
@@ -423,6 +429,7 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
             **BY_COMMAND,
             **READINGS_BY_COMMAND,
             **OWNER_EMAILS_BY_COMMAND,
+            "adopt_budget": SECOND_BUDGET,
         }
     )
     assert sum(OWNER_EMAILS_BY_COMMAND.values()) == OWNER_EMAILS
@@ -596,13 +603,13 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
 
 
 @pytest.mark.django_db
-def test_all_71_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
+def test_all_72_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     tmp_path: Path, small_demo: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """protects=a release on a hosted copy that holds the whole demo, all
-    71 steps, changes nothing there: every step finds its work done, and
+    72 steps, changes nothing there: every step finds its work done, and
     the pictures the copy holds are not drawn again;
-    fails_when=on a database that holds all 71 steps the whole list, run
+    fails_when=on a database that holds all 72 steps the whole list, run
     under `--expect-replay`, exits other than 0; one of the twenty-one
     steps that write a report, the loader, the fifteen replays, the
     documents, the vendors' records, the staff's names, the inspections
@@ -643,7 +650,7 @@ def test_all_71_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     by_step = executed_by_step(folder, first.output.splitlines())
     assert by_step["step 68 (load_inspections)"] == INSPECTIONS
 
-    # 2. The load after it finds all 71 steps there. Under the flag it
+    # 2. The load after it finds all 72 steps there. Under the flag it
     # exits 0, and every report says that nothing was executed. It gains
     # the 28 matchings, which no report counts, and nothing else.
     before = entries_by_command(company_id)

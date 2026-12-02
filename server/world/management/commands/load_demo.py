@@ -21,7 +21,10 @@ for the model and then propose closings, each for a person to decide,
 and the two of docs/specs/m4-2-1-owner-emails.md, which write and record
 the world's owners' emails: seventeen emails, four of them replied to by
 the staff member the world assigns, each with a letter that cites a
-section, one set aside, and twelve left for a person).
+section, one set aside, and twelve left for a person, and the one of
+docs/specs/m3-4-where-the-assessments-go.md, which adopts the world's
+budget for 2026 for assoc-002, whose year 2025 is closed, so that one
+association has the budgets of two years).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -36,7 +39,8 @@ what it held before it gained its staff's names, `--steps 64` what it
 held before it gained its records of who checked and what was sent,
 `--steps 66` what it held before it gained its inspections,
 `--steps 68` what it held before the Inspection agent read a round of
-them, and `--steps 69` what it held before it gained its owners' emails.
+them, `--steps 69` what it held before it gained its owners' emails, and
+`--steps 71` what it held before it gained its second budget.
 """
 
 from argparse import ArgumentParser
@@ -105,11 +109,15 @@ class Command(BaseCommand):
         "emails, written beside the world and recorded: seventeen emails "
         "taken in as the system actor, four of them replied to and one set "
         "aside, each as the staff member the world assigns the "
-        "association, and twelve left for a person. On a database that "
-        "holds the demo it loads nothing, and leaves a name a visitor has "
-        "changed and a record a visitor has made as they are, and reads no "
-        "photograph a second time, and sends nothing for an owner's email "
-        "a visitor has replied to or set aside. Exits 1 at "
+        "association, and twelve left for a person. Then the world's "
+        "budget for 2026 for assoc-002, adopted as the system actor, so "
+        "that one association has the budgets of two years. On a database "
+        "that holds the demo it loads nothing, and leaves a name a visitor "
+        "has changed and a record a visitor has made as they are, and "
+        "reads no photograph a second time, and sends nothing for an "
+        "owner's email a visitor has replied to or set aside, nor for a "
+        "budget of 2026 that assoc-002 holds, the demo's own or one a "
+        "visitor adopted. Exits 1 at "
         "the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
         "entries its company gained. --steps N runs the first N steps and "
@@ -119,13 +127,16 @@ class Command(BaseCommand):
         "before it gained its records of who checked and what was sent, "
         "--steps 66 what it held before it gained its inspections, "
         "--steps 68 what it held before the Inspection agent read a round "
-        "of them, and --steps 69 what it held before it gained its owners' "
-        "emails. "
+        "of them, --steps 69 what it held before it gained its owners' "
+        "emails, and --steps 71 what it held before it gained its second "
+        "budget. "
         "--expect-replay also exits 1 "
-        "unless the loader, the replays, the adoptions of the budgets, the "
-        "documents, the vendors' records, the staff's names, the "
+        "unless the loader, the replays, the adoptions of the budgets for "
+        "2025, the documents, the vendors' records, the staff's names, the "
         "inspections and the owners' emails executed "
-        "no command. --expect-entries N also exits 1 unless the company "
+        "no command; the step of the second budget is not held by it, and "
+        "adopts only where assoc-002 holds no budget of 2026. "
+        "--expect-entries N also exits 1 unless the company "
         "gained exactly N audit entries."
     )
 

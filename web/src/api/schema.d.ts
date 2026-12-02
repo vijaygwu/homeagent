@@ -2587,6 +2587,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal/associations/{association_id}/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portal Assessments
+         * @description Where the assessments of an association go, for a person who owns a
+         *     home of it today: the fiscal years that have an adopted budget, one
+         *     year's budget line by line with the year before's and the difference,
+         *     what the books hold through that year's latest closed month, and what
+         *     was billed to the person's own homes for that year, from the day their
+         *     ownership began. It reads, and writes nothing.
+         */
+        get: operations["portal_api_portal_assessments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal/invite": {
         parameters: {
             query?: never;
@@ -8086,6 +8111,122 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PortalDuesChargesOut */
+        PortalDuesChargesOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Count */
+            count: number;
+            /** Reserve Cents */
+            reserve_cents: number;
+        };
+        /** PortalDuesFiguresOut */
+        PortalDuesFiguresOut: {
+            /** Budget Cents */
+            budget_cents: number;
+            /** Change Cents */
+            change_cents: number | null;
+            /** Previous Budget Cents */
+            previous_budget_cents: number | null;
+            /** So Far Cents */
+            so_far_cents: number | null;
+        };
+        /** PortalDuesFundOut */
+        PortalDuesFundOut: {
+            /** Code */
+            code: string;
+            /** Comes In */
+            comes_in: components["schemas"]["PortalDuesLineOut"][];
+            comes_in_total: components["schemas"]["PortalDuesFiguresOut"];
+            /** Name */
+            name: string;
+            /** Pays For */
+            pays_for: components["schemas"]["PortalDuesLineOut"][];
+            pays_for_total: components["schemas"]["PortalDuesFiguresOut"];
+        };
+        /** PortalDuesHomeOut */
+        PortalDuesHomeOut: {
+            /** Charges */
+            charges: components["schemas"]["PortalDuesChargesOut"][];
+            /**
+             * Owned Since
+             * Format: date
+             */
+            owned_since: string;
+            unit: components["schemas"]["OwnerUnitRef"];
+        };
+        /** PortalDuesLineOut */
+        PortalDuesLineOut: {
+            /** Budget Cents */
+            budget_cents: number;
+            /** Change Cents */
+            change_cents: number | null;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Previous Budget Cents */
+            previous_budget_cents: number | null;
+            /** So Far Cents */
+            so_far_cents: number | null;
+        };
+        /** PortalDuesOut */
+        PortalDuesOut: {
+            association: components["schemas"]["PortalAssociationRef"];
+            /** Homes */
+            homes: components["schemas"]["PortalDuesHomeOut"][];
+            year: components["schemas"]["PortalDuesYearOut"] | null;
+            /** Years */
+            years: components["schemas"]["PortalDuesYearRef"][];
+        };
+        /** PortalDuesParams */
+        PortalDuesParams: {
+            /** First Month */
+            first_month?: string | null;
+        };
+        /** PortalDuesPreviousOut */
+        PortalDuesPreviousOut: {
+            /** First Month */
+            first_month: string;
+        };
+        /** PortalDuesThroughOut */
+        PortalDuesThroughOut: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /** Label */
+            label: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+        };
+        /** PortalDuesYearOut */
+        PortalDuesYearOut: {
+            /**
+             * Adopted On
+             * Format: date
+             */
+            adopted_on: string;
+            /** First Month */
+            first_month: string;
+            /** Funds */
+            funds: components["schemas"]["PortalDuesFundOut"][];
+            /** Last Month */
+            last_month: string;
+            previous: components["schemas"]["PortalDuesPreviousOut"] | null;
+            through: components["schemas"]["PortalDuesThroughOut"] | null;
+        };
+        /** PortalDuesYearRef */
+        PortalDuesYearRef: {
+            /** First Month */
+            first_month: string;
+            /** Last Month */
+            last_month: string;
         };
         /** PortalLoginIn */
         PortalLoginIn: {
@@ -17454,6 +17595,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    portal_api_portal_assessments: {
+        parameters: {
+            query?: {
+                first_month?: string | null;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalDuesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

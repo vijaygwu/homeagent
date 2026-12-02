@@ -60,7 +60,7 @@ from world.tests.test_load_demo import expected_steps
 # the owners' emails (docs/specs/m4-2-1-owner-emails.md) last. Written
 # out here, not taken from the code.
 BEFORE = 64
-ALL = 71
+ALL = 72
 # The association whose packet and whose reconciliation the two steps
 # record for, the month, and the two steps with what follows `--dir`.
 FIRST = "assoc-001"
@@ -99,6 +99,9 @@ READINGS = 1 + 98 + 7 + 6 + 6
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside.
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association.
+SECOND_BUDGET = 1
 # What each step says of a record that is there.
 THERE = "a record is there, so nothing was sent"
 REVIEWED = "a review is there, so nothing was sent"
@@ -294,10 +297,10 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
     """protects=R1-21: a copy that holds what the first 64 steps loaded
     gains the records of who checked and what was sent at its next load,
     after its staff are named, since the two steps come after;
-    fails_when=the list holds another number of steps than 71, the two
+    fails_when=the list holds another number of steps than 72, the two
     steps are missing, stand before the two of the staff's names or
     anywhere but directly after the 64, as the 65th and the 66th, with
-    another number of steps than five after them, are given another
+    another number of steps than six after them, are given another
     association or another month than February 2025 of `assoc-001`, write
     a report or take `--expect-replay`, one of the 64 before them is
     changed, moved or renumbered, or `manage.py` has no such command in
@@ -311,8 +314,9 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
     agent's reading of the photographs, by
     `test_the_step_is_the_demos_69th` of
     agents/tests/test_photograph_readings_demo.py, and the two after
-    it, of the owners' emails, by `test_the_two_steps_are_the_demos_last`
-    of world/tests/test_owner_emails_demo.py.
+    it, of the owners' emails, by
+    `test_the_two_steps_are_the_demos_70th_and_71st` of
+    world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -321,12 +325,12 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
         for one in demo.DEMO_STEPS
     ]
     month = ["--dir", str(folder), "--association", FIRST, "--period", MONTH]
-    # The two after the 64, and before the five steps that follow them.
+    # The two after the 64, and before the six steps that follow them.
     assert lines[BEFORE : BEFORE + 2] == [
         (PACKET_STEP, month, None),
         (REVIEW_STEP, month, None),
     ]
-    assert len(lines[BEFORE + 2 :]) == 5
+    assert len(lines[BEFORE + 2 :]) == 6
     # The 64 before them are as they were, the two of the staff's names
     # the 63rd and the 64th.
     assert len(expected_steps(folder)) == ALL
@@ -410,16 +414,19 @@ def test_the_demo_gains_the_three_records_once(
     # budget's adoption or document executed a command, since every
     # command writes one audit entry.
     ran = load_demo(folder)
-    assert gained(ran) == MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS
+    assert gained(ran) == (
+        MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET
+    )
     said = ran.output.splitlines()
     month = f"--dir {folder} --association {FIRST} --period {MONTH}"
-    assert said[-8:-6] == [
+    assert said[-9:-7] == [
         f"load_demo: step 65 ({PACKET_STEP}) of {ALL}: {month}",
         f"load_demo: step 66 ({REVIEW_STEP}) of {ALL}: {month}",
     ]
     assert said[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS} audit entries"
+        f"{MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET} "
+        "audit entries"
     )
     # Three rows: the packet's two and one review, of the operating
     # account's reconciliation. The reserve account's has none.
@@ -564,7 +571,9 @@ def test_the_seeds_leave_a_visitors_records(tmp_path: Path, small_demo: None) ->
             "sheets sent": [],
         }
         assert records(company_id) == visited
-        assert whole_load() == MATCHINGS + INSPECTIONS + READINGS + OWNER_EMAILS
+        assert whole_load() == (
+            MATCHINGS + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET
+        )
         assert records(company_id) == visited
         assert sent(company_id) == NOTHING_SENT
         # And each step by itself says so.
@@ -590,7 +599,9 @@ def test_the_seeds_leave_a_visitors_records(tmp_path: Path, small_demo: None) ->
             )["reconciliation_id"]
         )
         assert again != held.operating_reconciliation_id
-        assert whole_load() == (MATCHINGS + 2 + INSPECTIONS + READINGS + OWNER_EMAILS)
+        assert whole_load() == (
+            MATCHINGS + 2 + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET
+        )
         after = records(company_id)
         assert after["reviews"] == []
         assert (after["deliveries"], after["ratifications"]) == (
@@ -624,7 +635,9 @@ def test_the_seeds_leave_a_visitors_records(tmp_path: Path, small_demo: None) ->
             admin,
         )
         assert second["version"] == 2
-        assert whole_load() == (MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS)
+        assert whole_load() == (
+            MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET
+        )
         assert records(company_id) == the_demos_own(held)
         assert not PacketDelivery.objects.filter(
             packet_id=second["board_packet_id"]
