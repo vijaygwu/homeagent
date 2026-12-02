@@ -431,6 +431,97 @@ def test_the_digests_of_three_scenes_are_pinned(scene: Scene, digest: str) -> No
     assert hashlib.sha256(draw(scene)).hexdigest() == digest
 
 
+# Three scenes of drawing 2, each with the SHA-256 of its picture, pinned
+# once the founder's session had read every sample of drawing 2 without its
+# scene beside it and had two things drawn again
+# (docs/specs/m4-7-3-three-more-kinds.md, "The second drawing"). Each
+# digest is that of the sample of its scene which the founder's session
+# read last, as `make picture-samples` wrote it at commit 4d8a550:
+# `40-weeds.png`, `43-mildew-dusk.png` and
+# `47-mailbox-sign-three-lines.png`. The scenes are written out here and
+# not taken from the samples, as the three of drawing 1 are.
+PINNED_SCENES_2 = (
+    (
+        Scene(
+            drawing=2,
+            number="1350",
+            house=(0, 1, 2),
+            light="day",
+            lawn="kept",
+            containers="none",
+            vehicles=(),
+            covered=False,
+            sign="",
+            garden=1,
+            paving="weeds",
+            siding="clean",
+            mailbox="upright",
+        ),
+        "9ef30ff82cfd7cc1e7ab68790aec055246c99255e2c0dc68e651f09852b0d405",
+    ),
+    (
+        Scene(
+            drawing=2,
+            number="219",
+            house=(2, 2, 1),
+            light="dusk",
+            lawn="kept",
+            containers="none",
+            vehicles=(),
+            covered=False,
+            sign="",
+            garden=1,
+            paving="clear",
+            siding="mildew",
+            mailbox="upright",
+        ),
+        "afc089cd5c56768ad4dc5c41b3acaef3875e798d54d904a05f1fa7d2af5c852f",
+    ),
+    (
+        Scene(
+            drawing=2,
+            number="3391",
+            house=(3, 1, 2),
+            light="day",
+            lawn="kept",
+            containers="none",
+            vehicles=(),
+            covered=False,
+            sign="TOMATO PLANTS AND HERBS SOLD HERE SUNDAY",
+            garden=2,
+            paving="clear",
+            siding="clean",
+            mailbox="down",
+        ),
+        "be7ec102115191b933d94552472212fba1c694e1cdb2da82b816d3d0b3abde0f",
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("scene", "digest"),
+    PINNED_SCENES_2,
+    ids=("weeds by day", "mildew at dusk", "a mailbox down beside a sign"),
+)
+def test_the_digests_of_three_scenes_of_drawing_2_are_pinned(
+    scene: Scene, digest: str
+) -> None:
+    """protects=what drawing 2 draws is never changed once it is on `main`
+    (inspection rule 11): a copy that holds its pictures can be loaded
+    again, and the world's second file, which names every picture by its
+    SHA-256, stays the pinned one;
+    fails_when=one of three scenes of drawing 2 written out here, weeds in
+    the paving by day, mildew on the wall at dusk, and a mailbox down
+    beside a sign of three lines, is drawn to other bytes than the sample
+    the founder's session read;
+    no_claim=three scenes of the many: the 50 pictures of the world's
+    second file are held by that file's own hash, the cases of the second
+    golden file by nothing, as the first's are, and that the samples were
+    read before these were pinned is held by no test.
+    """
+    assert hashlib.sha256(draw(scene)).hexdigest() == digest
+
+
 def test_draw_remembers_what_it_drew(monkeypatch: pytest.MonkeyPatch) -> None:
     """protects=a process that needs a picture twice, a load after a build,
     draws it once;
