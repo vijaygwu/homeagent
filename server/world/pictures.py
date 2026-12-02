@@ -25,7 +25,10 @@ byte: its scenes, its palette and its rows. `drawing` 2 draws for the ten
 values of a scene what drawing 1 draws, by the same code, and three things
 more: weeds in the paving, mildew on the walls and a mailbox at the
 street's edge. Its colours stand after drawing 1's in its own palette, and
-a picture of drawing 1 holds none of them.
+a picture of drawing 1 holds none of them. In one thing drawing 2 does not
+draw what drawing 1 draws: the growth of an overgrown lawn stands on no
+paved surface, where drawing 1's stands over the near edge of the strip
+beside the garage (STRIP_GROWTH_2).
 
 A picture is painted in rows of palette numbers, one byte for a pixel. A
 row is filled by slices, never pixel by pixel, and the stream is found by
@@ -480,11 +483,14 @@ SIGN_BOTTOM = 512
 BLUR_TOP = 292
 # How tall the growth of an overgrown lawn stands before the paved strip
 # beside the garage, over the strip's near edge. Drawing 1 draws it 20
-# tall, and that never changes. Drawing 2 draws what drawing 1 draws. At
-# 0 the growth of drawing 2 stands clear of every paved surface: nothing
-# else of an overgrown lawn stands on paving or before it.
+# tall, and that never changes. Drawing 2 draws none: read without its
+# scene, that growth could be taken for growth on the driveway, which is
+# weeds in the paving and another condition. At 0 the growth of drawing 2
+# stands clear of every paved surface: nothing else of an overgrown lawn
+# stands on paving or before it. This is the one thing of the ten earlier
+# values that drawing 2 does not draw as drawing 1 does.
 STRIP_GROWTH = 20
-STRIP_GROWTH_2 = 20
+STRIP_GROWTH_2 = 0
 # No streak of mildew reaches this row: twelve rows of clean wall stand
 # between the lowest of them and the plate.
 MILDEW_BOTTOM = PLATE_TOP - 12
@@ -503,6 +509,11 @@ MAILBOX_FOOT = CURB_TOP
 # How far a leaning mailbox is off upright, as a sine and a cosine over
 # one whole: a little under 32 degrees.
 MAILBOX_LEAN = (28, 45, 53)
+# A mailbox that lies down lies this many rows up the yard from the row
+# it stood on, so that lawn shows between its post and the band at the
+# street's edge: at dusk the flat post is nearly that band's colour, and
+# against it the post would be taken for a part of the band.
+MAILBOX_DOWN_GAP = 8
 
 _INKS = tuple(bytes([colour]) * WIDTH for colour in range(len(_DAY) + len(_DAY_2)))
 
@@ -1315,9 +1326,11 @@ def _mailbox(rows: Rows, mailbox: str) -> None:
     """A box on a post at the street's edge. `upright`: the post stands
     straight. `leaning`: post and box are turned about the post's foot,
     toward the walk, by MAILBOX_LEAN. `down`: the post lies flat on the
-    ground, its foot where it stood and its top toward the walk, and the
-    box lies at its top, tipped: its far end on the ground and its middle
-    on the post's end. Nothing is painted under the ground's row."""
+    ground, its top toward the walk, and the box lies at its top, tipped:
+    its far end on the ground and its middle on the post's end. What lies
+    down lies MAILBOX_DOWN_GAP rows up the yard from the row the post
+    stood on. Nothing is painted under the row it stands or lies on."""
+    ground = MAILBOX_FOOT - (MAILBOX_DOWN_GAP if mailbox == "down" else 0)
     for colour, corners in _MAILBOX_POST + _MAILBOX_BOX:
         placed = []
         for across, up in corners:
@@ -1330,8 +1343,8 @@ def _mailbox(rows: Rows, mailbox: str) -> None:
                 # this far before the post's top.
                 across, up = _turned(across + _BOX_HALF, up - _BOX_FOOT, _BOX_TIP)
                 across -= _BOX_FOOT + _BOX_HALF - _POST_HALF - 3
-            placed.append((MAILBOX_X + across, MAILBOX_FOOT - 1 - up))
-        _shape(rows, tuple(placed), colour, MAILBOX_FOOT)
+            placed.append((MAILBOX_X + across, ground - 1 - up))
+        _shape(rows, tuple(placed), colour, ground)
 
 
 def _blur(rows: Rows) -> None:

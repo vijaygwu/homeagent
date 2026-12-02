@@ -1172,6 +1172,23 @@ UNDER_ROOF = (pictures.ROOF, pictures.ROOF_LINE, pictures.TRIM)
 GARAGE_DOOR = (497, 247, 685, 330)
 DOOR_WALL = (170, 480)
 LARGEST_BOARD = (14, 421, 389, 534)
+# The four paved places of a home with its garage on the right, each from
+# its left column to before its right and from its top row to before its
+# bottom: the walk; the driveway, which runs through the curb; the strip
+# beside the garage; and the band at the street's edge, which is the curb.
+PAVED_PLACES = {
+    "the walk": (293, 330, 333, 540),
+    "the driveway": (495, 330, 695, 552),
+    "the strip beside the garage": (695, 330, 800, 380),
+    "the band at the street's edge": (0, 540, 800, 552),
+}
+# Where the growth of drawing 1's overgrown lawn stands over that strip:
+# on its last 24 rows, twenty of blades and a weed's head over the
+# tallest. Drawing 2 draws none there.
+STRIP_GROWTH_1 = (695, 356, 800, 380)
+# A mailbox that lies down lies this many rows of lawn before the band at
+# the street's edge.
+DOWN_GAP = 8
 
 
 def scene2(**values: object) -> Scene:
@@ -1377,22 +1394,28 @@ def test_every_choice_of_drawing_2_is_drawn_and_is_another_picture() -> None:
 def test_drawing_2_draws_for_the_ten_values_what_drawing_1_draws(shape: int) -> None:
     """protects=for the ten earlier values drawing 2 draws what drawing 1
     draws, the home, the lawn, the containers, the vehicles, the number,
-    the sign, the garden, the lights and the blur, and drawing 1 holds
-    nothing of drawing 2: its palette is its 62 colours and no row of it
-    holds a later number;
+    the sign, the garden, the lights and the blur, but for one thing: the
+    growth of an overgrown lawn does not stand over the paved strip
+    beside the garage. And drawing 1 holds nothing of drawing 2: its
+    palette is its 62 colours and no row of it holds a later number;
     fails_when=a picture of drawing 2 with clear paving and clean walls
     differs from the picture of drawing 1 with the same ten values at a
-    place that is not the mailbox's; the first 62 colours of its palette
-    are not drawing 1's, by day, at dusk or in the dark; a palette of
-    drawing 1 has more or fewer than 62 colours, or one of drawing 2
-    other than 74; a row of drawing 1 holds a number from 62 on; or a
-    covered picture of the two differs anywhere;
-    no_claim=a plain home, the heaviest scene and one with bins at the
-    street's edge, an overgrown lawn and the widest sign, for each state
-    of the mailbox.
+    place that is not the mailbox's and is not, for an overgrown lawn, a
+    place where drawing 1's rough grass stands on the strip's last 24
+    rows; drawing 2 shows anything but the strip's paving at such a
+    place; a kept lawn has such a place, or an overgrown one none; the
+    first 62 colours of its palette are not drawing 1's, by day, at dusk
+    or in the dark; a palette of drawing 1 has more or fewer than 62
+    colours, or one of drawing 2 other than 74; a row of drawing 1 holds
+    a number from 62 on; or a covered picture of the two differs
+    anywhere;
+    no_claim=a plain home, the heaviest scene with a kept lawn and with
+    an overgrown one, and one with bins at the street's edge, an
+    overgrown lawn and the widest sign, for each state of the mailbox.
     """
     ones = (
         scene(house=(shape, 0, 0), number="12345"),
+        replace(heaviest(shape, "day"), lawn="kept"),
         heaviest(shape, "day"),
         scene(
             house=(shape, 3, 2),
@@ -1405,12 +1428,19 @@ def test_drawing_2_draws_for_the_ten_values_what_drawing_1_draws(shape: int) -> 
     for one in ones:
         before = canvas(one)
         assert max(max(row) for row in before) < FIRST_COLOURS
+        # The one exception, of exactly these places: where the growth of
+        # drawing 1's overgrown lawn stands over the strip beside the
+        # garage. A kept lawn has no such place.
+        rough = straight(shape, places_of(before, ROUGH))
+        over_strip = straight(shape, within(rough, STRIP_GROWTH_1))
+        assert bool(over_strip) == (one.lawn == "overgrown")
         for state in STATES:
             two = replace(one, drawing=2, mailbox=state)
             after = canvas(two)
             mailbox = spots(after, MAILBOX)
             assert mailbox
-            assert changed(before, after) == mailbox, state
+            assert changed(before, after) == mailbox | over_strip, state
+            assert {after[y][x] for x, y in over_strip} <= {pictures.PAVING}
             assert canvas(replace(two, covered=True)) == canvas(
                 replace(one, covered=True)
             )
@@ -1424,44 +1454,69 @@ def test_drawing_2_draws_for_the_ten_values_what_drawing_1_draws(shape: int) -> 
 def test_an_overgrown_lawn_is_kept_off_the_paving_by_one_number(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """protects=drawing 2 draws an overgrown lawn as drawing 1 does, its
-    growth over the near edge of the paved strip beside the garage among
-    it, and one number of drawing 2 alone, `STRIP_GROWTH_2`, decides
-    that: the founder's session may ask for growth that stands clear of
-    every paved surface once it has read the samples;
-    fails_when=an overgrown lawn of drawing 2 differs from drawing 1's
-    anywhere but at the mailbox; its growth stands on paving anywhere but
-    over the strip's last 24 rows, twenty of blades and a weed's head
-    over the tallest; with `STRIP_GROWTH_2` at 0 a place
-    of rough grass is a place that is paved in the kept picture, or the
-    lawn is no longer rough across the yard and before the walls; or
-    drawing 1 reads that number;
-    no_claim=the number is set here and not in the tree: drawing 2 draws
-    the growth over the strip until the founder's session says otherwise.
+    """protects=an overgrown lawn of drawing 2 is not taken for weeds in
+    the paving: as the tree has it, its growth lies on no paved place,
+    for both ways a home is turned; drawing 1 still stands over the near
+    edge of the strip beside the garage, as it always did; and one number
+    of drawing 2 alone, `STRIP_GROWTH_2`, decides the difference;
+    fails_when=for one of the four shapes a pixel of rough grass, or any
+    pixel that differs between the overgrown and the kept picture of
+    drawing 2, lies in the walk, the driveway, the strip beside the
+    garage or the band at the street's edge, each by its own columns and
+    rows written out here, in a plain yard; a pixel of rough grass lies
+    in one of the four in the heaviest scene; the lawn of drawing 2 holds
+    kept grass, does not stand before the walls, or is not rough along
+    the strip's edge; drawing 1's growth no longer stands on the strip's
+    last 24 rows, or stands on another paved place; the two drawings
+    differ anywhere but at the mailbox and at that growth; with
+    `STRIP_GROWTH_2` set to 20 drawing 2 does not draw the growth over
+    the strip as drawing 1 does; or drawing 1 reads that number;
+    no_claim=the growth is found by its five colours and by what differs
+    from the kept picture. The number is set here, after the tree's value
+    is held, only to show that it is the one place.
     """
-    strip = (DRIVE[1], STRIP_END - 24, WIDE, STRIP_END)
-    drawn: dict[int, tuple[set[Place], list[bytes], list[bytes]]] = {}
+    olds: dict[int, list[bytes]] = {}
     for shape in SHAPES:
         kept = canvas(scene2(house=(shape, 0, 0)))
-        paved = places_of(kept, DRIVEWAY + WALKWAY)
-        old = canvas(scene(house=(shape, 0, 0), lawn="overgrown"))
         new = canvas(scene2(house=(shape, 0, 0), lawn="overgrown"))
-        assert changed(old, new) == spots(new, MAILBOX)
-        over = straight(shape, places_of(new, ROUGH) & paved)
-        assert over
-        assert over == within(over, strip)
-        drawn[shape] = (paved, old, new)
-    monkeypatch.setattr(pictures, "STRIP_GROWTH_2", 0)
+        growth = straight(shape, places_of(new, ROUGH))
+        differs = straight(shape, changed(kept, new))
+        assert growth and growth <= differs
+        heavy = canvas(heaviest_2(shape, "day", "down"))
+        heavy_growth = straight(shape, places_of(heavy, ROUGH))
+        for name, area in PAVED_PLACES.items():
+            assert not within(growth, area), (shape, name)
+            assert not within(differs, area), (shape, name)
+            assert not within(heavy_growth, area), (shape, name)
+        # Still a yard nobody has kept: no kept grass, growth before the
+        # walls, and rough grass along the strip's edge.
+        assert places_of(new, LAWN) == set()
+        assert min(y for _, y in growth) <= SILL - 30
+        assert {new[STRIP_END][turn(shape, x)] for x in range(DRIVE[1], WIDE)} <= set(
+            ROUGH
+        )
+        # Drawing 1, as it always was: over the strip's near edge, and on
+        # no other paved place.
+        old = canvas(scene(house=(shape, 0, 0), lawn="overgrown"))
+        old_growth = straight(shape, places_of(old, ROUGH))
+        over = within(old_growth, PAVED_PLACES["the strip beside the garage"])
+        assert over and over == within(over, STRIP_GROWTH_1)
+        for name, area in PAVED_PLACES.items():
+            on_strip = name == "the strip beside the garage"
+            assert bool(within(old_growth, area)) == on_strip, name
+        assert straight(shape, changed(old, new)) == over | straight(
+            shape, spots(new, MAILBOX)
+        )
+        olds[shape] = old
+    # The one place: at 20, drawing 2 would stand over the strip as
+    # drawing 1 does; and drawing 1 never reads the number.
+    monkeypatch.setattr(pictures, "STRIP_GROWTH_2", 20)
     for shape in SHAPES:
-        paved, old, new = drawn[shape]
-        clear = canvas(scene2(house=(shape, 0, 0), lawn="overgrown"))
-        rough = places_of(clear, ROUGH)
-        assert not rough & paved
-        # Nothing else of the lawn changed: it is as rough as it was.
-        gone = straight(shape, changed(new, clear))
-        assert gone and gone == within(gone, strip)
-        assert min(y for _, y in rough) <= SILL - 30
-        assert canvas(scene(house=(shape, 0, 0), lawn="overgrown")) == old
+        as_one = canvas(scene2(house=(shape, 0, 0), lawn="overgrown"))
+        assert changed(olds[shape], as_one) == spots(as_one, MAILBOX)
+        assert canvas(scene(house=(shape, 0, 0), lawn="overgrown")) == olds[shape]
+    monkeypatch.setattr(pictures, "STRIP_GROWTH_2", 7)
+    assert canvas(scene(house=(0, 0, 0), lawn="overgrown")) == olds[0]
 
 
 # --- Weeds in the paving ---------------------------------------------------------
@@ -1682,8 +1737,9 @@ def test_the_mailbox_stands_leans_or_lies_at_the_streets_edge(shape: int) -> Non
     has post and box at least 25 degrees off upright, and `down` has post
     and box on the ground;
     fails_when=a mailbox paints anything but lawn between the walk and
-    the driveway, or does not stand on the yard's last row before the
-    curb; upright, its post is not straight, under 45 pixels tall or over
+    the driveway; upright or leaning, it does not stand on the yard's
+    last row before the curb, or down, does not lie eight rows before it;
+    upright, its post is not straight, under 45 pixels tall or over
     9 wide, its box is not 40 wide, or the box does not stand on the post;
     leaning, the post's long way, worked out from its painted places, is
     under 25 degrees off upright or over 45, the box is under 25 degrees
@@ -1709,7 +1765,8 @@ def test_the_mailbox_stands_leans_or_lies_at_the_streets_edge(shape: int) -> Non
         face[state] = straight(shape, spots(rows, (pictures.MAIL_BOX,)))
         left, top, right, bottom = box(whole[state])
         assert WALK[1] < left and right <= DRIVE[0], state
-        assert top > CURB - 100 and bottom == CURB, state
+        ground = CURB - DOWN_GAP if state == "down" else CURB
+        assert top > CURB - 100 and bottom == ground, state
         half = [row[::2] for row in rows[::2]]
         at_half[state] = off_upright(spots(half, POST))
     assert len({frozenset(places) for places in whole.values()}) == 3
@@ -1732,15 +1789,16 @@ def test_the_mailbox_stands_leans_or_lies_at_the_streets_edge(shape: int) -> Non
     lowest = [x for x, y in post["leaning"] if y == lean_bottom - 1]
     assert max(highest) < min(lowest) - 15
     assert left - 4 <= min(lowest) and max(lowest) <= right + 4
-    # Down: post and box on the ground, wider than tall.
+    # Down: post and box on the ground, wider than tall. The ground it
+    # lies on is eight rows before the curb.
     down_left, down_top, down_right, down_bottom = box(post["down"])
     assert off_upright(post["down"]) > 85
-    assert down_bottom == CURB and down_bottom - down_top <= 9
+    assert down_bottom == CURB - DOWN_GAP and down_bottom - down_top <= 9
     assert down_right - down_left >= 40
     assert left <= down_right - 1 <= right
-    assert box(face["down"])[3] >= CURB - 4
+    assert box(face["down"])[3] >= CURB - DOWN_GAP - 4
     all_left, all_top, all_right, all_bottom = box(whole["down"])
-    assert all_bottom == CURB and all_top >= CURB - 45
+    assert all_bottom == CURB - DOWN_GAP and all_top >= CURB - DOWN_GAP - 45
     assert 2 * (all_right - all_left) >= 3 * (all_bottom - all_top)
     assert box(face["down"])[0] < down_left
     # At half the picture's size, as on the sheet, the three posts are
@@ -1748,6 +1806,51 @@ def test_the_mailbox_stands_leans_or_lies_at_the_streets_edge(shape: int) -> Non
     assert at_half["upright"] < 5, at_half
     assert 25 <= at_half["leaning"] <= 45, at_half
     assert at_half["down"] > 80, at_half
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_lawn_lies_between_a_mailbox_that_is_down_and_the_streets_edge(
+    shape: int,
+) -> None:
+    """protects=a mailbox that lies down is told from the band at the
+    street's edge by day and at dusk: at dusk its flat post is nearly
+    that band's colour, so eight rows of lawn lie between the two, and
+    the post is not taken for a part of the band;
+    fails_when=for a kept lawn or an overgrown one, fewer than eight rows
+    lie between the lowest place of the fallen post, or of anything else
+    of the mailbox, and the band's first row; a place of those rows, from
+    eight columns before the mailbox to eight after it, holds anything
+    but lawn; the band is not whole under them, its line and its eleven
+    rows; the picture's rows differ with the light or with the wall's
+    colour; or for one of the six walls the post's colour is under 300
+    from a green of the kept lawn by day or under 170 at dusk;
+    no_claim=the post at dusk is still near the band's colour: it is told
+    from the band by the lawn between them and not by its colour. That it
+    reads so is the samples'. An upright or a leaning mailbox stands on
+    the yard's last row, which the test before this one holds.
+    """
+    for lawn, grass in (("kept", LAWN), ("overgrown", ROUGH)):
+        down = scene2(house=(shape, 0, 0), lawn=lawn, mailbox="down")
+        rows = canvas(down)
+        for wall in range(6):
+            for light in ("day", "dusk"):
+                other = replace(down, house=(shape, wall, 0), light=light)
+                assert canvas(other) == rows, (wall, light)
+        whole = straight(shape, spots(rows, MAILBOX))
+        left, _, right, bottom = box(whole)
+        assert box(straight(shape, spots(rows, POST)))[3] == bottom
+        assert CURB - bottom >= 8 and CURB - bottom == DOWN_GAP
+        columns = [turn(shape, x) for x in range(left - 8, right + 8)]
+        between = {rows[y][x] for y in range(bottom, CURB) for x in columns}
+        assert between <= set(grass), lawn
+        assert {rows[CURB][x] for x in columns} == {pictures.PAVING_LINE}
+        band = {rows[y][x] for y in range(CURB + 1, STREET) for x in columns}
+        assert band == {pictures.CURB}
+    for wall in range(6):
+        for light, least in (("day", 300), ("dusk", 170)):
+            palette = colours(scene2(house=(shape, wall, 0), light=light))
+            for green in LAWN:
+                assert apart(palette[pictures.MAIL_POST], palette[green]) >= least
 
 
 @pytest.mark.parametrize("shape", SHAPES)
