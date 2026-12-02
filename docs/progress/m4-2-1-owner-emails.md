@@ -611,3 +611,11 @@ The builder changed nothing of `CLAUDE.md`. Each piece below says where it goes;
 - **Memory was not measured.** No container was killed, in a gate or before one.
 - **Assistive technology was not used.** The tests find the page's parts by role and name, and hold the count beside the link as the link's description.
 - **The first two commits do not pass alone**, and no commit but the head was run through the gate.
+
+## Merged
+
+Merged into `main` on 2026-12-01, as `f130933`, by the founder's session, on the founder's own word given that day for this piece, after the founder's session's checks: its own gate from a clean state on the head `df4d9f4`, each step exit 0; eight deliberate breaks of its own, each caught; a fresh reading of every edit to an existing test and one of the code for what must hold whatever else; and the photographs `106` to `108`.
+
+What the founder's session settled is in the section "Settled at the merge" of the spec: the six points decided while the build ran, where the code was not what the spec said, the known limits the readings found, and the text taken into `CLAUDE.md`.
+
+The docstring named under "Stops, first" was brought to what is so in the commit that records the merge, and nothing else of a test was changed there.

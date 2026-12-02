@@ -142,7 +142,7 @@ def test_an_email_that_is_finished_takes_no_reply(desk: Desk) -> None:
 def test_a_home_of_another_association_is_refused(desk: Desk) -> None:
     """protects=criterion 4, the second refusal, `wrong_association`: the
     home a reply names is a home of the association whose documents it
-    cites, which the database does not hold and the command does;
+    cites, which the database holds as well, and the command refuses first;
     fails_when=a reply that names the sender's own home with another
     association of the company is carried out, or ends as anything but
     `rejected_invalid` with `wrong_association`, or stores a reply whose
