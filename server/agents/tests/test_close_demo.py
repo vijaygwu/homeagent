@@ -51,6 +51,7 @@ from vendors.tests.support import vendor_record_commands
 from world import demo
 from world.management.commands import load_demo as command
 from world.tests.loading import Ran, read_id_map, read_world, run
+from world.tests.upkeeping import the_four_steps_said
 
 # The steps a hosted copy had run before this piece, and the list's length
 # today: the two steps of the vendors' records
@@ -62,11 +63,14 @@ from world.tests.loading import Ran, read_id_map, read_world, run
 # (docs/specs/r1-who-checked-and-what-was-sent.md) after those, the two of
 # the inspections (docs/specs/m4-7-1-inspections.md) after those, the
 # one of the agent that reads the photographs
-# (docs/specs/m4-7-2-photograph-reading.md) after those, and the two of
-# the owners' emails (docs/specs/m4-2-1-owner-emails.md) last. Written
-# out here, not taken from the code.
+# (docs/specs/m4-7-2-photograph-reading.md) after those, the two of
+# the owners' emails (docs/specs/m4-2-1-owner-emails.md) after it, the one
+# of the second budget (docs/specs/m3-4-where-the-assessments-go.md) after
+# those, and the four of three more kinds
+# (docs/specs/m4-7-3-three-more-kinds.md) last. Written out here, not
+# taken from the code.
 BEFORE = 55
-ALL = 72
+ALL = 76
 # The four steps, in order: their commands, and what follows `--dir`.
 STEPS = [
     ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
@@ -90,8 +94,8 @@ INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
 # recorded, 7 findings and 6 closings are proposed, and the 6 closings are
 # recorded as proposed.
 READINGS = 1 + 98 + 7 + 6 + 6
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 70th and 71st steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
@@ -99,6 +103,12 @@ OWNER_EMAILS = 16 + 4 + 1
 # one budget adopted, the world's of 2026 for the second association. It
 # leaves no proposal.
 SECOND_BUDGET = 1
+# What the list's last four steps leave on a database that does not hold
+# them, an audit entry for each: one command for each line of the world's
+# two second files, which at the small scale hold 2 documents, 5 rule
+# lines, one round and its 10 photographs, and then the agent's reading of
+# that round, 10 readings recorded and 6 findings proposed.
+MORE_KINDS = 2 + 5 + 1 + 10 + 10 + 6
 # The proposals that wait before the four steps: the invoice's, the lender
 # questionnaire's draft, and the packets of the two drafted board reports.
 WAITING_BEFORE = [
@@ -108,8 +118,9 @@ WAITING_BEFORE = [
     "record_vendor_invoice",
 ]
 # The proposals the list's 69th step leaves waiting: six closings and
-# seven findings, each for a person to decide.
-READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * 7
+# seven findings, each for a person to decide; and with them the six
+# findings its 76th step leaves, of the round of the world's second file.
+READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * (7 + 6)
 STEPS_WAIT = "it has a preparation whose steps wait for a person"
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
@@ -212,8 +223,11 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
     # inspections after those, one command for each line of the file the
     # first of them wrote, the one of the agent that reads the
     # photographs after those, an entry for each reading and each
-    # proposal, and the two of the owners' emails last, one command for
-    # each line of the file the first of them wrote.
+    # proposal, the two of the owners' emails after it, one command for
+    # each line of the file the first of them wrote, the one of the
+    # second budget after those, one adoption, and the four of three more
+    # kinds last, one command for each line of the world's second files
+    # and an entry for each reading and each proposal of their round.
     ran = load_demo(folder)
     executed = close_desk_commands(folder)
     records = vendor_record_commands(folder)
@@ -230,16 +244,17 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
         + READINGS
         + OWNER_EMAILS
         + SECOND_BUDGET
+        + MORE_KINDS
     )
     assert gained(ran) == whole
     lines = ran.output.splitlines()
-    assert lines[-18:-14] == [
+    assert lines[-22:-18] == [
         f"load_demo: step {number} ({name}) of {ALL}: --dir {folder} "
         f"{' '.join(arguments)}"
         for number, (name, arguments) in enumerate(STEPS, start=BEFORE + 1)
     ]
     month = f"--dir {folder} --association assoc-001 --period 2025-02"
-    assert lines[-14:-1] == [
+    assert lines[-18:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
@@ -255,7 +270,8 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
         ),
         f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
         f"load_demo: step 71 (load_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
+        f"load_demo: step 72 (seed_second_budget) of {ALL}: --dir {folder}",
+        *the_four_steps_said(folder, ALL),
     ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
@@ -277,8 +293,8 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
     assert {proposal.proposed_by_agent_id for proposal in proposals} == {agent.id}
     nothing = {"matches": 0, "bank_items": 0, "reconciliations": 0, "closed": []}
     assert carried_out(association_id) == nothing
-    # With them wait what the list's 69th step proposed: seven findings
-    # and six closings.
+    # With them wait what the list's 69th step proposed, seven findings
+    # and six closings, and what its 76th proposed, six findings more.
     assert pending(company_id) == sorted(
         [*WAITING_BEFORE, *CLOSE_STEPS_SORTED, *READINGS_WAIT]
     )

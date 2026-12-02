@@ -73,9 +73,12 @@ MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # two of the inspections (docs/specs/m4-7-1-inspections.md), and after
 # those the one of the agent that reads the photographs
 # (docs/specs/m4-7-2-photograph-reading.md), and after it the two of the
-# owners' emails (docs/specs/m4-2-1-owner-emails.md).
+# owners' emails (docs/specs/m4-2-1-owner-emails.md), and after them the
+# one of the second budget (docs/specs/m3-4-where-the-assessments-go.md),
+# and after it the four of three more kinds
+# (docs/specs/m4-7-3-three-more-kinds.md).
 BEFORE = 12
-ALL = 72
+ALL = 76
 # What the lender questionnaires' step executes on a database that does
 # not hold it: two questionnaires taken in, the agent created, a draft
 # proposed and logged.
@@ -105,6 +108,16 @@ OWNER_EMAILS = 16 + 4 + 1
 # What the step of the second budget executes there: one budget adopted,
 # the world's of 2026 for the second association.
 SECOND_BUDGET = 1
+# What the four steps of three more kinds leave there, an audit entry for
+# each: one command for each line of the world's two second files, which
+# at the small scale hold 2 documents, 5 rule lines, one round and its 10
+# photographs, and then the agent's reading of that round, 10 readings
+# recorded and 6 findings proposed. And the proposals they leave waiting.
+MORE_KINDS = 2 + 5 + 1 + 10 + 10 + 6
+MORE_KINDS_WAIT = ["record_inspection_finding"] * 6
+# The world's second file of documents, as the check is given it once the
+# 74th step has loaded it.
+ALSO = ("--also", "documents-2.jsonl")
 # The seven steps of the month that waits at the close desk, as the
 # proposals that wait name their commands, sorted.
 CLOSE_STEPS = [
@@ -298,9 +311,12 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # of the inspections after those, which execute one command for each
     # line of the file the first of them wrote, the one of the agent
     # that reads the photographs after those, which leaves an entry for
-    # each reading and each proposal, and the two of the owners' emails
-    # last, which execute one command for each line of the file the first
-    # of them wrote.
+    # each reading and each proposal, the two of the owners' emails
+    # after it, which execute one command for each line of the file the
+    # first of them wrote, the one of the second budget after them, which
+    # adopts one budget, and the four of three more kinds last, which
+    # execute one command for each line of the world's second files and
+    # leave an entry for each reading and each proposal of their round.
     upgrade = gained(load_demo(folder))
     assert upgrade == (
         4
@@ -317,6 +333,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         + READINGS
         + OWNER_EMAILS
         + SECOND_BUDGET
+        + MORE_KINDS
     )
     set_company(UUID(ids["company"]))
     the_packet = [(first, "2025-02", 1, None, "staff", manager_id)]
@@ -371,7 +388,9 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         month = ("--association", FIRST, "--period", period)
         verify("verify_ledger", folder, *month, "--expect-replay")
         verify("verify_statements", folder, *month)
-    verify("verify_documents", folder, "--expect-replay")
+    # The documents of both files: the 74th step loaded the world's second
+    # file, and the check holds the database to the files it is named.
+    verify("verify_documents", folder, *ALSO, "--expect-replay")
     # The three emails, and the one invoice that waits. One proposal more
     # waits since the lender questionnaires' step: the draft of the first
     # association's questionnaire, which
@@ -383,7 +402,10 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # association's January, which agents/tests/test_close_demo.py looks
     # at. And thirteen more since the step of the agent that reads the
     # photographs: seven findings and six closings, which
-    # agents/tests/test_photograph_readings_demo.py looks at.
+    # agents/tests/test_photograph_readings_demo.py looks at. And six
+    # more since the steps of three more kinds: the findings that agent
+    # proposed on the round of the world's second file, which
+    # agents/tests/test_more_kinds_seed.py looks at.
     set_company(UUID(ids["company"]))
     assert sorted(InboundEmail.objects.values_list("source_key", flat=True)) == [
         "demo:1",
@@ -400,6 +422,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
             "record_vendor_invoice",
             *CLOSE_STEPS,
             *READINGS_WAIT,
+            *MORE_KINDS_WAIT,
         ]
     )
     (pending,) = Proposal.objects.filter(
@@ -428,7 +451,8 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     assert bill.entry.entry_date == datetime.date(2025, 3, 10)
     # No invoice waits any more; the questionnaire's draft still does, and
     # so do the two drafted board reports, the seven steps of the close
-    # and the thirteen proposals of the agent that reads the photographs.
+    # and the nineteen proposals of the agent that reads the photographs,
+    # thirteen of the round of March and six of the round of May.
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
     ) == sorted(
@@ -438,6 +462,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
             "make_board_packet",
             *CLOSE_STEPS,
             *READINGS_WAIT,
+            *MORE_KINDS_WAIT,
         ]
     )
     assert months(first, "closed") == ["2025-01", "2025-02"]

@@ -53,11 +53,14 @@ MAKE = "make_board_packet"
 # (docs/specs/r1-who-checked-and-what-was-sent.md) after those, the two of
 # the inspections (docs/specs/m4-7-1-inspections.md) after those, the
 # one of the agent that reads the photographs
-# (docs/specs/m4-7-2-photograph-reading.md) after those, and the two of
-# the owners' emails (docs/specs/m4-2-1-owner-emails.md) last.
+# (docs/specs/m4-7-2-photograph-reading.md) after those, the two of
+# the owners' emails (docs/specs/m4-2-1-owner-emails.md) after it, the one
+# of the second budget (docs/specs/m3-4-where-the-assessments-go.md) after
+# those, and the four of three more kinds
+# (docs/specs/m4-7-3-three-more-kinds.md) last.
 BEFORE = 53
 PLACES = (54, 55)
-ALL = 72
+ALL = 76
 STEP = "seed_board_report"
 # What the two steps execute on a database that does not hold them: the
 # agent created, and for each month the packet proposed as the agent and
@@ -79,8 +82,8 @@ INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
 # recorded, 7 findings and 6 closings are proposed, and the 6 closings are
 # recorded as proposed.
 READINGS = 1 + 98 + 7 + 6 + 6
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 70th and 71st steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
@@ -88,6 +91,12 @@ OWNER_EMAILS = 16 + 4 + 1
 # one budget adopted, the world's of 2026 for the second association. It
 # leaves no proposal.
 SECOND_BUDGET = 1
+# What the list's last four steps leave on a database that does not hold
+# them, an audit entry for each: one command for each line of the world's
+# two second files, which at the small scale hold 2 documents, 5 rule
+# lines, one round and its 10 photographs, and then the agent's reading of
+# that round, 10 readings recorded and 6 findings proposed, which wait.
+MORE_KINDS = 2 + 5 + 1 + 10 + 10 + 6
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -281,8 +290,12 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
     # reviewed, the two of the inspections after those, one command for
     # each line of the file the first of them wrote, the one of the
     # agent that reads the photographs after those, an entry for each
-    # reading and each proposal, and the two of the owners' emails last,
-    # one command for each line of the file the first of them wrote.
+    # reading and each proposal, the two of the owners' emails after it,
+    # one command for each line of the file the first of them wrote, the
+    # one of the second budget after those, one adoption, and the four of
+    # three more kinds last, one command for each line of the world's
+    # second files and an entry for each reading and each proposal of
+    # their round.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
@@ -300,6 +313,7 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
         + READINGS
         + OWNER_EMAILS
         + SECOND_BUDGET
+        + MORE_KINDS
     )
     assert gained(ran) == whole
     # The steps are the 54th and the 55th, in this order, the four of the
@@ -308,9 +322,10 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
     # those, the two of the staff's names after it, the two of who checked
     # and what was sent after those, the two of the inspections after
     # those, the one of the agent's reading after those, the two of the
-    # owners' emails last, and the load says so.
+    # owners' emails after it, the one of the second budget after those,
+    # the four of three more kinds last, and the load says so.
     lines = ran.output.splitlines()
-    assert lines[-20:-18] == [
+    assert lines[-24:-22] == [
         (
             f"load_demo: step {PLACES[0]} ({STEP}) of {ALL}: --dir {folder} "
             f"--association {FIRST[0]} --period {FIRST[1]}"
@@ -320,7 +335,7 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
             f"--association {SECOND[0]} --period {SECOND[1]}"
         ),
     ]
-    assert [line.split(" of ")[0] for line in lines[-18:-1]] == [
+    assert [line.split(" of ")[0] for line in lines[-22:-1]] == [
         "load_demo: step 56 (replay_events)",
         "load_demo: step 57 (adopt_world_budget)",
         "load_demo: step 58 (import_statements)",
@@ -337,7 +352,11 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
         "load_demo: step 69 (seed_photograph_readings)",
         "load_demo: step 70 (build_owner_emails)",
         "load_demo: step 71 (load_owner_emails)",
-        f"load_demo: step {ALL} (seed_second_budget)",
+        "load_demo: step 72 (seed_second_budget)",
+        "load_demo: step 73 (build_upkeep)",
+        "load_demo: step 74 (load_documents)",
+        "load_demo: step 75 (load_inspections)",
+        f"load_demo: step {ALL} (seed_photograph_readings)",
     ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
@@ -356,6 +375,8 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
             # findings.
             *["close_violation"] * 6,
             *["record_inspection_finding"] * 7,
+            # What the list's 76th step proposed: six findings more.
+            *["record_inspection_finding"] * 6,
         ]
     )
     # No packet came of it: the agent only proposes.
@@ -479,8 +500,11 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
     # the two of the inspections after those, one command for each line of
     # the file the first of them wrote; the one of the agent that
     # reads the photographs after those, an entry for each reading and
-    # each proposal; and the two of the owners' emails last, one command
-    # for each line of the file the first of them wrote.
+    # each proposal; the two of the owners' emails after it, one command
+    # for each line of the file the first of them wrote; the one of the
+    # second budget after those, one adoption; and the four of three more
+    # kinds last, one command for each line of the world's second files
+    # and an entry for each reading and each proposal of their round.
     ran = load_demo(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
@@ -496,6 +520,7 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
         + READINGS
         + OWNER_EMAILS
         + SECOND_BUDGET
+        + MORE_KINDS
     )
     set_company(company_id)
     (draft,) = BoardReportDraft.objects.select_related("period")

@@ -63,11 +63,13 @@ FINALIZE = "finalize_lender_questionnaire"
 # after those the two of the inspections
 # (docs/specs/m4-7-1-inspections.md), after those the one of the agent
 # that reads the photographs (docs/specs/m4-7-2-photograph-reading.md),
-# and last the two of the owners' emails
-# (docs/specs/m4-2-1-owner-emails.md).
+# after it the two of the owners' emails
+# (docs/specs/m4-2-1-owner-emails.md), after those the one of the second
+# budget (docs/specs/m3-4-where-the-assessments-go.md), and last the four
+# of three more kinds (docs/specs/m4-7-3-three-more-kinds.md).
 BEFORE = 52
 PLACE = 53
-ALL = 72
+ALL = 76
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -100,8 +102,8 @@ INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
 # recorded, 7 findings and 6 closings are proposed, and the 6 closings are
 # recorded as proposed.
 READINGS = 1 + 98 + 7 + 6 + 6
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 70th and 71st steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
@@ -109,6 +111,12 @@ OWNER_EMAILS = 16 + 4 + 1
 # one budget adopted, the world's of 2026 for the second association. It
 # leaves no proposal.
 SECOND_BUDGET = 1
+# What the list's last four steps leave on a database that does not hold
+# them, an audit entry for each: one command for each line of the world's
+# two second files, which at the small scale hold 2 documents, 5 rule
+# lines, one round and its 10 photographs, and then the agent's reading of
+# that round, 10 readings recorded and 6 findings proposed, which wait.
+MORE_KINDS = 2 + 5 + 1 + 10 + 10 + 6
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -215,7 +223,7 @@ def assert_seeded(folder: Path) -> tuple[Held, Held, Held]:
     The two the step leaves: the first association's, drafted by the
     stand-in as of February 2025 with a proposal that waits, and the
     second one's, with neither a draft nor an answer sheet; neither holds a
-    return-by day or a contact. And after them the one the list's last
+    return-by day or a contact. And after them the one the list's 62nd
     step leaves: the second association's second home's, with its lender,
     its two days and its contact, taken in by the system, with neither a
     draft nor an answer sheet."""
@@ -240,7 +248,7 @@ def assert_seeded(folder: Path) -> tuple[Held, Held, Held]:
             questionnaire.contact_phone,
         ) == (None, None, None, None)
     assert first.questionnaire.questions == second.questionnaire.questions
-    # The one the list's last step leaves, held to its fields.
+    # The one the list's 62nd step leaves, held to its fields.
     last = third.questionnaire
     assert last.association_id == UUID(ids["associations"][SECOND])
     assert last.unit_id == second_unit(world, ids, SECOND)
@@ -366,8 +374,11 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # of the inspections after those, one command for each line of the
     # file the first of them wrote, the one of the agent that reads the
     # photographs after those, an entry for each reading and each
-    # proposal, and the two of the owners' emails last, one command for
-    # each line of the file the first of them wrote.
+    # proposal, the two of the owners' emails after it, one command for
+    # each line of the file the first of them wrote, the one of the
+    # second budget after those, one adoption, and the four of three more
+    # kinds last, one command for each line of the world's second files
+    # and an entry for each reading and each proposal of their round.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
@@ -386,6 +397,7 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         + READINGS
         + OWNER_EMAILS
         + SECOND_BUDGET
+        + MORE_KINDS
     )
     assert gained(ran) == whole
     # The step is the 53rd, the two after it are the board reports', the
@@ -394,12 +406,13 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # day, the two after that the staff's names', the two after those the
     # ones of who checked and what was sent, the two after those the
     # inspections', the one after those the agent's reading of the
-    # photographs, the two after it the owners' emails', and the load
-    # says so.
-    assert ran.output.splitlines()[-21] == (
+    # photographs, the two after it the owners' emails', the one after
+    # those the second budget's, the four after it those of three more
+    # kinds, and the load says so.
+    assert ran.output.splitlines()[-25] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-20:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-24:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
         f"load_demo: step {PLACE + 2} (seed_board_report)",
         f"load_demo: step {PLACE + 3} (replay_events)",
@@ -418,7 +431,11 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         f"load_demo: step {PLACE + 16} (seed_photograph_readings)",
         f"load_demo: step {PLACE + 17} (build_owner_emails)",
         f"load_demo: step {PLACE + 18} (load_owner_emails)",
-        f"load_demo: step {ALL} (seed_second_budget)",
+        f"load_demo: step {PLACE + 19} (seed_second_budget)",
+        f"load_demo: step {PLACE + 20} (build_upkeep)",
+        f"load_demo: step {PLACE + 21} (load_documents)",
+        f"load_demo: step {PLACE + 22} (load_inspections)",
+        f"load_demo: step {ALL} (seed_photograph_readings)",
     ]
     assert ran.output.splitlines()[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
@@ -437,6 +454,8 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
             # findings.
             *["close_violation"] * 6,
             *["record_inspection_finding"] * 7,
+            # What the list's 76th step proposed: six findings more.
+            *["record_inspection_finding"] * 6,
         ]
     )
 
@@ -512,7 +531,7 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         savepoint = transaction.savepoint_create()
         visit()
         now_first, now_second, now_third = held(company_id)
-        # The one the list's last step left is as it was, whatever the
+        # The one the list's 62nd step left is as it was, whatever the
         # visit did with the two.
         assert now_third.as_stored() == third.as_stored(), visit.__name__
         assert now_first.proposal is not None

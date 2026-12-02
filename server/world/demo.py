@@ -9,7 +9,10 @@ then the inspections of one association with a rule line for each, then
 what the Inspection agent made of that association's latest round, then
 the emails of its owners with four of them replied to and one set aside,
 then the budget of a second year for the association whose year is
-closed, and how a load on a new disk finds its company again.
+closed, then the standards of upkeep with a rule line for weeds, for
+mildew and for mailboxes and one more round of the first association,
+which the Inspection agent reads, and how a load on a new disk finds its
+company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -96,6 +99,24 @@ the system actor, so that one association has the budgets of two years
 and an owner's page **Where the assessments go** has a change to show. It
 posts nothing into any books, and no month of 2026 is closed. The
 development database keeps one budget for each association that has one.
+And after it the four commands that leave data in
+scripts/check_more_kinds.sh
+(docs/specs/m4-7-3-three-more-kinds.md): the world's second files are
+written beside the world, which fails unless each is the pinned one, and
+each line is recorded as the system actor: the standards of upkeep of
+every association whose owners keep their lots, thirty-five documents,
+with a rule line for weeds and one for the mailbox for each and one for
+mildew for the twenty-five whose owners keep the outside walls, and for
+the first association one more round, of 2025-05-12, with a drawn
+photograph of each of fifty homes after its first hundred. The Inspection
+agent then reads that round with a stand-in for the model, which knows
+the scene of every picture the second file names: twelve findings are
+proposed on eleven photographs, three of weeds, four of mildew, four of
+the mailbox and one of the lawn; one photograph, which is covered, goes
+to a person; thirty-eight are read with nothing found; and no closing is
+proposed, since no home of the round has a violation. Nothing is carried
+out for the agent, and the two loads and the reading are given the second
+file by name: the steps of the first files load what they loaded.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -126,7 +147,21 @@ aside the demo made are sent nothing more, and an email a visitor has
 replied to or set aside, or whose reply cites a section a visitor's
 amendment has replaced, is passed over and named in the step's report;
 and the second association's budget for 2026 is looked for and, where one
-stands, the demo's own or one a visitor adopted, nothing is sent.
+stands, the demo's own or one a visitor adopted, nothing is sent; and the
+standards, their rule lines, the round of May and its photographs are
+replays, and a photograph of that round the agent has read is not read
+again. Two rows of a visitor can stand in the way of the second files
+before their steps first run, since a row of these tables is never
+changed or deleted: a document of an association under the title of its
+standards, and a round of the first association on the round's day. The
+load then passes that line over, with the rule lines that cite the
+document or the photographs of the round, says so and ends well, and the
+agent reads no round a person started, though it stand on the round's
+day. A refused call frees its key, so every later load sends that one
+call again, is refused again and leaves one more refused entry in the
+audit log: `load_demo` says in its last line how many lines were passed
+over and how many calls were refused, and such a copy gains the part
+that was passed over only when it is started afresh.
 No step calls a model: the invoice emails are coded by a stand-in, the
 questionnaire and the two reports are drafted by one, the photographs are
 read by one, and the close is prepared and the closings are proposed by
@@ -173,6 +208,12 @@ from world.loader import (
 from world.owner_mail import REPORT_FILE as OWNER_EMAILS_REPORT_FILE
 from world.replay import REPLAY_REPORT_FILE
 from world.staff_names import REPORT_FILE as STAFF_NAMES_REPORT_FILE
+from world.upkeep import (
+    DOCUMENTS_2_FILE,
+    DOCUMENTS_2_REPORT_FILE,
+    INSPECTIONS_2_FILE,
+    INSPECTIONS_2_REPORT_FILE,
+)
 from world.vendor_records import REPORT_FILE as VENDOR_RECORDS_REPORT_FILE
 
 # Where the release job writes the world: inside the image, on a disk that
@@ -209,6 +250,10 @@ class DemoStep:
     report: str | None = None
     # Whether the command is given --expect-replay when load_demo is.
     takes_expect_replay: bool = False
+    # Whether the command may pass a line of its file over, where a
+    # visitor's row stands in its way, and says in its report how many
+    # lines it passed over and how many of its calls were refused.
+    may_pass_over: bool = False
 
     def command_line(self, folder: Path, expect_replay: bool) -> list[str]:
         """The arguments after the command's name, for `folder`."""
@@ -387,6 +432,49 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # that year, the demo's own or one a visitor adopted, it sends
     # nothing. It writes no report.
     DemoStep("seed_second_budget"),
+    # Three more kinds: the world's second files, written beside the
+    # world, which fails unless each is the pinned one, and recorded line
+    # by line as the system actor: the standards of upkeep of every
+    # association whose owners keep their lots, a rule line for weeds,
+    # for mildew and for the mailbox for each section they hold, and one
+    # more round of the first association, of its homes after the first
+    # hundred, with a drawn photograph of each. The two loads are those of
+    # the first files, given the second file by name, and each writes a
+    # report of its own. A line whose place a visitor's row has taken, a
+    # document under the standards' title or a round on the round's day,
+    # is passed over with what rests on it, and the report says so.
+    DemoStep("build_upkeep"),
+    DemoStep(
+        "load_documents",
+        ("--dir", FOLDER, "--file", DOCUMENTS_2_FILE),
+        report=DOCUMENTS_2_REPORT_FILE,
+        may_pass_over=True,
+    ),
+    DemoStep(
+        "load_inspections",
+        ("--dir", FOLDER, "--file", INSPECTIONS_2_FILE),
+        report=INSPECTIONS_2_REPORT_FILE,
+        may_pass_over=True,
+    ),
+    # The agent reads that round, and no other: the round the load of the
+    # second file recorded, found by its id in that load's report, with a
+    # stand-in for the model that knows the scene of every picture the
+    # second file names. Twelve findings are proposed and wait for a
+    # person, and one photograph goes to one; no closing is proposed,
+    # since no home of the round has a violation. Where the load passed
+    # the round over it reads nothing and says so. A photograph that has
+    # a reading is not read again. It writes no report.
+    DemoStep(
+        "seed_photograph_readings",
+        (
+            "--dir",
+            FOLDER,
+            "--association",
+            ASSOCIATION,
+            "--file",
+            INSPECTIONS_2_FILE,
+        ),
+    ),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"
@@ -513,3 +601,21 @@ def commands_executed(run: Json) -> int | None:
     say."""
     executed = run.get("commands_executed")
     return executed if isinstance(executed, int) else None
+
+
+def passed_over(folder: Path, report: str) -> tuple[int, int]:
+    """What the report of a load of one of the world's second files says
+    it passed over: how many lines, and how many of its calls were
+    refused. A line that rests on one that was refused is passed over and
+    not sent, so the lines can be more than the calls; each refused call
+    left one audit entry. Neither where the file is missing or says
+    neither: a report says both whenever its load ended well."""
+    content = _read_report(folder, report)
+    if not isinstance(content, dict):
+        return 0, 0
+    lines = content.get("lines_passed_over")
+    refused = content.get("commands_refused")
+    return (
+        lines if isinstance(lines, int) else 0,
+        refused if isinstance(refused, int) else 0,
+    )

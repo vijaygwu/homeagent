@@ -70,10 +70,12 @@ from world.tests.test_load_demo import expected_steps
 # with this piece's two and, after them, the one step of the agent that
 # reads the photographs (docs/specs/m4-7-2-photograph-reading.md) and,
 # after it, the two of the owners' emails
-# (docs/specs/m4-2-1-owner-emails.md). Written out here, not taken from
-# the code.
+# (docs/specs/m4-2-1-owner-emails.md), the one of the second budget
+# (docs/specs/m3-4-where-the-assessments-go.md) and the four of three
+# more kinds (docs/specs/m4-7-3-three-more-kinds.md). Written out here,
+# not taken from the code.
 BEFORE = 66
-ALL = 72
+ALL = 76
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -123,15 +125,51 @@ OWNER_EMAILS = 16 + 4 + 1
 # the 72nd: one budget adopted, the world's of 2026 for the second
 # association.
 SECOND_BUDGET = 1
+# What the four steps after that execute on a database that does not hold
+# them, the 73rd to the 76th, of three more kinds: one command for each
+# line of the world's two second files, which at the small scale hold 2
+# documents, 5 rule lines, one more round of the walked association and
+# its 10 photographs, and then the agent's reading of that round, 10
+# readings recorded and 6 findings proposed.
+MORE_KINDS_BY_COMMAND = {
+    "record_document": 2,
+    "record_inspection_rule": 5,
+    "start_inspection_round": 1,
+    "add_inspection_photograph": 10,
+    "log_photograph_reading": 10,
+    "record_inspection_finding proposed": 6,
+}
+MORE_KINDS = 2 + 5 + 1 + 10 + 10 + 6
+# The rows of the ten tables once the second file of inspections is loaded
+# beside the first: 5 rule lines, 1 round and 10 photographs more, each
+# photograph with its picture.
+ROWS = {
+    **SMALL_ROWS,
+    "inspection_rule": 8 + 5,
+    "inspection_round": 2 + 1,
+    "inspection_photograph": 200 + 10,
+    "inspection_photograph_image": 200 + 10,
+}
+# The second file of inspections, as the check is given it.
+ALSO = ("--also", "inspections-2.jsonl")
+# The module that writes the world's second files, which asks for each
+# picture of its round once, for its SHA-256.
+UPKEEP_BUILDER = "world.upkeep"
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 # A step as `load_demo` announces it: its number, its command and what it
 # hands the command.
-STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 72: (.*)$")
+STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 76: (.*)$")
 # The file each step that says how many commands it executed says it in.
 # The loader's and the replays' hold one run for each time the step ran
 # since the generator's step last removed them; the five others hold the
-# one run of the step that wrote them last.
+# one run of the step that wrote them last. Two of the loads stand in the
+# list a second time, given the world's second file by name: each then
+# says it in a report of that file's own.
+SECOND_REPORTS = {
+    "load_documents": "documents-2-report.json",
+    "load_inspections": "inspections-2-report.json",
+}
 REPORTS = {
     "load_world": "load-report.json",
     "replay_events": "replay-report.json",
@@ -141,7 +179,7 @@ REPORTS = {
     "load_inspections": "inspections-report.json",
     "load_owner_emails": "owner-emails-report.json",
 }
-# The twenty-one steps that write such a report, each by its number and
+# The twenty-three steps that write such a report, each by its number and
 # its command, a replay with its association and the day it replays
 # through, and how many commands each executes on a database that holds
 # the demo: none. Written out here, not taken from the code.
@@ -167,6 +205,8 @@ EXECUTED_NOTHING = {
     "step 64 (load_staff_names)": 0,
     "step 68 (load_inspections)": 0,
     "step 71 (load_owner_emails)": 0,
+    "step 74 (load_documents)": 0,
+    "step 75 (load_inspections)": 0,
 }
 
 
@@ -221,7 +261,8 @@ def executed_by_step(folder: Path, said: list[str]) -> dict[str, int]:
     the run the step wrote in its report. The loader's report holds this
     load's one run. The replays' holds one run for each replay of this
     load, in the order of the steps: each is held to the association and
-    the day its step's line names."""
+    the day its step's line names. A load that its step's line hands
+    `--file` wrote the report of its second file."""
     steps = [found.groups() for line in said if (found := STEP.match(line))]
     assert [int(number) for number, _, _ in steps] == list(range(1, ALL + 1))
     replays = read_json(folder / REPORTS["replay_events"])
@@ -241,6 +282,8 @@ def executed_by_step(folder: Path, said: list[str]) -> dict[str, int]:
             label = f"step {number} ({name} {association} through {through})"
         elif name == "load_world":
             (run,) = read_json(folder / REPORTS[name])
+        elif "--file" in arguments.split():
+            run = read_json(folder / SECOND_REPORTS[name])
         else:
             run = read_json(folder / REPORTS[name])
         # The step issued commands, and each was executed or replayed.
@@ -268,9 +311,11 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     """protects=a copy that holds what the first 66 steps loaded gains the
     inspections at its next load, after its documents are recorded, since
     the two steps come after;
-    fails_when=the list holds another number of steps than 72, the two
+    fails_when=the list holds another number of steps than 76, the two
     steps are missing, stand anywhere but directly after the 66, as the
-    67th and the 68th, with another number of steps than four after them,
+    67th and the 68th, with another number of steps than eight after them,
+    the loader's command stands in the list another number of times than
+    twice, here and for the world's second file,
     are given anything but the folder, the second writes another report
     than the one `load_demo` reads under `--expect-replay`, one of the 66
     before them is changed, moved or renumbered, or `manage.py` has no
@@ -279,10 +324,14 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     the list world/tests/test_load_demo.py writes out, the step after
     the two, the agent's reading of the photographs, by
     `test_the_step_is_the_demos_69th` of
-    agents/tests/test_photograph_readings_demo.py, and the two after
+    agents/tests/test_photograph_readings_demo.py, the two after
     it, of the owners' emails, by
     `test_the_two_steps_are_the_demos_70th_and_71st` of
-    world/tests/test_owner_emails_demo.py.
+    world/tests/test_owner_emails_demo.py, the one after those, of the
+    second budget, by `test_the_step_is_the_demos_72nd` of
+    world/tests/test_second_budget_demo.py, and the four after it, of
+    three more kinds, by `test_the_four_steps_are_the_demos_73rd_to_76th`
+    of world/tests/test_more_kinds_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -295,7 +344,7 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
         ("build_inspections", ["--dir", str(folder)], None),
         ("load_inspections", ["--dir", str(folder)], "inspections-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 4
+    assert len(lines[BEFORE + 2 :]) == 8
     assert REPORT_FILE == "inspections-report.json"
     # The 66 before them are as they were, the two of who checked and what
     # was sent the 65th and the 66th.
@@ -307,9 +356,11 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
         "seed_reconciliation_review",
     ]
     names = [name for name, _, _ in lines]
+    # The loader's command stands a second time, as the 75th step, where
+    # it is given the world's second file by name.
     assert (names.count("build_inspections"), names.count("load_inspections")) == (
         1,
-        1,
+        2,
     )
     # The world is loaded and its documents are recorded before a rule
     # line cites one.
@@ -342,10 +393,13 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     gains other audit entries than the 28 matchings, the 243 of the
     two steps, 8 rule lines, 2 rounds, 200 photographs, 16 findings, 15
     notices and 2 closings, the 118 of the step after them, the
-    agent's reading of round 2, and the 21 of the two steps after that,
-    the owners' emails; `--expect-replay` does not say of that load,
-    with exit 1, that `load_inspections` executed 243 commands and
-    `load_owner_emails` 21, or says it of another step; a later load
+    agent's reading of round 2, the 21 of the two steps after that,
+    the owners' emails, the 1 of the second budget and the 34 of the
+    four steps of three more kinds; `--expect-replay` does not say of
+    that load, with exit 1, that `load_inspections` executed 243
+    commands and `load_owner_emails` 21, and of the two loads of the
+    world's second files that `load_documents` executed 2 and
+    `load_inspections` 16, or says it of another step; a later load
     executes a command of the two
     steps, has the loader draw a picture or draws one anew; or a whole
     load exits other than 0, executes anything or changes a row of the
@@ -386,20 +440,26 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     # found there, but for the matchings; the two steps execute one
     # command for each line of the file the first of them wrote: 243, and
     # with the 28 matchings 271; the step after them, the agent's
-    # reading of round 2, leaves 118 entries more, 389 in all; and the
+    # reading of round 2, leaves 118 entries more, 389 in all; the
     # two steps after it, of the owners' emails, execute 21 more, 410 in
-    # all. The load is run under `--expect-replay`, which runs every step
+    # all; the step of the second budget adopts one budget, 411; and the
+    # four steps of three more kinds leave 34 more, 445 in all. The load
+    # is run under `--expect-replay`, which runs every step
     # all the same and then says, with exit 1, which of the steps that
-    # write a report executed a command: the second of the two and the
-    # second of the owners' emails, and no other.
+    # write a report executed a command: the second of the two, the
+    # second of the owners' emails and the two loads of the world's
+    # second files, and no other.
     ran = load_demo(folder, "--expect-replay")
     assert INSPECTIONS == 243 and MATCHINGS + INSPECTIONS == 271
     assert READINGS == 118 and MATCHINGS + INSPECTIONS + READINGS == 389
-    assert OWNER_EMAILS == 21
-    assert MATCHINGS + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET == 411
+    assert OWNER_EMAILS == 21 and MORE_KINDS == 34
+    assert (
+        MATCHINGS + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET + MORE_KINDS
+        == 445
+    )
     assert ran.exit_code == 1, ran.output
     said = ran.output.splitlines()
-    assert said[-8:] == [
+    assert said[-12:] == [
         f"load_demo: step 67 (build_inspections) of {ALL}: --dir {folder}",
         f"load_demo: step 68 (load_inspections) of {ALL}: --dir {folder}",
         (
@@ -408,21 +468,39 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
         ),
         f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
         f"load_demo: step 71 (load_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained 411 audit entries",
+        f"load_demo: step 72 (seed_second_budget) of {ALL}: --dir {folder}",
+        f"load_demo: step 73 (build_upkeep) of {ALL}: --dir {folder}",
+        (
+            f"load_demo: step 74 (load_documents) of {ALL}: --dir {folder} "
+            "--file documents-2.jsonl"
+        ),
+        (
+            f"load_demo: step 75 (load_inspections) of {ALL}: --dir {folder} "
+            "--file inspections-2.jsonl"
+        ),
+        (
+            f"load_demo: step {ALL} (seed_photograph_readings) of {ALL}: "
+            f"--dir {folder} --association {WALKED} --file inspections-2.jsonl"
+        ),
+        f"load_demo: all {ALL} steps ran; the company gained 445 audit entries",
         (
             "load_demo: --expect-replay: load_inspections executed 243 commands, "
-            "load_owner_emails executed 21 commands"
+            "load_owner_emails executed 21 commands, load_documents executed 2 "
+            "commands, load_inspections executed 16 commands"
         ),
     ]
     assert executed_by_step(folder, said) == {
         **EXECUTED_NOTHING,
         "step 68 (load_inspections)": 243,
         "step 71 (load_owner_emails)": 21,
+        "step 74 (load_documents)": 2,
+        "step 75 (load_inspections)": 16,
     }
     # Exactly the commands of the two steps, each carried out, the
-    # matchings, what the step after the two leaves, and the commands of
-    # the two steps of the owners' emails.
+    # matchings, what the step after the two leaves, the commands of
+    # the two steps of the owners' emails, the one adoption of the second
+    # budget, and what the four steps of three more kinds leave, which
+    # send some of the same commands once more.
     assert entries_by_command(company_id) - before == Counter(
         {
             MATCHING: MATCHINGS,
@@ -431,7 +509,8 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
             **OWNER_EMAILS_BY_COMMAND,
             "adopt_budget": SECOND_BUDGET,
         }
-    )
+    ) + Counter(MORE_KINDS_BY_COMMAND)
+    assert sum(MORE_KINDS_BY_COMMAND.values()) == MORE_KINDS
     assert sum(OWNER_EMAILS_BY_COMMAND.values()) == OWNER_EMAILS
     assert sorted(BY_COMMAND) == sorted(COMMANDS.values())
     # The two steps' commands were each carried out as the system actor.
@@ -451,13 +530,18 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
         report["commands_executed"],
         report["commands_replayed"],
     ) == (243, 243, 0)
-    assert row_counts() == SMALL_ROWS
-    assert run("verify_inspections", folder).exit_code == 0
+    # The rows of the file, and with them those of the world's second
+    # file, which the 75th step loaded: the check holds the database to
+    # both.
+    assert row_counts() == ROWS
+    assert run("verify_inspections", folder, *ALSO).exit_code == 0
     # The builder drew each of the 200 pictures for its SHA-256, and the
-    # loader asked for each as its command was carried out.
-    assert draws.by(BUILDER) == 200 and draws.by(LOADER) == 200
-    assert len(draws.callers) == 400
-    assert len(drawn_anew) <= 200
+    # loader asked for each as its command was carried out. So it was
+    # with the 10 pictures of the second file, which its own builder drew.
+    assert draws.by(BUILDER) == 200 and draws.by(LOADER) == 200 + 10
+    assert draws.by(UPKEEP_BUILDER) == 10
+    assert len(draws.callers) == 400 + 20
+    assert len(drawn_anew) <= 200 + 10
     as_loaded = table_rows()
 
     # 3. The release after that executes nothing at all: the two steps
@@ -467,7 +551,7 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     drawn_anew.clear()
     assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
     assert draws.by(LOADER) == 0
-    assert draws.callers == [BUILDER] * 200
+    assert draws.callers == [BUILDER] * 200 + [UPKEEP_BUILDER] * 10
     assert drawn_anew == []
     set_company(company_id)
     assert table_rows() == as_loaded
@@ -479,7 +563,7 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
         "rows": report["rows"],
         "violations": report["violations"],
     }
-    assert run("verify_inspections", folder, "--expect-replay").exit_code == 0
+    assert run("verify_inspections", folder, *ALSO, "--expect-replay").exit_code == 0
 
     # 4. What a visitor may have done before a release, as the manager of
     # the association: recorded a finding on the home whose lawn is new in
@@ -554,13 +638,13 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
         visitor,
     )
     visited = {
-        **SMALL_ROWS,
+        **ROWS,
         "inspection_finding": 17,
         "violation": 15,
         "violation_notice": 16,
         "violation_notice_sighting": 17,
         "violation_closing": 3,
-        "inspection_rule": 9,
+        "inspection_rule": ROWS["inspection_rule"] + 1,
     }
     assert row_counts() == visited
     as_visited = table_rows()
@@ -589,7 +673,7 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     assert (rule.recorded_by_type, rule.recorded_by_id) == by_the_visitor
     # The check of the world's own rows fails then, by design: it is no
     # step of the demo. It names the visitor's five rows.
-    ran = run("verify_inspections", folder)
+    ran = run("verify_inspections", folder, *ALSO)
     assert ran.exit_code == 1
     assert "5 problems" in ran.output
     for row_id, kind in (
@@ -603,17 +687,17 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
 
 
 @pytest.mark.django_db
-def test_all_72_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
+def test_all_76_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     tmp_path: Path, small_demo: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """protects=a release on a hosted copy that holds the whole demo, all
-    72 steps, changes nothing there: every step finds its work done, and
+    76 steps, changes nothing there: every step finds its work done, and
     the pictures the copy holds are not drawn again;
-    fails_when=on a database that holds all 72 steps the whole list, run
-    under `--expect-replay`, exits other than 0; one of the twenty-one
+    fails_when=on a database that holds all 76 steps the whole list, run
+    under `--expect-replay`, exits other than 0; one of the twenty-three
     steps that write a report, the loader, the fifteen replays, the
-    documents, the vendors' records, the staff's names, the inspections
-    and the owners' emails, each
+    documents, the vendors' records, the staff's names, the inspections,
+    the owners' emails and the two loads of the world's second files, each
     held by its number and its name, says in the report it wrote in that
     load that it executed a command, or issued none; an adoption of a
     budget is not handed the flag; the load gains an audit entry or a row
@@ -621,16 +705,18 @@ def test_all_72_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     anew;
     no_claim=seed 1 at the small scale, in one process. The step that
     writes the file asks `draw` for each of the 200 pictures in every
-    load, for its SHA-256: here it is answered from what `draw` remembers
+    load, for its SHA-256, and the step that writes the second files for
+    each of its 10: here each is answered from what `draw` remembers
     of the first load, so nothing is drawn anew; in a new process, as on
-    a host, that step draws the 200 once more, and only the loader draws
+    a host, those steps draw the 210 once more, and only the loader draws
     none. The load before the one that is held gains the 28 matchings,
     which every load after a first executes once more and no report
     counts: it is held to them and to nothing else. The steps that write
     no report are held by the audit entries and the rows, which do not
     grow, and not one by one: the flag holds the steps that write a
-    report, and `--expect-entries 0` the others, the 69th among them,
-    which has the Inspection agent read a round and writes none.
+    report, and `--expect-entries 0` the others, the 69th and the 76th
+    among them, which each have the Inspection agent read a round and
+    write none.
     """
     folder = tmp_path / "world"
     draws = Draws(monkeypatch)
@@ -646,11 +732,13 @@ def test_all_72_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     assert (world["seed"], world["scale"]) == (1, "small")
     company_id = UUID(ids["company"])
     set_company(company_id)
-    assert row_counts() == SMALL_ROWS
+    assert row_counts() == ROWS
     by_step = executed_by_step(folder, first.output.splitlines())
     assert by_step["step 68 (load_inspections)"] == INSPECTIONS
+    assert by_step["step 74 (load_documents)"] == 2
+    assert by_step["step 75 (load_inspections)"] == 16
 
-    # 2. The load after it finds all 72 steps there. Under the flag it
+    # 2. The load after it finds all 76 steps there. Under the flag it
     # exits 0, and every report says that nothing was executed. It gains
     # the 28 matchings, which no report counts, and nothing else.
     before = entries_by_command(company_id)
@@ -665,7 +753,10 @@ def test_all_72_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     counts = table_counts()
     rows = table_rows()
     entries = entries_by_command(company_id)
-    written_at = {name: (folder / name).stat().st_mtime_ns for name in REPORTS.values()}
+    written_at = {
+        name: (folder / name).stat().st_mtime_ns
+        for name in (*REPORTS.values(), *SECOND_REPORTS.values())
+    }
     draws.clear()
     drawn_anew.clear()
     ran = load_demo(folder, "--expect-replay", "--expect-entries", "0")
@@ -675,10 +766,11 @@ def test_all_72_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
         f"load_demo: all {ALL} steps ran; the company gained 0 audit entries"
     )
     # Every report was written anew by this load, and each of the
-    # twenty-one steps says in its own that it executed nothing.
+    # twenty-three steps says in its own that it executed nothing.
     for name, at in written_at.items():
         assert (folder / name).stat().st_mtime_ns > at, name
-    assert len(EXECUTED_NOTHING) == 21 and set(EXECUTED_NOTHING.values()) == {0}
+    assert len(written_at) == 9
+    assert len(EXECUTED_NOTHING) == 23 and set(EXECUTED_NOTHING.values()) == {0}
     assert executed_by_step(folder, said) == EXECUTED_NOTHING
     inspections_report = read_json(folder / REPORT_FILE)
     assert (
@@ -692,14 +784,15 @@ def test_all_72_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     assert len(budgets) == 3
     assert all(line.endswith(" --expect-replay") for line in budgets)
     # No picture: the loader asked for none, and none was drawn anew. The
-    # step that writes the file asked for its 200, from what is remembered.
+    # step that writes the file asked for its 200, and the step that
+    # writes the second files for its 10, from what is remembered.
     assert draws.by(LOADER) == 0
     assert drawn_anew == []
-    assert draws.callers == [BUILDER] * 200
+    assert draws.callers == [BUILDER] * 200 + [UPKEEP_BUILDER] * 10
     # Nothing was executed at all: no audit entry and no row of any table
     # more, and the ten tables are row for row what they were.
     set_company(company_id)
     assert table_counts() == counts
     assert table_rows() == rows
     assert entries_by_command(company_id) == entries
-    assert run("verify_inspections", folder, "--expect-replay").exit_code == 0
+    assert run("verify_inspections", folder, *ALSO, "--expect-replay").exit_code == 0

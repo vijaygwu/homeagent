@@ -24,14 +24,26 @@ the staff member the world assigns, each with a letter that cites a
 section, one set aside, and twelve left for a person, and the one of
 docs/specs/m3-4-where-the-assessments-go.md, which adopts the world's
 budget for 2026 for assoc-002, whose year 2025 is closed, so that one
-association has the budgets of two years).
+association has the budgets of two years, and the four of
+docs/specs/m4-7-3-three-more-kinds.md, which write and record the world's
+second files: the standards of upkeep of every association whose owners
+keep their lots, with a rule line for weeds, for mildew and for
+mailboxes, and one more round of drawn photographs of assoc-001, of fifty
+homes after its first hundred, and then have the Inspection agent read
+that round with a stand-in for the model, each finding it proposes
+waiting for a person).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
 finds the company this world was loaded into, since a host's disk is new
 on every deploy (`world.demo.find_company`), and it counts the audit
-entries of its company before that step and after the last. How many
-steps there are is the length of that list and is written nowhere else.
+entries of its company before that step and after the last. Where a load
+of one of the world's second files passed a line over, since a visitor's
+row stands in its way, the call that was refused left an audit entry: the
+last line then says, after the count, how many lines were passed over and
+how many calls were refused, so that the count is not read as commands
+carried out. How many steps there are is the length of that list and is
+written nowhere else.
 `--steps N` runs the first N and no more: it is how a test and a person
 load what an earlier list loaded. `--steps 61` loads what the demo held
 before it gained its questionnaire with a return-by day, `--steps 62`
@@ -39,8 +51,9 @@ what it held before it gained its staff's names, `--steps 64` what it
 held before it gained its records of who checked and what was sent,
 `--steps 66` what it held before it gained its inspections,
 `--steps 68` what it held before the Inspection agent read a round of
-them, `--steps 69` what it held before it gained its owners' emails, and
-`--steps 71` what it held before it gained its second budget.
+them, `--steps 69` what it held before it gained its owners' emails,
+`--steps 71` what it held before it gained its second budget, and
+`--steps 72` what it held before it gained its three more kinds.
 """
 
 from argparse import ArgumentParser
@@ -59,6 +72,7 @@ from world.demo import (
     audit_entry_count,
     commands_executed,
     find_company,
+    passed_over,
     run_recorded,
     runs_recorded,
 )
@@ -67,6 +81,7 @@ from world.management.commands.wait_for_migrations import one_line
 # What is done between two steps, as a failure's line names it.
 FIND_COMPANY = "find company"
 COUNT_ENTRIES = "count audit entries"
+READ_PASSED_OVER = "read the lines passed over"
 
 
 class Command(BaseCommand):
@@ -111,16 +126,33 @@ class Command(BaseCommand):
         "aside, each as the staff member the world assigns the "
         "association, and twelve left for a person. Then the world's "
         "budget for 2026 for assoc-002, adopted as the system actor, so "
-        "that one association has the budgets of two years. On a database "
+        "that one association has the budgets of two years. Then the "
+        "world's second files, written beside the world and recorded as "
+        "the system actor: the standards of upkeep of every association "
+        "whose owners keep their lots, a rule line for weeds, for mildew "
+        "and for the mailbox for each section they hold, and one more "
+        "round of assoc-001, of 2025-05-12, with fifty drawn photographs "
+        "of its homes after the first hundred; and what the Inspection "
+        "agent makes of that round, read with a stand-in for the model: "
+        "twelve findings proposed and one photograph handed to a person, "
+        "each waiting, with nothing carried out for the agent. On a database "
         "that holds the demo it loads nothing, and leaves a name a visitor "
         "has changed and a record a visitor has made as they are, and "
         "reads no photograph a second time, and sends nothing for an "
         "owner's email a visitor has replied to or set aside, nor for a "
         "budget of 2026 that assoc-002 holds, the demo's own or one a "
-        "visitor adopted. Exits 1 at "
+        "visitor adopted. Where a visitor recorded a document under the "
+        "title of an association's standards, or started a round of "
+        "assoc-001 for 2025-05-12, before the second files were first "
+        "loaded, that line is passed over with what rests on it, its call "
+        "is sent again at every load and refused again, and the agent "
+        "reads no round a person started. Exits 1 at "
         "the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
-        "entries its company gained. --steps N runs the first N steps and "
+        "entries its company gained and, where a line of the second files "
+        "was passed over, how many lines were and how many calls were "
+        "refused: the count holds an entry for each refused call. "
+        "--steps N runs the first N steps and "
         "no more: --steps 61 loads what the demo held before it gained its "
         "questionnaire with a return-by day, --steps 62 what it held "
         "before it gained its staff's names, --steps 64 what it held "
@@ -128,16 +160,20 @@ class Command(BaseCommand):
         "--steps 66 what it held before it gained its inspections, "
         "--steps 68 what it held before the Inspection agent read a round "
         "of them, --steps 69 what it held before it gained its owners' "
-        "emails, and --steps 71 what it held before it gained its second "
-        "budget. "
+        "emails, --steps 71 what it held before it gained its second "
+        "budget, and --steps 72 what it held before it gained its three "
+        "more kinds. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets for "
         "2025, the documents, the vendors' records, the staff's names, the "
-        "inspections and the owners' emails executed "
-        "no command; the step of the second budget is not held by it, and "
+        "inspections, the owners' emails and the two loads of the second "
+        "files executed "
+        "no command; a call that was refused is no command executed; the "
+        "step of the second budget is not held by it, and "
         "adopts only where assoc-002 holds no budget of 2026. "
         "--expect-entries N also exits 1 unless the company "
-        "gained exactly N audit entries."
+        "gained exactly N audit entries, the entries of refused calls "
+        "among them."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -194,20 +230,41 @@ class Command(BaseCommand):
                     run = run_recorded(folder, report, runs_before)
                     executed.append((step.command, commands_executed(run)))
 
-        # Every step asked for has run, so no command was refused: the
-        # difference is the commands this run executed and the staff
-        # members it made. A run that stopped before the loader's step
-        # loaded nothing into any company.
+        # Every step asked for has run: the difference is the commands
+        # this run executed and the staff members it made, and one entry
+        # for each call a load of a second file was refused, where a
+        # visitor's row stands in the way of a line. A run that stopped
+        # before the loader's step loaded nothing into any company.
         gained = 0
         if found:
             with self._guarded(COUNT_ENTRIES):
                 gained = audit_entry_count(folder) - entries_before
+        # What the loads of the second files that ran passed over, as
+        # each says in the report it wrote in this run: the step before
+        # them removes the reports of an earlier one.
+        lines_over = calls_refused = 0
+        with self._guarded(READ_PASSED_OVER):
+            for step in steps:
+                if step.may_pass_over and step.report is not None:
+                    lines, refused = passed_over(folder, step.report)
+                    lines_over += lines
+                    calls_refused += refused
         ran = (
             f"all {total} steps ran"
             if first is None
             else f"the first {first} of {total} steps ran"
         )
-        self._say(f"{ran}; the company gained {gained} audit entries")
+        said = f"{ran}; the company gained {gained} audit entries"
+        if lines_over:
+            # The count is then no count of commands carried out, and a
+            # person who reads it must know.
+            said += (
+                f"; {lines_over} lines of the world's second files were "
+                "passed over, since a visitor's row stands in their way, "
+                f"and {calls_refused} calls were refused: the count holds "
+                "an entry for each refused call"
+            )
+        self._say(said)
 
         # Each flag holds by itself, and both when both are given.
         failures = []

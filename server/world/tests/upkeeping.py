@@ -416,3 +416,45 @@ def ended_well(ran: Ran, file: str, counts: str, *over: Json) -> None:
     assert len(printed) == 1 + len(over), ran.output
     assert f": {file}: {counts}, in " in printed[0], ran.output
     assert printed[1:] == [said_passed(entry) for entry in over], ran.output
+
+
+# --- The demo's four steps of three more kinds ("What `make check` and the demo run") ----
+
+# What the demo's four steps of three more kinds, its 73rd to its 76th,
+# leave in the audit log of a copy of seed 1's small world that does not
+# hold them, an entry for each call. The two loads carry out one command
+# for each line of the two second files, `SMALL_COMMANDS_2` of them. The
+# agent's reading of the round then records 10 readings and proposes 6
+# findings, which are calls that were not carried out and stand under
+# their command and their outcome. Written out here for the tests of the
+# demo's earlier steps, whose whole loads run the four as well.
+SMALL_ENTRIES_2 = {
+    "record_document": 2,
+    "record_inspection_rule": 5,
+    "start_inspection_round": 1,
+    "add_inspection_photograph": 10,
+    "log_photograph_reading": 10,
+    "record_inspection_finding proposed": 6,
+}
+
+
+def the_four_steps_said(folder: Path, total: int) -> list[str]:
+    """The lines `load_demo` announces the four steps with, in a list of
+    `total` steps: the second files written, each loaded by the loader of
+    its first file, which is given the second by name, and the round of
+    the second file read by the agent."""
+    return [
+        f"load_demo: step 73 (build_upkeep) of {total}: --dir {folder}",
+        (
+            f"load_demo: step 74 (load_documents) of {total}: --dir {folder} "
+            f"--file {DOCUMENTS_2_FILE}"
+        ),
+        (
+            f"load_demo: step 75 (load_inspections) of {total}: --dir {folder} "
+            f"--file {INSPECTIONS_2_FILE}"
+        ),
+        (
+            f"load_demo: step 76 (seed_photograph_readings) of {total}: --dir "
+            f"{folder} --association {WALKED} --file {INSPECTIONS_2_FILE}"
+        ),
+    ]
