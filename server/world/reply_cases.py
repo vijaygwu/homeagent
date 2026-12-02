@@ -77,10 +77,21 @@ Json = dict[str, Any]
 GOLDEN_FILE = "owner-reply-golden.jsonl"
 OWNER_REPLY_TEMPLATE_DIR = Path(__file__).parent / "templates" / "owner_reply_cases"
 
-# The file for seed 1 at full scale. It is pinned only once the founder's
-# session has read the wording files and the forty cases of `dev` against
-# the documents: until then it is None, and no file is the pinned one.
-OWNER_REPLY_GOLDEN_SHA256: str | None = None
+# The file for seed 1 at full scale, and its lines of draws, pinned on
+# 2026-12-02, once the founder's session had read the wording files and
+# the forty cases of `dev` against the documents and one change had been
+# made to the drawn figures: an amount is paid ahead only where a payment
+# was received. A wording that is written again moves the first and
+# leaves the second; a stream that is walked another way moves both. The
+# first is typed to take None, which is no pin: whoever writes a wording
+# again unpins it for the time the new cases are read, and the command
+# then says that no hash is pinned.
+OWNER_REPLY_GOLDEN_SHA256: str | None = (
+    "3ba9640fd5c257a9fa14d513d26a10368eef62190970edfe0ed13e11dff2d292"
+)
+OWNER_REPLY_DRAWS_SHA256 = (
+    "620b327810c1faded20d5251fedc41cdafc87e60c91b7b7e12a2d4e6b2d41f7f"
+)
 PINNED_SEED = 1
 PINNED_SCALE = "full"
 
@@ -308,7 +319,8 @@ DAYS = 120
 
 # What a case's figures are drawn from, each pair the two arguments of
 # randrange, in cents: what is owed, what is paid ahead where nothing is
-# owed, the latest charge and the latest payment. The latest payment came
+# owed and a payment was received, the latest charge and the latest
+# payment. The latest payment came
 # so many days before the email, and the latest charge was due on the
 # first day of the email's month.
 OWED_CENTS_RANGE = (2_500, 250_000)
@@ -679,7 +691,12 @@ def drawn_figures(rng: random.Random, received: int, place: int) -> Json:
     `place`-th of its set's cases with figures, counted from 1. They are
     drawn, not worked out from any books: six draws, each whatever its
     result is used for. An amount is written as the sheet writes one and a
-    day as a letter writes one."""
+    day as a letter writes one.
+
+    A sheet states an amount paid ahead only where nothing is owed and a
+    payment was received: where the latest payment is `none` the amount
+    paid ahead is `$0.00`, since no sheet of the product could say that a
+    home is paid ahead and has paid nothing."""
     owed_cents = rng.randrange(*OWED_CENTS_RANGE)
     paid_ahead = rng.randrange(2)
     paid_ahead_cents = rng.randrange(*PAID_AHEAD_CENTS_RANGE)
@@ -695,7 +712,9 @@ def drawn_figures(rng: random.Random, received: int, place: int) -> Json:
     values = {
         "owed": dollars(0 if owes_nothing else owed_cents),
         "paid_ahead": dollars(
-            paid_ahead_cents if owes_nothing and paid_ahead == 1 else 0
+            paid_ahead_cents
+            if owes_nothing and paid_ahead == 1 and not no_payment
+            else 0
         ),
         "latest_payment": NO_VALUE if no_payment else dollars(payment_cents),
         "latest_payment_day": NO_VALUE if no_payment else day_in_words(payment_day),
@@ -1109,6 +1128,32 @@ def golden_text(cases: list[Json]) -> str:
     return "".join(dump_line(case) for case in cases)
 
 
+def line_of_draws(case: Json) -> str:
+    """A case as its line of draws, read back from what the file holds:
+    its id, its association, its wording's letter, its day, its signature,
+    which is the last paragraph of its body, the six values of its sheet
+    in the sheet's order, or a dash where it has none, and its twin. It
+    holds no word of a wording and no text of a document, so a wording
+    that is written again moves the file's hash and leaves this one, and
+    a stream that is walked another way moves both."""
+    figures = case["figures"]
+    values = (
+        "-" if figures is None else "|".join(figures[name] for name in FIGURE_TEXTS)
+    )
+    signature = case["body"].rsplit("\n\n", 1)[-1]
+    return (
+        f"{case['id']} {case['association']} {case['wording']} "
+        f"{case['received_date']} {signature} [{values}] "
+        f"{'-' if case['twin'] is None else case['twin']}\n"
+    )
+
+
+def draws_sha256(cases: list[Json]) -> str:
+    """The SHA-256 of the lines of draws of every case, as UTF-8."""
+    text = "".join(line_of_draws(case) for case in cases)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 # --- Files ------------------------------------------------------------------------
 
 
@@ -1144,11 +1189,13 @@ def file_sha256(path: Path) -> str:
 
 @dataclass(frozen=True)
 class GoldenSummary:
-    """What was written: the file, its hash and its counts. It holds no
-    line of the file, so it can be printed."""
+    """What was written: the file, its hash, the hash of its lines of
+    draws and its counts. It holds no line of the file, so it can be
+    printed."""
 
     path: Path
     sha256: str
+    draws_sha256: str
     seed: Any
     scale: Any
     # By set: how many cases of each kind, in the order of the kinds.
@@ -1176,14 +1223,19 @@ class GoldenSummary:
 
     @property
     def has_pin(self) -> bool:
-        """Whether a hash is pinned at all: none is until the wordings and
-        the cases of `dev` have been read."""
+        """Whether a hash is pinned at all: none is while a wording that
+        was written again waits to be read."""
         return OWNER_REPLY_GOLDEN_SHA256 is not None
 
     @property
     def is_pinned(self) -> bool:
-        """Whether this is the pinned file."""
-        return self.has_pin and self.sha256 == OWNER_REPLY_GOLDEN_SHA256
+        """Whether this is the pinned file: its hash and the hash of its
+        lines of draws are both the pinned ones."""
+        return (
+            self.has_pin
+            and self.sha256 == OWNER_REPLY_GOLDEN_SHA256
+            and self.draws_sha256 == OWNER_REPLY_DRAWS_SHA256
+        )
 
 
 def summarize(path: Path, world: Json, built: Built) -> GoldenSummary:
@@ -1203,6 +1255,7 @@ def summarize(path: Path, world: Json, built: Built) -> GoldenSummary:
     return GoldenSummary(
         path=path,
         sha256=hashlib.sha256(golden_text(built.cases).encode("ascii")).hexdigest(),
+        draws_sha256=draws_sha256(built.cases),
         seed=world.get("seed"),
         scale=world.get("scale"),
         kinds={

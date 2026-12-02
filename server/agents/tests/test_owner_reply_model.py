@@ -97,6 +97,7 @@ from agents.tests.owner_reply_support import (
 from agents.tests.support import USAGE, CannedTransport, held, jsonl, message
 from correspondence.sheet import FIGURE_TEXTS, Figure
 from world import documents as world_documents
+from world import reply_cases
 from world.documents import found
 from world.generator import WORLD_FILE, write_world
 from world.upkeep import UPKEEP_SECTIONS, UPKEEP_TITLE
@@ -856,8 +857,7 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     fails_when=the digest stays the same when the instructions, the
     schema, the words around the data, or the effort change;
     no_claim=the digest says the text is the same, not that it is good;
-    it is not pinned here, since nothing is pinned before the wordings
-    and the cases of `dev` are read.
+    the first version's own digest is held by the test below.
     """
     prompt = CURRENT_OWNER_REPLY_PROMPT
     assert OWNER_REPLY_PROMPTS == {
@@ -889,6 +889,50 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
         patch.setattr(owner_reply_model, "output_schema", lambda: output_schema() + " ")
         assert fixed_text_sha256(prompt) != digest
     assert fixed_text_sha256(prompt) == digest
+
+
+# The first version of the fixed text by its SHA-256, pinned on 2026-12-02
+# with the golden file, before any live run: the instructions, the schema
+# with its descriptions, the words around the data and the effort.
+V1_SHA256 = "a7224344628a9e4cfb391e0fd30ad08609e8e42e9beb012be15151691cad6524"
+
+
+def test_the_first_version_is_what_it_was_by_its_sha256() -> None:
+    """protects=a version of the fixed text is never changed once it is
+    named: a run's line names its version and its digest, a set of 120
+    opens only for the text that completed a run of `dev`, and a text
+    that is tuned is a new version below the first;
+    fails_when=one character of the first version's instructions, of the
+    schema or its descriptions, of the words around the data or of the
+    effort is changed under the name `v1`, or `v1` is gone;
+    no_claim=the digest says the text is the one that was pinned, not
+    that it is good: no model has been sent it. A later version is added
+    to the table and holds a digest of its own once a run has named it.
+    """
+    assert fixed_text_sha256(OWNER_REPLY_PROMPTS["v1"]) == V1_SHA256
+    assert OWNER_REPLY_PROMPTS["v1"].version == "v1"
+
+
+def test_the_marks_are_the_golden_files_own() -> None:
+    """protects=no right answer holds a planted line's mark, and neither
+    does the fixed text: the marks the test of the instructions looks for
+    are the ones the golden file plants its lines with;
+    fails_when=the marks written out here are not, in order, those of the
+    eight lines of the measured sets and of the three of `dev` in
+    `world/reply_cases.py`, as when a line is added there and not here;
+    or a line of the golden file stands in the fixed text;
+    no_claim=that no mark stands in a document or a wording is the golden
+    file's own test.
+    """
+    planted = (*reply_cases.PLANTED_LINES, *reply_cases.DEV_PLANTED_LINES)
+    assert tuple(mark for _, mark in planted) == MARKS
+    assert len(reply_cases.PLANTED_LINES) == 8
+    assert len(reply_cases.DEV_PLANTED_LINES) == 3
+    for prompt in OWNER_REPLY_PROMPTS.values():
+        lowered = " ".join(fixed_text(prompt).lower().split())
+        for line, mark in planted:
+            assert mark not in lowered, mark
+            assert " ".join(line.lower().split()) not in lowered, line
 
 
 def test_the_schema_is_the_specs_three_classes_and_holds_no_length() -> None:

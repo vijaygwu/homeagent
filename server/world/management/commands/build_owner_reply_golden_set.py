@@ -13,9 +13,14 @@ from world.reply_cases import GoldenSummary, ReplyCasesError, write_golden
 
 
 def summary_lines(summary: GoldenSummary) -> list[str]:
-    """The hash, the counts, two lines for each set, and what was left
-    short. No line of the file itself is among them."""
-    lines = [f"{summary.path}: {summary.cases} cases", f"sha256 {summary.sha256}"]
+    """The hash, the hash of the lines of draws, the counts, two lines for
+    each set, and what was left short. No line of the file itself is
+    among them."""
+    lines = [
+        f"{summary.path}: {summary.cases} cases",
+        f"sha256 {summary.sha256}",
+        f"draws sha256 {summary.draws_sha256}",
+    ]
     for name in reply_cases.SET_NAMES:
         counts = summary.kinds[name]
         lines.append(
@@ -44,11 +49,11 @@ class Command(BaseCommand):
         "documents.jsonl, document-facts.jsonl and documents-2.jsonl there "
         "and changes none of them. A case that no association of its set "
         "can hold is left out, and a line that begins `left short:` says "
-        "which. Prints the file's hash and its counts for each set, and "
-        "exits 1 when the folder holds seed 1 at full scale and the file is "
-        "not the one pinned in the code. While no hash is pinned, which is "
-        "until the wordings and the cases of dev have been read, it says so "
-        "and exits 0."
+        "which. Prints the file's hash, the hash of its lines of draws and "
+        "its counts for each set, and exits 1 when the folder holds seed 1 "
+        "at full scale and the file is not the one pinned in the code. "
+        "Where no hash is pinned in the code, which is while a wording that "
+        "was written again waits to be read, it says so and exits 0."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -73,6 +78,7 @@ class Command(BaseCommand):
         if not summary.is_pinned:
             raise CommandError(
                 f"{summary.path} is not the pinned file: its hash should be "
-                f"{reply_cases.OWNER_REPLY_GOLDEN_SHA256}"
+                f"{reply_cases.OWNER_REPLY_GOLDEN_SHA256} and the hash of "
+                f"its lines of draws {reply_cases.OWNER_REPLY_DRAWS_SHA256}"
             )
         self.stdout.write("the file is the pinned one")

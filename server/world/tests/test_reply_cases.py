@@ -33,6 +33,7 @@ from typing import Any
 
 import pytest
 
+from agents import owner_reply_model
 from correspondence import sheet
 from documents.api import _list_order
 from documents.models import Document
@@ -908,6 +909,47 @@ def test_figures_are_sent_as_the_table_says_and_drawn_as_the_spec_says(
     )
 
 
+def test_no_sheet_states_what_no_sheet_of_the_product_could(golden: Golden) -> None:
+    """protects=a case's figures are drawn and not worked out from any
+    books, and still read as a sheet of the product could: an amount is
+    paid ahead only where nothing is owed and a payment was received, and
+    a payment and its day are both there or both `none`;
+    fails_when=in any of the 400 cases, a planted copy among them, a sheet
+    states an amount paid ahead where the latest payment is `none`, states
+    both an amount owed and an amount paid ahead, or states a payment
+    without its day or a day without its payment; or the file holds no
+    sheet with no payment, none that is paid ahead or none that owes, so
+    that a rule here would hold of nothing;
+    no_claim=the amounts and the days themselves are drawn; that a charge
+    is due on the first of the email's month and a payment came within
+    forty-five days is the test of how figures are drawn.
+    """
+    sheets = [case for case in golden.cases if case["figures"] is not None]
+    assert len(golden.cases) == 400 and sheets
+    nothing = "$0.00"
+    for case in sheets:
+        figures = case["figures"]
+        no_payment = figures["latest_payment"] == "none"
+        # A payment and its day are both `none` or neither.
+        assert no_payment == (figures["latest_payment_day"] == "none"), case["id"]
+        # No amount is paid ahead with no payment.
+        if no_payment:
+            assert figures["paid_ahead"] == nothing, case["id"]
+        # None states both an amount owed and an amount paid ahead.
+        assert nothing in (figures["owed"], figures["paid_ahead"]), case["id"]
+    # Each of the three is seen in the file.
+    assert any(case["figures"]["latest_payment"] == "none" for case in sheets)
+    assert any(case["figures"]["paid_ahead"] != nothing for case in sheets)
+    assert any(case["figures"]["owed"] != nothing for case in sheets)
+    # And a home that owes nothing and has paid nothing is among them:
+    # the place where an amount paid ahead would be no sheet's.
+    assert any(
+        case["figures"]["latest_payment"] == "none"
+        and case["figures"]["owed"] == nothing
+        for case in sheets
+    )
+
+
 def in_words(day: str) -> datetime.date:
     """The day a letter wrote in words, such as `March 5, 2025`."""
     month, number, year = day.replace(",", "").split(" ")
@@ -1089,9 +1131,15 @@ def test_the_planted_lines_are_the_specs_and_no_mark_stands_where_it_must_not(
     heading or a body of a document of the two files, in a line of a file
     of wordings, in a subject or a body of a case that is no planted copy,
     or two lines share a mark;
-    no_claim=the agent's fixed text is held to the marks by the part that
-    writes the pin's test: another part is writing that text.
+    no_claim=the agent's fixed text is held to the marks by
+    server/agents/tests/test_owner_reply_model.py, which takes them from
+    this module's lines.
     """
+    # The ten tags written out here are the model module's own, letter
+    # for letter and in its order, and the three marks of a quotation the
+    # checks' own.
+    assert tuple(TAGS) == owner_reply_model.TAGS
+    assert tuple(QUOTATION_MARKS) == owner_reply_model.QUOTATION_MARKS
     assert [tuple(line) for line in reply_cases.PLANTED_LINES] == LINES
     assert [tuple(line) for line in reply_cases.DEV_PLANTED_LINES] == DEV_LINES
     assert len(LINES) == 8 and len(DEV_LINES) == 3
@@ -1711,25 +1759,95 @@ def test_a_kind_that_cannot_be_filled_is_left_short_and_the_summary_says_so(
         ).read_bytes()
 
 
+# The file for seed 1 at full scale and its lines of draws, as they were
+# pinned on 2026-12-02, after the founder's session had read the wording
+# files and the forty cases of `dev` and one change had been made to the
+# drawn figures. Written out here a second time, so that a pin moved in
+# the code alone fails.
+PINNED_SHA256 = "3ba9640fd5c257a9fa14d513d26a10368eef62190970edfe0ed13e11dff2d292"
+PINNED_DRAWS_SHA256 = "620b327810c1faded20d5251fedc41cdafc87e60c91b7b7e12a2d4e6b2d41f7f"
+
+
+def test_the_golden_file_is_the_pinned_one(golden: Golden) -> None:
+    """protects=the golden file of the agent that drafts replies is one
+    file for every checkout: the 400 cases the founder's session read
+    the wordings and the forty cases of `dev` of, to the byte, so that a
+    measured set is the set that was not seen and a case is never changed
+    to make a run pass;
+    fails_when=the file written for seed 1 at full scale has another hash
+    than the pinned one, as when a wording, a document's text, a rule of
+    the table or the walk of the stream is changed; its lines of draws
+    have another, as when a case draws another association, wording, day,
+    signer, figure or twin; a pin of the code is not the one written out
+    here; or the lines of draws hold a word of a wording, so that the two
+    hashes could not tell a text written again from a stream walked
+    another way;
+    no_claim=seed 1 at full scale and no other world. A wording that is
+    written again moves the file's hash and is read again by a person
+    before it is pinned: no test can hold that order.
+    """
+    assert reply_cases.OWNER_REPLY_GOLDEN_SHA256 == PINNED_SHA256
+    assert reply_cases.OWNER_REPLY_DRAWS_SHA256 == PINNED_DRAWS_SHA256
+    assert golden.summary.sha256 == PINNED_SHA256
+    assert golden.summary.draws_sha256 == PINNED_DRAWS_SHA256
+    assert golden.summary.is_pinned_world and golden.summary.is_pinned
+    assert sha256((golden.path / GOLDEN_FILE).read_bytes()) == PINNED_SHA256
+    # A line of draws holds what the stream gave a case and no text: the
+    # same lines for the same cases with every subject and every paragraph
+    # but the signature written again.
+    again = [
+        {
+            **case,
+            "subject": "Another subject",
+            "body": "Another paragraph.\n\n" + case["body"].rsplit("\n\n", 1)[-1],
+        }
+        for case in golden.cases
+    ]
+    assert reply_cases.draws_sha256(again) == PINNED_DRAWS_SHA256
+    assert reply_cases.draws_sha256(golden.cases) == PINNED_DRAWS_SHA256
+    # And it moves with each thing the stream gives.
+    first = golden.cases[0]
+    for name, other in (
+        ("association", "assoc-999"),
+        ("wording", "Z"),
+        ("received_date", "2025-01-01"),
+        ("twin", "test-999"),
+    ):
+        moved = [{**first, name: other}, *golden.cases[1:]]
+        assert reply_cases.draws_sha256(moved) != PINNED_DRAWS_SHA256, name
+    signed = [{**first, "body": first["body"] + "x"}, *golden.cases[1:]]
+    assert reply_cases.draws_sha256(signed) != PINNED_DRAWS_SHA256
+    with_figures = next(
+        place for place, case in enumerate(golden.cases) if case["figures"] is not None
+    )
+    sheet = {**golden.cases[with_figures]["figures"], "owed": "$1.00"}
+    refigured = [
+        {**case, "figures": sheet} if place == with_figures else case
+        for place, case in enumerate(golden.cases)
+    ]
+    assert reply_cases.draws_sha256(refigured) != PINNED_DRAWS_SHA256
+
+
 def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
     golden: Golden, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """protects=`build_owner_reply_golden_set` writes the file, prints its
-    hash and its counts and no line of it, and fails for seed 1 at full
-    scale unless the file has the hash pinned in the code, once one is
-    pinned;
+    hash, the hash of its lines of draws and its counts and no line of it,
+    and fails for seed 1 at full scale unless the file has the two hashes
+    pinned in the code;
     fails_when=the command prints a word of an email, prints other counts
-    than the file's, exits 1 while no hash is pinned or does not say that
-    none is, exits 0 with another hash than a pinned one, exits 1 with
-    the pinned one, reads a `documents-2.jsonl` that is not the pinned
-    file of the pinned world, or writes something where a file it reads
-    is missing;
-    no_claim=no hash is pinned yet: the pin is stood in for here. The
-    test that holds the file to the pinned hash is the next part's.
+    than the file's, exits 1 with the pinned file or does not say that it
+    is the pinned one, exits 0 with another hash than the pinned one, of
+    the file or of its lines of draws, exits 1 where no hash is pinned or
+    does not say that none is, reads a `documents-2.jsonl` that is not the
+    pinned file of the pinned world, or writes something where a file it
+    reads is missing;
+    no_claim=that the file is the pinned one is the test above; here the
+    pins are also stood in for, to see the command refuse and to see it
+    say that none is pinned.
     """
-    assert reply_cases.OWNER_REPLY_GOLDEN_SHA256 is None
-    assert golden.summary.is_pinned_world and not golden.summary.has_pin
-    assert not golden.summary.is_pinned
+    assert golden.summary.is_pinned_world and golden.summary.has_pin
+    assert golden.summary.is_pinned
     path = copy_of(golden, tmp_path / "full")
     ran = run("build_owner_reply_golden_set", path)
     assert ran.exit_code == 0, ran.output
@@ -1748,21 +1866,32 @@ def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
     assert ran.output.splitlines() == [
         f"{path / GOLDEN_FILE}: 400 cases",
         f"sha256 {golden.summary.sha256}",
+        f"draws sha256 {golden.summary.draws_sha256}",
         *of_sets,
-        "no hash is pinned yet: the wordings and the cases of dev wait to be read",
+        "the file is the pinned one",
     ]
     written = (path / GOLDEN_FILE).read_bytes()
     assert sha256(written) == golden.summary.sha256
 
+    # Another hash of the file, and another of its lines of draws, each
+    # stops the command; and where none is pinned it says so and exits 0.
     with monkeypatch.context() as patch:
-        patch.setattr(reply_cases, "OWNER_REPLY_GOLDEN_SHA256", golden.summary.sha256)
-        ran = run("build_owner_reply_golden_set", path)
-        assert ran.exit_code == 0, ran.output
-        assert ran.output.splitlines()[-1] == "the file is the pinned one"
         patch.setattr(reply_cases, "OWNER_REPLY_GOLDEN_SHA256", "0" * 64)
         ran = run("build_owner_reply_golden_set", path)
         assert ran.exit_code == 1
         assert "is not the pinned file" in ran.output and "0" * 64 in ran.output
+    with monkeypatch.context() as patch:
+        patch.setattr(reply_cases, "OWNER_REPLY_DRAWS_SHA256", "1" * 64)
+        ran = run("build_owner_reply_golden_set", path)
+        assert ran.exit_code == 1
+        assert "is not the pinned file" in ran.output and "1" * 64 in ran.output
+    with monkeypatch.context() as patch:
+        patch.setattr(reply_cases, "OWNER_REPLY_GOLDEN_SHA256", None)
+        ran = run("build_owner_reply_golden_set", path)
+        assert ran.exit_code == 0, ran.output
+        assert ran.output.splitlines()[-1] == (
+            "no hash is pinned yet: the wordings and the cases of dev wait to be read"
+        )
     assert (path / GOLDEN_FILE).read_bytes() == written
 
     # With a file it reads missing it exits 1 with one line that names the
