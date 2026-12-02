@@ -53,6 +53,15 @@ Each is a choice the spec left to the builder. None changes what a kind is, what
 44. **A printed line names a line that was passed over by its key**, and not by a title or a day.
 45. **Full scale is held from the files' line counts and from the loaders' own reading of them**, which needs no database: no test loads the full world. The gate's script and the production check load it.
 
+## The demo's steps and the seed
+
+46. **A step of the demo says whether its load may pass a line over** (`DemoStep.may_pass_over`, true for the two loads of the second files), and `load_demo` reads `lines_passed_over` and `commands_refused` only in the reports of such steps that ran. A report that is missing or says neither counts as none.
+47. **The words `load_demo`'s last line gains where a line was passed over**: "; N lines of the world's second files were passed over, since a visitor's row stands in their way, and M calls were refused: the count holds an entry for each refused call". Where nothing was passed over the line is what it was, to the character.
+48. **The seed with `--file` finds its round by the key of the file's latest round line of the association and the id `inspections-2-report.json` gives that key.** Where the report names the round as passed over, the seed prints one line, exits 0 and proposes no closings: the 69th step has proposed in the same release. Where the report is missing, or neither gives the id nor names the round, it exits 1, as it does today for a round that is not loaded.
+49. **The seed's `--file` takes the one name `inspections-2.jsonl`**, refused before anything is read, in the words the loaders use.
+50. **Of the demo's tests, ten still run the whole list** and three stop before the four with `--steps 72`: the second budget's, whose loads are held under `--expect-replay` on a copy of 71 steps; the photograph readings', whose 168 entries, 98 readings and 24 that wait stay as they were; and the runs', whose sixteen runs stay.
+51. **The test that all steps execute nothing under `--expect-replay` is brought to 76** and renamed with the number, and not doubled.
+
 ## The second golden file
 
 34. **A case's day is one of 180 from 2025-05-01**, where the first file's days run from 2025-04-01: no case of the second file is walked before the standards took effect.

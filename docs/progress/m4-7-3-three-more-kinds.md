@@ -10,7 +10,11 @@ Nothing of this piece is pinned yet: no digest of a picture of drawing 2, no has
 
 ## Stops, first
 
-None so far.
+1. **One assertion of the renamed test of the 72nd step cannot hold, and the spec keeps it as it is. It holds up a gate, and was sent to the founder's session at once.** Met on 2026-12-02 by the part that built the demo's four steps. `server/world/tests/test_second_budget_demo.py`, in `test_the_step_is_the_demos_72nd`, lines 421 and 422: `the_step = demo.DEMO_STEPS[BEFORE]` and `assert the_step == demo.DEMO_STEPS[-1]`. The spec's first item decides the rename and that the slice "holds that place alone, `[BEFORE : BEFORE + 1]`, with its row and every other assertion as they are". The second line says a second time that the step is the list's last; with this piece's four steps after it, it fails, there and nowhere else. So two sentences of the spec cannot both hold. Every other edit the item names was made; the line was left as it was, and the test was red until the founder's session answered. The choices sent: `assert demo.DEMO_STEPS.index(the_step) == BEFORE`, which passed in a copy under `var/`; the line taken out; or `demo.DEMO_STEPS[-5]`.
+
+   **Decided by the founder's session on 2026-12-02**, as the spec's writer: the first. It read lines 377 to 427 on the branch and line 410 on `main`: the holding of the spec missed that assertion when it wrote "every other assertion as they are", and the miss is the spec's. Line 422 now stands as `assert demo.DEMO_STEPS.index(the_step) == BEFORE`. No other assertion of the test changed and none was taken out. It is listed under "Edits to existing tests", table 2, and a sentence for the spec's "Settled at the merge" is proposed below.
+
+   The break the founder's session asked for, made in a copy under `var/`, twice. With the second budget's step put a second time before the owners' emails' two, the test fails at line 394, `assert 77 == 76`. With a second copy of the step in the place of `build_owner_emails`, so that the list keeps 76 steps and its 72nd is still the step, the test fails at line 403, where the 71 steps before the 72nd are held to an exact list: "At index 69 diff". Neither fails on line 422, and no change of the list alone can: the assertions above that line hold the list's length, the 72nd place, the 71 before it and that the step's name stands once, so a list that reaches line 422 already satisfies it. Asked alone of the second broken list, the new line is false, since the step at the 72nd place first stands at index 69, and the old line was false of it too. So the new line says in the test's own words where the step stands, and what it holds is held by the lines above it; the old line held one thing more, that nothing stands after the step, which is the thing this piece changes.
 
 ## Where the code was not what the spec said
 
@@ -137,6 +141,99 @@ A part wrote it: `load_documents(folder, file=None)`, `load_inspections(folder, 
 
 A break that no test caught at first: with `--also` and `--expect-replay`, the second report's executed count not held. The first assertion changed two counts of the report at once, so the other condition still caught it. Four changes of one count each were added, for both checks, and the break made again was caught by `test_with_also_a_row_of_the_second_file_that_is_missing_fails_the_check_by_name`.
 
+## The demo's four steps and the seed's `--file`
+
+A part wrote them. `DEMO_STEPS` ends with `build_upkeep`; `load_documents --dir D --file documents-2.jsonl`, with its report; `load_inspections --dir D --file inspections-2.jsonl`, with its report; and `seed_photograph_readings --dir D --association assoc-001 --file inspections-2.jsonl`: the 73rd to the 76th. `load_demo --steps 72` loads what the demo held before them.
+
+- **The seed with `--file`** takes the round's key from the file's latest round line of the association, `assoc-001:round:3`, and its id from `rows` of `inspections-2-report.json`. Where the report names the round as passed over it prints one line, exits 0 and returns before it would propose closings. A report that is missing, or that neither gives the id nor names the round, exits 1, as the seed does today for a round that is not loaded. It never reads a round a person started. Without `--file` the path is the code it had, moved into a method.
+- **`load_demo`'s last line** is what it was, to the character, where nothing was passed over. Where a line was, it gains: "; N lines of the world's second files were passed over, since a visitor's row stands in their way, and M calls were refused: the count holds an entry for each refused call". It reads `lines_passed_over` only of the steps that ran.
+- **On the small world** the first 72 steps gain what they gained, the four add 34 entries, and a copy nobody used gains 62 at a later release's first load, 28 of the matchings and the 34, and then none. The seed logs 10 readings and proposes 6 findings: 3 photographs with nothing found, 6 with a finding proposed and 1 that needs a person; 2 findings of weeds, 3 of the mailbox and 1 of the lawn; no closing. `rules_sent` is 5 there: the lawn, trash containers, vehicles, weeds and the mailbox.
+- **What the closings' code does on a copy a visitor has used**, read in `server/agents/inspection.py` and `server/inspections/rules.py` and held by `test_the_seed_on_a_copy_a_person_has_used_reads_no_round_of_a_persons`. `propose_closings` takes every violation of the company that is not closed, and not only those of the round's homes, and passes one over where it is closed, where the level is off, where no later round holds a photograph of its home, where the readings give no ground, where a proposal to close it waits, and where a closing was proposed from that photograph before. So an approved closing is closed, a rejected one was proposed before, and an approved finding of March moves the violation's last sighting to March, after which its home has no photograph: the round of May holds homes after the first hundred, and every violation is of the first hundred. After an approved closing, a rejected one and an approved finding of the 69th step's, the 76th step adds exactly its 16 entries and says "12 violations that are not closed: 0 closings proposed, 12 passed over". By that reading the gate's script counts 62 for its first run and none for its second on the copy the browser files have used; the whole run below shows it.
+- **The two copies a visitor used before the steps first ran**, through `load_demo`, three runs each, on a copy that holds 72 steps. (A) A person's round on 2025-05-12 with a photograph: the first run gains 36 entries, 28 of the matchings, 2 documents, 5 rule lines and 1 refused round; the second and the third 1 each; the last line names 11 lines and 1 call; the seed prints its one line and reads nothing, and the person's photograph has no reading. (B) A person's document under the standards' title of `assoc-001`: the first run gains 55, 28 and 1 document, 1 refused, 3 rule lines, 1 round, 10 photographs, 10 readings and 1 finding; the second and the third 1 each; the last line names 3 lines and 1 call; the 10 readings are 8 with nothing found, 1 with a finding proposed, of the lawn, and 1 that needs a person, each held against 3 rule lines. The later runs pass `--expect-replay --expect-entries 1`.
+
+Where the code was not what the spec or the brief said:
+
+1. A reading by the stand-in stores the stand-in's own name as its `prompt_version`, and not `v3`: the runner stores the reply's name. The request is built under `v3`, which the test holds for all ten.
+2. `--expect-replay`'s line of failure names a step by its command, and two commands now stand twice in the list, so "load_documents executed 2 commands" does not say which step. Left as it is.
+3. `release.py` calls `load_demo` with no flag, and nothing there moved. On a copy with a line passed over, `--expect-entries` counts the refused calls.
+4. `/api/work/queue` sends the first 20 of a kind, so of the 22 proposals of `assoc-001` on the small world the last two are counted and not listed. An existing rule.
+
+### The rename the spec decides, in `server/world/tests/test_second_budget_demo.py`
+
+| Line | Was | Is |
+|---|---|---|
+| 377 | `test_the_step_is_the_demos_72nd_and_last` | `test_the_step_is_the_demos_72nd` |
+| 378 | "holds the step last" | "holds the step as its 72nd" |
+| 382 | "anything stands after it" | "another step stands 72nd" |
+| 399 | "# The one after the 71, with nothing after it." | "# The one after the 71, the 72nd by its place." |
+| 400 | `lines[BEFORE:]` | `lines[BEFORE : BEFORE + 1]` |
+| 422 | `assert the_step == demo.DEMO_STEPS[-1]` | `assert demo.DEMO_STEPS.index(the_step) == BEFORE`, by the founder's session's decision (the stop at the head) |
+
+No file of `server`, `scripts` or `web` names the old name.
+
+### The demo's tests: counts, sums, lists and last lines
+
+Four steps more, 34 entries more on the small world, six more findings waiting.
+
+| File | Lines | Was, and is |
+|---|---|---|
+| `server/world/tests/test_load_demo.py` | 68; 108-109; 227-234, 1005-1008; 479-480, 582-583; 1018; ten lines of 1038-1286; 1099; 1111; 1227-1230 | `STEPS` 76; the steps with a report gain the 74th and 75th; the list of steps and of names gains the four; two lists of reports gain two; `== 3` to 7; "of 72" to 76; the values of `--steps` gain 76; the refused 73 is 77; the failing steps gain 73 to 76 |
+| `server/world/tests/test_vendor_records_demo.py` | 54, 172, 262, 266, 282-283 | the number of steps; 11 to 15; the sum gains the 34; `[-14:-1]` to `[-18:-1]`; the 72nd step written out and four lines more |
+| `server/world/tests/test_staff_names_demo.py` | 53, 173, 264, 267 | the number of steps; 8 to 12; the sum; `[-11:-9]` to `[-15:-13]` |
+| `server/world/tests/test_demo_year_and_packet.py` | 81, 336, 425, 465 | the number of steps; the sum; two lists of proposals that wait gain six |
+| `server/world/tests/test_inspections_demo.py` | 78, 162, 208-209, 347, 363, 458, 462-490, 496-497, 512, 536, 541-544, 554, 641, 647, 735, 773, 791 | the number of steps, "of 76"; the steps that execute nothing 21 to 23; 4 to 8; `load_inspections` stands twice; 411 to 445; `[-8:]` to `[-12:]`; the counter gains the four's commands; the rows 8, 2, 200 and 200 to 13, 3, 210 and 210; the pictures drawn 200 to 210 and 400 to 420, ten of them by `world.upkeep` |
+| `server/world/tests/test_owner_emails_demo.py` | 91, 344, 346-355, 363, 555, 566, 655, 667 | the number of steps; 50 to 84; `[-5:]` to `[-9:]`; the flag's line gains the two loads; three sums and counters |
+| `server/world/tests/test_second_budget_demo.py` | 81, 381, 869, 902, 977 | the number of steps; "than 76"; "72nd of 76"; the step's line and the last line written with 72 |
+| `server/agents/tests/test_photograph_readings_demo.py` | 95, 570, 604-632, 640, 735-739 | the number of steps; "than 76"; the list after the 68 gains the four; the seed's command stands twice; last lines |
+| `server/agents/tests/test_return_by_demo.py` | 63, 173, 204, 298, 301, 304, 338, 423, 427 | the number of steps; 10 to 14; the sum twice; `[-12]` to `[-16]`; the lists of what waits gain six |
+| `server/agents/tests/test_lender_demo.py` | 72, 400, 412, 415, 434-438, 458 | the number of steps; the sum; `[-21]` to `[-25]` and `[-20:-1]` to `[-24:-1]`; five lines; six more waiting |
+| `server/agents/tests/test_report_demo.py` | 63, 316, 328, 338, 355-359, 379, 523 | the number of steps; the sum twice; `[-20:-18]` to `[-24:-22]` and `[-18:-1]` to `[-22:-1]`; lines; six more waiting |
+| `server/agents/tests/test_close_demo.py` | 73, 123, 247, 251, 257, 273-274 | the number of steps; the readings that wait; the sum; two slices move by four; lines |
+| `server/agents/tests/test_runs_demo.py` | 62 | the number of steps |
+| `server/signoffs/tests/test_demo.py` | 66, 309-312, 346, 441, 445, 451, 606, 640, 682 | the number of steps; 6 to 10; five sums; `[-9:-7]` to `[-13:-11]` |
+
+### The demo's tests: edits that go beyond a count or a list
+
+The whole list stays wherever only sums, slices and lists of what waits move, ten files, so that each visitor's copy of those tests also runs the four steps. `--steps 72` stands only in the three files below.
+
+| File | Lines | Edit | Why it loses nothing |
+|---|---|---|---|
+| `server/world/tests/test_second_budget_demo.py` | 84, 922, 933, 947, 971, 1004 | every load gains `--steps 72` | each is held under `--expect-replay` with exit 0 on a copy of 71 steps, which the 74th and the 75th step cannot pass the first time; its 29, 28 and 0 stay |
+| `server/agents/tests/test_photograph_readings_demo.py` | 99, 724, 834, 903 | three loads gain `--steps 72` | the 168, the 98 readings, the 24 that wait and every row are as they were; the whole list would have moved nine exact assertions and three helpers |
+| `server/agents/tests/test_runs_demo.py` | 61, 139, 142 | the one load gains `--steps 72` | sixteen runs and every list as they were; the new round's runs and proposals are held by the new test of the demo, through the two endpoints |
+| `server/world/tests/test_inspections_demo.py` | 690 | the test's name, `test_all_76_steps_under_expect_replay_execute_nothing_and_draw_no_picture` | the number in the name; nothing cites it |
+| `server/world/tests/test_inspections_demo.py` | 169-172, 285-286, 758, 772 | the helper that reads what a step executed reads a second file's report where the step's line holds `--file` | each of the 21 earlier steps is read as before |
+| `server/world/tests/test_inspections_demo.py` | 154, 537, 566, 676, 798 | `--also inspections-2.jsonl` handed to `verify_inspections` | the first file is still held; its "5 problems" stands |
+| `server/world/tests/test_inspections_demo.py` | 738-739 | two assertions added: the 74th and the 75th step executed 2 and 16 | added |
+| `server/world/tests/test_demo_year_and_packet.py` | 120, 393 | `--also documents-2.jsonl` handed to `verify_documents` | the first file is still held |
+| `server/world/tests/test_load_demo.py` | 53-54, 296-300, 362-371, 380-399, 627-630 | the stand-ins for the commands write the two new reports; the test of an older run removes them | the stand-ins write what the loads write |
+| nine files of the demo's tests | the constants' lines | a constant for the 34, `2 + 5 + 1 + 10 + 10 + 6`, and one for the six that wait in two files | written out, as the second budget's 1 is |
+| `test_vendor_records_demo.py` 36, `test_owner_emails_demo.py` 81, `test_close_demo.py` 54 | | imports of the four steps' lines and of the 34 from `upkeeping.py` | written once there |
+
+### The demo's tests: the words the piece before left as they are
+
+Each place the progress file of `m3-4` lists is brought, with the second budget's step and this piece's four named where a sentence lists the later steps. They are words, and no assertion rests on one.
+
+| File | Lines |
+|---|---|
+| `server/world/tests/test_load_demo.py` | 65-67, 84-85, 127-130, 977-979, 1093-1094, 1248-1252 |
+| `server/world/tests/test_vendor_records_demo.py` | 47-52, 71-72, 145-153, 165-167, 239-243 |
+| `server/world/tests/test_inspections_demo.py` | 73-76, 264-265, 316-318, 396-402, 443-451, 500-504, 694-700, 711, 717-719 |
+| `server/world/tests/test_owner_emails_demo.py` | 86-89, 251, 303-308, 335-342, 509-510, 519-521 |
+| `server/world/tests/test_demo_year_and_packet.py` | 76-79, 314-320, 405-408, 454-455 |
+| `server/world/tests/test_staff_names_demo.py` | 47-51, 67-68, 153-160, 168, 242-246 |
+| `server/world/tests/test_second_budget_demo.py` | 27-34, 77-79, 865-868, 875-885, 965-969 |
+| `server/agents/tests/test_return_by_demo.py` | 56-61, 93-94, 187-194, 202, 281-285, 329-330, 420-421 |
+| `server/agents/tests/test_lender_demo.py` | 66-70, 105-106, 377-381, 409-411; and 226, 251 and 534, where "the list's last step" is now "62nd", which the list of `m3-4` did not name |
+| `server/agents/tests/test_photograph_readings_demo.py` | 27-36, 90-93, 570-575, 581-588, 596-598, 675-681, 693, 698-702, 719-723, 897-899 |
+| `server/agents/tests/test_report_demo.py` | 56-60, 85-86, 293-298, 325-326, 503-507 |
+| `server/agents/tests/test_runs_demo.py` | 13-20, 56-60, 130-134 |
+| `server/agents/tests/test_close_demo.py` | 66-71, 97-98, 121-122, 226-230, 296-297 |
+| `server/signoffs/tests/test_demo.py` | 59-64, 100-101, 325-332, 341, 422-429, 565-573 |
+| `scripts/check_board_report.sh` | 14-16 |
+
+The script's comment now reads "the 54th and 55th steps of the demo"; the sentence was set on three lines.
+
 ## The migration, shown on loaded data
 
 On the builder's own development database (`homeagent`, of the Compose project `homeagent-m4-7-3`) and on nothing else. The database stood at the inspections' second migration, as `make up` had left it before the third was written, and the demo's world was loaded into it by `manage.py load_demo` in the `tools` container, with the tree at `e43cbab`: "all 72 steps ran; the company gained 27009 audit entries", the number `main` gains. So the database held 88 tables and 103,705 rows, among them 135 rule lines, 2 rounds, 200 photographs with their 200 pictures, 16 findings, 14 violations, 15 notices, 2 closings, 98 readings with their 294 rule rows and 7 proposal rows, and no row of a new kind.
@@ -210,6 +307,7 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/world/tests/test_inspection_cases.py` | 90-98, 708-714 | `test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own`: `SIGHTINGS_SHA256` and `SIGHTINGS_TEST_SHA256` are the digests of `world/sightings.py` and of its test as this piece leaves them, with a comment that names the two `main` had; the docstring says "what the piece that last changed it left" | the test still holds both files byte for byte. The founder's session agreed at the first hand-back that both digests are brought and that it is no stop |
 | `server/world/tests/test_inspection_cases.py` | 724-729, 748 | the same test's two exact lists gain `unsettled`: what the module imports from `world.sightings`, and what `right_reading` calls | `right_reading` hands `unsettled` on as `may_also`, as the spec has it; both lists stay exact |
 | `server/world/tests/test_sightings.py` | 16, 22, 30 | `import itertools` and two import lines widened; the module's docstring gained a paragraph | no existing test function, table or assertion changed; the new tests stand after the 41 cases it had |
+| `server/world/tests/test_second_budget_demo.py` | 422 | `assert the_step == demo.DEMO_STEPS[-1]` became `assert demo.DEMO_STEPS.index(the_step) == BEFORE`, in `test_the_step_is_the_demos_72nd` | decided by the founder's session on 2026-12-02 (the stop at the head). Before, the line held that the step at the 72nd place is the list's last; now, that it stands at the 72nd place and nowhere before it. That nothing stands after the step is no longer held, since this piece's four steps do |
 | `server/agents/tests/test_inspection_model.py` | 560-574 | `InspectionPrompt(…)` is written with its fourth value, the kinds, for `v1` and `v2`, and a line holds `v3` | it holds more: each version with the kinds it was written with |
 | `server/agents/tests/test_inspection_model.py` | 583, 607, 622 | `output_schema()` to `output_schema(prompt)`, and the stand-in for it in one test takes the version | the same assertions |
 | `server/agents/tests/test_inspection_model.py` | 15, 32, 699-720, 826-854 | `test_the_instructions_say_what_the_spec_requires` also walks the names drawing 2 gives what it shows, and lets `weeds` and `mildew` through only for a version whose kinds hold them; an import and three constants for it | assertions added, none removed |
@@ -396,6 +494,25 @@ Forty-two breaks, each alone in a copy, all caught at first. G2 is `server/agent
 | With `--also`, a missing photograph of the second file is not named | `test_with_also_a_row_of_the_second_file_that_is_missing_fails_the_check_by_name` and the test of copy A |
 | With `--also --expect-replay`, the second report's executed count is not held | not at first, see "Loading and verifying the second files"; then by `test_with_also_a_row_…` |
 | Another name taken for `--file`, or refused only after a file is read | `test_each_option_takes_the_name_of_its_second_file_and_no_other` |
+
+### The demo's four steps and the seed (criteria 20 and 21)
+
+| Break | Caught by |
+|---|---|
+| The four steps put before `seed_second_budget` | `test_the_four_steps_are_the_demos_73rd_to_76th`, `test_the_step_is_the_demos_72nd`, the test of the 69th step's place, the tests of the list in `test_load_demo.py` |
+| The seed's step without `--file` | the same tests of the list; run for real it prints "0 photographs" and reads nothing, since the March round holds its readings |
+| The load of the inspections' second file before the documents' | the tests of the list; run for real the 74th step fails, "documents-2-report.json is missing" |
+| `build_upkeep` left out | the tests of the list, and the test of the 70th and 71st steps' place |
+| The seed with `--file` finds its round by its day | `test_the_seed_on_a_copy_a_person_has_used_reads_no_round_of_a_persons`: the person's photograph is read, "The stand-in knows no such picture" |
+| The seed with `--file` fails where the report holds no round | the same test, by exit 1 |
+| The seed hands the stand-in the first file's scenes | both tests of the seed, by ten photographs that need a person |
+| The seed without `--file` reads the latest round where the second file is loaded | `test_the_seed_reads_the_round_of_the_second_file_and_proposes_six_findings`, by ten unknown pictures |
+| `load_demo`'s last line silent where a line was passed over | `test_the_last_line_says_what_the_loads_of_the_second_files_passed_over`; `test_a_copy_a_visitor_used_before_the_four_steps_first_ran_still_ends_well`, by `(36, 0, 0) == (36, 11, 1)` |
+| `load_demo --steps 72` runs 76 | `test_steps_runs_the_first_steps_and_no_more` |
+| A step of the first 72 given `--file` | `test_the_four_steps_are_the_demos_73rd_to_76th`, `test_the_demos_steps_are_the_commands_the_check_scripts_run` |
+| The renamed test's slice left open to the end | `test_the_step_is_the_demos_72nd`, at line 400: "Left contains 4 more items, first extra item: ('build_upkeep', …)" |
+| The second budget's step a second time in the list, two ways | `test_the_step_is_the_demos_72nd`, at lines 394 and 403; see the stop at the head |
+| Four more of the part's own: any name taken for the seed's `--file`; a missing report ends well; the reports of steps that did not run are read; passed-over lines counted as refused calls | each caught |
 
 ### The six kinds, on the screens (criteria 3 and 22)
 
