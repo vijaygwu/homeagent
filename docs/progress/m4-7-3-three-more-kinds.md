@@ -1,0 +1,183 @@
+# Progress: three more kinds for the inspections and their agent (`m4-7-3`)
+
+Spec: `docs/specs/m4-7-3-three-more-kinds.md`. Branch `m4-7-3-three-more-kinds`, cut from `main` at `87e15e8`, in the worktree `homeagent-m4-7-3`, with its own Compose project (`homeagent-m4-7-3`). The builder's choices are in `docs/decision-logs/0076-m4-7-3-choices.md`. This file is kept as the build goes; part two, the live runs, is not the builder's and is not begun.
+
+## Where it stands
+
+Part one is being built. Committed so far, in the job's order: the test that holds every picture of drawing 1 to one digest, taken before `server/world/pictures.py` was changed (`77aa3a9`); the six kinds, their five lists, the migration and the tuple of the first files' three kinds (`8b7df24`).
+
+Nothing of this piece is pinned yet: no digest of a picture of drawing 2, no hash of a new file of the world, no digest of a draw. The first hand-back, after the samples of drawing 2 are drawn, comes before any of them.
+
+## Stops, first
+
+None so far.
+
+## Where the code was not what the spec said
+
+1. **A test pins `server/world/sightings.py` and its test file to their bytes.** `server/world/tests/test_inspection_cases.py::test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own` holds the SHA-256 of `world/sightings.py` and of `world/tests/test_sightings.py` to what `main` had at `0e17a63` (`SIGHTINGS_SHA256`, `SIGHTINGS_TEST_SHA256`). The spec has this piece change the first ("The three tables and the three branches", and `unsettled`) and its test ("A test holds every line of the three templates to be a key"), and does not name the pin. The two digests are brought to the files as this piece leaves them, as packet rule 2 and inbox rule 1 have it for a digest of a file a later spec changes ("brings its digest to the change and says so"); the test's other assertions are as they were. Listed under "Edits to existing tests", table 2. It is no stop: the spec names both files as changed, and the test still holds each byte for byte.
+
+## The first commit: one digest over every picture of drawing 1
+
+`server/world/tests/test_inspection_cases.py::test_every_picture_of_drawing_1_is_what_it_was`, added in `77aa3a9` with `server/world/pictures.py` as the branch was cut with it. One SHA-256 over 693 pictures: the 33 samples of `make picture-samples` and the 660 cases of `inspection-golden.jsonl` of seed 1 at full scale, in the order the command and the file give them; each picture goes in as the count of its bytes, eight bytes with the greatest first, and then its bytes. The digest is `a984a28778aee87965c394219250744adfdd0a92ce4a1f1246c3a847d033fd36`, and came out the same in two processes. The test stands in that file since the file's own fixture builds the first golden file once for a run; it took 3.2 seconds to draw the 693.
+
+## Drawing 2 and its samples (commit `402dabf`): the first hand-back
+
+Nothing of drawing 2 is pinned. The samples are in `var/pictures/` of this worktree, which git ignores, written by `make picture-samples` on `402dabf`: the 33 of drawing 1 as they were, `34-…png` to `57-…png`, `sheet.png`, `sheet-2.png`, which sets the 24 new ones side by side at half their size, and `scenes.txt`, whose lines 34 to 57 say what each new scene holds. The 33 pictures of drawing 1, `sheet.png` and the first 33 lines of `scenes.txt` are byte for byte what the command wrote on `8b7df24`, before `pictures.py` was changed (`cmp`, file by file).
+
+The build added 24 samples. Every one is of drawing 2 and holds a mailbox, upright unless the sample is about the mailbox.
+
+| Sample | What it is meant to show |
+|---|---|
+| `34-mailbox-upright` | a mailbox standing upright, by day; clear paving and a clean wall; number 0714 |
+| `35-mailbox-upright-dusk` | the same at dusk, the home turned; 2306 |
+| `36-mailbox-leaning` | a mailbox leaning, by day; 581 |
+| `37-mailbox-leaning-dusk` | a mailbox leaning, at dusk, the home turned; 0093 |
+| `38-mailbox-down` | a mailbox down, its post flat on the ground, by day, the home turned; 4127 |
+| `39-mailbox-down-dusk` | a mailbox down, at dusk; 66 |
+| `40-weeds` | weeds through the walk and the driveway, by day, beside a kept lawn; mailbox upright; 1350 |
+| `41-weeds-dusk` | weeds at dusk, the home turned; 07 |
+| `42-mildew` | mildew down the wall from under the roof, by day; 8402 |
+| `43-mildew-dusk` | mildew at dusk, on a home of two storeys; 219 |
+| `44-mailbox-bins-at-curb` | a leaning mailbox beside bins at the street's edge, the home turned; 5068 |
+| `45-mailbox-boat` | an upright mailbox beside a boat on the driveway; 933 |
+| `46-mailbox-car-across-walk` | a leaning mailbox beside a car across the walk; 12074 |
+| `47-mailbox-sign-three-lines` | a mailbox down beside a sign of 40 characters on three lines, the home turned; 3391 |
+| `48-weeds-car-on-driveway` | weeds beside a car on the driveway; 0260 |
+| `49-mildew-wall-0` to `54-mildew-wall-5` | mildew on each of the six wall colours; 17, 4850, 736, 90155, 628, 3009 |
+| `55-mildew-covered` | mildew on a covered picture: the wall and the number in view, the paving and the mailbox under the blur; 1846 |
+| `56-lawn-overgrown-paving-clear` | an overgrown lawn with clear paving: no weeds in the walk or the driveway; mailbox upright; 0512 |
+| `57-weeds-lawn-kept` | weeds in the paving beside a kept lawn; 775 |
+
+What the builder saw, on `sheet-2.png` and in `38`, `40`, `42` and `56` at full size. The three states of the mailbox are told apart at half size: a box on a straight post, a box on a post at a slant, and nothing standing. A mailbox that is down is small: at full size it is a grey box with a red flag tipped on the ground with a cream post flat beside it; at half size it is a small thing on the grass, and what it is cannot be said from the sheet alone. Weeds are bright green tufts on dark cracks of the walk and the driveway, and nothing like them stands on the lawn. Mildew is dark green-grey staining that hangs from the roof line in streaks of uneven length; on a home of one storey it has 32 rows between the eave and the window, so its streaks are short there, and on a gable it follows the roof's edges.
+
+**Sample 56 is the one to read hardest.** As drawing 1 draws it, the lawn's growth stands up to 24 rows over the near edge of the paved strip beside the garage, to the right of the driveway. The walk and the driveway themselves are bare. The builder does not read it as weeds in the paving: the growth is olive blades with yellow heads that rise from the yard, and weeds in the paving are bright tufts on cracks. A strict reader can still say that grass stands over paving there. If the founder's session reads it so, one number keeps drawing 2's growth off every paved surface: `STRIP_GROWTH_2` of `server/world/pictures.py`, 20 today and 0 for that, which drawing 1 never reads (decision log, item 16).
+
+A picture of the 57 took 0.005 seconds to draw on average in the container and 0.010 at the slowest, a sample of drawing 1; the heaviest scene of drawing 2 a test draws took 0.014. The largest sample is 18,040 bytes, `33-everything` of drawing 1; the largest new one 15,605, sample 56; the heaviest scene of drawing 2 is 21,634 bytes, against the limit of 60,000.
+
+Where the code was not what the spec said, for the drawing: no sign that `check` takes makes a board of three lines of twenty characters, since a sign has 40 characters at most; the tests hold the mailbox and the driveway's weeds clear of that largest rectangle written out, and of the widest and the tallest board a sign can really make.
+
+## Edits to existing tests
+
+No existing test was skipped or deleted and no check was silenced. The builder read every line a part removed or replaced in an existing test, in the diff, before it was committed. Lines are as the files had them when each part ended.
+
+### 1. A count or an exact list
+
+| File | Line | Edit | Why |
+|---|---|---|---|
+| `web/src/states.test.ts` | 858, 885-887, 912-934 | docstring "three kinds" to "six"; the exact list of `RULE_KIND` gains its three entries | six kinds |
+| `web/src/states.test.ts` | 1015 | the scan's list of names gains `Weeds`, `Mildew`, `Mailbox` | a kind's name is written in `states.ts` alone |
+| `web/src/pages/inspections/Rules.test.tsx` | 2-5, 200-203, 208 | comments, the docstring and the test's title, "three" to "six"; the title now ends "the line that stands or that none is recorded". No other file cites the title | six cards |
+| `web/src/pages/inspections/Rules.test.tsx` | 216-218, 220 | three names added to the cards' list; `cards[2]` to `cards[5]`, the last card | six cards |
+| `web/src/pages/inspections/Rules.test.tsx` | 482-484 | three names added to the choices of **Kind** | the form offers six |
+| `web/src/pages/inspections/Rules.test.tsx` | 854, 868 | docstring "three cards" to "six"; `toHaveLength(3)` to `6` | six cards |
+| `web/src/things.test.tsx` | 606-617, 624-626 | the list of kinds and its expected texts, three to six | six kinds |
+| `web/src/api/commands.typecheck.ts` | 1419, 1512-1513, 1532 | three comments that listed three kinds; no code | words |
+| `server/inspections/tests/support.py` | 70-75 | `KINDS` three to six; `WEEDS`, `MILDEW`, `MAILBOX` and `NEW_KINDS` added. `test_rule_line.py:89` then runs for six kinds, three ids more, and `:244` walks six | the tests' own list of the kinds |
+| `server/inspections/tests/test_reading_tables.py` | 313, 317 | the counts refused, `(-1, 4, 30)` to `(-1, 7, 30)`; the counts taken, `0..3` to `0..6` | `rules_sent <= 6` |
+| `server/inspections/tests/test_reading_tables.py` | 428-435 | the exact list of `KINDS`, three to six | six kinds |
+| `server/inspections/tests/test_reading_commands.py` | 529, 531-535 | `rules_sent=4` to `7`; four rules to seven, with `rules_sent=7` | six rule lines at most |
+| `server/work/tests/test_inspection_things.py` | 94 | `RULE_KINDS`, three to six | the audit's `RuleKind` |
+| `server/world/tests/test_inspection_cases.py` | 1464 | the count of offsets in `params.py`, `== 10` to `== 12` | two streams more |
+| `server/world/tests/test_owner_mail.py` | 82-85, 685, 699 | a new list `LATER_OFFSETS = [11_000_003, 12_000_003]`; the other offsets are `[*OLDER_OFFSETS[1:], *LATER_OFFSETS]`; `== 10` to `== 12` | two streams more |
+| `server/world/tests/test_pictures.py` | 295-297 | docstring of `test_no_picture_is_over_60000_bytes`, 33 samples to 57 | 24 samples more |
+| `server/world/tests/test_pictures.py` | 585-609 | `test_a_scene_has_the_specs_values_and_no_others`: the list of a scene's names gains the three, with their defaults and choices | thirteen values |
+| `server/world/tests/test_pictures.py` | 627 | `REFUSED`: `{"drawing": 2}` to `{"drawing": 3}`; a scene of drawing 2 with no mailbox is refused in the new `REFUSED_2` | drawing 2 is drawn |
+| `server/world/tests/test_pictures.py` | 2053-2067 | `test_the_samples_hold_every_choice_of_every_value`: `28 <= len(SAMPLES) <= 36` to `== 57`; every earlier choice is held on the first 33 alone | 24 samples more |
+| `server/world/tests/test_pictures.py` | 2190-2303 | `test_the_command_writes_the_samples_and_their_sheet`: `names[-1]` and `lines[-1]` to `[32]`; the list of files and the printed line gain `sheet-2.png`; the tiles are held for both sheets | a second sheet |
+| `server/world/tests/test_inspections.py` | 176-204 | `CONDITIONS` gains the four new conditions with the words each text holds, and `FIRST_WORDS` the five words a new sentence begins with | sixteen sentences more in `OBSERVATIONS` |
+
+### 2. Edits that go beyond a count or a list
+
+| File | Line | Edit | Why it loses nothing |
+|---|---|---|---|
+| `web/src/pages/inspections/Rules.test.tsx` | 291-293, with 250-266 added | `queryByText("No rule recorded.")` null became `getAllByText(…)` of length 3, with the exact lines of the three new cards | the test's world holds the three earlier lines, and the view draws six cards: the sentence stands on the three new cards and nowhere else. The three cards with a line are still held to exact lists that do not hold it |
+| `web/src/states.test.ts` | 1023-1025 | three lines added: the scan sees each new name | added assertions only |
+| `web/src/pages/AgentRuns.test.tsx` | 3394-3460 | one row added to the table of "a reading's steps" | no row changed |
+| `server/world/tests/test_owner_mail.py` | 672-673, 687, 689-692 | two assertions added, thirteen distinct offsets and "the offsets above mine are exactly `LATER_OFFSETS`"; the docstring says so | `SEED_OFFSET > max(OLDER_OFFSETS)` and the count of eleven stay. The places of the two new offsets in the file are not held there |
+| `server/inspections/tests/test_reading_commands.py` | 479-484, 525 | words: the edge reads "the three rule lines in force", and `no_claim` names the new test for six | `taken().rules_sent == 3` is as it was |
+| `server/inspections/tests/test_reading_tables.py` | 242, 249, 312, 406, 412 | words, "0 to 3" and "three kinds" to six | no assertion rests on them |
+| `server/inspections/tests/test_rule_line.py` | 91-95, 184, 195, 199, 204-205 | words; line 184 is a parametrize id, "none of the six" | the same |
+| `server/inspections/tests/test_tables.py` | 1177-1197, 1400-1424 | words, with a `no_claim` that the rows taken there are of the first three kinds | no code changed; the loops over the first three are as they were |
+| `server/inspections/tests/test_finding.py`, `test_letter.py` | 595, 598; 265-267 | words | the same |
+| `server/work/tests/test_inspection_things.py` | 93, 284, 309, 337, 701, 1062, 1277 | words | the same |
+| `server/world/tests/test_pictures.py` | 2236-2237, and lines added to the same test | `scenes.txt` is read as bytes and decoded as ASCII, so that its first 33 lines are held to a digest; added: that digest, the digest of `sheet.png` as it was before any change, two lines of drawing 2, the thirteen names of each new line and each sheet's first caption | assertions added; the two digests are of drawing 1's files, which do not change |
+| `server/world/tests/inspecting.py` | 165-215 | `scene_from` holds a line to ten names or to thirteen by its drawing; `shown` also names weeds, mildew and a mailbox that leans or is down for a line that holds the three values | a line of drawing 1 is still held to exactly ten names, and `shown` answers for it what it answered |
+| `server/world/tests/test_inspections.py` | 54 | one import | no existing test there changed |
+
+### Left as they are, and what they now say
+
+- Three comments of the Inspections pages say "three kinds" where there are six: `web/src/pages/inspections/Rules.tsx`, lines 2 and 37, and `web/src/pages/inspections/reading.ts`, line 15. The spec lets a file of that folder change "where a test shows one is needed", and no test shows a comment: the builder left them, for the founder's session to bring at the merge.
+- Two docstrings of the server say "three at most" of the rule lines in force, where six can be: `server/inspections/standing.py`, line 137, and `server/inspections/status.py`, line 456. Neither file is in the spec's table, so they were left. The two like them in `server/inspections/api.py`, which the table names, were brought (lines 234 and 616).
+
+## The server's six kinds (commits `8b7df24`, `731825b`)
+
+The builder wrote the production code: `kinds.py`, the five lists, the migration, and `FIRST_KINDS` of `server/world/inspections.py`, which `build`, `_shown` and the summary there and `rules_by_association` and `_in_kind_order` of `server/world/inspection_cases.py` walk in the place of `RULE_KINDS`; neither module names `RULE_KINDS` any more. A part wrote the tests, in three new files of `server/inspections/tests/`:
+
+- `test_six_kinds_tables.py` (rolled back, raw rows): criterion 1, and the one open violation of a home for each of the six kinds.
+- `test_six_kinds.py` (rolled back, through the commands): criterion 2.
+- `test_six_kinds_lists.py` (no database): criterion 3 on the server's side.
+
+No test of the tree ran `makemigrations --check`: `test_the_third_migration_changes_the_seven_checks_and_nothing_else` asks Django's own comparison of every app's migrations with its models, which is what that command asks, and the command itself says "No changes detected".
+
+Found by the part and left for the parts after it: until the fixed text's third version is built, `build_request` and the runner send a rule of every kind in force, six, while the reply's kinds are three; and `server/inspections/tests/test_statements.py` counts what the readings send with three lines in force, where a line's words are asked once for each line, so a round under six lines sends up to three statements more. The second is under "Not verified".
+
+## The screens' six kinds (commit `40ee86f`)
+
+A part of the builder's wrote the tests; no file of `web/src/pages/inspections/` needed a change, since every condition on a kind there is written for trash containers by name. `RULE_KIND` holds the spec's table word for word. Before the tests were brought, 8 tests failed with six kinds in `states.ts`: one of `states.test.ts` and seven of `Rules.test.tsx`. After: biome clean, `tsc` clean, 1,445 tests in 90 files (13 more than `main`'s 1,432).
+
+## Deliberate breaks
+
+Each was made in a copy under `var/`, one at a time, never in the tree, and put back. "Caught by" names the tests that failed for the reason meant.
+
+### The six kinds, on the server (criteria 1, 2 and 3)
+
+The migration's breaks were made on the part's own copy of the test database alone, as the owner: the inspections taken back to `0002_readings`, forward with the copy's broken `0003`, the tests, back, and forward with the tree's.
+
+| Break | Caught by |
+|---|---|
+| The migration leaves `violation_closing`'s check out | 12 tests, among them `test_each_table_takes_the_six_kinds_and_refuses_a_seventh`, `test_the_seven_checks_carry_their_names_and_name_the_six_in_order`, both tests of the migration and the three flows of `test_six_kinds.py` |
+| The migration writes `rules_sent <= 5` | 7, among them `test_a_reading_was_held_against_six_rule_lines_at_most` and the existing `test_reading_tables.py::test_a_reading_keeps_the_rules` |
+| The migration's list has `mildew` before `weeds` | 4: the catalog test, by the definition's order, both tests of the migration, `test_every_list_of_the_kinds_is_the_six_in_their_order` |
+| `RuleKindOut` without `mailbox` | 3: the flow of the mailbox, a 500 of `GET …/inspections`; the reading under six lines; the test of the lists |
+| The audit's `RuleKind` with five | 3: the flow of mildew at `/api/audit`; the test of the lists; `work/tests/test_inspection_things.py::test_the_table_holds_the_seven_rules_and_what_came_with_them` |
+| The payload of `record_inspection_finding` without `weeds` | 4: the flow and the closing of weeds, the reading under six lines, the test of the lists |
+| The validator lets a pickup day through for `mildew` | `test_a_rule_line_of_a_new_kind_takes_no_pickup_day[mildew]`; the command then ended `failed` on the database's own check |
+| `ABOUT["mailbox"]` reads "mailboxes" | the flow of the mailbox, at the draft; the test of the lists |
+| `FIRST_KINDS = RULE_KINDS`, and again built from `RULE_KINDS[0..2]` | `test_what_was_written_with_three_kinds_keeps_three`, the second by its reading of the syntax tree |
+| The second migration's list written with six | `test_what_was_written_with_three_kinds_keeps_three`, `test_the_third_migration_changes_the_seven_checks_and_nothing_else` |
+
+### The second drawing (criteria 4, 5 and 7)
+
+| Break | Caught by |
+|---|---|
+| Drawing 1's palette gains colours | 11 tests: the three pinned digests, `test_every_picture_of_drawing_1_is_what_it_was`, the first sheet's digest, `test_drawing_2_draws_for_the_ten_values…` |
+| The mailbox drawn for drawing 1 too | 17: the same, and `test_a_picture_is_a_png_of_800_by_600_that_zlib_reads_back` |
+| One column more of the door's knob, in both drawings | 6: the pins of drawing 1 and the first sheet, and nothing of drawing 2, which has no pin yet |
+| `check` takes a scene of drawing 1 with `paving="weeds"` | `test_a_scene_is_held_to_its_drawing` |
+| `check` takes a scene of drawing 2 with `mailbox="none"` | the same |
+| The mailbox moved onto the bins at the curb | 9: both tests of the mailbox's place, the samples' test |
+| The sign's board moved over the driveway | 15, `test_no_sign_hides_a_weed_of_the_driveway…` among them |
+| A weed 8 pixels tall | `test_weeds_grow_through…` |
+| Two weeds on the walk | 8, by `2 >= 3` |
+| Mildew drawn on the garage door | `test_mildew_runs_down…` |
+| Mildew in the colour of wall 4 | `test_mildew_is_told_from_every_wall…`, by day and at dusk |
+| A mailbox leaning 16 degrees | `test_the_mailbox_stands_leans_or_lies…`, by `25 <= 16.9` |
+| The mailbox drawn over the blur | 9, the test of a covered picture among them |
+| `scene_json` writes thirteen values for drawing 1 | 3 tests of `test_inspections.py` |
+| `scene_of` takes a line of drawing 2 with no `mailbox` | `test_a_line_is_read_by_the_drawing_it_names` |
+| Five more: a line of drawing 1 with a new value taken; all 57 samples on the first sheet; drawing 1 reading `STRIP_GROWTH_2`; a weed half on the lawn; mildew that begins five rows under the roof | each caught |
+
+No break of the drawing went uncaught. One test was sharpened on the way: the break of the lean first failed on a bare `assert False`, so the checks at half size now stand last, with their values.
+
+### The six kinds, on the screens (criteria 3 and 22)
+
+| Break | Caught by |
+|---|---|
+| `RULE_KIND` with `mildew` before `weeds` | 8 tests: both tests of the table in `states.test.ts`, both tests of the cards, the form's test and the three new tests of the form |
+| `RULE_KIND` without `mailbox` | `tsc` fails (`TS2741: Property 'mailbox' is missing`), and 16 tests in 5 files |
+| A word of a new kind's sentence changed | 4: both tests of the table, both tests of the cards |
+| The rule form asks a pickup day for `mailbox` | "the form offers the six kinds, and no pickup day is asked for or sent for Mailbox" |
+| The Rules view draws only the kinds that have a line | 10, the first test of the cards among them |
+| The finding form offers a kind that is not in force | 4, among them "with only the rule for mildew in force the form offers that kind and no other" |
+| A condition written as "neither lawn nor vehicles" in `CloseViolation.tsx`, `RecordFinding.tsx`, `Rules.tsx` | the new test of `CloseViolation.test.tsx`; the new test of the weekdays; the three new tests of the form |
+| "Mailbox" written in `AgentRuns.tsx` itself | the scan of the new test of `states.test.ts` |
