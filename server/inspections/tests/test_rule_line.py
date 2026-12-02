@@ -88,10 +88,11 @@ def _refused(world: World, payload: dict[str, Any], code: str) -> None:
 @pytest.mark.django_db
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_rule_line_is_recorded_for_each_kind(world: World, kind: str) -> None:
-    """protects=an association's rule for the lawn, for trash containers
-    and for vehicles can each be recorded, as the section a person named,
-    under the name of the person who recorded it;
-    fails_when=the admin's call for one of the three kinds is not carried
+    """protects=an association's rule for each of the six kinds, the lawn,
+    trash containers, vehicles, weeds, mildew and the mailbox, can be
+    recorded, as the section a person named, under the name of the person
+    who recorded it;
+    fails_when=the admin's call for one of the six kinds is not carried
     out; its result holds anything but the rule's id; it stores more or
     less than one row of `inspection_rule`; or the row does not hold the
     association, the kind, the document, the section's number, the pickup
@@ -180,7 +181,7 @@ def test_every_weekday_is_a_pickup_day_and_the_system_actor_records_one(
         "an eighth weekday",
         "a weekday before Monday",
         "a weekday as text",
-        "a kind that is none of the three",
+        "a kind that is none of the six",
         "an empty section number",
         "a section number of 21 characters",
         "in force as a word",
@@ -191,15 +192,17 @@ def test_a_payload_that_is_not_valid_stores_no_rule_line(
 ) -> None:
     """protects=a rule line says what it means: a pickup day goes with
     trash containers and with no other kind, a weekday is one of seven, a
-    kind is one of three, and a section's number is 1 to 20 characters;
+    kind is one of six, and a section's number is 1 to 20 characters;
     fails_when=a payload with a pickup day for the lawn or for vehicles,
     Monday's 0 among them, with none for trash containers, with a weekday
     of 7 or of -1 or written as text, with a kind that is none of the
-    three, with a section number of no character or of 21, or with
+    six, with a section number of no character or of 21, or with
     `in_force` as a word ends as anything but `rejected_invalid` with
     `validation_error`, or stores anything but its audit entry;
     no_claim=the refusal's text is not held; the same payload without
     the change is carried out, which the first test of this file shows.
+    A pickup day for weeds, for mildew and for the mailbox is
+    test_six_kinds.py's.
     """
     _refused(world, {**_payload(world, kind), **changes}, "validation_error")
 

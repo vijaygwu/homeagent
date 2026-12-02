@@ -249,3 +249,95 @@ def build_taylor() -> Taylor:
         first_photograph=photographs[0],
         second_photograph=photographs[1],
     )
+
+
+# --- The standards of upkeep (docs/specs/m4-7-3-three-more-kinds.md) ----------------
+
+# A second document of the same association, written for this project: one
+# section for each of the three kinds that came after the first three. No
+# rule line cites it until a test records one. Its texts stand here once,
+# written out, and are read from no template.
+UPKEEP_TITLE = "Standards for the Upkeep of Homes"
+UPKEEP_EFFECTIVE = "2025-01-01"
+WEEDS_BODY = (
+    "Each owner keeps the walk and the driveway of the home free of weeds "
+    "and of grass growing through the paving."
+)
+MILDEW_BODY = (
+    "Each owner keeps the outside walls of the home free of mildew, mold "
+    "and dark stains."
+)
+MAILBOX_BODY = (
+    "Each home's mailbox and its post are kept upright, whole and in good "
+    "repair by the owner of the home."
+)
+# By kind: the section's number, its heading and its body.
+UPKEEP_SECTIONS = {
+    "weeds": ("1", "Walks and Driveways", WEEDS_BODY),
+    "mildew": ("2", "Outside Walls", MILDEW_BODY),
+    "mailbox": ("3", "Mailboxes", MAILBOX_BODY),
+}
+# What is seen of each of the three, in one sentence, and what a notice
+# says it is about, after the word "about".
+UPKEEP_OBSERVATIONS = {
+    "weeds": "Weeds stand in the joints of the walk and of the driveway.",
+    "mildew": "Dark streaks of mildew run down the wall beside the door.",
+    "mailbox": "The mailbox leans well off upright on its post.",
+}
+UPKEEP_ABOUT = {"weeds": "weeds", "mildew": "mildew", "mailbox": "the mailbox"}
+# The bytes of the two pictures `build_taylor` has the system actor add:
+# the company holds them, so a person may add either to a round.
+FIRST_PICTURE = png(tail=b"February")
+SECOND_PICTURE = png(tail=b"March")
+
+
+def record_upkeep(taylor: Taylor) -> UUID:
+    """The standards of upkeep of the spec's association, recorded by the
+    company's admin through the command: the document's id."""
+    result = executed(
+        "record_document",
+        {
+            "association_id": str(taylor.association_id),
+            "kind": "rules",
+            "title": UPKEEP_TITLE,
+            "effective_date": UPKEEP_EFFECTIVE,
+            "sections": [
+                {"number": number, "heading": heading, "body": body}
+                for number, heading, body in UPKEEP_SECTIONS.values()
+            ],
+        },
+        taylor.admin,
+    )
+    return UUID(result["document_id"])
+
+
+def upkeep_letter(kind: str) -> str:
+    """The first notice of the spec's home for one of the three kinds,
+    whole: the spec's first letter with its three places that are of the
+    lawn changed, the words after "about", what was seen, and the rule's
+    document, section and text. Each place stands in the spec's letter
+    exactly once."""
+    number, heading, body = UPKEEP_SECTIONS[kind]
+    # The two paragraphs of the lawn's rule, as the spec's letter has them.
+    of_the_lawn = (
+        f"{DECLARATION_TITLE}, section {SECTION_NUMBER}, {SECTION_HEADING}, "
+        f"says:\n\n{SECTION_BODY}\n\n"
+    )
+    letter = FIRST_LETTER
+    for before, after in (
+        (
+            "\n\nNotice 1 about the lawn\n\n",
+            f"\n\nNotice 1 about {UPKEEP_ABOUT[kind]}\n\n",
+        ),
+        (
+            f"seen at the home: {FIRST_OBSERVATION}\n\n",
+            f"seen at the home: {UPKEEP_OBSERVATIONS[kind]}\n\n",
+        ),
+        (
+            of_the_lawn,
+            f"{UPKEEP_TITLE}, section {number}, {heading}, says:\n\n{body}\n\n",
+        ),
+    ):
+        assert letter.count(before) == 1, before
+        letter = letter.replace(before, after)
+    return letter

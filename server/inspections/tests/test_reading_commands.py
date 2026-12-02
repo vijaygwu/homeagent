@@ -476,11 +476,12 @@ def test_a_reading_that_breaks_a_rule_of_its_payload_is_not_valid(
     or is refused as anything but not valid with the rule's name, or
     stores anything but its audit entry; or one of the payloads at an
     edge, written beside it, is not carried out: a reason of 500
-    characters, a number of 20 digits or of one, three rule lines, a
-    reading that was blocked with the proposal made before it was, and
-    one with no rule line at all;
+    characters, a number of 20 digits or of one, the three rule lines in
+    force, a reading that was blocked with the proposal made before it
+    was, and one with no rule line at all;
     no_claim=each payload differs from one that is carried out in the
-    one value written here.
+    one value written here. A reading held against six rule lines, the
+    most since the kinds are six, is test_six_kinds.py's.
     """
     walk = Walk(world)
     record_rule(world, TRASH)
@@ -521,13 +522,17 @@ def test_a_reading_that_breaks_a_rule_of_its_payload_is_not_valid(
     assert taken(number_seen="0").number_seen == "0"
     assert taken(number_seen="0" * 20).number_seen == "0" * 20
 
-    # As many rule lines as were sent, three at most, one for a kind.
+    # As many rule lines as were sent, six at most, one for a kind.
     refused("rules_not_as_sent", rules_sent=2)
     refused("rules_not_as_sent", rules=[lawn], rules_sent=2)
     refused("rules_not_as_sent", rules=[lawn, lawn])
-    refused("rules_sent", rules_sent=4)
+    refused("rules_sent", rules_sent=7)
     refused("rules_sent", rules_sent=-1)
-    refused("rules", rules=[lawn, trash, vehicles, lawn], rules_sent=4)
+    refused(
+        "rules",
+        rules=[lawn, trash, vehicles, lawn, trash, vehicles, lawn],
+        rules_sent=7,
+    )
     refused("kind", rules=[{**lawn, "kind": "fence"}])
     for digest in (DIGEST.upper(), DIGEST[:-1], DIGEST + "0", "g" * 64, ""):
         refused("text_sha256", rules=[{**lawn, "text_sha256": digest}])

@@ -1174,11 +1174,11 @@ def test_triggers_privileges_and_constraints_exist() -> None:
 @pytest.mark.django_db
 def test_a_rule_line_and_a_round_keep_the_rules(world: World) -> None:
     """protects=a rule line and a round are well formed whoever writes
-    them: a rule line is of one of the three kinds, cites a section number
+    them: a rule line is of one of the six kinds, cites a section number
     of 1 to 20 characters, and holds a pickup weekday from 0 to 6 exactly
     when it is for trash containers; an association has one round for a
     day;
-    fails_when=the database accepts a kind outside the three, an empty
+    fails_when=the database accepts a kind outside the six, an empty
     section number or one of 21 characters, a weekday of -1 or 7, a rule
     line for trash containers with no weekday or one for another kind with
     one, a second round of an association on one day, or a day that is
@@ -1186,13 +1186,15 @@ def test_a_rule_line_and_a_round_keep_the_rules(world: World) -> None:
     no_claim=each insert is made as the app role with the company set, and
     differs from one that is accepted in the one thing that is wrong; the
     database does not hold a rule line's document to its association or
-    its section to the document: both are the command's.
+    its section to the document: both are the command's. The rows that
+    are taken here are of the first three kinds: each of the six in each
+    table that holds a kind is test_six_kinds_tables.py's.
     """
     assert _current_user() == "homeagent_app"
     ground = _ground(world)
     rule, walk = "inspection_rule", "inspection_round"
 
-    # A kind is one of the three, as written.
+    # A kind is one of the six, as written.
     for value in ("paint", "fences", "Lawn", "LAWN", "trash", " lawn", ""):
         _refused("inspection_rule_kind_check", ground.row, rule, kind=value)
     ground.row(rule, kind="lawn")
@@ -1395,12 +1397,12 @@ def test_a_photograph_its_bytes_and_a_withdrawal_keep_the_rules(world: World) ->
 @pytest.mark.django_db
 def test_a_violation_its_closing_and_a_finding_keep_the_rules(world: World) -> None:
     """protects=a violation, its closing and a finding are well formed
-    whoever writes them: each is of one of the three kinds; a closing and
+    whoever writes them: each is of one of the six kinds; a closing and
     a finding carry the home and the kind of the violation they name; a
     closing is `cured` or `withdrawn`, names a photograph exactly when it
     is a cure, and has a note of at most 300 characters, of at least one
     for a withdrawal; a finding says what was seen in 1 to 300 characters;
-    fails_when=the database accepts a kind outside the three, a closing
+    fails_when=the database accepts a kind outside the six, a closing
     with another home or another kind than its violation's, a finding of
     another kind than its violation's, a reason outside the two, a cure
     with no photograph, a withdrawal with one, a note of 301 characters, a
@@ -1410,14 +1412,16 @@ def test_a_violation_its_closing_and_a_finding_keep_the_rules(world: World) -> N
     thing that is wrong. The database does not hold a finding's rule line
     to its kind, a finding's photograph to its violation's home, a
     violation's home to its association, or a closing's photograph to the
-    violation's home: those are the commands'.
+    violation's home: those are the commands'. The rows that are taken
+    here are of the first three kinds: each of the six in each table that
+    holds a kind is test_six_kinds_tables.py's.
     """
     assert _current_user() == "homeagent_app"
     ground = _ground(world)
     company_id, association_id = ground.company_id, ground.association_id
     violation, closing, finding = "violation", "violation_closing", "inspection_finding"
 
-    # A kind is one of the three, in each of the three tables.
+    # A kind is one of the six, in each of the three tables.
     for value in ("paint", "fences", "Lawn", "trash", ""):
         _refused("violation_kind_check", ground.row, violation, kind=value)
         _refused("violation_closing_kind_check", ground.row, closing, kind=value)

@@ -592,10 +592,10 @@ def test_the_refusals_come_in_the_specs_order(world: World) -> None:
 @pytest.mark.django_db
 def test_what_is_seen_is_one_to_three_hundred_characters(world: World) -> None:
     """protects=a finding says what is seen in one sentence of 1 to 300
-    characters, of one of the three kinds, as the table stores it;
+    characters, of one of the six kinds, as the table stores it;
     fails_when=an observation of no character, of spaces alone or of 301
     characters is carried out, one of 300 is refused or is stored cut, a
-    kind that is none of the three is carried out, or a call that is not
+    kind that is none of the six is carried out, or a call that is not
     valid stores a row;
     no_claim=the payload's own bounds; the table's are another part's.
     """
