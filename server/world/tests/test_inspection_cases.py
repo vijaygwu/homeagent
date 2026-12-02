@@ -44,6 +44,7 @@ from world.inspection_cases import (
     write_golden,
 )
 from world.inspections import INSPECTIONS_FILE, scene_json, write_inspections
+from world.management.commands.draw_picture_samples import SAMPLES
 from world.sightings import InForce
 from world.tests.conftest import Written
 from world.tests.inspecting import (
@@ -1778,3 +1779,43 @@ def test_a_number_the_spec_states_that_does_not_hold_stops_the_build(
     # As it stands the build is the file.
     cases = inspection_cases.build(folder.world, folder.documents, lines)
     assert cases == golden.cases
+
+
+# --- What drawing 1 draws, held over a later drawing ------------------------------------
+
+# One SHA-256 over the pictures of the first 33 samples of
+# `make picture-samples` and of the 660 cases of this file, in the order the
+# command and the file give them. It was taken on `87e15e8`, the commit the
+# branch of docs/specs/m4-7-3-three-more-kinds.md was cut from, before
+# `world/pictures.py` was changed at all, and stands after it. Each picture
+# goes into the one digest as the count of its bytes, eight bytes with the
+# greatest first, and then its bytes, so that no two lists of pictures give
+# one stream.
+DRAWING_1_SAMPLES = 33
+DRAWING_1_PICTURES = 693
+DRAWING_1_SHA256 = "a984a28778aee87965c394219250744adfdd0a92ce4a1f1246c3a847d033fd36"
+
+
+def test_every_picture_of_drawing_1_is_what_it_was(golden: Golden) -> None:
+    """protects=what drawing 1 draws is never changed (inspection rule 11):
+    a later version of the drawing is drawn beside it, and every picture of
+    drawing 1 this project draws, for a person to look at and for a case of
+    the first golden file, is to the byte what it was;
+    fails_when=one of the first 33 samples or one picture of the 660 cases
+    of `inspection-golden.jsonl` is drawn to other bytes than the code of
+    `87e15e8` drew it, one is drawn in another place of the order, or the
+    samples before the 34th or the cases are no longer of drawing 1;
+    no_claim=the scenes are read from the samples and from the file as
+    they stand, and each file's own test holds them; the 200 pictures of
+    `inspections.jsonl` are held by that file's hash.
+    """
+    scenes = [scene for _, scene in SAMPLES[:DRAWING_1_SAMPLES]]
+    scenes += [scene_from(case["scene"]) for case in golden.cases]
+    assert len(scenes) == DRAWING_1_PICTURES
+    assert {scene.drawing for scene in scenes} == {1}
+    whole = hashlib.sha256()
+    for scene in scenes:
+        picture = pictures.draw(scene)
+        whole.update(len(picture).to_bytes(8, "big"))
+        whole.update(picture)
+    assert whole.hexdigest() == DRAWING_1_SHA256
