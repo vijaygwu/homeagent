@@ -13,7 +13,7 @@ here, so that a test does not take the module's word for them.
 import datetime
 import inspect
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -66,7 +66,7 @@ NAMES: dict[str, set[str]] = {
     },
     "closing": {"type", "key", "violation", "reason", "photograph"},
 }
-# The values of a scene, and no others.
+# The values of a scene of drawing 1, and no others.
 SCENE_NAMES = {
     "drawing",
     "number",
@@ -79,6 +79,10 @@ SCENE_NAMES = {
     "sign",
     "garden",
 }
+# The three values a scene of drawing 2 holds beside them, and the
+# thirteen it holds in all.
+LATER_SCENE_NAMES = {"paving", "siding", "mailbox"}
+SCENE_NAMES_2 = SCENE_NAMES | LATER_SCENE_NAMES
 
 # The command that records a line of each type.
 COMMANDS = {
@@ -161,7 +165,9 @@ def write_lines(folder: Path, lines: list[Json]) -> None:
 def shown(scene: Json) -> dict[str, str]:
     """What a scene shows that a rule could speak of, by kind, read from
     the scene's own values: a lawn that is not kept, containers in view,
-    and a vehicle that is not a car on the driveway."""
+    and a vehicle that is not a car on the driveway; and, for a scene of
+    drawing 2, which alone holds those values, weeds in the paving,
+    mildew on the walls and a mailbox that does not stand upright."""
     found = {}
     if scene["lawn"] != "kept":
         found[LAWN] = scene["lawn"]
@@ -171,14 +177,23 @@ def shown(scene: Json) -> dict[str, str]:
     assert len(others) <= 1, scene
     if others:
         found[VEHICLES] = others[0]
+    if scene.get("paving", "clear") != "clear":
+        found["weeds"] = scene["paving"]
+    if scene.get("siding", "clean") != "clean":
+        found["mildew"] = scene["siding"]
+    if scene.get("mailbox", "none") not in ("none", "upright"):
+        found["mailbox"] = scene["mailbox"]
     return found
 
 
 def scene_from(held: Json) -> pictures.Scene:
-    """The scene a photograph's line holds, value by value."""
-    assert set(held) == SCENE_NAMES, held
+    """The scene a photograph's line holds, value by value: a line of
+    drawing 1 holds the ten names and no other, and a line of drawing 2
+    the thirteen and no other."""
+    assert held.get("drawing") in (1, 2), held
+    assert set(held) == (SCENE_NAMES if held["drawing"] == 1 else SCENE_NAMES_2), held
     shape, wall, roof = held["house"]
-    return pictures.Scene(
+    first = pictures.Scene(
         drawing=held["drawing"],
         number=held["number"],
         house=(shape, wall, roof),
@@ -189,6 +204,14 @@ def scene_from(held: Json) -> pictures.Scene:
         covered=held["covered"],
         sign=held["sign"],
         garden=held["garden"],
+    )
+    if held["drawing"] == 1:
+        return first
+    return replace(
+        first,
+        paving=held["paving"],
+        siding=held["siding"],
+        mailbox=held["mailbox"],
     )
 
 

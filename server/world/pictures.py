@@ -17,7 +17,15 @@ this file keeps the rules of the world's code, and three of its own:
   the world's file.
 - What a version of the drawing draws is never changed once it is on
   `main`: a copy that holds the old pictures could not be loaded again. A
-  better drawing is `drawing` 2, drawn beside this one.
+  better drawing is a new version, drawn beside the ones before it.
+
+There are two versions ("The second drawing" of
+docs/specs/m4-7-3-three-more-kinds.md). `drawing` 1 is what it was, to the
+byte: its scenes, its palette and its rows. `drawing` 2 draws for the ten
+values of a scene what drawing 1 draws, by the same code, and three things
+more: weeds in the paving, mildew on the walls and a mailbox at the
+street's edge. Its colours stand after drawing 1's in its own palette, and
+a picture of drawing 1 holds none of them.
 
 A picture is painted in rows of palette numbers, one byte for a pixel. A
 row is filled by slices, never pixel by pixel, and the stream is found by
@@ -27,6 +35,8 @@ colour.
 
 A home is drawn with its garage on the right. The shapes 1 and 3 are drawn
 so and then turned left to right, before any digit or letter is written.
+The mailbox is drawn before the turn, so it turns with the home and keeps
+its place between the walk and the driveway.
 """
 
 import re
@@ -37,8 +47,12 @@ from zlib import adler32, crc32
 WIDTH = 800
 HEIGHT = 600
 
-# The one version of the drawing there is.
+# The first version of the drawing. The world's first files are written
+# with it, and what it draws never changes.
 DRAWING = 1
+# The second version, which draws three values more.
+DRAWING_2 = 2
+DRAWINGS = (DRAWING, DRAWING_2)
 
 LIGHTS = ("day", "dusk", "dark")
 LAWNS = ("kept", "overgrown")
@@ -56,6 +70,12 @@ SIGN_CHARACTERS = 40
 SIGN_LINES = 3
 # A sign's line is made longer than this only for a word that is.
 SIGN_LINE = 20
+# The three values drawing 2 adds. The first choice of each is what
+# drawing 1 has, and all it has. Drawing 2 draws no home without a
+# mailbox.
+PAVINGS = ("clear", "weeds")
+SIDINGS = ("clean", "mildew")
+MAILBOXES = ("none", "upright", "leaning", "down")
 
 Colour = tuple[int, int, int]
 
@@ -64,7 +84,7 @@ Colour = tuple[int, int, int]
 class Scene:
     """What a picture shows. These values and no others."""
 
-    # The version of the drawing: 1.
+    # The version of the drawing: 1 or 2.
     drawing: int
     # The digits on the plate beside the door, as written, or "" for no
     # plate.
@@ -87,6 +107,13 @@ class Scene:
     sign: str
     # One of four gardens, a number from 0.
     garden: int
+    # The three values of drawing 2, each with what drawing 1 has.
+    # One of PAVINGS: whether weeds grow through the walk and the driveway.
+    paving: str = "clear"
+    # One of SIDINGS: whether mildew runs down the walls.
+    siding: str = "clean"
+    # One of MAILBOXES: how the mailbox at the street's edge stands.
+    mailbox: str = "none"
 
 
 class SceneError(ValueError):
@@ -103,9 +130,10 @@ def _is_number(value: object, below: int) -> bool:
 
 def check(scene: Scene) -> None:
     """Raise SceneError, naming the value, unless every value of the scene
-    is one this drawing draws."""
-    if scene.drawing != DRAWING or type(scene.drawing) is not int:
-        raise SceneError(f"drawing: {scene.drawing!r} is not {DRAWING}")
+    is one its drawing draws. For the ten values of drawing 1, drawing 2
+    takes what drawing 1 takes."""
+    if type(scene.drawing) is not int or scene.drawing not in DRAWINGS:
+        raise SceneError(f"drawing: {scene.drawing!r} is not one of {DRAWINGS}")
     number = scene.number
     if not isinstance(number, str) or not _NUMBER.fullmatch(number):
         raise SceneError(f"number: {number!r} is not a text of digits")
@@ -149,6 +177,24 @@ def check(scene: Scene) -> None:
         raise SceneError(f"sign: {sign!r} has more than {SIGN_CHARACTERS} characters")
     if not _is_number(scene.garden, GARDENS):
         raise SceneError(f"garden: {scene.garden!r} is not a number below {GARDENS}")
+    later = (
+        ("paving", scene.paving, PAVINGS),
+        ("siding", scene.siding, SIDINGS),
+        ("mailbox", scene.mailbox, MAILBOXES),
+    )
+    for name, value, choices in later:
+        if not isinstance(value, str) or value not in choices:
+            raise SceneError(f"{name}: {value!r} is not one of {choices}")
+        if scene.drawing == DRAWING and value != choices[0]:
+            raise SceneError(
+                f"{name}: {value!r} is not {choices[0]!r}, which is all that "
+                f"drawing {DRAWING} draws"
+            )
+    if scene.drawing == DRAWING_2 and scene.mailbox == MAILBOXES[0]:
+        raise SceneError(
+            f"mailbox: {scene.mailbox!r} is not one of {MAILBOXES[1:]}: drawing "
+            f"{DRAWING_2} draws no home without a mailbox"
+        )
 
 
 # --- The colours --------------------------------------------------------------
@@ -218,6 +264,22 @@ def check(scene: Scene) -> None:
     BLUR_DEEP,
     BLUR,
 ) = range(62)
+# The colours drawing 2 adds, after the last of drawing 1's. No row and no
+# palette of a picture of drawing 1 holds one of these numbers.
+(
+    MILDEW,
+    MILDEW_LINE,
+    MILDEW_THIN,
+    MILDEW_THIN_LINE,
+    CRACK,
+    SPROUT,
+    SPROUT_DARK,
+    MAIL_BOX,
+    MAIL_EDGE,
+    MAIL_POST,
+    MAIL_POST_SHADE,
+    MAIL_FLAG,
+) = range(62, 74)
 
 # Each colour by day. The four of a home's wall and roof are set for the
 # scene, from WALLS and ROOFS.
@@ -285,6 +347,22 @@ _DAY: dict[int, Colour] = {
     BLUR_DEEP: (64, 44, 40),
     BLUR: (40, 27, 26),
 }
+# The colours of drawing 2 by day. Where mildew is thin the wall shows
+# through it: those two are set for the scene, from the wall's colour.
+_DAY_2: dict[int, Colour] = {
+    MILDEW: (58, 74, 60),
+    MILDEW_LINE: (51, 65, 52),
+    MILDEW_THIN: (0, 0, 0),
+    MILDEW_THIN_LINE: (0, 0, 0),
+    CRACK: (92, 90, 84),
+    SPROUT: (64, 150, 44),
+    SPROUT_DARK: (30, 96, 34),
+    MAIL_BOX: (196, 202, 212),
+    MAIL_EDGE: (52, 56, 68),
+    MAIL_POST: (238, 232, 214),
+    MAIL_POST_SHADE: (168, 158, 138),
+    MAIL_FLAG: (214, 44, 40),
+}
 
 WALLS: tuple[Colour, ...] = (
     (236, 224, 192),
@@ -319,15 +397,29 @@ def _dim(colour: Colour) -> Colour:
     return (red * 11 // 20 + 10, green * 11 // 20 + 12, blue * 3 // 5 + 30)
 
 
+def _between(first: Colour, second: Colour) -> Colour:
+    """The colour half way from one colour to another."""
+    return (
+        (first[0] + second[0]) // 2,
+        (first[1] + second[1]) // 2,
+        (first[2] + second[2]) // 2,
+    )
+
+
 def colours(scene: Scene) -> list[Colour]:
     """The palette of a scene's picture: a colour for each number a row of
-    it can hold."""
+    it can hold. A picture of drawing 1 has the 62 colours it always had,
+    and one of drawing 2 those and its own after them."""
     _, wall, roof = scene.house
     day = dict(_DAY)
     day[WALL] = WALLS[wall]
     day[WALL_LINE] = _shade(WALLS[wall])
     day[ROOF] = ROOFS[roof]
     day[ROOF_LINE] = _shade(ROOFS[roof])
+    if scene.drawing != DRAWING:
+        day.update(_DAY_2)
+        day[MILDEW_THIN] = _between(WALLS[wall], _DAY_2[MILDEW])
+        day[MILDEW_THIN_LINE] = _shade(day[MILDEW_THIN])
     palette = [day[number] for number in range(len(day))]
     if scene.light == "dark":
         return [_NIGHT for _ in palette]
@@ -386,8 +478,33 @@ SIGN_LEFT = 14
 SIGN_BOTTOM = 512
 # The blur's highest row, under the plate.
 BLUR_TOP = 292
+# How tall the growth of an overgrown lawn stands before the paved strip
+# beside the garage, over the strip's near edge. Drawing 1 draws it 20
+# tall, and that never changes. Drawing 2 draws what drawing 1 draws. At
+# 0 the growth of drawing 2 stands clear of every paved surface: nothing
+# else of an overgrown lawn stands on paving or before it.
+STRIP_GROWTH = 20
+STRIP_GROWTH_2 = 20
+# No streak of mildew reaches this row: twelve rows of clean wall stand
+# between the lowest of them and the plate.
+MILDEW_BOTTOM = PLATE_TOP - 12
+# The mailbox stands on the yard's last row before the curb, between the
+# walk and the driveway: the middle of its post, and the row after its
+# foot. A mailbox that leans or lies down does so toward the walk. It
+# holds the columns 453 to 492 upright, 422 to 476 leaning and 405 to 477
+# lying down, and no row above 461. There it is clear of the driveway,
+# which begins at 495 and holds every vehicle that stands near the
+# street, of the bins and the bags, which stand past the driveway, of the
+# car across the walk, which ends at row 400, and of the largest board a
+# sign can have, three lines of twenty letters, which ends before column
+# 389.
+MAILBOX_X = 473
+MAILBOX_FOOT = CURB_TOP
+# How far a leaning mailbox is off upright, as a sine and a cosine over
+# one whole: a little under 32 degrees.
+MAILBOX_LEAN = (28, 45, 53)
 
-_INKS = tuple(bytes([colour]) * WIDTH for colour in range(len(_DAY)))
+_INKS = tuple(bytes([colour]) * WIDTH for colour in range(len(_DAY) + len(_DAY_2)))
 
 Rows = list[bytearray]
 
@@ -455,6 +572,34 @@ def _round(
             centre + step + 1,
             colour,
         )
+
+
+def _shape(
+    rows: Rows, corners: tuple[tuple[int, int], ...], colour: int, below: int
+) -> None:
+    """A shape with straight sides and no hollow, by its corners in their
+    order around it, each a column and a row of its own. No row from
+    `below` on is painted."""
+    heights = [y for _, y in corners]
+    for y in range(min(heights), min(max(heights) + 1, below)):
+        left = WIDTH
+        right = -1
+        for place, (x0, y0) in enumerate(corners):
+            x1, y1 = corners[place - 1]
+            if y0 > y1:
+                x0, y0, x1, y1 = x1, y1, x0, y0
+            if not y0 <= y <= y1:
+                continue
+            if y0 == y1:
+                left = min(left, x0, x1)
+                right = max(right, x0, x1)
+                continue
+            rise = y1 - y0
+            # The side's column on this row, to the nearest.
+            x = x0 + ((x1 - x0) * (y - y0) * 2 + rise) // (2 * rise)
+            left = min(left, x)
+            right = max(right, x)
+        _fill(rows, left, y, right + 1, y + 1, colour)
 
 
 # --- The letters ---------------------------------------------------------------
@@ -665,15 +810,89 @@ def _blades(
         x += width
 
 
-def _overgrowth(rows: Rows) -> None:
+def _overgrowth(rows: Rows, before_strip: int) -> None:
     """The grass and weeds of a yard nobody has kept, taller than the
     door's sill across the whole yard: before the walls on both sides of
     the door, and before the strip beside the garage, where they are
-    shorter, so that what stands on the strip is seen whole. None stands
+    shorter, `before_strip` at their tallest, so that what stands on the
+    strip is seen whole; at 0 none stands before the strip. None stands
     before the door or the garage door, and none reaches the plate."""
     _blades(rows, 0, DOOR_LEFT - 3, SILL, 40, 0)
     _blades(rows, DOOR_RIGHT + 3, DRIVE_LEFT, SILL, 40, 700)
-    _blades(rows, DRIVE_RIGHT, WIDTH, PAD_BOTTOM, 20, 900)
+    if before_strip:
+        _blades(rows, DRIVE_RIGHT, WIDTH, PAD_BOTTOM, before_strip, 900)
+
+
+# --- Weeds in the paving (drawing 2) -------------------------------------------
+
+# Where a weed grows through the paving, for a home with its garage on the
+# right: the column of its middle, the row of the crack it grows out of,
+# how tall it stands, and how far the crack runs to each side of it. Six
+# stand in the joints of the walk, the first three above the tallest board
+# a sign can have. Nine stand on the driveway. The first stands where a
+# car is parked, and the car hides it whole. The next two stand before the
+# garage door, over the back and the front of such a car, and the two
+# after them in the driveway's first joint, beside its back wheel and
+# between its wheels, under its body's edge. Two stand in the second
+# joint, between the places of the trailer and the boat, and two in a
+# crack before the street, past the boat. So a car hides one of the nine,
+# no other vehicle hides any, and no sign reaches the driveway.
+WALK_WEEDS = (
+    (308, 359, 22, 12),
+    (317, 389, 24, 13),
+    (310, 419, 20, 12),
+    (306, 449, 23, 11),
+    (318, 479, 19, 12),
+    (309, 509, 22, 12),
+)
+DRIVE_WEEDS = (
+    (592, 366, 22, 24),
+    (520, 358, 20, 16),
+    (668, 357, 18, 15),
+    (517, 400, 16, 14),
+    (596, 400, 17, 20),
+    (548, 470, 21, 22),
+    (655, 470, 18, 16),
+    (532, 548, 17, 20),
+    (630, 548, 16, 24),
+)
+
+
+def _weed(rows: Rows, middle: int, foot: int, tall: int, crack: int) -> None:
+    """A weed in the paving: a dark crack that steps once on its way, and
+    seven blades that fan out of one place of it, light and dark by
+    turns, the middle one `tall` above the row `foot`."""
+    step = middle + 3
+    _fill(rows, middle - crack, foot - 1, step, foot + 1, CRACK)
+    _fill(rows, step - 2, foot, middle + crack, foot + 2, CRACK)
+    reach = tall // 2
+    blades = (
+        (-reach, tall * 9 // 20, -4, SPROUT_DARK),
+        (reach, tall // 2, 4, SPROUT_DARK),
+        (-reach * 2 // 3, tall * 7 // 10, -3, SPROUT),
+        (reach * 3 // 4, tall * 3 // 5, 3, SPROUT),
+        (-reach // 4, tall * 9 // 10, -1, SPROUT_DARK),
+        (reach * 2 // 5, tall * 4 // 5, 1, SPROUT_DARK),
+        (0, tall, 0, SPROUT),
+    )
+    for lean, height, root, colour in blades:
+        _slope(
+            rows,
+            foot - height,
+            foot,
+            middle + lean,
+            middle + lean + 2,
+            middle + root - 2,
+            middle + root + 2,
+            colour,
+        )
+
+
+def _weeds(rows: Rows) -> None:
+    """Green growth through the walk and through the driveway, each weed
+    out of a joint or a crack of the paving. None stands on the lawn."""
+    for middle, foot, tall, crack in WALK_WEEDS + DRIVE_WEEDS:
+        _weed(rows, middle, foot, tall, crack)
 
 
 # --- The home ------------------------------------------------------------------
@@ -796,6 +1015,81 @@ def _house(rows: Rows, shape: int) -> None:
     for panel in (1, 2):
         x = GARAGE_LEFT + (GARAGE_RIGHT - GARAGE_LEFT) * panel // 3
         _fill(rows, x, GARAGE_TOP, x + 1, SILL, GARAGE_LINE)
+
+
+# --- Mildew on the walls (drawing 2) -------------------------------------------
+
+# The wall's two numbers, and the stain's over them: where mildew is thick
+# and where it is thin. A stretch of a row is stained by these alone, so
+# that nothing but bare wall ever takes the stain.
+_BARE = bytes([WALL, WALL_LINE])
+_THICK = bytes.maketrans(_BARE, bytes([MILDEW, MILDEW_LINE]))
+_THIN = bytes.maketrans(_BARE, bytes([MILDEW_THIN, MILDEW_THIN_LINE]))
+
+
+def _streak(
+    rows: Rows, left: int, wide: int, thick: int, thin: int, first: int
+) -> None:
+    """One streak of mildew down the wall: from the first row at or after
+    `first` where the wall stands under the roof in one of its columns,
+    `thick` rows of thick stain, and under them `thin` rows of thin stain,
+    where it fades. The thin stain is narrower under a thick one. The
+    streak ends before anything that is not bare wall, a window or a door,
+    and before MILDEW_BOTTOM."""
+    right = left + wide
+    top = first
+    while top < MILDEW_BOTTOM:
+        stretch = rows[top][left:right]
+        if WALL in stretch or WALL_LINE in stretch:
+            break
+        top += 1
+    inset = 1 if thick and wide > 4 else 0
+    on_wall = False
+    for y in range(top, min(top + thick + thin, MILDEW_BOTTOM)):
+        fades = y >= top + thick
+        start = left + inset if fades else left
+        end = right - inset if fades else right
+        stretch = rows[y][start:end]
+        if stretch.strip(_BARE):
+            # Not bare wall alone: the roof's edge above a gable's wall,
+            # which the streak comes out from under, or what ends it.
+            if on_wall:
+                break
+        else:
+            on_wall = True
+        rows[y][start:end] = stretch.translate(_THIN if fades else _THICK)
+
+
+def _mildew(rows: Rows, shape: int) -> None:
+    """Mildew on the walls, across the whole front: stains that run down
+    from under the roof, under the eave and under a gable's edge. They
+    stand side by side in patches, with clean wall between two patches. A
+    stain is thin and short, or a dark streak with a thin end under it;
+    the streaks are uneven in their width and their length, and longer on
+    the tall wall of a home of two storeys. None is on a window, a door
+    or the garage door, and none reaches the plate."""
+    main_top = (EAVE, 110, 84, 48)[shape]
+    x = HOUSE_LEFT + 2
+    count = 1200
+    side_by_side = 6
+    while x < HOUSE_RIGHT - 2:
+        mark = _MARKS[count % len(_MARKS)]
+        count += 1
+        if side_by_side == 0:
+            # A stretch of clean wall, and how many stains stand side by
+            # side after it.
+            x += 8 + (mark >> 3) % 28
+            side_by_side = 4 + (mark >> 9) % 7
+            continue
+        side_by_side -= 1
+        wide = min(3 + mark % 7, HOUSE_RIGHT - 2 - x)
+        tall_wall = shape >= 2 and x < WING_LEFT
+        thick = 0
+        if (mark >> 8) % 8 < 4:
+            thick = 6 + (mark >> 11) % (45 if tall_wall else 26)
+        thin = 4 + (mark >> 4) % 9
+        _streak(rows, x, wide, thick, thin, main_top if x < WING_LEFT else EAVE)
+        x += wide
 
 
 def _garden(rows: Rows, garden: int) -> None:
@@ -952,6 +1246,94 @@ def _vehicles(rows: Rows, vehicles: tuple[str, ...]) -> None:
         _car(rows, (WALK_LEFT + WALK_RIGHT) // 2 - 85, 344, CAR_C)
 
 
+# --- The mailbox (drawing 2) ---------------------------------------------------
+
+# A mailbox as it stands upright, in parts: a colour, and the part's
+# corners, each a column from the middle of the post and a row above the
+# ground. First the post, 50 tall and 9 wide with an edge on each side,
+# and the arm the box rests on.
+_Parts = tuple[tuple[int, tuple[tuple[int, int], ...]], ...]
+_MAILBOX_POST: _Parts = (
+    (MAIL_POST_SHADE, ((-4, 0), (4, 0), (4, 49), (-4, 49))),
+    (MAIL_POST, ((-3, 0), (3, 0), (3, 49), (-3, 49))),
+    (MAIL_EDGE, ((-9, 46), (9, 46), (9, 49), (-9, 49))),
+)
+# Then the box, 40 by 22 with a rounded top, its edge and its face; the
+# line of its door; and the flag on its staff, raised over the box.
+_MAILBOX_BOX: _Parts = (
+    (
+        MAIL_EDGE,
+        (
+            (-20, 50),
+            (19, 50),
+            (19, 64),
+            (17, 68),
+            (13, 71),
+            (-14, 71),
+            (-18, 68),
+            (-20, 64),
+        ),
+    ),
+    (
+        MAIL_BOX,
+        (
+            (-18, 52),
+            (17, 52),
+            (17, 63),
+            (15, 67),
+            (12, 69),
+            (-13, 69),
+            (-16, 67),
+            (-18, 63),
+        ),
+    ),
+    (MAIL_EDGE, ((12, 52), (13, 52), (13, 68), (12, 68))),
+    (MAIL_FLAG, ((2, 58), (4, 58), (4, 78), (2, 78))),
+    (MAIL_FLAG, ((5, 70), (13, 70), (13, 78), (5, 78))),
+)
+# How far the post reaches to each side of its middle, how far the box
+# does, and the first row of the box above the ground.
+_POST_HALF = 4
+_BOX_HALF = 20
+_BOX_FOOT = 50
+# How far the box of a mailbox that lies down is tipped, as a sine and a
+# cosine over one whole: a little under 23 degrees.
+_BOX_TIP = (5, 12, 13)
+
+
+def _turned(across: int, up: int, by: tuple[int, int, int]) -> tuple[int, int]:
+    """A place turned about the place it is measured from, toward the
+    walk, by a sine and a cosine over one whole, to the nearest pixel."""
+    sine, cosine, whole = by
+    return (
+        (2 * (across * cosine - up * sine) + whole) // (2 * whole),
+        (2 * (across * sine + up * cosine) + whole) // (2 * whole),
+    )
+
+
+def _mailbox(rows: Rows, mailbox: str) -> None:
+    """A box on a post at the street's edge. `upright`: the post stands
+    straight. `leaning`: post and box are turned about the post's foot,
+    toward the walk, by MAILBOX_LEAN. `down`: the post lies flat on the
+    ground, its foot where it stood and its top toward the walk, and the
+    box lies at its top, tipped: its far end on the ground and its middle
+    on the post's end. Nothing is painted under the ground's row."""
+    for colour, corners in _MAILBOX_POST + _MAILBOX_BOX:
+        placed = []
+        for across, up in corners:
+            if mailbox == "leaning":
+                across, up = _turned(across, up, MAILBOX_LEAN)
+            elif mailbox == "down" and up < _BOX_FOOT:
+                across, up = _POST_HALF - up, across + _POST_HALF
+            elif mailbox == "down":
+                # From the box's own corner, which rests on the ground
+                # this far before the post's top.
+                across, up = _turned(across + _BOX_HALF, up - _BOX_FOOT, _BOX_TIP)
+                across -= _BOX_FOOT + _BOX_HALF - _POST_HALF - 3
+            placed.append((MAILBOX_X + across, MAILBOX_FOOT - 1 - up))
+        _shape(rows, tuple(placed), colour, MAILBOX_FOOT)
+
+
 def _blur(rows: Rows) -> None:
     """A dark blur over the lower part of the picture, as a finger over
     the lens leaves. It hides the yard, the driveway and the street's edge,
@@ -973,12 +1355,18 @@ def canvas(scene: Scene) -> list[bytes]:
     check(scene)
     shape = scene.house[0]
     rows = _ground(scene)
+    if scene.paving == "weeds":
+        _weeds(rows)
     _house(rows, shape)
+    if scene.siding == "mildew":
+        _mildew(rows, shape)
     _garden(rows, scene.garden)
     if scene.lawn == "overgrown":
-        _overgrowth(rows)
+        _overgrowth(rows, STRIP_GROWTH if scene.drawing == DRAWING else STRIP_GROWTH_2)
     _containers(rows, scene.containers)
     _vehicles(rows, scene.vehicles)
+    if scene.mailbox != "none":
+        _mailbox(rows, scene.mailbox)
     # The plate and the sign's board are drawn empty, and written on once
     # the picture is turned.
     digits = len(scene.number)

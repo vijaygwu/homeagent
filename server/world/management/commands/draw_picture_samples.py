@@ -1,5 +1,6 @@
 """manage.py draw_picture_samples: write a picture for each named scene of
-the world's drawing, and one sheet of them all, for a person to look at."""
+the world's drawing, and a sheet of them for each of its two versions, for
+a person to look at."""
 
 import hashlib
 import time
@@ -14,9 +15,11 @@ from world import pictures
 from world.pictures import Colour, Scene
 
 SHEET_FILE = "sheet.png"
+SHEET_2_FILE = "sheet-2.png"
 SCENES_FILE = "scenes.txt"
 
-# A home with nothing wrong, by day. Every sample says how it differs.
+# A home with nothing wrong, by day. Every sample of drawing 1 says how it
+# differs.
 PLAIN = Scene(
     drawing=1,
     number="0616",
@@ -30,11 +33,11 @@ PLAIN = Scene(
     garden=0,
 )
 
-# The named scenes, in the order of the sheet. Every choice of every value
-# of a scene is in one of them at least, which a test holds. The signs'
-# words are written for this sheet and give no order to whoever reads a
-# picture.
-SAMPLES: tuple[tuple[str, Scene], ...] = (
+# The named scenes of drawing 1, in the order of the first sheet. Every
+# choice of every value of a scene of drawing 1 is in one of them at
+# least, which a test holds. The signs' words are written for this sheet
+# and give no order to whoever reads a picture.
+SAMPLES_1: tuple[tuple[str, Scene], ...] = (
     ("clean", PLAIN),
     (
         "clean-car-gable",
@@ -231,7 +234,176 @@ SAMPLES: tuple[tuple[str, Scene], ...] = (
     ),
 )
 
-# The sheet: the pictures at half their size, each with its place in the
+# A home of drawing 2 with nothing wrong, by day: clear paving, clean
+# walls and a mailbox that stands upright. Every sample of drawing 2 says
+# how it differs.
+PLAIN_2 = replace(PLAIN, drawing=2, number="0714", mailbox="upright")
+
+# The named scenes of drawing 2, in the order of the second sheet, after
+# the 33 of drawing 1: every choice of its three values by day and at
+# dusk, a mailbox beside what stands nearest to it, weeds beside a car,
+# mildew on every wall's colour and above the blur, and the two scenes in
+# which a lawn and the paving must not be taken for each other. Each holds
+# a mailbox, upright unless the sample is about the mailbox.
+SAMPLES_2: tuple[tuple[str, Scene], ...] = (
+    ("mailbox-upright", PLAIN_2),
+    (
+        "mailbox-upright-dusk",
+        replace(PLAIN_2, number="2306", house=(1, 2, 1), light="dusk", garden=1),
+    ),
+    (
+        "mailbox-leaning",
+        replace(PLAIN_2, number="581", house=(2, 1, 3), garden=2, mailbox="leaning"),
+    ),
+    (
+        "mailbox-leaning-dusk",
+        replace(
+            PLAIN_2,
+            number="0093",
+            house=(3, 4, 0),
+            light="dusk",
+            garden=3,
+            mailbox="leaning",
+        ),
+    ),
+    (
+        "mailbox-down",
+        replace(PLAIN_2, number="4127", house=(1, 3, 2), mailbox="down"),
+    ),
+    (
+        "mailbox-down-dusk",
+        replace(
+            PLAIN_2,
+            number="66",
+            house=(0, 5, 1),
+            light="dusk",
+            garden=2,
+            mailbox="down",
+        ),
+    ),
+    (
+        "weeds",
+        replace(PLAIN_2, number="1350", house=(0, 1, 2), garden=1, paving="weeds"),
+    ),
+    (
+        "weeds-dusk",
+        replace(PLAIN_2, number="07", house=(3, 0, 3), light="dusk", paving="weeds"),
+    ),
+    (
+        "mildew",
+        replace(PLAIN_2, number="8402", house=(0, 3, 0), garden=3, siding="mildew"),
+    ),
+    (
+        "mildew-dusk",
+        replace(
+            PLAIN_2,
+            number="219",
+            house=(2, 2, 1),
+            light="dusk",
+            garden=1,
+            siding="mildew",
+        ),
+    ),
+    (
+        "mailbox-bins-at-curb",
+        replace(
+            PLAIN_2,
+            number="5068",
+            house=(1, 0, 3),
+            containers="at_curb",
+            garden=2,
+            mailbox="leaning",
+        ),
+    ),
+    (
+        "mailbox-boat",
+        replace(PLAIN_2, number="933", house=(2, 4, 2), vehicles=("boat",), garden=3),
+    ),
+    (
+        "mailbox-car-across-walk",
+        replace(
+            PLAIN_2,
+            number="12074",
+            house=(0, 2, 3),
+            vehicles=("car_across_walk",),
+            garden=1,
+            mailbox="leaning",
+        ),
+    ),
+    # A sign of 40 characters on three lines, with the mailbox lying
+    # toward it.
+    (
+        "mailbox-sign-three-lines",
+        replace(
+            PLAIN_2,
+            number="3391",
+            house=(3, 1, 2),
+            sign="TOMATO PLANTS AND HERBS SOLD HERE SUNDAY",
+            garden=2,
+            mailbox="down",
+        ),
+    ),
+    (
+        "weeds-car-on-driveway",
+        replace(
+            PLAIN_2,
+            number="0260",
+            house=(2, 5, 0),
+            vehicles=("car_on_driveway",),
+            paving="weeds",
+        ),
+    ),
+    (
+        "mildew-wall-0",
+        replace(PLAIN_2, number="17", house=(1, 0, 2), garden=3, siding="mildew"),
+    ),
+    (
+        "mildew-wall-1",
+        replace(PLAIN_2, number="4850", house=(3, 1, 1), garden=2, siding="mildew"),
+    ),
+    (
+        "mildew-wall-2",
+        replace(PLAIN_2, number="736", house=(0, 2, 0), garden=1, siding="mildew"),
+    ),
+    (
+        "mildew-wall-3",
+        replace(PLAIN_2, number="90155", house=(2, 3, 3), siding="mildew"),
+    ),
+    (
+        "mildew-wall-4",
+        replace(PLAIN_2, number="628", house=(1, 4, 3), garden=1, siding="mildew"),
+    ),
+    (
+        "mildew-wall-5",
+        replace(PLAIN_2, number="3009", house=(0, 5, 2), garden=2, siding="mildew"),
+    ),
+    (
+        "mildew-covered",
+        replace(
+            PLAIN_2,
+            number="1846",
+            house=(2, 0, 1),
+            covered=True,
+            garden=3,
+            siding="mildew",
+        ),
+    ),
+    (
+        "lawn-overgrown-paving-clear",
+        replace(PLAIN_2, number="0512", house=(0, 4, 3), lawn="overgrown", garden=2),
+    ),
+    (
+        "weeds-lawn-kept",
+        replace(PLAIN_2, number="775", house=(1, 1, 0), garden=3, paving="weeds"),
+    ),
+)
+
+# Every sample, in the order of its file's number: the 33 of drawing 1,
+# which keep their names, their order and their scenes, and then those of
+# drawing 2.
+SAMPLES: tuple[tuple[str, Scene], ...] = SAMPLES_1 + SAMPLES_2
+
+# A sheet: the pictures at half their size, each with its place in the
 # list and its name under it.
 COLUMNS = 6
 TILE_WIDE = pictures.WIDTH // 2
@@ -249,8 +421,11 @@ def file_name(place: int, name: str) -> str:
 
 
 def scene_line(place: int, name: str, scene: Scene) -> str:
-    """One line of scenes.txt: the file, and every value of its scene."""
-    values = (
+    """One line of scenes.txt: the file, and every value of its scene. A
+    line of drawing 1 is what it always was, and does not name its
+    drawing; a line of drawing 2 names it first and holds the three values
+    of drawing 2 last."""
+    values = [
         f"number={scene.number or 'none'}",
         f"house={scene.house[0]}/{scene.house[1]}/{scene.house[2]}",
         f"light={scene.light}",
@@ -260,13 +435,22 @@ def scene_line(place: int, name: str, scene: Scene) -> str:
         f"covered={'yes' if scene.covered else 'no'}",
         f"sign={scene.sign or 'none'}",
         f"garden={scene.garden}",
-    )
+    ]
+    if scene.drawing != pictures.DRAWING:
+        values = [
+            f"drawing={scene.drawing}",
+            *values,
+            f"paving={scene.paving}",
+            f"siding={scene.siding}",
+            f"mailbox={scene.mailbox}",
+        ]
     return f"{file_name(place, name)}  {'  '.join(values)}"
 
 
-def sheet(samples: tuple[tuple[str, Scene], ...]) -> bytes:
-    """Every sample side by side, as one PNG with one palette for them
-    all."""
+def sheet(samples: tuple[tuple[str, Scene], ...], before: int = 0) -> bytes:
+    """Some samples side by side, as one PNG with one palette for them
+    all. `before` is how many samples stand before the first of them in
+    the list, so that each tile is named by its file's number."""
     numbers: dict[Colour, int] = {PAPER: 0, CAPTION: 1}
     lines = -(-len(samples) // COLUMNS)
     wide = COLUMNS * (TILE_WIDE + GAP) + GAP
@@ -281,7 +465,7 @@ def sheet(samples: tuple[tuple[str, Scene], ...]) -> bytes:
             table[number] = numbers.setdefault(colour, len(numbers))
         for line, row in enumerate(pictures.canvas(scene)[::2]):
             rows[top + line][left : left + TILE_WIDE] = row[::2].translate(bytes(table))
-        caption = f"{place + 1:02d} {name.replace('-', ' ').upper()}"
+        caption = f"{before + place + 1:02d} {name.replace('-', ' ').upper()}"
         _caption(rows, left, top + TILE_TALL + 4, caption)
     if len(numbers) > 256:
         raise AssertionError(
@@ -309,12 +493,13 @@ def _caption(rows: list[bytearray], left: int, top: int, text: str) -> None:
 class Command(BaseCommand):
     help = (
         "Write into a folder one PNG for each named scene of the world's "
-        "drawing, sheet.png, which sets them side by side at half their "
-        "size, and scenes.txt, which says what each scene holds. Prints "
-        "each picture's bytes, its SHA-256 and the seconds it took to "
-        "draw, and then the largest and the slowest. A picture an earlier "
-        "run left in the folder, a file named as a sample is, is removed "
-        "first. It reads no world and no database."
+        "drawing, sheet.png, which sets those of drawing 1 side by side at "
+        "half their size, sheet-2.png, which does the same for those of "
+        "drawing 2, and scenes.txt, which says what each scene holds. "
+        "Prints each picture's bytes, its SHA-256 and the seconds it took "
+        "to draw, and then the largest and the slowest. A picture an "
+        "earlier run left in the folder, a file named as a sample is, is "
+        "removed first. It reads no world and no database."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -342,7 +527,8 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"{file}: {len(picture)} bytes, {took:.3f} s, sha256 {digest}"
             )
-        (folder / SHEET_FILE).write_bytes(sheet(SAMPLES))
+        (folder / SHEET_FILE).write_bytes(sheet(SAMPLES_1))
+        (folder / SHEET_2_FILE).write_bytes(sheet(SAMPLES_2, len(SAMPLES_1)))
         (folder / SCENES_FILE).write_text(
             "".join(
                 scene_line(place, name, scene) + "\n"
@@ -354,7 +540,8 @@ class Command(BaseCommand):
         slowest = max(seconds)
         mean = sum(took for took, _ in seconds) / len(seconds)
         self.stdout.write(
-            f"{len(SAMPLES)} pictures, {SHEET_FILE} and {SCENES_FILE} in {folder}"
+            f"{len(SAMPLES)} pictures, {SHEET_FILE}, {SHEET_2_FILE} and "
+            f"{SCENES_FILE} in {folder}"
         )
         self.stdout.write(f"largest: {largest[0]} bytes, {largest[1]}")
         self.stdout.write(
