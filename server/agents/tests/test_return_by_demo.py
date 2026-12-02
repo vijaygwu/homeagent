@@ -60,7 +60,14 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m4-7-3-three-more-kinds.md) last. Written out here, not
 # taken from the code.
 BEFORE = 61
-ALL = 76
+ALL = 77
+# Every load here stops at the list's 76th step, with `--steps 76`: the
+# step after it, the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
+# server/world/tests/test_owner_reply_demo.py runs the whole list, also on
+# a copy a visitor has used. A load that names `--steps` itself stops
+# where it says.
+LOADED = 76
 STEP = "seed_lender_return_by"
 # The key the step takes its questionnaire in under.
 KEY = "demo:lender:3"
@@ -127,8 +134,9 @@ def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def load_demo(folder: Path, *flags: str) -> Ran:
-    """Run `load_demo` on `folder`, as `manage.py` does."""
-    return run("load_demo", folder, *flags)
+    """Run `load_demo` on `folder`, as `manage.py` does, through the
+    list's 76th step: a `--steps` among the flags stands in its place."""
+    return run("load_demo", folder, "--steps", str(LOADED), *flags)
 
 
 def gained(ran: Ran) -> int:
@@ -170,7 +178,7 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     """protects=W1-24: a copy that holds what the first 61 steps loaded
     gains the questionnaire with a return-by day at its next load, since
     the step comes after them;
-    fails_when=the list holds another number of steps than 76, the step is
+    fails_when=the list holds another number of steps than 77, the step is
     missing or stands anywhere but directly after the 61, as the 62nd, as
     before the two of the vendors' records, one of the 61 before it is
     changed, moved or renumbered, the step is given anything but the
@@ -199,9 +207,9 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The one after the 61, and before the fourteen steps that follow it.
+    # The one after the 61, and before the fifteen steps that follow it.
     assert lines[BEFORE : BEFORE + 1] == [(STEP, ["--dir", str(folder)], None)]
-    assert len(lines[BEFORE + 1 :]) == 14
+    assert len(lines[BEFORE + 1 :]) == 15
     # The 61 before it are as they were, the two of the vendors' records
     # the 60th and the 61st.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
@@ -300,7 +308,7 @@ def test_the_demo_gains_the_questionnaire_and_leaves_it_to_its_visitors(
     said = ran.output.splitlines()
     assert said[-16] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
     assert said[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained "
+        f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
         f"{MATCHINGS + 1 + names + 3 + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET + MORE_KINDS} "
         "audit entries"
     )

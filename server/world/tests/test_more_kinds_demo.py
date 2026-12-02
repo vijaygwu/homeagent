@@ -106,7 +106,14 @@ from world.tests.upkeeping import (
 # and the list's length with this piece's four. Written out here, not
 # taken from the code.
 BEFORE = 72
-ALL = 76
+ALL = 77
+# Every load here stops at the list's 76th step, with `--steps 76`: the
+# step after it, the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
+# server/world/tests/test_owner_reply_demo.py runs the whole list, also on
+# a copy a visitor has used. A load that names `--steps` itself stops
+# where it says.
+LOADED = 76
 BUILD = "build_upkeep"
 LOAD_DOCUMENTS = "load_documents"
 LOAD_INSPECTIONS = "load_inspections"
@@ -172,7 +179,7 @@ READING_TABLES = (
 # The last line of a load, with what it says after the count where a line
 # of the second files was passed over.
 GAINED = re.compile(
-    r"^load_demo: all 76 steps ran; the company gained (\d+) audit entries"
+    r"^load_demo: the first 76 of 77 steps ran; the company gained (\d+) audit entries"
     r"(?:; (\d+) lines of the world's second files were passed over, since a "
     r"visitor's row stands in their way, and (\d+) calls were refused: the "
     r"count holds an entry for each refused call)?$"
@@ -195,8 +202,9 @@ def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def load_demo(folder: Path, *flags: str) -> Ran:
-    """Run `load_demo` on `folder`, as `manage.py` does."""
-    return run("load_demo", folder, *flags)
+    """Run `load_demo` on `folder`, as `manage.py` does, through the
+    list's 76th step: a `--steps` among the flags stands in its place."""
+    return run("load_demo", folder, "--steps", str(LOADED), *flags)
 
 
 def gained(ran: Ran) -> tuple[int, int, int]:
@@ -341,7 +349,7 @@ def step_lines(folder: Path) -> list[str]:
             f"--file {INSPECTIONS_2}"
         ),
         (
-            f"load_demo: step {ALL} ({SEED}) of {ALL}: --dir {folder} "
+            f"load_demo: step {LOADED} ({SEED}) of {ALL}: --dir {folder} "
             f"--association {WALKED} --file {INSPECTIONS_2}"
         ),
     ]
@@ -376,7 +384,7 @@ def test_the_four_steps_are_the_demos_73rd_to_76th() -> None:
     that holds what the first 72 steps loaded gains the three more kinds
     at its next load, and no step that exists loads anything it did not
     load;
-    fails_when=the list holds another number of steps than 76; one of the
+    fails_when=the list holds another number of steps than 77; one of the
     four is missing, stands twice or anywhere but as the 73rd to the 76th,
     in the order the files are written, the documents loaded, the
     inspections loaded and the round read; a load is given anything but
@@ -397,8 +405,8 @@ def test_the_four_steps_are_the_demos_73rd_to_76th() -> None:
         (one.command, one.command_line(folder, expect_replay=False), one.report)
         for one in demo.DEMO_STEPS
     ]
-    # The four after the 72, with nothing after them.
-    assert lines[BEFORE:] == [
+    # The four after the 72, the 73rd to the 76th by their places.
+    assert lines[BEFORE : BEFORE + 4] == [
         (BUILD, ["--dir", str(folder)], None),
         (
             LOAD_DOCUMENTS,
@@ -457,7 +465,7 @@ def test_the_four_steps_are_the_demos_73rd_to_76th() -> None:
     # None of the four is handed `--expect-replay`: `load_demo` reads the
     # two loads' reports, and holds the seed by its entries. The two loads,
     # and no other step, say in their reports what they passed over.
-    for the_step in demo.DEMO_STEPS[BEFORE:]:
+    for the_step in demo.DEMO_STEPS[BEFORE : BEFORE + 4]:
         assert not the_step.takes_expect_replay
         assert the_step.command_line(folder, expect_replay=True) == (
             the_step.command_line(folder, expect_replay=False)
@@ -559,7 +567,10 @@ def test_the_demo_gains_its_three_more_kinds_once_and_leaves_them_to_its_visitor
     assert ran.exit_code == 1, ran.output
     assert ran.output.splitlines()[-6:] == [
         *step_lines(folder),
-        f"load_demo: all {ALL} steps ran; the company gained 62 audit entries",
+        (
+            f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
+            "62 audit entries"
+        ),
         (
             f"load_demo: --expect-replay: {LOAD_DOCUMENTS} executed 2 commands, "
             f"{LOAD_INSPECTIONS} executed 16 commands"

@@ -71,6 +71,11 @@ NAMED = {
     # subject and its received day, for the run's subject and its trigger.
     # It reads no text of an email and no sender's line.
     "agents/api.py",
+    # The seed of the Owner reply agent's drafts: it finds the emails of
+    # the world's file that the company holds, each by its source key,
+    # and hands their ids to the runner. It reads no text of an email:
+    # what the stand-in knows is worked out from the world's file.
+    "agents/management/commands/seed_owner_reply_drafts.py",
     # The shell's count.
     "work/api.py",
     # The subject and the received day, for Work and for the Audit log.
