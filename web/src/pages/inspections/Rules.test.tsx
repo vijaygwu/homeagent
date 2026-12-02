@@ -1,7 +1,8 @@
 // The rule lines of an association (docs/specs/m4-7-1-inspections.md,
-// "Rules", criteria 21 and 22): a card for each of the three kinds, the
-// form that records a line behind its button, its key, its refusals, and
-// who is offered the button.
+// "Rules", criteria 21 and 22, and docs/specs/m4-7-3-three-more-kinds.md,
+// criterion 22): a card for each of the six kinds, the form that records
+// a line behind its button, its key, its refusals, and who is offered the
+// button.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -30,7 +31,7 @@ import {
   VEHICLES_RULE,
 } from "../../test/inspections";
 import { Inspections } from "../Inspections";
-import type { Rule } from "./reading";
+import type { Rule, RuleDocument } from "./reading";
 
 // What `keyFor` was asked with, in order: the function is the real one,
 // and each call of it is kept here beside it.
@@ -60,6 +61,67 @@ const UNDER = `/associations/${ASSOCIATION_ID}`;
 
 const NOTE =
   "A finding can be recorded only for a kind whose rule is in force. The rule is the section's own text. The words under a kind's name say what the kind is about and are not a rule.";
+
+// The document the three kinds of docs/specs/m4-7-3-three-more-kinds.md
+// cite, with its three sections: made up for this project, as the world's
+// own standards of upkeep are.
+const STANDARDS_ID = "01960000-0000-7000-8000-0000000000d4";
+const STANDARDS_TITLE =
+  "Standards for the Upkeep of Homes of Taylor Homeowners Association";
+const STANDARDS: RuleDocument = {
+  id: STANDARDS_ID,
+  title: STANDARDS_TITLE,
+  sections: [
+    { number: "1", heading: "Walks and Driveways" },
+    { number: "2", heading: "Outside Walls" },
+    { number: "3", heading: "Mailboxes" },
+  ],
+};
+
+/** A rule line of a new kind: a section of the standards, in force, with
+ * no pickup day, as recorded. */
+function standardsRule(
+  kind: Rule["kind"],
+  ruleId: string,
+  number: string,
+  body: string,
+  recordedAt: string,
+): Rule {
+  const heading = STANDARDS.sections.find(
+    (section) => section.number === number,
+  )?.heading;
+  return {
+    kind,
+    rule_id: ruleId,
+    in_force: true,
+    pickup_weekday: null,
+    document: { id: STANDARDS_ID, title: STANDARDS_TITLE },
+    section: { number, heading: heading ?? "", body, replaced_by: null },
+    recorded_by: "Dana Whitcombe",
+    recorded_at: recordedAt,
+  };
+}
+const WEEDS_RULE = standardsRule(
+  "weeds",
+  "01960000-0000-7000-8000-0000000000e4",
+  "1",
+  "Each owner keeps the walk and the driveway of the home free of weeds and of grass growing through the paving.",
+  "2026-12-02T17:30:00.000000Z",
+);
+const MILDEW_RULE = standardsRule(
+  "mildew",
+  "01960000-0000-7000-8000-0000000000e5",
+  "2",
+  "Siding and other outside walls are washed as often as needed, so that no mildew or staining shows from the street.",
+  "2026-12-02T17:31:00.000000Z",
+);
+const MAILBOX_RULE = standardsRule(
+  "mailbox",
+  "01960000-0000-7000-8000-0000000000e6",
+  "3",
+  "A mailbox that leans, has fallen or is broken is set right or replaced by the owner of the home without delay.",
+  "2026-12-02T17:32:00.000000Z",
+);
 
 /** The page at the rules' address, as a person of a role or as nobody:
  * the view is drawn by the frame, which asks the reading. */
@@ -135,15 +197,15 @@ async function openForm() {
   await waitFor(() => expect(choices("Document")).toHaveLength(3));
 }
 
-// protects=a person reads, for each of the three kinds, what the kind is about and the rule that stands for it: the document it cites, as a link to that document, the section's number, heading and own text, where an amendment stands in the section's place the amendment's title, for trash containers the day they are collected, and who recorded the line and when; and under the cards the sentence that says the product's words are no rule (the rule proposed as inspection rule 6);
-// fails_when=a kind has no card, the cards stand in another order, a kind's name or the product's words differ from the spec's table by a letter, the document's title is no link or leads elsewhere, the section's number, heading or text is missing or another's, "Replaced by" is missing where the section was replaced or stands where it was not, "Collected on" is missing for trash containers, names another day or stands on another kind, who recorded the line or when is missing, the time is cut or is no `time` element, or the sentence under the cards is missing or worded otherwise;
-// no_claim=the reading is stubbed with three lines; that the heading and the text are the amendment's where one replaced the section is the server's one rule, held by its tests. The tests run in the zone of Los Angeles.
-test("each of the three kinds has a card with its words and the line that stands, and the sentence stands under them", async () => {
+// protects=a person reads, for each of the six kinds, what the kind is about and the rule that stands for it: the document it cites, as a link to that document, the section's number, heading and own text, where an amendment stands in the section's place the amendment's title, for trash containers the day they are collected, and who recorded the line and when; a kind of docs/specs/m4-7-3-three-more-kinds.md that has no line yet has its card all the same, which says that no rule is recorded (M4-7-3 criterion 22); and under the cards the sentence that says the product's words are no rule (the rule proposed as inspection rule 6);
+// fails_when=a kind has no card, as when the view draws only the kinds that have a line, the cards stand in another order, a kind's name or the product's words differ from the spec's table by a letter, the document's title is no link or leads elsewhere, the section's number, heading or text is missing or another's, "Replaced by" is missing where the section was replaced or stands where it was not, "Collected on" is missing for trash containers, names another day or stands on another kind, who recorded the line or when is missing, the time is cut or is no `time` element, "No rule recorded." stands on a kind that has a line or is missing on one that has none, or the sentence under the cards is missing or worded otherwise;
+// no_claim=the reading is stubbed with the three lines of the three earlier kinds and none of the three new ones, as a company is that has not recorded its standards of upkeep; that the heading and the text are the amendment's where one replaced the section is the server's one rule, held by its tests. The tests run in the zone of Los Angeles.
+test("each of the six kinds has a card with its words and the line that stands or that none is recorded, and the sentence stands under them", async () => {
   const fetched = stubFetch({ [READING_ROUTE]: () => json(200, reading()) });
   drawAs(MANAGER);
   await screen.findByRole("region", { name: "Lawn" });
 
-  // Three cards, in the order of the kinds, and then the sentence.
+  // Six cards, in the order of the kinds, and then the sentence.
   const cards = Array.from(
     document.querySelectorAll("section.inspection-rule"),
   );
@@ -151,8 +213,11 @@ test("each of the three kinds has a card with its words and the line that stands
     "Lawn",
     "Trash containers",
     "Vehicles",
+    "Weeds",
+    "Mildew",
+    "Mailbox",
   ]);
-  const note = cards[2]?.nextElementSibling;
+  const note = cards[5]?.nextElementSibling;
   expect([note?.tagName, note?.className, note?.textContent]).toEqual([
     "P",
     "inspection-note",
@@ -182,6 +247,23 @@ test("each of the three kinds has a card with its words and the line that stands
     "Each home uses its own garage, driveway or assigned space before any guest space. No vehicle may be parked on grass or across a walkway, and inoperable vehicles, trailers and boats are not to be stored in the community.",
     "Recorded by manager@alder.example.com on Dec 2, 2026, 12:15 AM PST",
   ]);
+  // The three kinds that have no line: the name, the product's words and
+  // that no rule is recorded.
+  expect(linesOf(cardOf("Weeds"))).toEqual([
+    "Weeds",
+    "Weeds in the walk and the driveway of a home, where the owner keeps them.",
+    "No rule recorded.",
+  ]);
+  expect(linesOf(cardOf("Mildew"))).toEqual([
+    "Mildew",
+    "Mildew and stains on the outside walls of a home, where the owner keeps them.",
+    "No rule recorded.",
+  ]);
+  expect(linesOf(cardOf("Mailbox"))).toEqual([
+    "Mailbox",
+    "A home's mailbox and its post.",
+    "No rule recorded.",
+  ]);
 
   // The document's title is the link to the document, and the amendment's
   // to the amendment.
@@ -206,9 +288,97 @@ test("each of the three kinds has a card with its words and the line that stands
   // No state stands on a line that is in force, and nothing is a pill.
   expect(document.querySelector(".pill")).toBeNull();
   expect(screen.queryByText("Withdrawn")).toBeNull();
-  expect(screen.queryByText("No rule recorded.")).toBeNull();
+  // "No rule recorded." stands three times, on the three cards above, and
+  // so on no kind that has a line.
+  expect(screen.getAllByText("No rule recorded.")).toHaveLength(3);
   // The view asks nothing of its own: the lines are the page's reading.
   expect(fetched.seen()).toEqual([READ]);
+});
+
+// protects=M4-7-3 criterion 22 and the first part of its browser file, as a page test: where an association has a rule line of each of the six kinds, no card says that no rule is recorded, and the three new kinds each show their line as every kind does: the standards of upkeep as a link to that document, the section's number and heading, the section's own text under it, and who recorded the line and when; none of the three shows a day of collection;
+// fails_when=a card of a new kind shows "No rule recorded." though it has a line, shows another kind's section, lacks the section's number, heading or text, has a title that is no link or leads elsewhere than the document, gains "Collected on", or the six cards stand in another order than the kinds;
+// no_claim=the reading is stubbed with six lines, the three new ones citing a made-up document of three sections in the wording of this project's own templates; that the world's files give each association such lines is the server's tests' and the browser file's.
+test("with a line of each of the six kinds, each new kind's card cites its section and shows the section's own text", async () => {
+  stubFetch({
+    [READING_ROUTE]: () =>
+      json(
+        200,
+        reading({
+          rules: [
+            LAWN_RULE,
+            TRASH_RULE,
+            VEHICLES_RULE,
+            WEEDS_RULE,
+            MILDEW_RULE,
+            MAILBOX_RULE,
+          ],
+        }),
+      ),
+  });
+  drawAs(MANAGER);
+  await screen.findByRole("region", { name: "Lawn" });
+
+  expect(
+    Array.from(document.querySelectorAll("section.inspection-rule h2")).map(
+      (heading) => heading.textContent,
+    ),
+  ).toEqual([
+    "Lawn",
+    "Trash containers",
+    "Vehicles",
+    "Weeds",
+    "Mildew",
+    "Mailbox",
+  ]);
+  expect(screen.queryByText("No rule recorded.")).toBeNull();
+
+  expect(linesOf(cardOf("Weeds"))).toEqual([
+    "Weeds",
+    "Weeds in the walk and the driveway of a home, where the owner keeps them.",
+    `${STANDARDS_TITLE}, section 1, Walks and Driveways`,
+    "Each owner keeps the walk and the driveway of the home free of weeds and of grass growing through the paving.",
+    "Recorded by Dana Whitcombe on Dec 2, 2026, 9:30 AM PST",
+  ]);
+  expect(linesOf(cardOf("Mildew"))).toEqual([
+    "Mildew",
+    "Mildew and stains on the outside walls of a home, where the owner keeps them.",
+    `${STANDARDS_TITLE}, section 2, Outside Walls`,
+    "Siding and other outside walls are washed as often as needed, so that no mildew or staining shows from the street.",
+    "Recorded by Dana Whitcombe on Dec 2, 2026, 9:31 AM PST",
+  ]);
+  expect(linesOf(cardOf("Mailbox"))).toEqual([
+    "Mailbox",
+    "A home's mailbox and its post.",
+    `${STANDARDS_TITLE}, section 3, Mailboxes`,
+    "A mailbox that leans, has fallen or is broken is set right or replaced by the owner of the home without delay.",
+    "Recorded by Dana Whitcombe on Dec 2, 2026, 9:32 AM PST",
+  ]);
+  // The three earlier cards are as they are with three lines.
+  expect(linesOf(cardOf("Trash containers"))).toContain("Collected on Tuesday");
+  expect(linesOf(cardOf("Lawn"))).toHaveLength(5);
+  expect(linesOf(cardOf("Vehicles"))).toHaveLength(6);
+
+  // The section's own text stands under its source, in the elements every
+  // rule is drawn with, and the title is the link to the document.
+  for (const [name, rule] of [
+    ["Weeds", WEEDS_RULE],
+    ["Mildew", MILDEW_RULE],
+    ["Mailbox", MAILBOX_RULE],
+  ] as const) {
+    const card = cardOf(name);
+    const source = card.querySelector(".inspection-rule-source");
+    const body = card.querySelector(".inspection-rule-body");
+    expect(body?.textContent, name).toBe(rule.section.body);
+    expect(source?.nextElementSibling, name).toBe(body);
+    expect(
+      within(card)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+      name,
+    ).toEqual([[STANDARDS_TITLE, `${UNDER}/documents/${STANDARDS_ID}`]]);
+    expect(card.querySelector(".inspection-rule-pickup"), name).toBeNull();
+    expect(card.querySelector(".inspection-rule-withdrawn"), name).toBeNull();
+  }
 });
 
 // protects=a kind with no rule line says so, and a line that was withdrawn is still shown, as the line that stands, and is said to be withdrawn in plain words; a title, a heading and a section's text are shown as text, character for character, and a number that is no weekday is shown as no day;
@@ -309,6 +479,9 @@ test("Record a rule opens a form in place, which asks the documents, offers a pi
     "Lawn",
     "Trash containers",
     "Vehicles",
+    "Weeds",
+    "Mildew",
+    "Mailbox",
   ]);
   expect(choices("Document")).toEqual([
     "Choose a document",
@@ -460,6 +633,92 @@ test("a rule line is sent as the form holds it, and a recorded line closes the f
   });
 });
 
+// protects=M4-7-3 criterion 22 and "The six kinds": the form that records a rule line offers the six kinds, in their order, and none of the three new kinds has a pickup day: for weeds, for mildew and for the mailbox no pickup day is asked for, also where one was chosen for trash containers before the kind was changed, and a line of each is sent with its kind as stored, the document, the section and no pickup day; the line that was recorded then stands on its kind's card;
+// fails_when=a new kind is not offered or the six stand in another order, "Pickup day" is drawn for weeds, mildew or the mailbox, a form of a new kind sends nothing until a day is chosen, a day chosen for trash containers before the kind was changed is sent with a new kind, the payload holds the kind's name on a page in the place of its stored value or another section, or the recorded line is not shown on its card;
+// no_claim=the command and the readings are stubbed, and the documents hold a made-up document of standards beside the two of the other tests; that the server refuses a pickup day on a kind that has none is its tests'.
+test.each([
+  ["Weeds", "weeds", "1", WEEDS_RULE],
+  ["Mildew", "mildew", "2", MILDEW_RULE],
+  ["Mailbox", "mailbox", "3", MAILBOX_RULE],
+] as const)(
+  "the form offers the six kinds, and no pickup day is asked for or sent for %s",
+  async (name, kind, section, line) => {
+    let rules: Rule[] = [LAWN_RULE, TRASH_RULE, VEHICLES_RULE];
+    const fetched = stubFetch({
+      [READING_ROUTE]: () => json(200, reading({ rules })),
+      [DOCUMENTS_ROUTE]: () => json(200, { items: [...DOCUMENTS, STANDARDS] }),
+      [RECORD]: () => {
+        rules = [...rules, line];
+        return recorded();
+      },
+    });
+    drawAs(MANAGER);
+    await screen.findByRole("region", { name: "Lawn" });
+    expect(linesOf(cardOf(name))).toContain("No rule recorded.");
+    await userEvent.click(opener());
+    await waitFor(() => expect(choices("Document")).toHaveLength(4));
+
+    // The six kinds, in their order, each under its stored value.
+    expect(choices("Kind")).toEqual([
+      "Choose a kind",
+      "Lawn",
+      "Trash containers",
+      "Vehicles",
+      "Weeds",
+      "Mildew",
+      "Mailbox",
+    ]);
+    expect(
+      Array.from(field("Kind").options).map((option) => option.value),
+    ).toEqual([
+      "",
+      "lawn",
+      "trash_containers",
+      "vehicles",
+      "weeds",
+      "mildew",
+      "mailbox",
+    ]);
+
+    // A day is chosen for trash containers and the kind is then changed:
+    // the field is gone, and the form holds its three lists and no fourth.
+    await userEvent.selectOptions(field("Kind"), "Trash containers");
+    await userEvent.selectOptions(field("Pickup day"), "Monday");
+    await userEvent.selectOptions(field("Kind"), name);
+    expect(field("Kind").value).toBe(kind);
+    expect(screen.queryByLabelText("Pickup day")).toBeNull();
+    expect(document.querySelectorAll("form select")).toHaveLength(3);
+
+    // Whole without a day: the one command, and no pickup day in it.
+    await userEvent.selectOptions(field("Document"), STANDARDS_TITLE);
+    await userEvent.selectOptions(field("Section"), section);
+    expect(screen.queryByLabelText("Pickup day")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Record" }));
+    await waitFor(() =>
+      expect(linesOf(cardOf(name))).toContain(line.section.body),
+    );
+    const bodies = await sentBodies(fetched.calls);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.payload).toEqual({
+      association_id: ASSOCIATION_ID,
+      kind,
+      document_id: STANDARDS_ID,
+      section_number: section,
+      pickup_weekday: null,
+      in_force: true,
+    });
+    expect(fetched.seen()).toEqual([READ, DOCS, RECORD, READ]);
+    expect(document.querySelector("form")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // The line stands on its kind's card, with no day of collection.
+    const card = cardOf(name);
+    expect(linesOf(card)).not.toContain("No rule recorded.");
+    expect(card.querySelector(".inspection-rule-pickup")).toBeNull();
+    expect(screen.getAllByText(/^Collected on /)).toHaveLength(1);
+  },
+);
+
 // protects=web-common's rule of a command's key and the spec's: the command is sent under the key `keyFor` gives the user, the command and the association, so that a press sent twice is one call, and a changed form is another;
 // fails_when=an unchanged form pressed again goes out under a new key, so that a line could be recorded twice where the first answer was lost, or a form with another section goes out under the key of the one before;
 // no_claim=the command is stubbed and refuses every call, so that the form stays; the keys are compared with each other.
@@ -592,7 +851,7 @@ test("after a call with no answer the reading is asked again, and documents that
 });
 
 // protects=M4-7-1 criterion 22: a read-only member and an accountant see the rule lines and are offered no button of them, and neither is a page drawn with nobody signed in; an admin and a manager are offered the one button;
-// fails_when=an accountant, a read-only member or nobody is shown "Record a rule" or any other button or form, is not shown the three cards and the sentence, or an admin or a manager is not shown the button; or the documents are asked for a person who cannot open the form;
+// fails_when=an accountant, a read-only member or nobody is shown "Record a rule" or any other button or form, is not shown the six cards and the sentence, or an admin or a manager is not shown the button; or the documents are asked for a person who cannot open the form;
 // no_claim=who is signed in is put in the session the app holds, as the app does; the server decides who may carry the command out, and its tests hold that.
 test.each([
   ["an admin", ADMIN, true],
@@ -606,7 +865,7 @@ test.each([
     const fetched = stubFetch({ [READING_ROUTE]: () => json(200, reading()) });
     drawAs(user);
     await screen.findByRole("region", { name: "Lawn" });
-    expect(screen.getAllByRole("region")).toHaveLength(3);
+    expect(screen.getAllByRole("region")).toHaveLength(6);
     expect(screen.getByText(NOTE)).toBeTruthy();
     expect(
       screen.queryAllByRole("button").map((button) => button.textContent),

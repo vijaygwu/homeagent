@@ -603,15 +603,27 @@ test("a thing of an inspection reads by its kind of rule, its name, its home and
     expect(container.children, one.kind).toHaveLength(0);
     unmount();
   }
-  // Each of the three kinds, by the table's name for it.
+  // Each of the six kinds, by the table's name for it.
   expect(
-    (["lawn", "trash_containers", "vehicles"] as const).map((kind) =>
+    (
+      [
+        "lawn",
+        "trash_containers",
+        "vehicles",
+        "weeds",
+        "mildew",
+        "mailbox",
+      ] as const
+    ).map((kind) =>
       thingText(thing("violation", { rule_kind: kind, home: "0042" })),
     ),
   ).toEqual([
     "Lawn · Home 0042",
     "Trash containers · Home 0042",
     "Vehicles · Home 0042",
+    "Weeds · Home 0042",
+    "Mildew · Home 0042",
+    "Mailbox · Home 0042",
   ]);
   // A proposal of a finding, as the second piece's agent will make one:
   // the phrase first, then the kind.

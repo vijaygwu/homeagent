@@ -855,7 +855,7 @@ function inspectionSources(): string[] {
   ];
 }
 
-// protects=the words of inspections by hand stand in this file and nowhere else: the three kinds of rule with the name a page shows for each and the product's words, which say what a kind is about and state no rule; a violation's four states and a photograph's five, each with the colour that says who must act; the two reasons a violation is closed for and the word of a rule line that was withdrawn, which are the words of the states a closing leaves; and the seven days of a week by the number a rule line stores, Monday for 0 to Sunday for 6;
+// protects=the words of inspections by hand stand in this file and nowhere else: the six kinds of rule with the name a page shows for each and the product's words, which say what a kind is about and state no rule; a violation's four states and a photograph's five, each with the colour that says who must act; the two reasons a violation is closed for and the word of a rule line that was withdrawn, which are the words of the states a closing leaves; and the seven days of a week by the number a rule line stores, Monday for 0 to Sunday for 6;
 // fails_when=a kind's name or the product's words differ from the spec's table by a letter, a kind is missing or one more is there, a violation that waits for a notice is anything but amber or one with a notice anything but blue, "Put right" is not green or "Withdrawn" not grey, a photograph that needs a person or holds a proposed finding is anything but amber, one nobody has read is drawn as if a person must act or as a verdict on the home, a reason's word is written a second time and can drift from its state's, a weekday stands under another number or Sunday under 0, a number that is no day is given a day's name, one of the plain words is put into `STATES` and so gets a pill, or a file of the page writes a state's words, a kind's name or the class of a pill of a colour itself;
 // no_claim=the words are held to the spec's as written out here, and the page's sources are read as text, without their comments: a word put together another way would not be seen. Whether amber is the right colour for a violation that needs a notice is the spec's to say. That each view shows what the table holds is the views' own tests'.
 test("the kinds of rule, a violation's and a photograph's states, the reasons of a closing and the weekdays are this file's", async () => {
@@ -882,7 +882,9 @@ test("the kinds of rule, a violation's and a photograph's states, the reasons of
   expect(violations).toMatch(/\bVIOLATIONS_CLOSED\b/);
   expect(violations).not.toMatch(/"Open"|"Closed"/);
 
-  // The three kinds, in the server's order, with the spec's words.
+  // The six kinds, in the server's order, with the specs' words: the
+  // three of inspections by hand, and after them the three of
+  // docs/specs/m4-7-3-three-more-kinds.md.
   expect(Object.entries(RULE_KIND)).toEqual([
     [
       "lawn",
@@ -905,6 +907,29 @@ test("the kinds of rule, a violation's and a photograph's states, the reasons of
       {
         name: "Vehicles",
         words: "Where a vehicle may stand, and what may not be kept at a home.",
+      },
+    ],
+    [
+      "weeds",
+      {
+        name: "Weeds",
+        words:
+          "Weeds in the walk and the driveway of a home, where the owner keeps them.",
+      },
+    ],
+    [
+      "mildew",
+      {
+        name: "Mildew",
+        words:
+          "Mildew and stains on the outside walls of a home, where the owner keeps them.",
+      },
+    ],
+    [
+      "mailbox",
+      {
+        name: "Mailbox",
+        words: "A home's mailbox and its post.",
       },
     ],
   ]);
@@ -987,7 +1012,7 @@ test("the kinds of rule, a violation's and a photograph's states, the reasons of
     expect(sources).toContain(`src/pages/${name}`);
   }
   const written =
-    /["'`>]\s*(Needs a notice|Notice made|Put right|Withdrawn|Needs a person|Finding proposed|Finding recorded|Nothing found|Not read|Not finished|Lawn|Trash containers|Vehicles|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*["'`<]/;
+    /["'`>]\s*(Needs a notice|Notice made|Put right|Withdrawn|Needs a person|Finding proposed|Finding recorded|Nothing found|Not read|Not finished|Lawn|Trash containers|Vehicles|Weeds|Mildew|Mailbox|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*["'`<]/;
   expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
   const pillOfAColour = /pill (blue|green|amber|grey|red)\b/;
   expect(sources.filter((path) => pillOfAColour.test(read(path)))).toEqual([]);
@@ -995,6 +1020,9 @@ test("the kinds of rule, a violation's and a photograph's states, the reasons of
   expect(written.test('<span className="state">Withdrawn</span>')).toBe(true);
   expect(written.test('const DAY = "Tuesday";')).toBe(true);
   expect(written.test("<option>Trash containers</option>")).toBe(true);
+  expect(written.test("<option>Weeds</option>")).toBe(true);
+  expect(written.test('const KIND = "Mildew";')).toBe(true);
+  expect(written.test("<h2>Mailbox</h2>")).toBe(true);
   expect(
     written.test(
       '"This photograph was used to close a violation of this kind as put right."',
@@ -1179,4 +1207,124 @@ test("the words of the Inspection agent's card and of a reading's two tasks are 
   // The scan sees what it looks for.
   expect(written.test("<dt>Photographs read</dt>")).toBe(true);
   expect(written.test('text: "Propose a finding"')).toBe(true);
+});
+
+// --- Three more kinds (docs/specs/m4-7-3-three-more-kinds.md) --------------
+
+/**
+ * The kinds of rule as the server's own file writes them: the names of
+ * `RULE_KINDS` of `server/inspections/kinds.py`, in the tuple's order,
+ * each as the text its constant holds. The `web` service has the whole
+ * repository at `/repo`, so the file is read from the disk, as text, as
+ * `commands.test.ts` reads the server's files.
+ */
+function serverRuleKinds(): string[] {
+  const text = read("../server/inspections/kinds.py");
+  // A constant and the text it holds, as `LAWN = "lawn"`.
+  const constants = new Map<string, string>();
+  for (const found of text.matchAll(/^([A-Z_]+) = "([a-z_]+)"$/gm)) {
+    constants.set(String(found[1]), String(found[2]));
+  }
+  const tuple = /^RULE_KINDS = \(([^)]*)\)$/m.exec(text);
+  return (tuple?.[1] ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "")
+    .map((name) => constants.get(name) ?? `no constant ${name}`);
+}
+
+/** The kinds of a rule line as the generated schema writes them, in the
+ * schema's order: `web/openapi.json` as it is committed, read as text. */
+function schemaRuleKinds(): unknown {
+  const schema = JSON.parse(read("openapi.json")) as {
+    components: {
+      schemas: Record<
+        string,
+        { properties?: Record<string, { enum?: unknown }> } | undefined
+      >;
+    };
+  };
+  return schema.components.schemas.InspectionRuleOut?.properties?.kind?.enum;
+}
+
+// protects=M4-7-3 criterion 3, the screens' side, and the last sentence of "The pages": the one table of the kinds' words writes the six kinds of rule in the order every list of them has, which is the order of `RULE_KINDS` of the server's own file and of a rule line's kind in the generated schema, the three of this piece after the three it had, each with the name and the product's words of the spec's table; and beside the Inspections page two more files show a kind's name, the words of a thing and the Agents page, and each takes it from this table: no page, nothing of the shell and neither of the two writes a kind's name itself;
+// fails_when=the table writes `mildew` before `weeds` or any kind out of the server's order, lacks a kind the server has or holds one it has not, the server's tuple or the schema's list is brought to another order or another length without the table, a name or a sentence of a new kind differs from the spec's table by a letter, or a page, a file of the shell, a file of the Inspections page or `things.tsx` writes "Weeds", "Mildew", "Mailbox" or one of the three earlier names as a text of its own, in quotation marks or between two tags;
+// no_claim=the server's file and the schema are read as text, as they are committed: that the schema is the generated one is the gate's own comparison, and that the server's five other lists are `RULE_KINDS` is the server's tests'. That the table lacks no kind of the schema is the type check's too, which refuses a table without a key. The sources are read without their comments: a name put together from parts would not be seen. That each view shows what the table holds is the views' own tests'.
+test("the six kinds of rule are the server's and the schema's, in their order, with the spec's words, and no other file writes a kind's name", async () => {
+  const { RULE_KIND } = await import("./states");
+  const SIX = [
+    "lawn",
+    "trash_containers",
+    "vehicles",
+    "weeds",
+    "mildew",
+    "mailbox",
+  ];
+
+  // The table, the server's tuple and the schema's list: one order.
+  expect(Object.keys(RULE_KIND)).toEqual(SIX);
+  expect(serverRuleKinds()).toEqual(SIX);
+  expect(schemaRuleKinds()).toEqual(SIX);
+  expect(Object.keys(RULE_KIND)).toEqual(serverRuleKinds());
+  expect(Object.keys(RULE_KIND)).toEqual(schemaRuleKinds());
+
+  // The spec's table of "The six kinds", written out: the three new kinds
+  // stand after the three the table had, in this order.
+  expect(Object.entries(RULE_KIND).slice(3)).toEqual([
+    [
+      "weeds",
+      {
+        name: "Weeds",
+        words:
+          "Weeds in the walk and the driveway of a home, where the owner keeps them.",
+      },
+    ],
+    [
+      "mildew",
+      {
+        name: "Mildew",
+        words:
+          "Mildew and stains on the outside walls of a home, where the owner keeps them.",
+      },
+    ],
+    ["mailbox", { name: "Mailbox", words: "A home's mailbox and its post." }],
+  ]);
+
+  // No page, nothing of the shell, no file of the Inspections page and not
+  // the words of a thing write a kind's name as a text of their own.
+  const sources = [
+    ...new Set([...pagesAndShell(), ...inspectionSources(), "src/things.tsx"]),
+  ];
+  for (const path of [
+    "src/pages/AgentRuns.tsx",
+    "src/pages/Work.tsx",
+    "src/pages/AuditLog.tsx",
+    "src/pages/inspections/Rules.tsx",
+    "src/pages/inspections/RecordFinding.tsx",
+  ]) {
+    expect(sources).toContain(path);
+  }
+  const names = Object.values(RULE_KIND).map((kind) => kind.name);
+  expect(names).toEqual([
+    "Lawn",
+    "Trash containers",
+    "Vehicles",
+    "Weeds",
+    "Mildew",
+    "Mailbox",
+  ]);
+  const written = new RegExp(`["'\`>]\\s*(${names.join("|")})\\s*["'\`<]`);
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  // The scan sees what it looks for, and does not take a word of a
+  // sentence for a name.
+  expect(written.test("<td>Mildew</td>")).toBe(true);
+  expect(written.test('add("rule_kind", "Mailbox");')).toBe(true);
+  expect(written.test("return `Weeds`;")).toBe(true);
+  expect(written.test('"Weeds stand in the joints of the driveway."')).toBe(
+    false,
+  );
+  // The two files outside the Inspections page that show a kind's name
+  // ask this table for it.
+  expect(code("src/things.tsx")).toMatch(/\bRULE_KIND\b/);
+  expect(code("src/pages/AgentRuns.tsx")).toMatch(/\bRULE_KIND\b/);
 });

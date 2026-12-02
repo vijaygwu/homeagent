@@ -417,6 +417,31 @@ test("for trash containers a photograph of the pickup day is not offered, and wi
   expect(closeViolation().disabled).toBe(false);
 });
 
+// protects=M4-7-3, "The six kinds": nothing but the pickup day is special to a kind, and none of the three new kinds has one: for weeds, for mildew and for the mailbox, as for the lawn and for vehicles, every later photograph of the home can show a violation put right, one the reading marks as of the pickup day among them, and trash containers alone leave such a photograph out;
+// fails_when=the rule of which photograph can show a violation put right is written by the kinds it does not hold for, as "neither the lawn nor vehicles", so that a kind added to the one table is treated as trash containers are, or it leaves a photograph out for a new kind;
+// no_claim=the rule is asked alone, for every kind of the one table of the kinds in the table's order, with a later photograph marked as of the pickup day, which the server marks only for an association whose trash containers have a day. That the form offers what the rule gives is the test above's.
+test("a later photograph of the pickup day is left out for trash containers alone, of the six kinds", async () => {
+  const { RULE_KIND } = await import("../../states");
+  const onPickupDay = later(PICTURE_MAY, { pickup_day: true });
+  const both = [PICTURE_MAY.id, PICTURE_APRIL.id];
+  expect(
+    (Object.keys(RULE_KIND) as Violation["kind"][]).map((kind) => [
+      kind,
+      photographsThatCanShowIt({
+        kind,
+        later_photographs: [onPickupDay, later(PICTURE_APRIL)],
+      }).map((photograph) => photograph.id),
+    ]),
+  ).toEqual([
+    ["lawn", both],
+    ["trash_containers", [PICTURE_APRIL.id]],
+    ["vehicles", both],
+    ["weeds", both],
+    ["mildew", both],
+    ["mailbox", both],
+  ]);
+});
+
 // protects=M4-7-1 criterion 21: a refusal of the command is an alert in its form, in the spec's words for its code, for a role that may not act and for anything else; the form stays as it was, with its reason and its photograph, so that the person can choose another; nothing is said to have changed and nothing is asked again;
 // fails_when=a refusal closes the form, clears the reason or the photograph, shows a code or another code's words, is no alert or stands outside the form, or after a refusal what waits is said to have changed or a reading is asked again;
 // no_claim=the command is stubbed with each refusal; the table of every code's words is `refusals.test.ts`'s.

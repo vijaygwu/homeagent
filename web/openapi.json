@@ -9025,7 +9025,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -10377,7 +10380,7 @@
             "items": {
               "$ref": "#/components/schemas/ReadingProposalPayload"
             },
-            "maxItems": 3,
+            "maxItems": 6,
             "title": "Proposals",
             "type": "array"
           },
@@ -10398,12 +10401,12 @@
             "items": {
               "$ref": "#/components/schemas/ReadingRulePayload"
             },
-            "maxItems": 3,
+            "maxItems": 6,
             "title": "Rules",
             "type": "array"
           },
           "rules_sent": {
-            "maximum": 3,
+            "maximum": 6,
             "minimum": 0,
             "title": "Rules Sent",
             "type": "integer"
@@ -10919,7 +10922,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -12500,7 +12506,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -12579,7 +12588,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -12669,7 +12681,10 @@
               "enum": [
                 "lawn",
                 "trash_containers",
-                "vehicles"
+                "vehicles",
+                "weeds",
+                "mildew",
+                "mailbox"
               ],
               "type": "string"
             },
@@ -13576,7 +13591,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -14174,7 +14192,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -14199,7 +14220,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -14229,7 +14253,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -15024,7 +15051,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -15095,7 +15125,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -15669,7 +15702,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -16251,7 +16287,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -17959,7 +17998,10 @@
                 "enum": [
                   "lawn",
                   "trash_containers",
-                  "vehicles"
+                  "vehicles",
+                  "weeds",
+                  "mildew",
+                  "mailbox"
                 ],
                 "type": "string"
               },
@@ -20051,7 +20093,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"
@@ -20221,7 +20266,10 @@
             "enum": [
               "lawn",
               "trash_containers",
-              "vehicles"
+              "vehicles",
+              "weeds",
+              "mildew",
+              "mailbox"
             ],
             "title": "Kind",
             "type": "string"

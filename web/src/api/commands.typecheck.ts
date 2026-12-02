@@ -1416,7 +1416,7 @@ export async function commandBodiesTypeCheck() {
       idempotency_key: key,
       payload: {
         association_id: id,
-        // @ts-expect-error kind is lawn, trash_containers or vehicles
+        // @ts-expect-error kind is one of the six kinds of rule
         kind: "fences",
         document_id: id,
         section_number: "4.2",
@@ -1509,8 +1509,8 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
-  // record_inspection_finding: the photograph, one of three kinds and what
-  // is seen.
+  // record_inspection_finding: the photograph, one of the six kinds and
+  // what is seen.
   const finding = await api.POST("/api/commands/record_inspection_finding", {
     body: {
       idempotency_key: key,
@@ -1529,7 +1529,7 @@ export async function commandBodiesTypeCheck() {
       idempotency_key: key,
       payload: {
         photograph_id: id,
-        // @ts-expect-error kind is lawn, trash_containers or vehicles
+        // @ts-expect-error kind is one of the six kinds of rule
         kind: "paint",
         observation: "The front lawn has not been mowed.",
       },

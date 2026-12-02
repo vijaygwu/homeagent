@@ -3391,6 +3391,73 @@ test.each<[string, Partial<Run>, (string | null)[][], string, string]>([
     "Finding proposed",
     "pill amber",
   ],
+  // The six kinds a reading can find since
+  // docs/specs/m4-7-3-three-more-kinds.md, in the order of the kinds, and
+  // a finding of each of the three new ones: each by the name the one
+  // table gives it, and none as stored.
+  [
+    "the six kinds, and a finding of each of the three new ones",
+    {
+      outcome: "finding_proposed",
+      steps: [
+        {
+          task: "read_photograph",
+          result: [
+            "lawn",
+            "trash_containers",
+            "vehicles",
+            "weeds",
+            "mildew",
+            "mailbox",
+          ],
+          state: "done",
+        },
+        {
+          task: "propose_finding",
+          result: ["weeds", "Dana Whitcombe", "2026-12-03"],
+          state: "flagged",
+        },
+        {
+          task: "propose_finding",
+          result: ["mildew", "Mei-Ling Zhao", "2026-12-02"],
+          state: "done",
+        },
+        { task: "propose_finding", result: "mailbox", state: "waiting" },
+      ],
+    },
+    [
+      [
+        "Done",
+        "Done Read the photograph",
+        "Lawn · Trash containers · Vehicles · Weeds · Mildew · Mailbox",
+        "step done",
+        "step-sign done",
+      ],
+      [
+        "Rejected",
+        "Rejected Propose a finding",
+        "Weeds · Rejected by Dana Whitcombe on Dec 3, 2026",
+        "step rejected",
+        "step-sign rejected",
+      ],
+      [
+        "Done",
+        "Done Propose a finding",
+        "Mildew · Approved by Mei-Ling Zhao on Dec 2, 2026",
+        "step done",
+        "step-sign done",
+      ],
+      [
+        "To decide",
+        "To decide Propose a finding",
+        "Mailbox · To decide",
+        "step waiting",
+        "step-sign waiting",
+      ],
+    ],
+    "Finding proposed",
+    "pill amber",
+  ],
   [
     "a finding that was approved, on a photograph whose finding is recorded",
     {
