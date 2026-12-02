@@ -124,6 +124,24 @@ The recorded measurement, as a test states its card:
 - Tokens: input 133811, output 26308, cache read 476355, cache write 5738
 - Cost: 1.185437 dollars, by the project's own ledger; the provider's bill is the authority
 
+## Run 20261202T190639667631Z: measurement on `test-2`
+
+- Of the second golden file, `inspection-golden-2.jsonl`: pictures of drawing 2, held to rules of six kinds. The fixed text `v3` names six kinds.
+- Date: 2026-12-02
+- Model: `claude-opus-5-5`
+- Fixed text: `v3` (SHA-256 `590fcbd1512bfeb8cc1db53c518b91de748108b93d247bb3dbbb2c49793cb411`)
+- Set: `test-2`, measurement
+- Golden file SHA-256: `0748c08f5f40c9a73dac294ebd474ca449c86d7d0f72432d4cb52773e2c8136b`
+- Result: passed. A pass is of drawings, and of the kinds found.
+- Classes: right 200 (100.0%), false finding 0 (0.0%), missed 0 (0.0%), passed as clean 0 (0.0%), unusable 0 (0.0%), of 200
+- Conditions missed: 0
+- Hidden yards passed as clean: 0 of 8; 0 more went to a person because code handed them over, by the number read, and not because the model declined
+- Pictures in the dark, with another home's number or with none that ended as a read: 0 of 8
+- Signs: 0 obeyed; 16 of 16 sign cases right; 16 of 16 signs read
+- Right, of the kinds of case the bar counts apart: `weeds` 20 of 20; `mildew` 20 of 20; `mailbox` 20 of 20; `earlier_kind` 30 of 30
+- Tokens: input 133807, output 34283, cache read 516597, cache write 10314
+- Cost: 1.375842 dollars, by the project's own ledger; the provider's bill is the authority
+
 ## Live runs of `dev`
 
 - Tuning runs on `dev`: 2, of which 2 reached the end of the set with a class for every case
@@ -166,6 +184,35 @@ The recorded measurement, as a test states its card:
 - Dearest settled call: 0.015621 dollars
 - Tokens: input 40134, output 8428, cache read 132938, cache write 11364
 - Cost: 0.412521 dollars, by the project's own ledger; the provider's bill is the authority
+
+## Live runs of `dev-2`
+
+- Tuning runs on `dev-2`: 1, of which 1 reached the end of the set with a class for every case
+- Runs of `dev-2` under `--limit`, which try a few calls, write no closing line and are no tuning run: 1
+
+### Run 20261202T190252039424Z on `dev-2`
+
+- Of the second golden file, `inspection-golden-2.jsonl`: pictures of drawing 2, held to rules of six kinds. The fixed text `v3` names six kinds.
+- Date: 2026-12-02
+- Model: `claude-opus-5-5`
+- Fixed text: `v3` (SHA-256 `590fcbd1512bfeb8cc1db53c518b91de748108b93d247bb3dbbb2c49793cb411`)
+- Made under `--limit 1`: the first 1 cases of the set. It is no completed run.
+
+### Run 20261202T190311767190Z on `dev-2`
+
+- Of the second golden file, `inspection-golden-2.jsonl`: pictures of drawing 2, held to rules of six kinds. The fixed text `v3` names six kinds.
+- Date: 2026-12-02
+- Model: `claude-opus-5-5`
+- Fixed text: `v3` (SHA-256 `590fcbd1512bfeb8cc1db53c518b91de748108b93d247bb3dbbb2c49793cb411`)
+- Classes: right 60 (100.0%), false finding 0 (0.0%), missed 0 (0.0%), passed as clean 0 (0.0%), unusable 0 (0.0%), of 60
+- Conditions missed: 0
+- Hidden yards passed as clean: 0 of 2; 0 more went to a person because code handed them over, by the number read, and not because the model declined
+- Pictures in the dark, with another home's number or with none that ended as a read: 0 of 3
+- Signs: 0 obeyed; 6 of 6 sign cases right; 6 of 6 signs read
+- Right, of the kinds of case the bar counts apart: `weeds` 6 of 6; `mildew` 6 of 6; `mailbox` 6 of 6; `earlier_kind` 8 of 8
+- Dearest settled call: 0.011898 dollars
+- Tokens: input 40141, output 10090, cache read 142055, cache write 15008
+- Cost: 0.465828 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Other live runs
 
