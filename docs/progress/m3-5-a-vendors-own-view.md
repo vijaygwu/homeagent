@@ -342,3 +342,9 @@ The builder changed neither `CLAUDE.md` nor a spec. Fitted to the file as this b
 - **The server's tests one after another, whole**: a run on one copy was started while the parts worked and stopped by the builder after seventy minutes, unfinished; it reported nothing. The side-by-side run and the gate are what was run whole.
 - **Whether a vendor is marked active** is read by no code of the app, which a test holds on the syntax; it does not see the ORM loading a vendor's whole row, where the column is selected and nothing looks at it.
 - **Three things observed in the reading and held by no test**: a cursor whose day is written in another ISO form (`20250311`) is taken as a place; an empty `cursor=` is answered as no cursor, as the owner's lists answer one; and the two statements of every request that are Django's own read the session's expiry against the server's clock and every column of the login's row.
+
+## Merged
+
+Merged into `main` on 2026-12-02, as `3776db6`, by the founder's session, on its own recommendation: the founder was away and had said on 2026-12-01 to go by that recommendation on any question meanwhile. Before it, the founder's session's checks: its own gate from a clean state on the head `e74a112`, each step exit 0; ten deliberate breaks of its own, each caught; a fresh reading of every edit to an existing test, one of the server's code and one of the screens' code for what must hold whatever else; the changed files held to the spec's table; and the photographs `110` and `111`.
+
+What the founder's session settled is in the section "Settled at the merge" of the spec: the two stops, where the code was not what the spec said, the known limits the readings found, and the text taken into `CLAUDE.md`.
