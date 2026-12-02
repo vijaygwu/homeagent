@@ -62,6 +62,15 @@ Each is a choice the spec left to the builder. None changes what a kind is, what
 50. **Of the demo's tests, ten still run the whole list** and three stop before the four with `--steps 72`: the second budget's, whose loads are held under `--expect-replay` on a copy of 71 steps; the photograph readings', whose 168 entries, 98 readings and 24 that wait stay as they were; and the runs', whose sixteen runs stay.
 51. **The test that all steps execute nothing under `--expect-replay` is brought to 76** and renamed with the number, and not doubled.
 
+## The gate's script and the browser file
+
+52. **`scripts/check_more_kinds.sh` holds a load to its audit entries**, 181 for the first load of the two files and none for the second, and the seed to 62 and none, since it runs no verifier: the browser files before it have recorded rows no file holds. It reads the rows by their counts, and of the round also that no finding, no violation and no proposal to close stands on one of its homes after the seed.
+53. **The browser file approves, for each new kind, the proposed finding of the first home by label whose photograph holds one proposed finding, of that kind, and no other**, and leaves the photograph with two proposed findings as the agent left it, read and photographed: the spec's "What the founder should see" names that home with both proposed after `make check`.
+54. **The notice of the browser file** is dated 2025-05-14, to be put right by 2025-05-28.
+55. **The four photographs**: `112-rules-six-kinds`, `113-round-of-may`, `114-photograph-two-proposed-findings` and `115-notice-about-mildew`, each a whole page at 1440 wide in the zone of Los Angeles, as the owners' emails' are.
+56. **The file's fifth part holds the seven newest entries of the Audit log**, the notice's and, for each approval, the approval's and the finding's that it carried out, each with what it names; and that the eighth is not the manager's.
+57. **`web/e2e/inspections-rows.ts` keeps `RuleKind` and `KINDS` at three**, for the first file's rows, which two earlier browser files rest on, and gains the second file's names beside them.
+
 ## The second golden file
 
 34. **A case's day is one of 180 from 2025-05-01**, where the first file's days run from 2025-04-01: no case of the second file is walked before the standards took effect.

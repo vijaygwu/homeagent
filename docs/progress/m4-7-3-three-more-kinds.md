@@ -325,6 +325,12 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/agents/tests/test_inspection_model.py` | 689-696 | `THIRD_AND_FOURTH` gains `"v3"`, with the second version's four sentences | `v3` keeps those sentences |
 | `server/agents/tests/test_inspection_runner.py` | 823, 826, 833, 997, 1389 | `"v2"` to `"v3"` | the version a reading is logged with |
 | `server/agents/tests/test_inspection_runs.py`, `test_inspection_eval.py` | 378; 803 | `"v2"` to `"v3"` | the same, in a run's detail and in the eval's first line |
+| `web/e2e/zz-small-window.spec.ts` | 566 | the count of the Rules view's cards, 3 to 6 | six cards |
+| `web/src/inboxFiles.test.ts` | 106, 115-116, 123 | the gate's last lines, `slice(-10)` to `slice(-12)`, with the kinds' script and run added before the inbox's run; the browser runs 5 to 6 | one script and one run more |
+| `web/src/closeDeskFiles.test.ts` | 81, 90-91, 96 | the same | the same |
+| `web/src/inspectionFiles.test.ts` | 147, 156-157, 166 | the same; that file's run stays the third | the same |
+| `web/src/ownerEmailFiles.test.ts` | 153, 162-163, 172 | the same; that file's run stays the fourth | the same |
+| the demo's fourteen test files | | under "The demo's four steps and the seed's `--file`", in a table of their own | four steps more |
 | `server/agents/tests/test_inspection_grading.py` | 64, 509-511, 520-524 | `test_no_text_of_a_sign_stands_in_the_fixed_text` walks the four lists of signs, `DEV_SIGNS`, `SIGNS`, `DEV_SIGNS_2` and `SIGNS_2`, holds 4 and 8 for the second file's and that no text stands in two lists | the second file's two lists |
 | `server/world/tests/test_inspection_cases.py` | 1507-1509 | `test_the_module_keeps_the_worlds_rules`: the `randrange` call sites, `["rng"] * 8` to `* 16` | the second writer takes the same eight draws |
 | `server/world/tests/test_inspection_cases.py` | 1515-1518, 1538 | the same test's list of streams gains the second file's, and its list of `world` imports gains `world.upkeep` | a stream of its own; the second files' names |
@@ -350,6 +356,10 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/world/tests/test_inspection_cases.py` | 724-729, 748 | the same test's two exact lists gain `unsettled`: what the module imports from `world.sightings`, and what `right_reading` calls | `right_reading` hands `unsettled` on as `may_also`, as the spec has it; both lists stay exact |
 | `server/world/tests/test_sightings.py` | 16, 22, 30 | `import itertools` and two import lines widened; the module's docstring gained a paragraph | no existing test function, table or assertion changed; the new tests stand after the 41 cases it had |
 | `server/world/tests/test_second_budget_demo.py` | 422 | `assert the_step == demo.DEMO_STEPS[-1]` became `assert demo.DEMO_STEPS.index(the_step) == BEFORE`, in `test_the_step_is_the_demos_72nd` | decided by the founder's session on 2026-12-02 (the stop at the head). Before, the line held that the step at the 72nd place is the list's last; now, that it stands at the 72nd place and nowhere before it. That nothing stands after the step is no longer held, since this piece's four steps do |
+| `web/src/ownerEmailFiles.test.ts` | 64-70, 178-180 | `lines[place + 1]`, which held the inbox's run directly after the owners' emails' run, now holds `scripts/check_more_kinds.sh` there, the kinds' run at `[place + 2]` and the inbox's run at `[place + 3]`; a constant for the kinds' run | the distance from the owners' emails' run to the inbox's run is still held exactly, line by line |
+| `web/e2e/zz-small-window.spec.ts` | 568-572 | an assertion added: the sentence "No rule recorded." stands three times | added; the count of sections' texts stays 3 |
+| `web/e2e/zz-small-window.spec.ts`, and the four tests of the gate's end | 412-414, 426, 559-564; 43, 38, 81, 92-93 | words: comments and the `protects` and `fails_when` of each brought to twelve lines, six runs and the kinds' two lines | no assertion rests on them |
+| the demo's test files | | under "The demo's four steps and the seed's `--file`", in a table of their own | |
 | `server/agents/tests/test_inspection_model.py` | 560-574 | `InspectionPrompt(…)` is written with its fourth value, the kinds, for `v1` and `v2`, and a line holds `v3` | it holds more: each version with the kinds it was written with |
 | `server/agents/tests/test_inspection_model.py` | 583, 607, 622 | `output_schema()` to `output_schema(prompt)`, and the stand-in for it in one test takes the version | the same assertions |
 | `server/agents/tests/test_inspection_model.py` | 15, 32, 699-720, 826-854 | `test_the_instructions_say_what_the_spec_requires` also walks the names drawing 2 gives what it shows, and lets `weeds` and `mildew` through only for a version whose kinds hold them; an import and three constants for it | assertions added, none removed |
@@ -556,6 +566,22 @@ Forty-two breaks, each alone in a copy, all caught at first. G2 is `server/agent
 | The second budget's step a second time in the list, two ways | `test_the_step_is_the_demos_72nd`, at lines 394 and 403; see the stop at the head |
 | Four more of the part's own: any name taken for the seed's `--file`; a missing report ends well; the reports of steps that did not run are read; passed-over lines counted as refused calls | each caught |
 
+### The browser file and the gate's end (criterion 23)
+
+The first seven were made in the tree's own files, since the browser reads the tree, each put back at once with the file tools and held to the commit with `git diff --quiet`, and the database put back from the kept copy after each run that changed rows. `server/inspections/kinds.py` and `server/audit/things.py` were each changed for about 35 seconds. The others were made in a copy.
+
+| Break | Caught by |
+|---|---|
+| `RULE_KIND` with `mildew` before `weeds` | the file's first part, at the cards' headings |
+| A section's text cut to 60 characters on the Rules view; the first wording shown for the walls and the mailboxes whatever the document holds | the first part, at the Lawn's text; at Mildew's text |
+| The round's list hides one photograph with a finding proposed | the second part, 11 rows where 12 are expected |
+| `ABOUT`'s words for mildew changed to "the walls" in the server | the fourth part, at the draft: "Notice 1 about the walls" |
+| The Audit log's entry of an approval names no kind | the fifth part, at the first entry |
+| A card of the Rules view given a least width of 378 pixels | the sixth part: the document 394 wide in a window of 390 |
+| The kinds' two lines put after the inbox's run in the Makefile; taken out | all five tests of the gate's end |
+| A second file in `web/e2e-kinds/`; a seventh configuration; `retries` set in the sixth; the rows' helper importing from `web/e2e-kinds/`; "Mildew" written in the small window's file | `web/src/kindsFiles.test.ts`, its first test |
+| A photograph named `113-…` in the inbox's file; the file's `115` renamed `116` | `web/src/kindsFiles.test.ts`, its second test |
+
 ### The six kinds, on the screens (criteria 3 and 22)
 
 | Break | Caught by |
@@ -583,6 +609,40 @@ What is run there, in this order. First the files, each of which must say that i
 4. Once the founder's session has agreed that `dev-2` is ready: `make eval-inspection-agent SET=test-2 MAX_USD=6`.
 
 Each of them refuses where one of the five files is missing or is not the pinned one, by name, and where one call of the largest size, 1.103920 dollars, does not fit under `MAX_USD` or under what is left of nine tenths of the limit. `test-2` also refuses without a completed live run of `dev-2` with the model and the fixed text in use (a run of `dev`, a run under `LIMIT` and a run that stopped do not count), where 200 calls at one and a half times that run's dearest call do not fit (with `MAX_USD=6` the dearest call may be 0.02 dollars at most), with `MODEL=stand-in` and with `LIMIT`. `holdout-2` refuses until the measurement on `test-2` was closed as failed, and is not opened in this piece. A run that passes prints "passed: the bar is seven numbers". A run's failures are read with `manage.py show_inspection_eval_failures --run <id> --dir /repo/var/world/seed-1-full`, which spends `test-2`.
+
+## The browser files (commit `0bcfa82`)
+
+A part wrote them, in two phases: first what needs no loaded world, then, on the state the whole run had left after `scripts/check_more_kinds.sh`, the run of its own file, with the development database put back from a kept copy before each run.
+
+**`web/e2e-kinds/three-more-kinds.spec.ts`**, seven tests: the spec's six parts and the list of the photographs. It reads `documents-2.jsonl` and `inspections-2.jsonl` through `web/e2e/inspections-rows.ts` and writes no home's label and no text of a section itself. For each new kind it approves the proposed finding of the first home by label whose photograph holds one proposed finding, of that kind, and no other: 0139 for weeds, 0115 for mildew and 0120 for the mailbox, at full scale. The photograph with two proposed findings, home 0124, is opened, read and photographed in part 2 and both are left waiting, since "What the founder should see" names that home with mildew and a leaning mailbox each proposed after `make check`. The notice about mildew is dated 2025-05-14, to be put right by 2025-05-28. It passed twice in a row from the same state, 7 tests in 11.1 seconds each time, and once more after every break was put back.
+
+Where the page was not what the part had read: the Audit log holds seven entries for the file's four calls, and not four. Each approval leaves two, "Approved a proposal" and, before it, "Recorded a finding", carried out as the manager. The fifth part holds the seven newest in order, each with what it names, and that a kind's name stands in exactly its own entries. And one thing of the earlier piece's that the file holds as it is and says in its `no_claim`: the entry "Recorded a finding" that an approval writes links to the photograph in its round, and the approval's own entry and the notice's link to the violation (the first piece's "Settled at the merge", item 7, says so).
+
+**The earlier browser files** meet six cards on the Rules view, three of them with no rule recorded. `web/e2e/zz-small-window.spec.ts` held the cards to three and now holds six, with "No rule recorded." three times. Read and left as they are, since none fails with six cards: `web/e2e/inspections.spec.ts`, which finds three cards by name and never counts; `web/e2e-inspections/photograph-reading.spec.ts`, whose March readings were held against three lines; `web/e2e/zz-names-and-records.spec.ts`, `web/e2e/zz-look.spec.ts` and `web/e2e/smoke.spec.ts`. Their comments still say "the three kinds" or "the three cards", of the first file's.
+
+**`web/e2e/inspections-rows.ts`** keeps its three kinds for the first file's rows and gains the second file's beside them: the six kinds, the rules in force, the round of May, the rows the new file changes and what it leaves waiting.
+
+**The tests of the gate's end.** All four held five browser runs, and not three of them as the spec's first item has it: `web/src/inboxFiles.test.ts`, `closeDeskFiles.test.ts`, `inspectionFiles.test.ts` and `ownerEmailFiles.test.ts` each hold the gate's last twelve lines and six runs. `web/src/kindsFiles.test.ts` is new, two tests: the folder holds the one file; the sixth configuration is the first with `testDir` alone another; the six configurations by an exact list, each run once; the script once, directly after the owners' emails' run, and then this run, directly before the inbox's; no file of the five other folders but the rows' helper names a second file of the world, the round's day, a new kind or the folder; and the four photographs are exactly `112` to `115`, which no other browser file names. `web/e2e-kinds/` is in neither list of folders of the two tests that refuse a photograph by a pattern, both pass with the four names, and the two lists `LOOK_GAINED_SINCE` are as they were.
+
+The browser files' types were checked apart, since the gate's `tsc` reads none: `npx tsc --noEmit` with the project's flags on the five browser files that read the helper, with a small declaration of Node's three modules under `var/browser/`; it exits 0, and fails on a wrong kind.
+
+**What `assoc-001` holds when the kinds' file has run**, read in the database after a passing run: 4 rounds; 252 photographs, 1 withdrawn; 23 findings; 19 violations, 15 of them open and 3 waiting for a notice, the one of vehicles the agent's own file left and this file's two of weeds and of the mailbox; 17 notices, the violation of mildew with its first; 4 closings. Of the round of 2025-05-12, 3 photographs with a finding. 15 proposals of the agent's wait, 12 findings and 3 closings: of March 2 findings of trash containers and 1 of vehicles, and of May 1 of the lawn, 2 of weeds, 3 of mildew and 3 of the mailbox, on 8 photographs; and 3 photographs need a person, 2 of March and 1 of May.
+
+## The look
+
+Judged by eye, by the builder, from the four photographs the kinds' file wrote to `var/look/`, 1440 wide and whole pages, and from two pictures at 390 wide that the part took once into `var/browser/`.
+
+- **`112-rules-six-kinds`**: six cards in the order Lawn, Trash containers, Vehicles, Weeds, Mildew, Mailbox, each with its words, its document's title as a link, the section's number and heading, the section's own text and who recorded it; Trash containers also says "Collected on Wednesday". The last three cite "Standards for the Upkeep of Homes of Taylor Homeowners Association", sections 1, 2 and 3, Walks and Driveways, Outside Walls and Mailboxes. Nothing is cut and no text leaves its card.
+- **`113-round-of-may`**: "Round of May 12, 2025" under **Not finished**, twelve rows, eleven with "Finding proposed" and home 0140 with "Needs a person" and "The yard and the driveway cannot be seen."
+- **`114-photograph-two-proposed-findings`**: home 0124 open beside the list, its row marked. The drawing shows dark streaks down the wall from under both roofs, the number 8294 beside the door and a mailbox that leans at the street. Under it "Read against:" names six kinds with their sections, and then Mildew and Mailbox, each with its rule's text, "The agent's observation:", one sentence, and **Approve** and **Reject**.
+- **`115-notice-about-mildew`**: the letter to the owner of 0115, dated May 14, 2025: "Notice 1 about mildew", what was seen, the standards' section 2, Outside Walls, with its text, "Please put this right by May 28, 2025.", and the home's picture with the streaks, the number 49429 and an upright mailbox.
+- **The Rules view at 390 wide**: the six cards stand one under the other, every text wraps inside its card, and the standards' long title breaks over two or three lines. Nothing is wider than the window.
+
+Seen and not this piece's: in the round's list at 1440 the agent's words under a home wrap at about 250 pixels though the column is wide; and on a whole-page picture the side navigation's white ground ends at the window's height while the page runs on.
+
+## Whole runs before the gates
+
+One, by hand, on `1d33c11` with the web part's files in the tree as they were then committed in `0bcfa82`: a script of the builder's under `var/m4-7-3/` ran the lines of `make check` one after another, each with its exit and its seconds, through `scripts/check_more_kinds.sh`. Every line ended 0 at its first try: `make types` with no difference in the two generated files; `make test`, 1,585 seconds, "server tests: 4185 collected, 4148 passed side by side, 37 passed one after another", the side-by-side part 1,471.49 seconds and the others 54.45, and Vitest 1,447 tests in 91 files in 15.62; the nine scripts; the first browser run, 113 tests in 2.8 minutes; the close desk's script and its file, 1 test; the script after it; the photograph readings' script and the agent's own file, 9 tests; the owners' emails' script and file, 7 tests; and `scripts/check_more_kinds.sh`, 68 seconds, which counted 181 calls for the first load, none for the second, 62 for the seed and none for its second run, on the copy the browser files had used. No test failed in it, so none was run again.
 
 ## How the build was made
 
