@@ -4,7 +4,7 @@
 // shows the name as stored, small, under the phrase.
 //
 // The table is keyed by the names the generated schema holds under
-// `/api/commands/` and by the four names that are written outside the
+// `/api/commands/` and by the six names that are written outside the
 // action layer, so that `tsc` refuses a table with a command missing or
 // with a name no command has. `web/src/commands.test.ts` holds the same
 // against `web/openapi.json` and against the server's own files.
@@ -21,15 +21,18 @@ type Registered =
     : never;
 
 /**
- * The four names that are written to the audit log outside the action
- * layer: the two of the bootstrap (`server/accounts/bootstrap.py`) and the
- * two of an owner's login (`server/portal/logins.py`).
+ * The six names that are written to the audit log outside the action
+ * layer: the two of the bootstrap (`server/accounts/bootstrap.py`), the
+ * two of an owner's login (`server/portal/logins.py`) and the two of a
+ * vendor's login (`server/vendorportal/logins.py`).
  */
 export const OUTSIDE_THE_ACTION_LAYER = [
   "bootstrap_company",
   "create_staff",
   "take_portal_link",
   "activate_portal_login",
+  "take_vendor_link",
+  "activate_vendor_login",
 ] as const;
 
 export type CommandName =
@@ -94,6 +97,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   invite_owner: {
     proposed: "Invite an owner to the portal",
     done: "Invited an owner to the portal",
+  },
+  invite_vendor: {
+    proposed: "Invite a vendor to the portal",
+    done: "Invited a vendor to the portal",
   },
   log_board_report_draft: {
     proposed: "Record a drafted board report",
@@ -274,6 +281,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     done: "Changed a staff member's name",
   },
   set_up_ledger: { proposed: "Start the books", done: "Started the books" },
+  set_vendor_portal_access: {
+    proposed: "Change a vendor's portal access",
+    done: "Changed a vendor's portal access",
+  },
   start_inspection_round: {
     proposed: "Start an inspection round",
     done: "Started an inspection round",
@@ -302,6 +313,14 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   activate_portal_login: {
     proposed: "Activate an owner's login",
     done: "Activated an owner's login",
+  },
+  take_vendor_link: {
+    proposed: "Make a sign-up link for a vendor",
+    done: "Made a sign-up link for a vendor",
+  },
+  activate_vendor_login: {
+    proposed: "Activate a vendor's login",
+    done: "Activated a vendor's login",
   },
 };
 
