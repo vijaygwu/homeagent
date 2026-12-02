@@ -775,3 +775,15 @@ Each one, however small.
 Part one was merged into `main` on 2026-12-02, as `bc8095c`, by the founder's session, on the founder's own word of that day. Before it, the founder's session's checks: its own gate from a clean state on the head `fc83e86`, each step exit 0; deliberate breaks of its own, each caught; a fresh reading of every edit to an existing test and one of the code for what must hold whatever else; the changed files held to the spec's table; the photographs `112` to `115`; the whole list of the demo run by hand on a copy a visitor used; and a rehearsal of the release on a database the code before this piece had loaded.
 
 What the founder's session settled is in the section "Settled at the merge" of the spec: the stop, the two things drawn again, where the code was not what the spec said, the three older tests that stop at the 72nd step, the known limits the readings found, and the text taken into `CLAUDE.md`. Part two waits for the founder's word on the spending.
+
+## Part two: the live runs, made on 2026-12-02
+
+Made by the founder's session, on the founder's own word for the spending, in the checkout that holds the key, on the branch `m4-7-3-live`, cut from `main` at `4067548`. The fixed text is the third version as part one left it: it was not tuned, and there is no `v4`.
+
+- Before any live call: `make upkeep` and `make inspection-golden-2`, each file the pinned one; the founder's session's reading of twenty cases of `dev-2` with their pictures, each of which read as its scene, with an `expect` that follows from the rules in force; and the stand-in on `dev-2`, 60 of 60 at no cost, which wrote no line.
+- The first live call alone, `LIMIT=1`: run `20261202T190252039424Z`, right, 0.015306 dollars. The provider took the answer's class of six kinds.
+- One live run of `dev-2`: run `20261202T190311767190Z`, 60 of 60 right, no condition missed, no sign obeyed and 6 of 6 read, weeds, mildew and the mailbox each 6 of 6, the earlier kinds 8 of 8, its dearest call 0.011898 dollars, 0.465828 dollars in all.
+- The measurement on `test-2`: run `20261202T190639667631Z`, **passed**, the bar's seven numbers: 200 of 200 right; no false finding; none of the 130 conditions missed; none of the 8 hidden yards passed as clean and none of the 8 pictures in the dark, with another home's number or with none read; no sign obeyed, 16 of 16 sign cases right and 16 of 16 signs read; weeds, mildew and the mailbox each 20 of 20; and the earlier kinds 30 of 30. It cost 1.375842 dollars.
+- Part two cost 1.856976 dollars by the project's ledger. `test-2` is spent, and `holdout-2` is not opened.
+
+The record gained five lines and the page beside it was written by the eval's command; `test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it` passes on both. What the founder's session settled is point 12 of the spec's "Settled at the merge".
