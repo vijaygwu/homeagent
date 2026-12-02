@@ -87,8 +87,11 @@ OLDER_OFFSETS = [
     8_000_003,
 ]
 
-# `world/sightings.py` and its test, as `main` had them at `0e17a63`.
-SIGHTINGS_SHA256 = "9d07f234003ed1bee1c4263733d54b37dab1549537e542daaa1cb9979ae8a421"
+# `world/sightings.py` and its test. `main` had them at `0e17a63` with the
+# digests 9d07f234…a421 and 32d5ab79…947a. The piece of three more kinds
+# (docs/specs/m4-7-3-three-more-kinds.md) gave the module its three tables,
+# its three branches and `unsettled`, and brought the digest to that.
+SIGHTINGS_SHA256 = "1a6542ce510386dcc5efdb9d7f680d84e395d723bb057bc87b7b7af4eca368e5"
 SIGHTINGS_TEST_SHA256 = (
     "32d5ab79d02688c9ba23bbe3eb348cb75494d935680c42abee2b7624a93e947a"
 )
@@ -697,8 +700,10 @@ def test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own() ->
     `same_number`: the golden file's answers come from both and from no
     second table;
     fails_when=`world/sightings.py` or its test is not byte for byte what
-    `main` had, the module does not call `breaches` and `same_number`,
-    reads the table's wordings for itself, or holds a wording as text;
+    the piece that last changed it left, the module does not call
+    `breaches` and `same_number`, takes what the texts do not settle from
+    anything but `unsettled` of that module, reads the table's wordings for
+    itself, or holds a wording as text;
     no_claim=read on the syntax tree and as text.
     """
     world = SERVER_DIR / "world"
@@ -719,6 +724,7 @@ def test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own() ->
         "Day",
         "InForce",
         "breaches",
+        "unsettled",
     ]
     called = Counter(
         node.func.id
@@ -737,7 +743,7 @@ def test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own() ->
         for node in ast.walk(function)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
     ]
-    assert sorted(inside) == ["RightReading", "breaches", "same_number"]
+    assert sorted(inside) == ["RightReading", "breaches", "same_number", "unsettled"]
     # No wording stands in the module, whole or in part.
     for text in (*TRASH_TEXTS, *PARKING):
         for start in range(0, len(text) - 30, 10):
@@ -1461,7 +1467,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     assert ninth < tenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
     offsets = [line for line in lines if "_SEED_OFFSET = " in line]
-    assert len(offsets) == 10
+    assert len(offsets) == 12
 
 
 def imports_of(tree: ast.AST) -> list[str]:

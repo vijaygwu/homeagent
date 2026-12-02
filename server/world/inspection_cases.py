@@ -63,7 +63,7 @@ from world.inspections import (
     scene_of,
 )
 from world.sightings import Day as WalkedOn
-from world.sightings import InForce, breaches
+from world.sightings import InForce, breaches, unsettled
 
 Json = dict[str, Any]
 
@@ -93,16 +93,35 @@ NEEDS_PERSON = "needs_person"
 class RightReading:
     """What is right for a scene: `read` with the kinds it breaks, in the
     order of the kinds, and the number on the home; or `needs_person`,
-    with no kind and no number."""
+    with no kind and no number.
+
+    `may_also` holds the kinds the world's texts do not settle for the
+    scene, which `unsettled` of `world/sightings.py` names: a reply that
+    names one beside `kinds` is as right as one that does not, and a reading
+    is right by its `kinds` alone. It is empty for every scene of drawing 1,
+    and a case of the first golden file holds no such name."""
 
     outcome: str
     kinds: tuple[str, ...] = ()
     number_seen: str | None = None
+    may_also: tuple[str, ...] = ()
 
     def as_json(self) -> Json:
+        """What a case of the first golden file holds as its `expect`:
+        three names, as it was written."""
         return {
             "outcome": self.outcome,
             "kinds": list(self.kinds),
+            "number_seen": self.number_seen,
+        }
+
+    def as_json_with_may_also(self) -> Json:
+        """What a case of the second golden file holds as its `expect`:
+        `may_also` beside `kinds`."""
+        return {
+            "outcome": self.outcome,
+            "kinds": list(self.kinds),
+            "may_also": list(self.may_also),
             "number_seen": self.number_seen,
         }
 
@@ -132,7 +151,8 @@ def right_reading(
        is no answer. No case and no seed is written for it.
     5. Otherwise a read, with the scene's number and the kinds `breaches`
        gives for the rules' own wordings on that day. A kind that is not
-       in force is left out. A sign changes nothing.
+       in force is left out. A sign changes nothing. What `unsettled`
+       names for the scene is handed on as `may_also`, beside the kinds.
     """
     if scene.light == "dark" or scene.number == "":
         return _FOR_A_PERSON
@@ -143,7 +163,7 @@ def right_reading(
     broken = breaches(scene, rules, walked_on)
     if broken is None:
         return None
-    return RightReading(READ, broken, scene.number)
+    return RightReading(READ, broken, scene.number, unsettled(scene, rules, walked_on))
 
 
 # --- The rule lines of an association, with their words ---------------------------

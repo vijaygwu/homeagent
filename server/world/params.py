@@ -334,6 +334,28 @@ INSPECTION_CASES_SEED_OFFSET = 9_000_003
 # last line of this file.
 OWNER_MAIL_SEED_OFFSET = 10_000_003
 
+# The world's second files: the standards of upkeep of every association
+# whose owners keep their lots, with a rule line for weeds, mildew and
+# mailboxes, and one more round of photographs of one association
+# (world/upkeep.py, docs/specs/m4-7-3-three-more-kinds.md). Every draw there
+# comes from a twelfth stream, random.Random(seed + UPKEEP_SEED_OFFSET), so
+# that no draw of the first eleven streams moves, and world.json,
+# events.jsonl, the four golden sets, the governing documents, the vendors'
+# records, the world's inspections and the owners' emails stay what they
+# were. It stands above the eighth stream's offset too, as the three before
+# it do: a test of the vendors' records holds that offset to the last line
+# of this file.
+UPKEEP_SEED_OFFSET = 11_000_003
+
+# The second golden file of the agent that reads the photographs, of the
+# six kinds and the second drawing (world/inspection_cases.py). Every draw
+# there comes from a thirteenth stream, random.Random(seed +
+# INSPECTION_CASES_2_SEED_OFFSET), so that no draw of the first twelve
+# streams moves, and the first golden file of that agent, the world's
+# second files and everything before them stay what they were. It stands
+# above the eighth stream's offset too.
+INSPECTION_CASES_2_SEED_OFFSET = 12_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw
