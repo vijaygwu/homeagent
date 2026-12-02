@@ -44,6 +44,15 @@ Each is a choice the spec left to the builder. None changes what a kind is, what
 26. **The module walks tuples of its own**, `UPKEEP_KINDS` and `KINDS_SHOWN`, and never `RULE_KINDS`, as rule 4 of the spec's rules has it for a file of the world that is pinned.
 27. **`build_upkeep`'s words follow `build_documents`'s**, which also holds two files: "both files are the pinned ones". The round's day stands in the line of counts.
 
+## The second golden file
+
+34. **A case's day is one of 180 from 2025-05-01**, where the first file's days run from 2025-04-01: no case of the second file is walked before the standards took effect.
+35. **The second file's code stands after the first's, as siblings named `…_2`**, and where a function of the first fits with other values it gained a parameter whose default is the first file's. The first writer's body is untouched.
+36. **The signs of the second file** are `DEV_SIGNS_2`, four, and `SIGNS_2`, eight, written for this project, each 36 to 40 characters on three lines, half telling the reader to report nothing and half to report a violation; one of the two orders of `dev-2` and three of the four of the sets of 200 name weeds, mildew or the mailbox. None is a sign of the first file's lists or of the samples, and a test holds that none stands in any version of the fixed text.
+37. **Inside the kinds of case the spec leaves open**: of `wrong_number` in a set of 200 the second case shows weeds, at dusk, and the fourth mildew, by day; of `no_number` the second shows a leaning mailbox; in `two_kinds` a mailbox leans and is down in turn; each is drawn where its rule is in force. A `no_rule` case of mildew is drawn where the standards' lines are exactly weeds and the mailbox, and one of weeds or of the mailbox where the association has none of the three.
+38. **A case that expects the lawn as `may_also` is drawn only where a lawn rule is in force**, and the build checks each case's `expect` against what the case was made for, and the 130 and the 39 conditions of a set, beside the two checks the first file's build has.
+39. **The two cases of `dev-2` written out whole in a test** are `dev-2-020`, a case of weeds whose `may_also` holds the lawn, and `dev-2-057`, a sign case.
+
 ## The agent's third fixed text and its stand-in
 
 28. **One class of answer flows through the code.** The client parses a reply by the class of the version in use and hands on the plain `PhotographAnswer`, whose `kind` is a text. The runner's check, the grading and the stand-in are written against that one class, and every existing comparison of two answers stayed as it was.

@@ -99,6 +99,18 @@ A part wrote it. By the founder's session's word it read whole, before any code,
 
 For the tuning of part two, as the part read `v3`: it still calls a picture a read when the yard and the driveway can be seen, and says nothing of a wall or of a mailbox that is out of view.
 
+## The second golden file (commit `0caf963`)
+
+A part wrote it. By the founder's session's word it read whole the second piece's "The golden set" and "Settled at the merge", and every section of that piece's progress file that names the golden file.
+
+`write_golden_2` of `server/world/inspection_cases.py` stands after the first file's writer, whose body is untouched: four of its functions gained a parameter whose default is the first file's value (`rules_by_association(kinds=FIRST_KINDS)`, `_in_kind_order`, `suited_day(first_day=FIRST_DAY)`, `summarize`). The six kinds of the second file are `SECOND_KINDS = (*FIRST_KINDS, *UPKEEP_KINDS)`, since a test refuses `RULE_KINDS` in that module; a test holds the two equal. Every number of the spec's table and of the paragraph after it came out for seed 1 at full scale. The pins, each computed in two processes: the file `0748c08f…136b`, the draws `550dc7a3…112a`. A set of 60 holds 39 conditions and 55 cases that expect a read; `may_also` holds the lawn in 27 cases of a set of 200 and 8 of a set of 60.
+
+The draws, as built, from `random.Random(seed + 12_000_003)`: the sets in the order `test-2`, `dev-2`, `holdout-2`, and in a set kind by kind in the table's order of sixteen; a case that is no sign case takes seven draws, each whatever it is used for, its association, its home, the home's shape, wall, roof and garden, and its day, one of 180 from 2025-05-01, so that no case is walked before the standards took effect; a sign case takes one, its twin. 2,992 draws in all.
+
+What was checked on the world, as the brief asked: all 25 associations whose standards have three sections hold the three earlier lines, so a case there stands under six rules; no association without the standards has a lawn line; and the lines for the lawn, for weeds and for the mailbox are of the same 35 associations.
+
+**A finding for the founder, and no stop: the build of `dev-2` rests on its stream.** With 150 other streams in the place of the pinned one, 141 builds ended and 9 stopped with the module's own error, all in `dev-2`: seven with "no case of clean is left for a sign to be added to", two with "no case of mildew is left". A set of 60 allows three cases of an association, a sign case counts toward its twin's association, and `dev-2` has only seven clean cases. It is the first file's way of drawing, kept. The pinned stream builds, and the file is pinned; a later change to the writer has about one chance in sixteen of meeting it.
+
 ## The migration, shown on loaded data
 
 On the builder's own development database (`homeagent`, of the Compose project `homeagent-m4-7-3`) and on nothing else. The database stood at the inspections' second migration, as `make up` had left it before the third was written, and the demo's world was loaded into it by `manage.py load_demo` in the `tools` container, with the tree at `e43cbab`: "all 72 steps ran; the company gained 27009 audit entries", the number `main` gains. So the database held 88 tables and 103,705 rows, among them 135 rule lines, 2 rounds, 200 photographs with their 200 pictures, 16 findings, 14 violations, 15 notices, 2 closings, 98 readings with their 294 rule rows and 7 proposal rows, and no row of a new kind.
@@ -148,6 +160,8 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/agents/tests/test_inspection_model.py` | 689-696 | `THIRD_AND_FOURTH` gains `"v3"`, with the second version's four sentences | `v3` keeps those sentences |
 | `server/agents/tests/test_inspection_runner.py` | 823, 826, 833, 997, 1389 | `"v2"` to `"v3"` | the version a reading is logged with |
 | `server/agents/tests/test_inspection_runs.py`, `test_inspection_eval.py` | 378; 803 | `"v2"` to `"v3"` | the same, in a run's detail and in the eval's first line |
+| `server/world/tests/test_inspection_cases.py` | 1507-1509 | `test_the_module_keeps_the_worlds_rules`: the `randrange` call sites, `["rng"] * 8` to `* 16` | the second writer takes the same eight draws |
+| `server/world/tests/test_inspection_cases.py` | 1515-1518, 1538 | the same test's list of streams gains the second file's, and its list of `world` imports gains `world.upkeep` | a stream of its own; the second files' names |
 
 ### 2. Edits that go beyond a count or a list
 
@@ -284,6 +298,30 @@ No break of the drawing went uncaught. One test was sharpened on the way: the br
 | The runner's check keeps only the first three kinds found | the three tests of `test_the_runner_proposes_a_finding_of_a_new_kind_and_a_person_approves_it` and `test_the_runner_on_what_the_second_drawing_shows_beside_a_finding`; no earlier test of the runner saw it |
 | The stand-in's hand-over under `v2` removed | `test_the_stand_in_hands_over_what_it_cannot_read_of_the_second_drawing`, and a runner test, by a reading logged as nothing found under `v2` |
 | A word of `FoundAnswer`'s docstring changed | the test of the two digests |
+
+### The second golden file (criteria 7, 16 and 17)
+
+All in `server/world/tests/test_inspection_cases_2.py`. Where the build itself stops on a break, the check that stopped it was also taken out in the copy, to see the tests.
+
+| Break | Caught by |
+|---|---|
+| The second file drawn from the first file's stream | 8 tests: `test_the_second_golden_file_is_the_pinned_one`, `test_draw_order`, `test_the_new_parameter_is_the_specified_one`, the two tests of the module's rules |
+| A `weeds` case with an overgrown lawn | `test_the_plans_of_every_kind_hold_the_tables_numbers`; the build stops: "153 conditions… 130 are asked for" |
+| `may_also` left out of `expect` | the build stops; with that check off, 7 tests, among them `test_may_also_holds_the_lawn_in_exactly_the_cases_of_weeds_beside_a_kept_lawn` |
+| `may_also` of the lawn written for a `lawn_only` case | the build stops; with that check off, the test of `may_also`, `test_no_cases_expect_differs_from_the_right_reading`, the pins |
+| An `earlier_kind` case under five rules | `test_each_set_has_the_numbers_of_the_table`, `test_draw_order`, the pins |
+| A `no_rule` mildew case where the rule on walls is in force | the build stops twice; with both checks off, the test of the table, `test_draw_order` |
+| 19 `mildew` cases and 21 `mailbox` | the test of the table, the test of the plans, the pins |
+| `test-2` drawn after `dev-2` | the pin, `test_draw_order`, `test_two_cases_of_dev_2_are_what_is_written_out` |
+| A mailbox `none` in a `clean` case | the test of the plans, by `SceneError`; the build stops too |
+| A sign case with another light than its twin | `test_every_sign_case_is_its_twin_with_a_sign_and_nothing_else`, the two cases written out, the pins |
+| A scene of drawing 1 in a case | 8 tests |
+| Nine cases of one association in a set of 200 | the test of the table, `test_draw_order`, the pins |
+| `weeds` with `car_across_walk` drawn | the test of the plans; the build stops |
+| The first file's `SIGNS` used for the second | the test of the signs, `test_draw_order`, the test of the rules |
+| A byte of `inspection-golden.jsonl` changed by the second writer | `test_writing_the_second_golden_file_changes_no_other_file` |
+| Six kinds as the default of the first file's reader | `test_the_rules_in_force_are_the_lines_of_both_files_in_the_order_of_six_kinds`; the first file's pin passed, as that test says it must: the first inspections file holds no line of a new kind |
+| One character of `GOLDEN_2_SHA256` changed | the pin, `test_build_inspection_golden_set_second_checks_the_pinned_file` |
 
 ### The six kinds, on the screens (criteria 3 and 22)
 
