@@ -70,6 +70,13 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 29. **The tenth place's mark is an envelope with its lower right corner open and an arrow that comes back out of it**: a reply. It is SVG in the code, hidden from assistive technology, with no text in it (look rule 3).
 30. **A reason of a setting aside that is none of the five is shown as it came**, and **Note** is drawn for "Other" alone. At twelve answers and at five sources the buttons that add are not drawn, and a source an answer holds is not added to it twice.
 
+### The browser file
+
+30a. **The browser file is seven tests, one for each of the spec's six parts and one that holds the photographs**, where the close desk's and the inbox's own files are one test each. No browser file sets a time limit, the default is 30 seconds a test, and a failure is named by its part. The tests rest on each other in their order, as the file's head says.
+30b. **An email is found in the list by what the world's file says of it**, what it asks, its sender and its homes, and never by its key, and the file writes out no name of the world: a world whose seventeen emails fell otherwise would stop the file with a sentence, not pass it on another email.
+30c. **The day of the figures is read from the home sheet's own answer** and held to the page and to the letter. The browser's clock is not set: the day is the database's, which the browser cannot set.
+30d. **The test that holds the file where it stands does not look for "Set aside"**, which is the invoice inbox's button too, and looks for what a file needs in order to reach that button on an owner's email: an open email's address, the world's file, or a class of the page.
+
 ### After the founder's decisions
 
 31. **A call refused `replaced_source` reads in the report as a line the load saw replaced when it looked**, by the same reason, and its email is then one whose later lines are passed over, as with the three other codes. No later line of the world's file names the email of a reply, so no branch tells the two apart and none could be tested.
