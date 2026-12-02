@@ -80,7 +80,11 @@ const PHOTOGRAPHS = [
 // three, by name. `web/src/inspectionFiles.test.ts` holds the same list: a
 // later piece that adds a photograph to the look's file adds its name to
 // both.
-const LOOK_GAINED_SINCE = ["109-owner-assessments"];
+const LOOK_GAINED_SINCE = [
+  "109-owner-assessments",
+  "110-vendor-invoices",
+  "111-vendor-portal-access",
+];
 
 // protects=the browser files that were there meet the company they have always met, with no owner's email: the first run of `make check` reads `web/e2e/`, where no file sends one of the three commands of the owners' emails, nor does the close desk's file, the Inspection agent's or the inbox's, which runs after this piece's and opens no owner's email; and this piece's own file runs alone, by a config that changes the folder and nothing else, directly after the script that loads the world's owners' emails and directly before the inbox's file, which stays the last;
 // fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/` or `web/e2e-inbox/` names one of the three commands, the button "Add an owner's email", "Write a reply", "Review the letter" or "Finalize the reply", an address under `/owner-emails/`, the world's file owner-emails.jsonl, a class of the page that begins `owner-email-`, or this folder; the folder `web/e2e-owner-emails/` holds another file or none; the file there no longer holds the three commands' names and the buttons that send them; `playwright.owner-emails.config.ts` sets anything but `testDir` or does not take the first config's settings; `make check` does not end with the ten lines written here, runs the browser another number of times than five, or runs this file anywhere but fourth of the five, directly after `scripts/check_owner_emails.sh` and directly before the inbox's run;

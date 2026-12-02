@@ -18,11 +18,17 @@ import {
   watchRequests,
 } from "./zz-staff";
 import { chooseVendor } from "./zz-vendor-choice";
+import {
+  answerVendorPortal,
+  VENDOR_COMPANY_NAME,
+  VENDOR_NAME,
+  VENDOR_ROWS,
+} from "./zz-vendor-portal-mock";
 import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// a hundred screens, eighteen of them in a window of 390 by 844 (`26`,
+// a hundred and two screens, eighteen of them in a window of 390 by 844 (`26`,
 // `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67`, `71`,
 // `78`, `84`, `85`, `92` and `101`), four
 // under print media (`45`, `64`, `91` and `100`) and the others at 1440 by 960, written
@@ -81,7 +87,11 @@ import { needingAttention } from "./zz-vendor-records-file";
 // (docs/specs/m3-4-where-the-assessments-go.md, criterion 12): the page
 // with a year before and a change on each line, drawn whole from the
 // made-up values the owner's home is drawn from; `102` to `108` are
-// other browser files' own. Every
+// other browser files' own. And `110` and `111` are those of a vendor's
+// own view (docs/specs/m3-5-a-vendors-own-view.md, criterion 16): the
+// vendor's page under All, drawn whole from made-up values, and the
+// staff's page of a vendor with its card "Portal access", for the vendor
+// `vendor-portal.spec.ts` gave a login and then disabled it. Every
 // photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
@@ -207,10 +217,20 @@ const NAMES = [
   // web/src/inspectionFiles.test.ts and web/src/ownerEmailFiles.test.ts
   // hold it to this one place.
   "109-owner-assessments",
+  // A vendor's own view (docs/specs/m3-5-a-vendors-own-view.md): the
+  // vendor's page under All, and the staff's page of a vendor with its
+  // card "Portal access". Each name is written here and nowhere else in
+  // any browser file: the same two tests hold each to this one place.
+  "110-vendor-invoices",
+  "111-vendor-portal-access",
 ];
 
-// The last photograph of the list, which the test of that page takes.
-const OWNER_ASSESSMENTS = NAMES[NAMES.length - 1] ?? "";
+// The last three photographs of the list, each of which the test of its
+// page takes: the owner's page of where the assessments go, the vendor's
+// page, and the staff's page of a vendor with its card.
+const OWNER_ASSESSMENTS = NAMES[NAMES.length - 3] ?? "";
+const VENDOR_INVOICES = NAMES[NAMES.length - 2] ?? "";
+const VENDOR_PORTAL_ACCESS = NAMES[NAMES.length - 1] ?? "";
 
 // The photographs this run has taken, by name.
 const taken: string[] = [];
@@ -3116,6 +3136,179 @@ test("photographs where the assessments go, with a year before and a change", as
   expect(widths.document).toBeLessThanOrEqual(widths.window);
   await page.evaluate(() => window.scrollTo(0, 0));
   await photographWhole(page, OWNER_ASSESSMENTS);
+});
+
+// protects=criterion 16 of docs/specs/m3-5-a-vendors-own-view.md: the founder can look at a vendor's own page as it is drawn under All, with a received invoice, an approved one, one paid by a check with its number and one paid by a bank transfer with its reference, in two associations, and "Load more" under the first page; and the three figures the page shows are what its rows come to;
+// fails_when=the page lacks its header with the company and the vendor, its heading, the line of the company, the `nav` Show with All marked, or its seven columns; the first page does not hold its rows with "Load more" under them, or the press does not bring the rest and take the button away; the rows hold no received, no approved or no paid invoice, no check with its number or no bank transfer with its reference, or one association alone; a figure's count is not the number of the rows of its state, or its amount not their sum in whole cents read from the page's own text, as when the mock's summary is not the sum of its rows; at 1440 by 960 the document is wider than the window; or the photograph cannot be written;
+// no_claim=every request to /api/vendor-portal/ is answered by the test with made-up values: no vendor signs in, and no figure is the product's; how the page looks is judged by eye, not here; Chromium only, at one size of window; the days to pay are read as a sentence and not worked out from the rows. The page is photographed whole, as it opens under All, before "Load more" is pressed.
+test("photographs a vendor's invoices under All, with the figures held to the rows", async ({
+  page,
+}) => {
+  await answerVendorPortal(page);
+  const main = page.getByRole("main");
+  await page.goto("/vendor-portal?show=all");
+  await expect(
+    main.getByRole("heading", { name: "Your invoices", exact: true, level: 1 }),
+  ).toBeVisible();
+  const header = page.locator("header.app-header");
+  await expect(header.locator(".brand")).toHaveText(VENDOR_COMPANY_NAME);
+  await expect(header.locator(".who")).toHaveText(VENDOR_NAME);
+  await expect(main.locator(".invoice-company")).toHaveText(
+    `With ${VENDOR_COMPANY_NAME}.`,
+  );
+  const show = main.getByRole("navigation", { name: "Show", exact: true });
+  await expect(show.getByRole("link")).toHaveText(["Not paid", "Paid", "All"]);
+  await expect(show.locator('[aria-current="page"]')).toHaveText(["All"]);
+  const table = main.locator("div.table-card").getByRole("table");
+  await expect(table).toHaveCount(1);
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Invoice",
+    "For",
+    "Invoice day",
+    "Amount",
+    "Status",
+    "Approved",
+    "Paid",
+  ]);
+
+  // The first page with "Load more" under it, and then every invoice.
+  const rows = table.locator("tbody tr");
+  const more = main.getByRole("button", { name: "Load more", exact: true });
+  await expect(rows).toHaveCount(VENDOR_ROWS.firstOfAll);
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(rows).toHaveCount(VENDOR_ROWS.all);
+  await expect(more).toHaveCount(0);
+  expect(VENDOR_ROWS.all).toBeGreaterThan(VENDOR_ROWS.firstOfAll);
+
+  // Every row, as the page writes it: the association, the amount, the
+  // state, and for a paid invoice how it was paid.
+  const read = await rows.evaluateAll((elements) =>
+    elements.map((row) => {
+      const cells = [...row.querySelectorAll("td")].map(
+        (cell) => cell.textContent ?? "",
+      );
+      return {
+        cells: cells.length,
+        association: cells[1] ?? "",
+        amount: cells[3] ?? "",
+        state: cells[4] ?? "",
+        how: row.querySelector(".invoice-how")?.textContent ?? null,
+      };
+    }),
+  );
+  expect(read).toHaveLength(VENDOR_ROWS.all);
+  for (const row of read) {
+    expect(row.cells).toBe(7);
+  }
+  // A received invoice, an approved one and a paid one; a check with its
+  // number and a bank transfer with its reference; two associations.
+  expect([...new Set(read.map((row) => row.state))].sort()).toEqual([
+    "Approved",
+    "Paid",
+    "Received",
+  ]);
+  const hows = read.flatMap((row) => (row.how === null ? [] : [row.how]));
+  expect(hows.some((how) => /^Check \d+$/.test(how))).toBe(true);
+  expect(hows.some((how) => /^Bank transfer \S+$/.test(how))).toBe(true);
+  expect(hows).toHaveLength(read.filter((row) => row.state === "Paid").length);
+  expect(new Set(read.map((row) => row.association)).size).toBe(2);
+
+  // The three figures are what the rows come to: for each state the
+  // number of its rows with its noun, and their amounts added up in whole
+  // cents, read from the page's own text.
+  const figures = main.locator(".invoice-figures dl > div");
+  await expect(figures.locator("dt")).toHaveText([
+    "Received",
+    "Approved",
+    "Paid",
+  ]);
+  for (const [place, state] of ["Received", "Approved", "Paid"].entries()) {
+    const own = read.filter((row) => row.state === state);
+    expect(own.length, state).toBeGreaterThan(0);
+    const figure = figures.nth(place).locator("dd");
+    await expect(figure.nth(0), state).toHaveText(
+      own.length === 1 ? "1 invoice" : `${own.length} invoices`,
+    );
+    const amount = (await figure.nth(1).textContent()) ?? "";
+    expect(centsOfCell(amount), `what the ${state} invoices come to`).toBe(
+      own.reduce((cents, row) => cents + centsOfCell(row.amount), 0),
+    );
+  }
+  await expect(main.locator(".invoice-days")).toHaveText(
+    /^Paid \d+ days? after the invoice's day, on average\.$/,
+  );
+  await expect(main.locator(".invoice-record")).toHaveText(
+    `This is what ${VENDOR_COMPANY_NAME} holds on record. To ask about an invoice, write to them.`,
+  );
+
+  // The page as it opens under All, whole: the first page of the list,
+  // with "Load more" under it. Nothing moves the page sideways.
+  await page.reload();
+  await expect(rows).toHaveCount(VENDOR_ROWS.firstOfAll);
+  await expect(more).toBeVisible();
+  await expect(show.locator('[aria-current="page"]')).toHaveText(["All"]);
+  const widths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(widths.window).toBe(1440);
+  expect(widths.document).toBeLessThanOrEqual(widths.window);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await photographWhole(page, VENDOR_INVOICES);
+});
+
+// protects=criterion 16 of docs/specs/m3-5-a-vendors-own-view.md: the founder can look at the staff's page of a vendor with its card "Portal access" as it is drawn for an admin, with the world's data in it: the heading, the two lines under it, the state of the vendor's login and its button;
+// fails_when=the page does not show its heading, its tables or the card; the card lacks its heading, the line that the product sends nothing or the company's sign-in address for its vendors; the card does not read "Disabled" with the one button Enable, which is what `vendor-portal.spec.ts` left; the card shows a link; the photograph cannot be written; or the page sends anything but the sign-in;
+// no_claim=how the page looks is judged by eye, not here; Chromium only, at one width of window; the vendor is the one zz-vendor-choice.ts chooses from the world's files, and its login is the one `vendor-portal.spec.ts` made and disabled before this file ran: the photograph shows that one state, and the three others, a shown link among them, are the page tests' and are not photographed. The page is photographed whole.
+test("photographs a vendor's page for staff with its card Portal access", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const chosen = chooseVendor();
+  expect(chosen.name).toBeTruthy();
+  const main = page.getByRole("main");
+
+  // The vendor the helper chooses, found by its name and opened by its
+  // link, with its tables shown.
+  await signInAsAdmin(page);
+  await page.goto("/vendors");
+  await page.getByLabel("Search vendors").fill(chosen.name);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .locator("table.vendors")
+    .getByRole("link", { name: chosen.name, exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/vendors\/[0-9a-f-]{36}$/);
+  await expect(
+    main.getByRole("heading", { name: chosen.name, exact: true, level: 1 }),
+  ).toBeVisible();
+  await page.getByRole("table", { name: "By association" }).waitFor();
+  await page.getByRole("table", { name: "By month" }).waitFor();
+  await expect(
+    page.getByRole("table", { name: "Bills", exact: true }).locator("tbody tr"),
+  ).toHaveCount(chosen.billCount);
+
+  // The card, with its reading in: the login `vendor-portal.spec.ts` made
+  // for this vendor and then disabled.
+  const card = main.locator("div.vendor-access");
+  await expect(card).toHaveCount(1);
+  await expect(
+    card.getByRole("heading", { name: "Portal access", exact: true, level: 2 }),
+  ).toBeVisible();
+  await expect(card.locator("p.access-line")).toHaveText([
+    "The product sends nothing. Copy the link and send it to the vendor yourself.",
+    /^Vendors sign in at \S+\/vendor-portal\/signin\/[0-9a-f-]{36}$/,
+  ]);
+  await expect(card.locator("p.access-state .pill")).toHaveText(["Disabled"]);
+  await expect(card.getByRole("button")).toHaveText(["Enable"]);
+  await expect(card.locator("div.sign-up-link")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await photographWhole(page, VENDOR_PORTAL_ACCESS);
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
 });
 
 // protects=a run leaves every photograph of the list, so that none the founder looks at is an older run's;
