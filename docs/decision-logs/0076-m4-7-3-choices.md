@@ -44,6 +44,15 @@ Each is a choice the spec left to the builder. None changes what a kind is, what
 26. **The module walks tuples of its own**, `UPKEEP_KINDS` and `KINDS_SHOWN`, and never `RULE_KINDS`, as rule 4 of the spec's rules has it for a file of the world that is pinned.
 27. **`build_upkeep`'s words follow `build_documents`'s**, which also holds two files: "both files are the pinned ones". The round's day stands in the line of counts.
 
+## Loading and verifying
+
+40. **`--file` and `--also` take the one name of their second file and no other**, and another name is refused in the function, before anything is read, with the loader's own words and exit 1: a caller of the function is held as the command is.
+41. **A report of a second file holds three names more than the first's**: `commands_refused`, `lines_passed_over` and the list `passed_over`, each of whose entries holds the line's number, type and key, the refusal, and the key of the line it rests on, or null for the refused line itself. `commands_issued` counts the calls sent, the refused among them.
+42. **`load_inspections --file` needs both documents' reports in the folder**, and names the first that is missing.
+43. **`duplicate` is passed over for a document's call and a round's call alone.** A photograph's own refusal of that name raises, as every other refusal does.
+44. **A printed line names a line that was passed over by its key**, and not by a title or a day.
+45. **Full scale is held from the files' line counts and from the loaders' own reading of them**, which needs no database: no test loads the full world. The gate's script and the production check load it.
+
 ## The second golden file
 
 34. **A case's day is one of 180 from 2025-05-01**, where the first file's days run from 2025-04-01: no case of the second file is walked before the standards took effect.

@@ -124,6 +124,19 @@ A part wrote it. By the founder's session's word it read whole the second piece'
 
 Where the code was not what the brief said: 17 of 20 cases of weeds right can be broken alone, since three misses leave 197 right and 3 conditions missed; so each of the seven numbers is broken alone in the tests, with one line of failure each. A case of the second file stands under 2, 5 or 6 rules in force, and never 3 or 4, which a test holds. A run that "opens" a set of 200 in a test is answered 401 at its first request: the tests show the opening line and not a whole run.
 
+## Loading and verifying the second files (commit `5bc3aef`)
+
+A part wrote it: `load_documents(folder, file=None)`, `load_inspections(folder, file=None)`, `verify_documents(folder, expect_replay=False, also=None)` and `verify_inspections(folder, expect_replay=False, also=None)`, with `--file` and `--also` on the four commands. Its tests are `server/world/tests/test_upkeep_load.py` and `test_upkeep_copies.py`, all rolled back. Every number came out: 35 and 146 at full scale, 181; on the small world 2 documents, 5 rule lines, the round and 10 photographs, 18.
+
+- **A load without the option sends what it sent.** The six files of the two loaders did not differ between `87e15e8` and the head the part began on. Before it changed them, it read on that tree every command a load of the small world sends, in the order of the audit entries, each with its idempotency key and the SHA-256 of its payload, with both second files in the folder: 17 commands of `load_documents` and 243 of `load_inspections`. The two digests are written out in `test_a_load_without_the_option_sends_what_it_sent_before_this_piece`, which also holds the keys in file order, the one printed line, each report's names and the 200 pictures drawn.
+- **The reports.** `documents-2-report.json` and `inspections-2-report.json` hold what the first reports hold and three names more: `commands_refused`, `lines_passed_over` and `passed_over`, the list. `commands_issued` counts the calls sent, the refused ones among them: issued is executed and replayed and refused, and the file's lines are executed and replayed and passed over. `rows` and `documents` hold no key of a line that was passed over. `world.demo`'s `run_recorded` and `commands_executed` read both reports, which a test holds. One entry of the list: `{"line": 7, "type": "photograph", "key": "assoc-001:round:3:unit-001-0101", "refusal": "round_exists", "rests_on": "assoc-001:round:3"}`.
+- **What a load prints with `--file`**: its line of counts, "issued N commands, executed E, replayed R, refused X; passed over P lines", and one line for each line passed over, which names the line by its key and never a person.
+- **The two copies a visitor used, on the small world.** (A) A person's round on 2025-05-12: the documents' load executes 2; the inspections' load issues 6, executes 5 and is refused 1, with 11 lines passed over, the round and its ten photographs, and draws no picture; run again they replay 2 and 5, are refused 1 again, and the Audit log gains that one refused entry. (B) A person's document under the standards' title: the documents' load issues 2, executes 1 and is refused 1; the inspections' load executes 14, with the 2 rule lines of that document passed over, and draws 10 pictures; run again they replay, the document is refused again, one entry, and nothing is drawn.
+- **`duplicate`** is passed over for a document's call and for a round's call alone: `add_inspection_photograph` has a refusal of its own of that name, which raises as it did. The tests reach `duplicate` with no second connection: the visitor's row is there first and, for the length of the loads, the handler's own look sees no row, so the insert meets the unique key.
+- **The verifiers.** `verify_documents --also` does not hold `documents-2.jsonl` to its writer, as it does not hold the first file to its own; `verify_inspections --also` holds both files. With `--also` the rule lines of a document that was passed over are listed as missing.
+
+A break that no test caught at first: with `--also` and `--expect-replay`, the second report's executed count not held. The first assertion changed two counts of the report at once, so the other condition still caught it. Four changes of one count each were added, for both checks, and the break made again was caught by `test_with_also_a_row_of_the_second_file_that_is_missing_fails_the_check_by_name`.
+
 ## The migration, shown on loaded data
 
 On the builder's own development database (`homeagent`, of the Compose project `homeagent-m4-7-3`) and on nothing else. The database stood at the inspections' second migration, as `make up` had left it before the third was written, and the demo's world was loaded into it by `manage.py load_demo` in the `tools` container, with the tree at `e43cbab`: "all 72 steps ran; the company gained 27009 audit entries", the number `main` gains. So the database held 88 tables and 103,705 rows, among them 135 rule lines, 2 rounds, 200 photographs with their 200 pictures, 16 findings, 14 violations, 15 notices, 2 closings, 98 readings with their 294 rule rows and 7 proposal rows, and no row of a new kind.
@@ -361,6 +374,28 @@ Forty-two breaks, each alone in a copy, all caught at first. G2 is `server/agent
 | The closing line of `test-2` written with five numbers | R2's test of the lines, two of E2 |
 | The tracked page left as it was | `test_inspection_record.py::test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it`, alone |
 | Twelve more, among them: the line that says which file left out; `may_also` not printed by the failures' command; `may_also` read for a case that expects a person; a second file's sign put into `v3` | each caught |
+
+### Loading and verifying (criteria 10, 11 and 12)
+
+| Break | Caught by |
+|---|---|
+| A load without `--file` also loads the second file where it is there | `test_a_load_without_the_option_sends_what_it_sent_before_this_piece`, by 19 commands and not 17 |
+| A load without `--file` gives a document another key; another payload, by one date | the same test, the second at the digest |
+| `--file` writes `documents-report.json` | `test_the_second_files_load_once_and_a_second_load_executes_and_draws_nothing` and six more |
+| `title_taken` raises with `--file`; `round_exists` raises with `--file` | `test_a_document_a_person_recorded_under_the_standards_title_is_passed_over`; `test_a_round_a_person_started_for_the_rounds_day_is_passed_over_with_its_photographs` |
+| `title_taken` passed over without `--file`; `round_exists` likewise | `test_without_the_option_each_of_these_refusals_stops_the_load`; the first also by the existing `test_load_documents_stops_at_a_refusal` |
+| A rule line of a passed-over document is sent | the test of copy B and two more |
+| A photograph of a passed-over round is sent, into the visitor's round too | the test of copy A and `test_a_call_that_ends_duplicate_is_passed_over_as_the_refusal_is` |
+| A passed-over line counted as executed; as replayed | four of the copies' tests each |
+| Any refusal passed over; a refused photograph alone | `test_any_other_refusal_stops_a_load_of_a_second_file` |
+| `duplicate` raises, for a document and for a round | the test of `duplicate` |
+| A rule line whose document is nowhere is skipped quietly | `test_a_rule_line_whose_document_is_in_neither_report_nor_list_raises` |
+| The loader does not hold a second file to its writer | `test_a_second_file_that_is_not_what_the_writer_gives_is_loaded_in_no_part` |
+| A replay draws a picture; the hold draws one | `test_the_second_files_load_once_…` and others |
+| `verify_documents` without `--also` passes with the second file loaded | `test_the_checks_pass_with_also_and_without_it_name_the_rows_of_the_second_file` |
+| With `--also`, a missing photograph of the second file is not named | `test_with_also_a_row_of_the_second_file_that_is_missing_fails_the_check_by_name` and the test of copy A |
+| With `--also --expect-replay`, the second report's executed count is not held | not at first, see "Loading and verifying the second files"; then by `test_with_also_a_row_…` |
+| Another name taken for `--file`, or refused only after a file is read | `test_each_option_takes_the_name_of_its_second_file_and_no_other` |
 
 ### The six kinds, on the screens (criteria 3 and 22)
 
