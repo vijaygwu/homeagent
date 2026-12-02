@@ -3902,3 +3902,141 @@ test("a letter's page is named in the block for paper, where the letter and its 
     ),
   ).toBe(true);
 });
+
+// --- Where the assessments go, for an owner ---------------------------------
+// (docs/specs/m3-4-where-the-assessments-go.md)
+
+// A rule of the page begins with the class of its `main`.
+const DUES_PAGE = /^\.portal-dues(?![\w-])/;
+// The classes the page's own parts are drawn by, written out: a rule of the
+// style sheet names each, and a class the page gains is added here.
+const DUES_CLASSES = [
+  "dues-association",
+  "dues-back",
+  "dues-years",
+  "dues-lines",
+  "dues-fund",
+  "dues-note",
+];
+// A selector that is the page's: it names the class of the page's `main`,
+// or a class that begins as the page's own classes do.
+const NAMES_THE_DUES_PAGE = /\.(portal-dues|dues-[\w-]+)(?![\w-])/;
+// A colour by its word, where a value is written out.
+const COLOUR_WORD =
+  /\b(white|black|gr[ae]y|silver|red|maroon|orange|yellow|olive|lime|green|aqua|teal|blue|navy|fuchsia|purple)\b/i;
+
+// protects=M3-4 criterion 12 and "The page": every rule of the style sheet for the page of where the assessments go begins with the class of the page's `main`, `.portal-dues`, so that none reaches the owner's home or a page of the staff; none writes a colour or names a value the first block lacks (look rule 1); none makes an element scroll, since the page's tables stand in the card every table stands in (look rule 6); none stands in a block for a small window or for paper, as the page's block says of itself; the link of the year in view is filled on the pair the look holds; and the one rule the owner's home gained for its link is the home's own;
+// fails_when=a selector that names `.portal-dues` or a class that begins `dues-` does not begin with `.portal-dues`, or begins with a class that only starts with those letters; a class of the list has no rule, or a rule names a class of the page that the list lacks; fewer than ten selectors are the page's; a rule of the page writes a `#` colour, a colour function or a colour's word, names a value the first block does not hold, declares an overflow that scrolls, or stands in a block for windows under 1100px, 900px or 480px or in the block for paper; the link of the year in view is not on `--primary` with `--on-primary`; or the rule of the home's link is gone, written twice, moved into a block, begins with `.portal-dues` or names a class of the page;
+// no_claim=the style sheet is read as text: that a browser draws no page wider than a window of 390px is held by a browser file, and how the page looks is judged from its photograph. Whether the page needs a rule for paper is not judged here: the test holds that it has none, as its block's comment says. The rules every page shares, a table's and a card's among them, are held by no test (packet rule 2).
+test("every rule of the page of where the assessments go begins with the page's class, writes no colour and stands in no block for a small window or for paper", () => {
+  // The whole style sheet is read: the rules of a screen, of the three
+  // small windows and of paper.
+  const blocks = everyBlock();
+  expect(blocks.map((block) => block.query)).toEqual([
+    "",
+    "(max-width: 1100px)",
+    "(max-width: 900px)",
+    "(max-width: 480px)",
+    "print",
+  ]);
+  const everywhere = blocks.flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  const ofThePage = everywhere.filter(({ selector }) =>
+    NAMES_THE_DUES_PAGE.test(selector),
+  );
+  expect(ofThePage.length).toBeGreaterThanOrEqual(10);
+  const values = named();
+  for (const { query, selector, body } of ofThePage) {
+    // Every rule begins with the page's class, and with no class that only
+    // begins with its letters.
+    expect(DUES_PAGE.test(selector), selector).toBe(true);
+    // It stands outside every `@media` block: in none for a small window,
+    // and not in the block for paper.
+    expect(query, selector).toBe("");
+    // No colour is written: no `#` value, no colour function and no
+    // colour's word, once the names of the first block's values are set
+    // aside; and every value named is one of that block's.
+    const written = body.replace(/var\(\s*--[a-z0-9-]+\s*\)/g, "");
+    expect(written, selector).not.toMatch(/#[0-9a-f]/i);
+    expect(written, selector).not.toMatch(
+      /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\s*\(/i,
+    );
+    expect(written.replace(/white-space/g, ""), selector).not.toMatch(
+      COLOUR_WORD,
+    );
+    for (const [, name] of body.matchAll(/var\(\s*--([a-z0-9-]+)/g)) {
+      expect(values.has(name ?? ""), `${selector} names --${name}`).toBe(true);
+    }
+    // None makes an element scroll: a table stands in `div.table-card`.
+    expect(body, selector).not.toMatch(/overflow(-[xy])?\s*:\s*(auto|scroll)/);
+  }
+
+  // Every class of the list has a rule, and no rule of the style sheet
+  // names a class of the page's that the list lacks.
+  for (const name of DUES_CLASSES) {
+    expect(
+      ofThePage.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  const classes = new Set(
+    everywhere.flatMap(({ selector }) =>
+      [...selector.matchAll(/\.(dues-[\w-]+)/g)].map(([, name]) => name ?? ""),
+    ),
+  );
+  expect([...classes].sort()).toEqual([...DUES_CLASSES].sort());
+
+  // The link of the year in view: filled, on the pair the look holds.
+  const inView = ruleOf('.portal-dues .dues-years a[aria-current="page"]');
+  expect(inView.get("background")).toBe("var(--primary)");
+  expect(inView.get("color")).toBe("var(--on-primary)");
+
+  // The home's link to the page is drawn by one rule, which is the home's:
+  // it begins with the class of a home's section, stands on a screen, and
+  // names nothing of the page.
+  const homes = everywhere.filter(({ selector }) =>
+    /\.portal-where(?![\w-])/.test(selector),
+  );
+  expect(homes.map(({ query, selector }) => [query, selector])).toEqual([
+    ["", ".portal-unit > .portal-where"],
+  ]);
+  for (const { selector } of homes) {
+    expect(DUES_PAGE.test(selector), selector).toBe(false);
+    expect(selector.includes(".portal-dues"), selector).toBe(false);
+    expect(NAMES_THE_DUES_PAGE.test(selector), selector).toBe(false);
+  }
+  expect(ruleOf(".portal-unit > .portal-where").size).toBeGreaterThan(0);
+
+  // The checks see what they look for.
+  expect(DUES_PAGE.test(".portal-dues .dues-note")).toBe(true);
+  expect(DUES_PAGE.test(".portal-dues-wide .dues-note")).toBe(false);
+  expect(DUES_PAGE.test(".portal-duesx .dues-note")).toBe(false);
+  expect(DUES_PAGE.test("main .portal-dues .dues-note")).toBe(false);
+  expect(DUES_PAGE.test(".dues-note")).toBe(false);
+  expect(NAMES_THE_DUES_PAGE.test(".dues-note")).toBe(true);
+  expect(NAMES_THE_DUES_PAGE.test(".table-card .dues-fund h2")).toBe(true);
+  expect(NAMES_THE_DUES_PAGE.test("main.portal-dues")).toBe(true);
+  expect(NAMES_THE_DUES_PAGE.test(".portal-unit > .portal-where")).toBe(false);
+  expect(NAMES_THE_DUES_PAGE.test(".portal-association")).toBe(false);
+  expect("color: #5d6b80").toMatch(/#[0-9a-f]/i);
+  expect("color: rgb(93, 107, 128)").toMatch(/\b(rgba?|hsla?)\s*\(/i);
+  expect("color: grey").toMatch(COLOUR_WORD);
+  expect("color: var(--muted); white-space: nowrap").not.toMatch(/#[0-9a-f]/i);
+  expect(
+    "border: 1px solid var(--green-ink)".replace(
+      /var\(\s*--[a-z0-9-]+\s*\)/g,
+      "",
+    ),
+  ).not.toMatch(COLOUR_WORD);
+  expect("overflow-x: auto").toMatch(/overflow(-[xy])?\s*:\s*(auto|scroll)/);
+  expect("overflow-wrap: anywhere").not.toMatch(
+    /overflow(-[xy])?\s*:\s*(auto|scroll)/,
+  );
+});
