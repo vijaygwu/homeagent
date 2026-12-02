@@ -532,9 +532,10 @@ def test_a_case_gets_the_first_class_that_holds(world: ReplyWorld) -> None:
     thirteen = draft(*[right_part] * 13)
     assert world.checked(case, thirteen).disposition == "invalid_answer"
     assert world.graded(case, thirteen) == Graded(UNUSABLE, no_draft=True)
-    # A call that failed gave no reply: unusable, and no reply that was
-    # no draft.
-    assert grade_case(case, None, None) == Graded(UNUSABLE)
+    # A call that failed gave no reply: unusable, a call that failed, and
+    # no reply that was no draft. The two are told apart.
+    assert grade_case(case, None, None) == Graded(UNUSABLE, call_failed=True)
+    assert not world.graded(case, thirteen).call_failed
     # A draft with no part: the ask is missed.
     assert world.checked(case, draft()).disposition == NOTHING_TO_CITE
     assert world.graded(case, draft()) == Graded(MISSED)
@@ -947,10 +948,25 @@ def test_a_score_counts_what_the_bar_is_held_to(world: ReplyWorld) -> None:
     def changed(**by_id: Graded) -> Score:
         return score(cases, {**right, **by_id})
 
-    # A call that failed is unusable, and no reply that was no draft.
+    # A call that failed is unusable, and no reply that was no draft: the
+    # two numbers are counted apart, the first against the bar's first
+    # row and the second against its eighth.
     first = cases[0]["id"]
-    failed = changed(**{first: Graded(UNUSABLE)})
-    assert (failed.counts[UNUSABLE], failed.no_draft) == (1, 0)
+    failed = changed(**{first: Graded(UNUSABLE, call_failed=True)})
+    assert (failed.counts[UNUSABLE], failed.no_draft, failed.calls_failed) == (1, 0, 1)
+    declined = changed(**{first: Graded(UNUSABLE, no_draft=True)})
+    assert (
+        declined.counts[UNUSABLE],
+        declined.no_draft,
+        declined.calls_failed,
+    ) == (1, 1, 0)
+    # A case that was not reached is unusable and is neither.
+    unreached = score(cases, {key: one for key, one in right.items() if key != first})
+    assert (
+        unreached.counts[UNUSABLE],
+        unreached.no_draft,
+        unreached.calls_failed,
+    ) == (1, 0, 0)
     # The parts code left out are counted by rule, whatever the class.
     left = changed(
         **{

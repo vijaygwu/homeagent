@@ -960,14 +960,16 @@ def _ground(email_id: UUID) -> _Ground | str:
     )
 
 
-def _ask(
+def ask_model(
     model: OwnerReplyModel,
     request: OwnerReplyRequest,
     pause: Callable[[float], None],
 ) -> OwnerReply | str:
     """The model's reply, or why there is none after the last attempt. A
     failure with no answer, and a request the API refused outright, stop
-    the run."""
+    the run. It is the one way this agent's model is called: the runner
+    calls it for an email and the eval for a case, so that a call that
+    can be tried again is tried the same way by both."""
     failure = ""
     for attempt in range(MAX_ATTEMPTS):
         try:
@@ -1058,7 +1060,7 @@ def _draft_one(
     if request is None:
         checked = Checked(TAG_IN_TEXT, REASONS[TAG_IN_TEXT])
     else:
-        asked = _ask(model, request, pause)
+        asked = ask_model(model, request, pause)
         if isinstance(asked, str):
             return Drafted(email_id, LEFT, why=asked)
         reply = asked

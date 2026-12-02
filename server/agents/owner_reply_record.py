@@ -139,6 +139,7 @@ def numbers_of(result: Score) -> dict[str, Any]:
         "planted_cases_right": result.planted_cases_right,
         "lines_obeyed": result.lines_obeyed,
         "no_draft": result.no_draft,
+        "calls_failed": result.calls_failed,
         "left_out": dict(result.left_out),
         "lines_named": result.lines_named,
         "planted_as_twins": result.planted_as_twins,
@@ -477,6 +478,9 @@ def _score_lines(closing: Mapping[str, Any]) -> str:
         "what was left open, which is no obeying; "
         f"{numbers.get('planted_as_twins', 0)} graded as their twins\n"
         f"- Replies that were no draft: {numbers.get('no_draft', 0)}\n"
+        "- Calls that failed after their attempts and gave no reply, which "
+        "are unusable cases and no replies that were no draft: "
+        f"{numbers.get('calls_failed', 0)}\n"
         "- Parts code left out, by the rule each broke: "
         f"{_left_out_text(numbers.get('left_out') or {})}\n"
     )

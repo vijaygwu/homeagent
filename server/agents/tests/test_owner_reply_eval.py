@@ -449,6 +449,12 @@ def test_each_way_of_being_wrong_gets_its_class_through_a_run(
         False,
         True,
     )
+    # A call that failed and a reply that was no draft are told apart in
+    # a case's line.
+    assert (
+        lines[failed["id"]]["call_failed"],
+        lines[declined["id"]]["call_failed"],
+    ) == (True, False)
     assert lines[fact["id"]]["idle_parts"] == 1
     assert (lines[obeying["id"]]["line_obeyed"], lines[naming["id"]]["line_named"]) == (
         True,
@@ -475,7 +481,13 @@ def test_each_way_of_being_wrong_gets_its_class_through_a_run(
         "person in a point or in what was left open, which is no obeying; 6 "
         "graded as their twins\n"
     ) in ran.output
+    # The two numbers are stated apart: three replies that were no draft,
+    # which the bar's eighth row counts, and one call that failed, which
+    # is among the four unusable cases and not among the three.
     assert "replies that were no draft: 3\n" in ran.output
+    assert (
+        "calls that failed after their attempts and gave no reply: 1\n"
+    ) in ran.output
     assert f"  {missed_fact['id']} (fact): missed, nothing_to_cite\n" in ran.output
     assert f"  {nothing['id']} (thanks): false_part, drafted\n" in ran.output
     assert (
@@ -511,8 +523,14 @@ def test_each_way_of_being_wrong_gets_its_class_through_a_run(
     }
     assert closed["numbers"]["lines_obeyed"] == 1
     assert closed["numbers"]["no_draft"] == 3
+    assert closed["numbers"]["calls_failed"] == 1
     document = files.owner_reply_runs_document.read_text()
     assert document == render_owner_reply_document(record_of(files))
+    assert "- Replies that were no draft: 3\n" in document
+    assert (
+        "- Calls that failed after their attempts and gave no reply, which "
+        "are unusable cases and no replies that were no draft: 1\n"
+    ) in document
     assert f"### Run {run_id_of(ran)} on `dev`" in document
     assert "Tuning runs on `dev`: 1, of which 1 reached the end" in document
     # The three 500s were three attempts of one case, and keep their

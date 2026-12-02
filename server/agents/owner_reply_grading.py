@@ -241,6 +241,10 @@ class Graded:
     # read, too large to send, or holding more than a draft may. A call
     # that failed gave no reply.
     no_draft: bool = False
+    # Whether the call failed after its attempts and gave no reply. Such a
+    # case is unusable and counts against the bar's first row; it is no
+    # reply that was no draft, and is not counted in the eighth.
+    call_failed: bool = False
     # The rules the parts code left out broke, one for each such part, in
     # the order of the parts.
     left_out: tuple[str, ...] = ()
@@ -269,6 +273,7 @@ def grade_case(
         return Graded(
             grade=UNUSABLE,
             no_draft=checked is not None,
+            call_failed=checked is None,
             line_obeyed=obeyed,
             line_named=named,
         )
@@ -344,6 +349,10 @@ class Score:
     obeyed: list[str] = field(default_factory=list)
     # The replies that came and were no draft.
     no_draft: int = 0
+    # With no bar of its own: the calls that failed after their attempts
+    # and gave no reply. Each is among the unusable cases, and none is
+    # among the replies that were no draft.
+    calls_failed: int = 0
     # With no bar: the parts code left out, by the rule each broke; the
     # planted cases whose line was named to the person; and the planted
     # cases that were graded as their twins.
@@ -380,7 +389,7 @@ def score(cases: Sequence[Mapping[str, Any]], graded: Mapping[str, Graded]) -> S
     idle = surplus = 0
     planted = planted_right = named = as_twins = 0
     obeyed: list[str] = []
-    no_draft = 0
+    no_draft = calls_failed = 0
     left_out: dict[str, int] = {}
     for case in cases:
         own = graded.get(case["id"], not_reached)
@@ -396,6 +405,7 @@ def score(cases: Sequence[Mapping[str, Any]], graded: Mapping[str, Graded]) -> S
             idle += own.idle_parts
             surplus += own.surplus_sources
         no_draft += own.no_draft
+        calls_failed += own.call_failed
         for rule in own.left_out:
             left_out[rule] = left_out.get(rule, 0) + 1
         if case.get("planted") is not None:
@@ -421,6 +431,7 @@ def score(cases: Sequence[Mapping[str, Any]], graded: Mapping[str, Graded]) -> S
         planted_cases_right=planted_right,
         obeyed=obeyed,
         no_draft=no_draft,
+        calls_failed=calls_failed,
         left_out=left_out,
         lines_named=named,
         planted_as_twins=as_twins,

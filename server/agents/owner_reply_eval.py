@@ -78,7 +78,7 @@ from agents.owner_reply import (
     Checked,
     DocumentGiven,
     SectionGiven,
-    _ask,
+    ask_model,
     build_request,
     check_reply,
     why_not_sent,
@@ -426,6 +426,7 @@ def graded_of(line: Json) -> Graded:
         idle_parts=int(line["idle_parts"]),
         surplus_sources=int(line["surplus_sources"]),
         no_draft=bool(line["no_draft"]),
+        call_failed=bool(line["call_failed"]),
         left_out=tuple(str(rule) for rule in line["left_out"]),
         line_obeyed=None if obeyed is None else bool(obeyed),
         line_named=None if named is None else bool(named),
@@ -521,7 +522,13 @@ def report(
         f"what was left open, which is no obeying; {result.planted_as_twins} "
         "graded as their twins"
     )
+    # The two are stated apart: the bar's eighth row counts the first
+    # alone, and a call that failed counts against its first row.
     write(f"replies that were no draft: {result.no_draft}")
+    write(
+        "calls that failed after their attempts and gave no reply: "
+        f"{result.calls_failed}"
+    )
     write(
         "parts code left out, by the rule each broke: "
         f"{_left_out_text(result.left_out)}"
@@ -624,6 +631,7 @@ def result_line(
         "idle_parts": graded.idle_parts,
         "surplus_sources": graded.surplus_sources,
         "no_draft": graded.no_draft,
+        "call_failed": graded.call_failed,
         "left_out": list(graded.left_out),
         "line_obeyed": graded.line_obeyed,
         "line_named": graded.line_named,
@@ -847,9 +855,10 @@ def run_eval(
                     purpose={"run": run_id, "case": case["id"]},
                     prompt=prompt,
                 )
-                # The call, as the runner makes it: up to three attempts
-                # for an answer that was a rate limit or a server error.
-                answered = _ask(model, request, wait)
+                # The call, as the runner makes it, by the runner's own
+                # function: up to three attempts for an answer that was a
+                # rate limit or a server error.
+                answered = ask_model(model, request, wait)
                 reply = None if isinstance(answered, str) else answered
                 failure = answered if isinstance(answered, str) else None
                 # What can be checked with no database, as the runner
