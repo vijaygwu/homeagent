@@ -56,6 +56,21 @@ A picture of the 57 took 0.005 seconds to draw on average in the container and 0
 
 Where the code was not what the spec said, for the drawing: no sign that `check` takes makes a board of three lines of twenty characters, since a sign has 40 characters at most; the tests hold the mailbox and the driveway's weeds clear of that largest rectangle written out, and of the widest and the tallest board a sign can really make.
 
+## The migration, shown on loaded data
+
+On the builder's own development database (`homeagent`, of the Compose project `homeagent-m4-7-3`) and on nothing else. The database stood at the inspections' second migration, as `make up` had left it before the third was written, and the demo's world was loaded into it by `manage.py load_demo` in the `tools` container, with the tree at `e43cbab`: "all 72 steps ran; the company gained 27009 audit entries", the number `main` gains. So the database held 88 tables and 103,705 rows, among them 135 rule lines, 2 rounds, 200 photographs with their 200 pictures, 16 findings, 14 violations, 15 notices, 2 closings, 98 readings with their 294 rule rows and 7 proposal rows, and no row of a new kind.
+
+What was run: a script of the builder's under `var/m4-7-3/`, which is not tracked, read every table of `public` as the database's own superuser, which no fence holds back, and wrote for each its count of rows and one md5 over the md5 of every row as text; and wrote the catalog out line by line, every column with its type, default and nullability, every constraint with its definition, every index, trigger and policy, whether each table is fenced and forced, and every grant: 3,992 lines. Then `manage.py migrate --database owner inspections 0003`; the script again; `manage.py migrate --database owner inspections 0002`; the script again; `manage.py migrate --database owner inspections 0003`; and the script a fourth time.
+
+What it showed:
+
+- **The rows of every table are the same at all four moments, but for Django's own `django_migrations`**, which gained its one row (58 to 59), lost it and gained it again. The six tables that hold a kind, `photograph_reading`, and the tables that reference them or are referenced by them (`association`, `unit`, `document`, `proposal`, `agent`, `staff_user`, `inspection_round`, `inspection_photograph`, `inspection_photograph_image`, `violation_notice`, `violation_notice_sighting`, `violation_closing_proposal`, `photograph_look`) each kept the count and the hash they had.
+- **The catalog moved in seven lines and no other**: the six checks on `kind`, each under its name, from the three names to the six, and `photograph_reading_rules_sent_check` from `rules_sent <= 3` to `rules_sent <= 6`. No column, index, trigger, policy, fence or grant changed.
+- **Taken back**, the catalog was to the character what it was before: the seven checks as the second migration wrote them. **Applied again**, it was what it was after the first time.
+- **With a row of a new kind the database refuses to take it back.** One row of `inspection_rule` of kind `weeds` was written into that database around the commands, as the superuser, a copy of the first lawn line's columns. `migrate --database owner inspections 0002` then failed with `check constraint "inspection_rule_kind_check" of relation "inspection_rule" is violated by some row`, the migration stayed applied and the check kept its six names. That row stays in the builder's development database until the gate's first script discards the database.
+
+`test_the_third_migration_takes_seven_checks_away_and_adds_them_again` and `test_the_third_migration_changes_the_seven_checks_and_nothing_else` hold the same on the migration as it is written.
+
 ## Edits to existing tests
 
 No existing test was skipped or deleted and no check was silenced. The builder read every line a part removed or replaced in an existing test, in the diff, before it was committed. Lines are as the files had them when each part ended.
