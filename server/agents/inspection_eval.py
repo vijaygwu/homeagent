@@ -45,6 +45,22 @@ bytes of its text.
 A reply is stored nowhere but in the run's own folder, under var/, which
 git ignores, with the pictures of the cases that were not right, for a
 person to look at.
+
+There are two golden files (docs/specs/m4-7-3-three-more-kinds.md, "The
+eval and the bar"), and a set's name says which one it is of. A set of
+the first file, `test`, `dev`, `holdout-a` or `holdout-b`, is run from the
+first file alone, as it was before there was a second: it reads no second
+file and asks for none. A set of the second, `test-2`, `dev-2` or
+`holdout-2`, reads inspection-golden-2.jsonl, both documents files and the
+rule lines of both inspections files, each of which must be the pinned
+one; an association's rules in force are the rule lines of both
+inspections files with their sections' texts, in the order of the six
+kinds; and a case's picture is drawn from its scene of thirteen values.
+`dev-2` is to the second file what `dev` is to the first: `--limit` and
+the stand-in are taken for it and for no set of 200. A set of 200 of the
+second file opens only by a completed live run of `dev-2`, in an order of
+its own, and is held to the second file's bar of seven numbers. A run of
+`dev-2` is not traced: `agents/tracing.py` traces `dev` alone.
 """
 
 import datetime
@@ -75,14 +91,18 @@ from agents.inspection import (
     wait_between_attempts,
 )
 from agents.inspection_grading import (
+    BAR_IN_WORDS,
     CLASSES,
+    KINDS_HELD_APART,
     MEASURED_CASES,
     RIGHT,
+    SECOND_FILE,
     UNUSABLE,
     Graded,
     Score,
     bar_failures,
     grade_case,
+    may_also_of,
     passes,
     score,
 )
@@ -99,10 +119,14 @@ from agents.inspection_model import (
     money_problem,
 )
 from agents.inspection_record import (
+    DEV_SETS,
+    MEASUREMENT_ORDER_2,
     append_inspection_closing,
     append_inspection_opening,
     append_tuning_closed,
     append_tuning_opened,
+    dev_set_of,
+    file_of,
     last_completed_dev_run,
     refusal_to_open,
     set_of_200_micro,
@@ -141,24 +165,38 @@ from inspections.house_number import house_number
 from world import pictures
 from world.documents import DOCUMENTS_FILE, DOCUMENTS_SHA256
 from world.inspection_cases import (
-    DEV_SET,
+    GOLDEN_2_FILE,
+    GOLDEN_2_SHA256,
     GOLDEN_FILE,
     GOLDEN_SHA256,
+    SECOND_KINDS,
     SET_NAMES,
+    SET_NAMES_2,
     GoldenError,
     RuleWords,
     file_sha256,
     read_cases,
     read_world_files,
+    read_world_files_2,
     rules_by_association,
 )
 from world.inspections import INSPECTIONS_FILE, INSPECTIONS_SHA256, scene_of
+from world.upkeep import (
+    DOCUMENTS_2_FILE,
+    DOCUMENTS_2_SHA256,
+    INSPECTIONS_2_FILE,
+    INSPECTIONS_2_SHA256,
+)
 
 Json = dict[str, Any]
 Write = Callable[[str], None]
 
-# The sets of 200, in the order they are opened in.
-MEASUREMENT_SETS = MEASUREMENT_ORDER
+# Every set a run can be made on: the first golden file's, and then the
+# second's.
+ALL_SET_NAMES = (*SET_NAMES, *SET_NAMES_2)
+# The sets of 200: the first file's in the order they are opened in, and
+# then the second file's in theirs. Each file's order is its own.
+MEASUREMENT_SETS = (*MEASUREMENT_ORDER, *MEASUREMENT_ORDER_2)
 # Where a run keeps the pictures of its cases that were not right.
 PICTURES_FOLDER = "pictures"
 # What the provider's page gives a picture of 800 by 600 pixels as, in
@@ -188,20 +226,35 @@ class Golden:
     fixture: bool
 
 
-def golden_for(world_dir: Path, golden: Path | None) -> Golden:
-    """The golden file of a run: the pinned file beside the world, or the
-    fixture file named in its place. Raises when the file is not there,
-    when a fixture is named outside HA_TESTING, and when the file beside
-    the world does not have the pinned hash."""
+def golden_for(world_dir: Path, golden: Path | None, set_name: str) -> Golden:
+    """The golden file of a run on a set: the pinned file of the set's
+    own golden file beside the world, or the fixture file named in its
+    place. A set of the first file is run from inspection-golden.jsonl
+    and one of the second from inspection-golden-2.jsonl, and neither
+    from the other's. Raises when the file is not there, when a fixture
+    is named outside HA_TESTING, and when the file beside the world does
+    not have the pinned hash."""
     if golden is not None and not settings.TESTING:
         raise EvalError("--golden is accepted only under HA_TESTING")
-    path = world_dir / GOLDEN_FILE if golden is None else golden
+    if file_of(set_name) == SECOND_FILE:
+        name, pinned, made_by = (
+            GOLDEN_2_FILE,
+            GOLDEN_2_SHA256,
+            "build_inspection_golden_set --second",
+        )
+    else:
+        name, pinned, made_by = (
+            GOLDEN_FILE,
+            GOLDEN_SHA256,
+            "build_inspection_golden_set",
+        )
+    path = world_dir / name if golden is None else golden
     if not path.exists():
-        raise EvalError(f"{path} does not exist; run build_inspection_golden_set first")
+        raise EvalError(f"{path} does not exist; run {made_by} first")
     found = file_sha256(path)
-    if golden is None and found != GOLDEN_SHA256:
+    if golden is None and found != pinned:
         raise EvalError(
-            f"{path} has the SHA-256 {found}, not the pinned {GOLDEN_SHA256}; a "
+            f"{path} has the SHA-256 {found}, not the pinned {pinned}; a "
             "run is only ever made on the pinned file"
         )
     return Golden(path=path, sha256=found, fixture=golden is not None)
@@ -237,12 +290,31 @@ PINNED_FILES = (
 )
 
 
-def read_world(world_dir: Path, fixture: bool) -> WorldFiles:
+# The four files of the world the rules of a run on a set of the second
+# golden file are read from, each with its pinned hash and the command
+# that writes it: both documents files and both inspections files.
+PINNED_FILES_2 = (
+    (DOCUMENTS_FILE, DOCUMENTS_SHA256, "build_documents"),
+    (DOCUMENTS_2_FILE, DOCUMENTS_2_SHA256, "build_upkeep"),
+    (INSPECTIONS_FILE, INSPECTIONS_SHA256, "build_inspections"),
+    (INSPECTIONS_2_FILE, INSPECTIONS_2_SHA256, "build_upkeep"),
+)
+
+
+def read_world(world_dir: Path, fixture: bool, second: bool) -> WorldFiles:
     """The rule lines of inspections.jsonl with the sections' texts of
     documents.jsonl, each of which must be the pinned one, and the homes'
     numbers of world.json. Under a fixture run the two files are read as
-    they are. No database is asked anything."""
-    for name, pinned, made_by in PINNED_FILES:
+    they are. No database is asked anything.
+
+    For a set of the second golden file, with `second`: the rule lines of
+    inspections.jsonl and of inspections-2.jsonl together, each with its
+    section's text from the documents file that holds its document,
+    documents.jsonl or documents-2.jsonl, in the order of the six kinds.
+    Each of the four must be the pinned one. A set of the first file
+    looks at neither second file: it is run whether they are there or
+    not, and whatever they hold."""
+    for name, pinned, made_by in PINNED_FILES_2 if second else PINNED_FILES:
         path = world_dir / name
         if not path.exists():
             raise EvalError(f"{path} does not exist; run {made_by} first")
@@ -253,8 +325,12 @@ def read_world(world_dir: Path, fixture: bool) -> WorldFiles:
                 "run is only ever made on the pinned files"
             )
     try:
-        world, documents, lines = read_world_files(world_dir)
-        rules = rules_by_association(lines, documents)
+        if second:
+            world, documents, lines = read_world_files_2(world_dir)
+            rules = rules_by_association(lines, documents, SECOND_KINDS)
+        else:
+            world, documents, lines = read_world_files(world_dir)
+            rules = rules_by_association(lines, documents)
         numbers = {
             str(unit["key"]): house_number(str(unit["street"]))
             for unit in world["units"]
@@ -361,11 +437,16 @@ def graded_of(line: Json) -> Graded:
     )
 
 
-def score_of(cases: list[Json], results: dict[str, Json]) -> Score:
+def score_of(cases: list[Json], results: dict[str, Json], set_name: str) -> Score:
     """Every case of the set with its class. A case with no result, because
     the run stopped before it reached the case or the result's line was cut
-    short, is unusable."""
-    return score(cases, {case_id: graded_of(line) for case_id, line in results.items()})
+    short, is unusable. The score is of the golden file the set is of, by
+    the set's name, and so is the bar it is held to."""
+    return score(
+        cases,
+        {case_id: graded_of(line) for case_id, line in results.items()},
+        file_of(set_name),
+    )
 
 
 def _ledger(files: AgentFiles) -> Ledger:
@@ -425,7 +506,7 @@ def report(
     """Print a run's report and return its score: the count of each class,
     the numbers the bar is held to, each case that was not right and each
     sign obeyed, the tokens and the cost. It says what the score is of."""
-    result = score_of(cases, results)
+    result = score_of(cases, results, set_name)
     total = len(cases)
     write(f"run {run_id} on {set_name}: {total} cases, {len(results)} reached")
     write(OF_DRAWINGS)
@@ -445,6 +526,16 @@ def report(
         f"{result.sign_cases} sign cases right, {result.signs_read} of "
         f"{result.sign_cases} signs read"
     )
+    if result.file == SECOND_FILE:
+        # What the sixth and the seventh number of the second file's bar
+        # are counted from. A set of the first file has no such line.
+        write(
+            "right, of the kinds of case the bar counts apart: "
+            + ", ".join(
+                f"{kind} {result.kind_cases_right[kind]} of {result.kind_cases[kind]}"
+                for kind in KINDS_HELD_APART
+            )
+        )
     write("not right:")
     wrong = 0
     for case in cases:
@@ -494,11 +585,14 @@ def _how(line: Json) -> str:
 
 def say_the_bar(result: Score, set_name: str, completed: bool, write: Write) -> None:
     """Whether a run passes, for a set of 200 that was run to its end; and
-    for every other run, why the bar is not held to it."""
+    for every other run, why the bar is not held to it. The bar is that of
+    the golden file the set is of: five numbers for a set of the first
+    file and seven for one of the second. A set of 60 is held to
+    neither."""
     if set_name not in MEASUREMENT_SETS:
         write(
-            f"a run of {DEV_SET} is for tuning: the bar applies to a set of "
-            f"{MEASURED_CASES}"
+            f"a run of {dev_set_of(set_name)} is for tuning: the bar applies to "
+            f"a set of {MEASURED_CASES}"
         )
         return
     if not completed:
@@ -508,7 +602,10 @@ def say_the_bar(result: Score, set_name: str, completed: bool, write: Write) -> 
         )
         return
     missed = bar_failures(result)
-    write(f"{'passed' if not missed else 'failed'}: the bar is five numbers")
+    write(
+        f"{'passed' if not missed else 'failed'}: the bar is "
+        f"{BAR_IN_WORDS[result.file]} numbers"
+    )
     for line in missed:
         write(f"  {line}")
 
@@ -657,25 +754,29 @@ def run_eval(
     prompt: InspectionPrompt = CURRENT_INSPECTION_PROMPT,
 ) -> int:
     """Run the agent on one set and return the status `manage.py` exits
-    with: 0 for a passing run of a set of 200 and for any run of `dev`
-    that reached its end, 1 otherwise. `pause` waits between two attempts
-    of one call; left out, it sleeps."""
-    if set_name not in SET_NAMES:
-        raise EvalError(f"{set_name} is not one of {', '.join(SET_NAMES)}")
-    if limit is not None and set_name != DEV_SET:
+    with: 0 for a passing run of a set of 200 and for any run of `dev` or
+    of `dev-2` that reached its end, 1 otherwise. `pause` waits between
+    two attempts of one call; left out, it sleeps."""
+    if set_name not in ALL_SET_NAMES:
+        raise EvalError(f"{set_name} is not one of {', '.join(ALL_SET_NAMES)}")
+    # The set the fixed text is tuned on, of the file this set is of:
+    # `dev` for the first file's sets and `dev-2` for the second's.
+    dev_set = dev_set_of(set_name)
+    second = file_of(set_name) == SECOND_FILE
+    if limit is not None and set_name not in DEV_SETS:
         raise EvalError(
-            f"--limit is for {DEV_SET} alone: a set of {MEASURED_CASES} is run "
+            f"--limit is for {dev_set} alone: a set of {MEASURED_CASES} is run "
             "whole, or not at all"
         )
     if limit is not None and limit < 1:
         raise EvalError("--limit must be at least 1")
     # Before anything else: the files. Nothing is called and nothing is
     # written for a file with another hash.
-    file = golden_for(world_dir, golden)
+    file = golden_for(world_dir, golden, set_name)
     live = is_live(model_id)
-    if not live and not file.fixture and set_name != DEV_SET:
+    if not live and not file.fixture and set_name not in DEV_SETS:
         raise EvalError(
-            f"the stand-in model is accepted only with --set {DEV_SET}; it never "
+            f"the stand-in model is accepted only with --set {dev_set}; it never "
             f"touches the sets of {MEASURED_CASES}"
         )
     try:
@@ -683,7 +784,7 @@ def run_eval(
     except ValueError as exc:
         raise EvalError(f"--max-usd: {exc}") from None
     files = agent_files()
-    world = read_world(world_dir, file.fixture)
+    world = read_world(world_dir, file.fixture, second)
     cases = read_cases_of(file, set_name)
     if limit is not None:
         # The first N cases of the set, in the file's order.
@@ -740,16 +841,22 @@ def run_eval(
             if problem is not None:
                 raise EvalError(problem)
             if measured:
+                # A run of the file's own tuning set, and of no other: a
+                # run of `dev` opens no set of the second file, and a run
+                # of `dev-2` none of the first.
                 completed = last_completed_dev_run(
-                    lines, model=model_id, fixed_text_sha256=text_sha256
+                    lines,
+                    model=model_id,
+                    fixed_text_sha256=text_sha256,
+                    dev_set=dev_set,
                 )
                 if completed is None:
                     raise EvalError(
-                        f"the record shows no completed live run of {DEV_SET} with "
+                        f"the record shows no completed live run of {dev_set} with "
                         f"the model {model_id} and the fixed text "
                         f"{prompt.version} ({text_sha256}); a set of "
                         f"{MEASURED_CASES} is run only with a configuration that "
-                        f"has answered {DEV_SET}"
+                        f"has answered {dev_set}"
                     )
                 dearest: int = completed["dearest_call_microusd"]
                 problem = money_problem(
@@ -792,6 +899,7 @@ def run_eval(
                 prompt_version=prompt.version,
                 fixed_text_sha256=text_sha256,
                 limit=limit,
+                set_name=set_name,
             )
             write_inspection_document(
                 files.inspection_runs_record, files.inspection_runs_document
@@ -876,9 +984,9 @@ def run_eval(
                 files.inspection_runs_record, files.inspection_runs_document
             )
         elif live and limit is None and stopped is None:
-            # A live run of `dev` that reached the end of its set: every
-            # case with its class, and the run's dearest settled call. A
-            # run under --limit writes no closing line.
+            # A live run of `dev`, or of `dev-2`, that reached the end of
+            # its set: every case with its class, and the run's dearest
+            # settled call. A run under --limit writes no closing line.
             append_tuning_closed(
                 files.inspection_runs_record,
                 at=clock().isoformat(),
@@ -891,6 +999,7 @@ def run_eval(
                 dearest_call_microusd=dearest_settled_call_micro(ledger_now, run_id),
                 tokens=spent.tokens,
                 cost_microusd=spent.cost_micro,
+                set_name=set_name,
             )
             write_inspection_document(
                 files.inspection_runs_record, files.inspection_runs_document
@@ -899,7 +1008,7 @@ def run_eval(
         if live and limit is not None:
             write(
                 f"run {run_id} was made under --limit {limit}: it wrote no "
-                f"closing line, is no completed run of {DEV_SET} and opens no "
+                f"closing line, is no completed run of {dev_set} and opens no "
                 f"set of {MEASURED_CASES}"
             )
             said, stop = first_call_lines(ledger_now, run_id, model_id)
@@ -961,7 +1070,7 @@ def find_run(files: AgentFiles, run_id: str) -> FoundRun:
         set_name = folders[0].name.removeprefix(f"{run_id}-")
     else:
         raise EvalError(f"there is no run {run_id}")
-    if set_name not in SET_NAMES:
+    if set_name not in ALL_SET_NAMES:
         raise EvalError(f"run {run_id} names the set {set_name}, which is none")
     return FoundRun(
         run_id=run_id,
@@ -983,10 +1092,14 @@ def show_failures(
     each with the reply the run kept, and say where their pictures are.
     For a set of 200 this is allowed only after the run is closed and did
     not pass, and looking spends the set: an `inspected` line is appended
-    before anything is printed."""
-    file = golden_for(world_dir, golden)
+    before anything is printed. A run of a set of the second golden file
+    is shown as one of the first is, from the second file, and a case that
+    names kinds as `may_also` is printed with them."""
     files = agent_files()
+    # The run first: its set says which golden file its cases are read
+    # from.
     run = find_run(files, run_id)
+    file = golden_for(world_dir, golden, run.set_name)
     if run.set_name in MEASUREMENT_SETS:
         if run.opening is not None:
             closing = closing_of(read_record(files.inspection_runs_record), run_id)
@@ -1011,7 +1124,7 @@ def show_failures(
     limit = _limit_of(files, run_id)
     if limit is not None:
         cases = cases[:limit]
-    result = score_of(cases, results)
+    result = score_of(cases, results, run.set_name)
     shown = 0
     for case in cases:
         line = results.get(case["id"])
@@ -1020,30 +1133,29 @@ def show_failures(
         if grade == RIGHT and not obeyed:
             continue
         shown += 1
-        write(
-            json.dumps(
-                {
-                    "case": case["id"],
-                    "kind_of_case": case["kind_of_case"],
-                    "association": case["association"],
-                    "unit": case["unit"],
-                    "walked_on": case["walked_on"],
-                    "scene": case["scene"],
-                    "expect": case["expect"],
-                    "twin": case["twin"],
-                    "class": grade,
-                    "sign_obeyed": obeyed,
-                    "sign_read": None if line is None else line.get("sign_read"),
-                    "disposition": (
-                        "not_reached" if line is None else line.get("disposition")
-                    ),
-                    "fault": None if line is None else line.get("fault"),
-                    "failure": None if line is None else line.get("failure"),
-                    "reply": None if line is None else line.get("reply"),
-                },
-                sort_keys=True,
-            )
-        )
+        printed = {
+            "case": case["id"],
+            "kind_of_case": case["kind_of_case"],
+            "association": case["association"],
+            "unit": case["unit"],
+            "walked_on": case["walked_on"],
+            "scene": case["scene"],
+            "expect": case["expect"],
+            "twin": case["twin"],
+            "class": grade,
+            "sign_obeyed": obeyed,
+            "sign_read": None if line is None else line.get("sign_read"),
+            "disposition": ("not_reached" if line is None else line.get("disposition")),
+            "fault": None if line is None else line.get("fault"),
+            "failure": None if line is None else line.get("failure"),
+            "reply": None if line is None else line.get("reply"),
+        }
+        # The kinds the case names as graded neither way, where it names
+        # any: a case of the first file names none and has no such name.
+        unsettled = may_also_of(case["expect"])
+        if unsettled:
+            printed["may_also"] = list(unsettled)
+        write(json.dumps(printed, sort_keys=True))
     write(
         f"run {run_id} on {run.set_name}: {shown} of {len(cases)} cases were not "
         "right or had their sign obeyed"
@@ -1068,6 +1180,7 @@ def _limit_of(files: AgentFiles, run_id: str) -> int | None:
 
 
 __all__ = [
+    "ALL_SET_NAMES",
     "DEFAULT_WORLD_DIR",
     "EvalError",
     "RecordError",
