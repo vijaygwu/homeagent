@@ -66,7 +66,7 @@ from world.tests.loading import Ran, read_id_map, read_world, run
 # the owners' emails (docs/specs/m4-2-1-owner-emails.md) last. Written
 # out here, not taken from the code.
 BEFORE = 55
-ALL = 71
+ALL = 72
 # The four steps, in order: their commands, and what follows `--dir`.
 STEPS = [
     ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
@@ -95,6 +95,10 @@ READINGS = 1 + 98 + 7 + 6 + 6
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association. It
+# leaves no proposal.
+SECOND_BUDGET = 1
 # The proposals that wait before the four steps: the invoice's, the lender
 # questionnaire's draft, and the packets of the two drafted board reports.
 WAITING_BEFORE = [
@@ -225,16 +229,17 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
         + INSPECTIONS
         + READINGS
         + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     assert gained(ran) == whole
     lines = ran.output.splitlines()
-    assert lines[-17:-13] == [
+    assert lines[-18:-14] == [
         f"load_demo: step {number} ({name}) of {ALL}: --dir {folder} "
         f"{' '.join(arguments)}"
         for number, (name, arguments) in enumerate(STEPS, start=BEFORE + 1)
     ]
     month = f"--dir {folder} --association assoc-001 --period 2025-02"
-    assert lines[-13:-1] == [
+    assert lines[-14:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
@@ -249,7 +254,8 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
             f"--dir {folder} --association assoc-001"
         ),
         f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: step 71 (load_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
     ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"

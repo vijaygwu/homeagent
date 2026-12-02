@@ -32,7 +32,7 @@
 # command reads in the database, by the one rule of an email's status
 # (server/correspondence/status.py), that the company holds 17 emails: 4
 # replied, 1 set aside and 12 not finished. The first two commands are
-# the last two steps of the demo a hosted copy shows (`DEMO_STEPS` of
+# the 70th and 71st steps of the demo a hosted copy shows (`DEMO_STEPS` of
 # server/world/demo.py), and scripts/check_prod.sh reads the same four
 # counts there.
 #

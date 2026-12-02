@@ -75,7 +75,7 @@ MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # (docs/specs/m4-7-2-photograph-reading.md), and after it the two of the
 # owners' emails (docs/specs/m4-2-1-owner-emails.md).
 BEFORE = 12
-ALL = 71
+ALL = 72
 # What the lender questionnaires' step executes on a database that does
 # not hold it: two questionnaires taken in, the agent created, a draft
 # proposed and logged.
@@ -102,6 +102,9 @@ READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * 7
 # at the small scale holds 16 owners' emails, 4 replies and 1 setting
 # aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
+# What the step of the second budget executes there: one budget adopted,
+# the world's of 2026 for the second association.
+SECOND_BUDGET = 1
 # The seven steps of the month that waits at the close desk, as the
 # proposals that wait name their commands, sorted.
 CLOSE_STEPS = [
@@ -313,6 +316,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         + INSPECTIONS
         + READINGS
         + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     set_company(UUID(ids["company"]))
     the_packet = [(first, "2025-02", 1, None, "staff", manager_id)]

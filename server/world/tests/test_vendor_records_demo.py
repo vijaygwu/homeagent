@@ -47,7 +47,7 @@ from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 # owners' emails (docs/specs/m4-2-1-owner-emails.md). Written out here,
 # not taken from the code.
 BEFORE = 59
-ALL = 71
+ALL = 72
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -69,6 +69,9 @@ READINGS = 1 + 98 + 7 + 6 + 6
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside.
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association.
+SECOND_BUDGET = 1
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -131,7 +134,7 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
     reading of the photographs by `test_the_step_is_the_demos_69th` of
     agents/tests/test_photograph_readings_demo.py, and the two of the
     owners' emails, the list's last, by
-    `test_the_two_steps_are_the_demos_last` of
+    `test_the_two_steps_are_the_demos_70th_and_71st` of
     world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
@@ -140,7 +143,7 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The two after the 59, and before the ten steps that follow them:
+    # The two after the 59, and before the eleven steps that follow them:
     # the one of the questionnaire with a return-by day, after it the two
     # of the staff's names, after them the two of who checked and what
     # was sent, after those the two of the inspections, after those the
@@ -150,7 +153,7 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
         ("build_vendor_records", ["--dir", str(folder)], None),
         ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 10
+    assert len(lines[BEFORE + 2 :]) == 11
     assert lines[BEFORE + 3 : BEFORE + 5] == [
         ("build_staff_names", ["--dir", str(folder)], None),
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
@@ -236,10 +239,11 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
         + INSPECTIONS
         + READINGS
         + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     said = ran.output.splitlines()
     month = f"--dir {folder} --association assoc-001 --period 2025-02"
-    assert said[-13:-1] == [
+    assert said[-14:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
@@ -254,7 +258,8 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
             f"--dir {folder} --association assoc-001"
         ),
         f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: step 71 (load_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
     ]
     report = read_json(folder / REPORT_FILE)
     assert (report["commands_issued"], report["commands_executed"]) == (

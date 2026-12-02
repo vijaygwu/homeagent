@@ -57,7 +57,7 @@ from world.tests.test_load_demo import expected_steps
 # the owners' emails (docs/specs/m4-2-1-owner-emails.md) last. Written
 # out here, not taken from the code.
 BEFORE = 61
-ALL = 71
+ALL = 72
 STEP = "seed_lender_return_by"
 # The key the step takes its questionnaire in under.
 KEY = "demo:lender:3"
@@ -92,6 +92,10 @@ READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * 7
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside. None of them leaves a proposal.
 OWNER_EMAILS = 16 + 4 + 1
+# What the list's 72nd step executes on a database that does not hold it:
+# one budget adopted, the world's of 2026 for the second association. It
+# leaves no proposal.
+SECOND_BUDGET = 1
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -155,7 +159,7 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     """protects=W1-24: a copy that holds what the first 61 steps loaded
     gains the questionnaire with a return-by day at its next load, since
     the step comes after them;
-    fails_when=the list holds another number of steps than 71, the step is
+    fails_when=the list holds another number of steps than 72, the step is
     missing or stands anywhere but directly after the 61, as the 62nd, as
     before the two of the vendors' records, one of the 61 before it is
     changed, moved or renumbered, the step is given anything but the
@@ -170,8 +174,9 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     agent's reading of the photographs, by
     `test_the_step_is_the_demos_69th` of
     agents/tests/test_photograph_readings_demo.py, and the two after
-    it, of the owners' emails, by `test_the_two_steps_are_the_demos_last`
-    of world/tests/test_owner_emails_demo.py.
+    it, of the owners' emails, by
+    `test_the_two_steps_are_the_demos_70th_and_71st` of
+    world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -179,9 +184,9 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The one after the 61, and before the nine steps that follow it.
+    # The one after the 61, and before the ten steps that follow it.
     assert lines[BEFORE : BEFORE + 1] == [(STEP, ["--dir", str(folder)], None)]
-    assert len(lines[BEFORE + 1 :]) == 9
+    assert len(lines[BEFORE + 1 :]) == 10
     # The 61 before it are as they were, the two of the vendors' records
     # the 60th and the 61st.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
@@ -264,13 +269,20 @@ def test_the_demo_gains_the_questionnaire_and_leaves_it_to_its_visitors(
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
     assert gained(ran) == (
-        MATCHINGS + 1 + names + 3 + INSPECTIONS + READINGS + OWNER_EMAILS
+        MATCHINGS
+        + 1
+        + names
+        + 3
+        + INSPECTIONS
+        + READINGS
+        + OWNER_EMAILS
+        + SECOND_BUDGET
     )
     said = ran.output.splitlines()
-    assert said[-11] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
+    assert said[-12] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
     assert said[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + 1 + names + 3 + INSPECTIONS + READINGS + OWNER_EMAILS} "
+        f"{MATCHINGS + 1 + names + 3 + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET} "
         "audit entries"
     )
     # The two earlier questionnaires are as they were, and after them the

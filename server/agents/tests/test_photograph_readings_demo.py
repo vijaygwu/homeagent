@@ -80,7 +80,7 @@ from world.tests.test_load_demo import expected_steps
 # owners' emails (docs/specs/m4-2-1-owner-emails.md). Written out here,
 # not taken from the code.
 BEFORE = 68
-ALL = 71
+ALL = 72
 SEED = "seed_photograph_readings"
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
@@ -109,6 +109,10 @@ OWNER_EMAILS_BY_COMMAND = {
     "set_owner_email_aside": 1,
 }
 OWNER_EMAILS = 16 + 4 + 1
+# What the step after those executes on a copy that does not hold it, the
+# 72nd: one budget adopted, the world's of 2026 for the second
+# association.
+SECOND_BUDGET = 1
 # What the same step leaves on a copy as the first piece's browser file
 # left it, where a manager has recorded two of the findings and one of the
 # closings by hand: 112 calls, 10 of them ending `proposed`.
@@ -547,7 +551,7 @@ def test_the_step_is_the_demos_69th() -> None:
     """protects=a copy that holds what the first 68 steps loaded gains the
     agent's readings at its next load, after its inspections are loaded,
     since the step comes after them;
-    fails_when=the list holds another number of steps than 71, the step is
+    fails_when=the list holds another number of steps than 72, the step is
     missing, stands twice or anywhere but 69th, with anything after it
     but the two steps of the owners' emails, is given anything but the
     folder and `--association assoc-001`, writes a report or takes
@@ -557,7 +561,7 @@ def test_the_step_is_the_demos_69th() -> None:
     no_claim=the list alone: the tests below run it. The 68 are held to
     the list world/tests/test_load_demo.py writes out, and the two steps
     after this one, of the owners' emails, by
-    `test_the_two_steps_are_the_demos_last` of
+    `test_the_two_steps_are_the_demos_70th_and_71st` of
     world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
@@ -572,6 +576,7 @@ def test_the_step_is_the_demos_69th() -> None:
         (SEED, ["--dir", str(folder), "--association", "assoc-001"], None),
         ("build_owner_emails", ["--dir", str(folder)], None),
         ("load_owner_emails", ["--dir", str(folder)], "owner-emails-report.json"),
+        ("seed_second_budget", ["--dir", str(folder)], None),
     ]
     assert WALKED == "assoc-001"
     # The 68 before it are as they were, the two of the inspections the
@@ -619,7 +624,7 @@ def test_the_next_release_gains_the_readings_and_a_later_one_gains_nothing(
     the step, reads a photograph again or proposes anything, because of
     what a visitor approved, rejected, marked or started;
     fails_when=the whole list on the 68's database gains other audit
-    entries than 167, the 28 matchings, the 118 of the step: 1
+    entries than 168, the 28 matchings, the 118 of the step: 1
     `create_agent`, 98 `log_photograph_reading`, 7
     `record_inspection_finding` and 6 `close_violation` that end
     `proposed`, and 6 `log_closing_proposal`, and the 21 of the two steps
@@ -664,20 +669,26 @@ def test_the_next_release_gains_the_readings_and_a_later_one_gains_nothing(
     # after it execute one command for each line of their file, 21.
     ran = load_demo(folder)
     assert READINGS == 118 and OWNER_EMAILS == 21
-    assert MATCHINGS + READINGS + OWNER_EMAILS == 167
-    assert gained(ran) == 167
-    assert ran.output.splitlines()[-4:] == [
+    assert MATCHINGS + READINGS + OWNER_EMAILS + SECOND_BUDGET == 168
+    assert gained(ran) == 168
+    assert ran.output.splitlines()[-5:] == [
         (
             f"load_demo: step 69 ({SEED}) of {ALL}: --dir {folder} "
             f"--association {WALKED}"
         ),
         f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained 167 audit entries",
+        f"load_demo: step 71 (load_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
+        f"load_demo: all {ALL} steps ran; the company gained 168 audit entries",
     ]
     set_company(company_id)
     assert entries_by_command(company_id) - before == Counter(
-        {MATCHING: MATCHINGS, **BY_COMMAND, **OWNER_EMAILS_BY_COMMAND}
+        {
+            MATCHING: MATCHINGS,
+            **BY_COMMAND,
+            **OWNER_EMAILS_BY_COMMAND,
+            "adopt_budget": SECOND_BUDGET,
+        }
     )
     assert sum(BY_COMMAND.values()) == READINGS
     assert sum(OWNER_EMAILS_BY_COMMAND.values()) == OWNER_EMAILS
@@ -767,7 +778,12 @@ def test_the_next_release_gains_the_readings_and_a_later_one_gains_nothing(
     assert seed(copy) == totals(0, 0, 0, 0, open_violations=12, closings=0)
     assert reading_rows() == as_read and table_rows() == as_loaded
     assert entries_by_command(company_id) - before == Counter(
-        {MATCHING: MATCHINGS, **BY_COMMAND, **OWNER_EMAILS_BY_COMMAND}
+        {
+            MATCHING: MATCHINGS,
+            **BY_COMMAND,
+            **OWNER_EMAILS_BY_COMMAND,
+            "adopt_budget": SECOND_BUDGET,
+        }
     )
 
     # 4. What a visitor may have done before a release, as the manager of
