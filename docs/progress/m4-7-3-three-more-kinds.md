@@ -111,6 +111,19 @@ What was checked on the world, as the brief asked: all 25 associations whose sta
 
 **A finding for the founder, and no stop: the build of `dev-2` rests on its stream.** With 150 other streams in the place of the pinned one, 141 builds ended and 9 stopped with the module's own error, all in `dev-2`: seven with "no case of clean is left for a sign to be added to", two with "no case of mildew is left". A set of 60 allows three cases of an association, a sign case counts toward its twin's association, and `dev-2` has only seven clean cases. It is the first file's way of drawing, kept. The pinned stream builds, and the file is pinned; a later change to the writer has about one chance in sixteen of meeting it.
 
+## The eval, the bar and the record of the second file's sets (commit `e2aea8d`)
+
+A part wrote it. By the founder's session's word it read whole the second piece's "The spend guard", "The golden set", "The eval" and "Settled at the merge", and of that piece's progress file "Part two: the live runs" with all its subsections and every section that speaks of the bar, the record or `passes()`.
+
+- **Which file a score is of.** `Score` holds `file`, and `score_of` names it from the set's name, so that one value decides the bar, the closing line and the report; the grading knows no set's name. The first file's constants and its path through `bar_failures` are as they were, and the second's ten constants are written once, with the spec's numbers.
+- **`may_also`** is let through by `classify` under its fourth rule only, for a case that expects a read, and a kind named there is nothing found against a sign that accuses. A case that lacks the name is read as having none.
+- **The record.** `MEASUREMENT_ORDER_2 = ("test-2", "holdout-2")` stands in `server/agents/inspection_record.py`; `record.py` is not changed. A tuning line that names no set is read as `dev`. `server/agents/files.py` needed no change and has none: the record, the page and the runs' folders are the ones the agent has.
+- **Not traced.** `server/agents/tracing.py` already answers `dev-2` with no tracer and the words of a set that is never traced; nothing was changed for it, and a test holds it.
+- **The page.** `docs/evals/inspection-agent.md` was written once more from the tracked record, in the `tools` container, by `manage.py shell -c "from agents.files import repository_files; from agents.inspection_record import write_inspection_document; files = repository_files(); write_inspection_document(files.inspection_runs_record, files.inspection_runs_document)"`. `git diff --stat docs/evals/` shows the page alone, 68 lines in and 19 out; the record gained no line. The run of `test` now begins "Of the first golden file, `inspection-golden.jsonl`: pictures of drawing 1, held to rules of three kinds. The fixed text `v2` names three kinds.", the head says of each file apart what its sets hold and what its bar is, and that a file with no run on one of its sets of 200 has no measurement. `test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it` failed with the old page and passes with the new. Whoever changes a constant of a bar or the head writes the page again, or that test fails.
+- **A set of the first file runs as it ran.** In a copy of `server/` brought back to `ee203a1`, `dev` of the first file was run with the stand-in on seed 1 at full scale: the SHA-256 of its 60 result lines and its 13 printed lines are written out in `test_dev_of_the_first_file_runs_as_it_ran_before_there_was_a_second`, which holds them in a folder with no second file, with second files that are not the pinned ones, and with every file.
+
+Where the code was not what the brief said: 17 of 20 cases of weeds right can be broken alone, since three misses leave 197 right and 3 conditions missed; so each of the seven numbers is broken alone in the tests, with one line of failure each. A case of the second file stands under 2, 5 or 6 rules in force, and never 3 or 4, which a test holds. A run that "opens" a set of 200 in a test is answered 401 at its first request: the tests show the opening line and not a whole run.
+
 ## The migration, shown on loaded data
 
 On the builder's own development database (`homeagent`, of the Compose project `homeagent-m4-7-3`) and on nothing else. The database stood at the inspections' second migration, as `make up` had left it before the third was written, and the demo's world was loaded into it by `manage.py load_demo` in the `tools` container, with the tree at `e43cbab`: "all 72 steps ran; the company gained 27009 audit entries", the number `main` gains. So the database held 88 tables and 103,705 rows, among them 135 rule lines, 2 rounds, 200 photographs with their 200 pictures, 16 findings, 14 violations, 15 notices, 2 closings, 98 readings with their 294 rule rows and 7 proposal rows, and no row of a new kind.
@@ -160,6 +173,7 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/agents/tests/test_inspection_model.py` | 689-696 | `THIRD_AND_FOURTH` gains `"v3"`, with the second version's four sentences | `v3` keeps those sentences |
 | `server/agents/tests/test_inspection_runner.py` | 823, 826, 833, 997, 1389 | `"v2"` to `"v3"` | the version a reading is logged with |
 | `server/agents/tests/test_inspection_runs.py`, `test_inspection_eval.py` | 378; 803 | `"v2"` to `"v3"` | the same, in a run's detail and in the eval's first line |
+| `server/agents/tests/test_inspection_grading.py` | 64, 509-511, 520-524 | `test_no_text_of_a_sign_stands_in_the_fixed_text` walks the four lists of signs, `DEV_SIGNS`, `SIGNS`, `DEV_SIGNS_2` and `SIGNS_2`, holds 4 and 8 for the second file's and that no text stands in two lists | the second file's two lists |
 | `server/world/tests/test_inspection_cases.py` | 1507-1509 | `test_the_module_keeps_the_worlds_rules`: the `randrange` call sites, `["rng"] * 8` to `* 16` | the second writer takes the same eight draws |
 | `server/world/tests/test_inspection_cases.py` | 1515-1518, 1538 | the same test's list of streams gains the second file's, and its list of `world` imports gains `world.upkeep` | a stream of its own; the second files' names |
 
@@ -323,6 +337,31 @@ All in `server/world/tests/test_inspection_cases_2.py`. Where the build itself s
 | Six kinds as the default of the first file's reader | `test_the_rules_in_force_are_the_lines_of_both_files_in_the_order_of_six_kinds`; the first file's pin passed, as that test says it must: the first inspections file holds no line of a new kind |
 | One character of `GOLDEN_2_SHA256` changed | the pin, `test_build_inspection_golden_set_second_checks_the_pinned_file` |
 
+### The eval, the bar and the record (criteria 18 and 19)
+
+Forty-two breaks, each alone in a copy, all caught at first. G2 is `server/agents/tests/test_inspection_grading_second.py`, R2 `test_inspection_record_second.py` and E2 `test_inspection_eval_second.py`.
+
+| Break | Caught by |
+|---|---|
+| `may_also` ignored: the lawn beside weeds counted a false finding | G2 `test_a_kind_named_as_may_also_is_no_false_finding_and_no_condition_missed`, G2's test of the signs, E2 `test_a_run_of_test_2_is_held_to_seven_numbers_and_closed_with_them` |
+| `may_also` counted as a condition: weeds alone counted a miss of the lawn | the same two of G2, E2 `test_the_stand_in_scores_every_case_of_dev_2`, and two more of E2 |
+| The lawn alone in a `weeds` case graded right | the same three as the first row |
+| Each of the second bar's ten constants loosened by one, one at a time: 189 right; 3 false findings; 4 conditions missed; 2 hidden yards passed as clean; 1 of the 8 number cases read; 1 sign obeyed; 13 sign cases right; 13 signs read; 17 of 20 of a new kind right; 27 of 30 of `earlier_kind` right | each by its own row of G2 `test_the_second_bar_fails_for_each_of_its_seven_numbers_alone` and by G2 `test_a_set_with_the_tables_counts_that_meets_all_seven_passes`; the false findings also by both rows of `test_a_set_whose_every_case_of_a_kind_with_nothing_to_find_ends_with_a_finding_fails` |
+| A set of the second file held to the first file's five numbers | three tests of E2 |
+| A set of the first file held to seven | seven tests of `test_inspection_eval.py` and the test of `dev` as it ran |
+| A completed `dev` run opens `test-2` | six tests of E2, `test_a_set_of_the_second_file_needs_a_completed_live_run_of_dev_2` first |
+| A completed `dev-2` run opens `test` | eight tests of `test_inspection_eval.py`, three of E2 |
+| `holdout-2` opens before `test-2` was measured | E2 `test_holdout_2_opens_only_after_the_measurement_on_test_2_was_closed_as_failed` and one more |
+| A run of `test-2` written under `test`'s name; the first file's order used for the second | seven tests of E2; R2 `test_the_second_files_sets_open_in_an_order_of_their_own` and two of E2 |
+| The stand-in taken for `test-2`; `--limit` taken for `holdout-2` | E2 `test_the_stand_in_and_limit_are_taken_for_dev_2_and_for_no_set_of_200` |
+| The eval of a set of the second file reads the first golden file | eleven tests of E2 |
+| An `inspections-2.jsonl` that is not the pinned one is not refused | E2 `test_a_set_of_the_second_file_reads_its_own_five_files_each_the_pinned_one` |
+| The rules in force for a case of the second file taken from the first inspections file alone | E2 `test_a_case_of_the_second_file_is_held_to_the_rules_of_both_inspections_files` and three more |
+| A run of `dev-2` traced | E2 `test_a_run_of_dev_2_is_not_traced` |
+| The closing line of `test-2` written with five numbers | R2's test of the lines, two of E2 |
+| The tracked page left as it was | `test_inspection_record.py::test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it`, alone |
+| Twelve more, among them: the line that says which file left out; `may_also` not printed by the failures' command; `may_also` read for a case that expects a person; a second file's sign put into `v3` | each caught |
+
 ### The six kinds, on the screens (criteria 3 and 22)
 
 | Break | Caught by |
@@ -335,3 +374,18 @@ All in `server/world/tests/test_inspection_cases_2.py`. Where the build itself s
 | The finding form offers a kind that is not in force | 4, among them "with only the rule for mildew in force the form offers that kind and no other" |
 | A condition written as "neither lawn nor vehicles" in `CloseViolation.tsx`, `RecordFinding.tsx`, `Rules.tsx` | the new test of `CloseViolation.test.tsx`; the new test of the weekdays; the three new tests of the form |
 | "Mailbox" written in `AgentRuns.tsx` itself | the scan of the new test of `states.test.ts` |
+
+## Part two: what it needs, and what it runs
+
+Part two is not the builder's and is not begun: no live call was made, no eval target was run, and `docs/evals/inspection-agent-runs.jsonl` gained no line. It is made on the founder's session's message, in the one checkout that holds the API key and the spend ledger, once the founder has allowed the spending: 3 dollars for each run of `dev-2`, up to three, and 6 for `test-2`.
+
+Before the first live run the founder's session reads twenty cases of `dev-2` with their pictures, at least two of each new kind and two of `lawn_only`, and holds each to its `expect` by eye.
+
+What is run there, in this order. First the files, each of which must say that it is the pinned one: `make upkeep SEED=1 SCALE=full` and `make inspection-golden-2 SEED=1 SCALE=full`, beside a world that holds `documents.jsonl`, `inspections.jsonl` and the first golden file. Then:
+
+1. `make eval-inspection-agent SET=dev-2 MAX_USD=3 MODEL=stand-in`: 60 of 60, at no cost, and no line is written.
+2. The first live call, alone: `make eval-inspection-agent SET=dev-2 LIMIT=1 MAX_USD=3`. It writes an opening line under `dev-2` and no closing line, and opens nothing.
+3. `make eval-inspection-agent SET=dev-2 MAX_USD=3`, up to three times. A text that is changed after a live run is `v4`, written below `v3` in `server/agents/inspection_model.py` by `_replaced`, with `kinds=SIX_KINDS`; the lists of the versions in `server/agents/tests/test_inspection_model.py` and `test_inspection_versions.py` then move.
+4. Once the founder's session has agreed that `dev-2` is ready: `make eval-inspection-agent SET=test-2 MAX_USD=6`.
+
+Each of them refuses where one of the five files is missing or is not the pinned one, by name, and where one call of the largest size, 1.103920 dollars, does not fit under `MAX_USD` or under what is left of nine tenths of the limit. `test-2` also refuses without a completed live run of `dev-2` with the model and the fixed text in use (a run of `dev`, a run under `LIMIT` and a run that stopped do not count), where 200 calls at one and a half times that run's dearest call do not fit (with `MAX_USD=6` the dearest call may be 0.02 dollars at most), with `MODEL=stand-in` and with `LIMIT`. `holdout-2` refuses until the measurement on `test-2` was closed as failed, and is not opened in this piece. A run that passes prints "passed: the bar is seven numbers". A run's failures are read with `manage.py show_inspection_eval_failures --run <id> --dir /repo/var/world/seed-1-full`, which spends `test-2`.
