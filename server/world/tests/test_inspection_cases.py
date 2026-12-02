@@ -1504,15 +1504,18 @@ def test_the_module_keeps_the_worlds_rules() -> None:
         and node.func.attr == "randrange"
     ]
     # A case's association, its home, the home's shape, wall, roof and
-    # garden, and its day; and a sign case's twin.
-    assert drawn_from == ["rng"] * 8
+    # garden, and its day; and a sign case's twin: eight draws where the
+    # first file is written, and the same eight where the second is.
+    assert drawn_from == ["rng"] * 16
     streams = [
         ast.unparse(node)
         for node in ast.walk(TREE)
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "random.Random"
     ]
+    # The first file's stream, and the second file's own.
     assert streams == [
-        "random.Random(world['seed'] + params.INSPECTION_CASES_SEED_OFFSET)"
+        "random.Random(world['seed'] + params.INSPECTION_CASES_SEED_OFFSET)",
+        "random.Random(world['seed'] + params.INSPECTION_CASES_2_SEED_OFFSET)",
     ]
     # Whole numbers only.
     for node in ast.walk(TREE):
@@ -1532,6 +1535,7 @@ def test_the_module_keeps_the_worlds_rules() -> None:
         "world.inspections",
         "world.sightings",
         "world.sightings",
+        "world.upkeep",
     ]
     assert sorted(module for module in modules if module.startswith("inspections")) == [
         "inspections.house_number",

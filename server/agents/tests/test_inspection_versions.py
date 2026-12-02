@@ -469,10 +469,10 @@ def test_no_version_names_a_condition_a_sign_or_what_a_rule_asks(version: str) -
     of letters and digits, or a run of four of a sign's words; or the
     title or a heading of the standards of upkeep;
     no_claim=a paraphrase is not seen: the text is searched for the
-    world's own words. The signs are those that exist today: the second
-    golden file's lists are not written yet, and the list of the names
-    of the lists, below, fails when the cases' module gains one, so that
-    whoever writes it sees this test. Names of the world's files are held
+    world's own words. The signs are those of the two golden files' four
+    lists and of the samples: the list of the names of the lists, below,
+    fails when the cases' module gains one, so that whoever writes it
+    sees this test. Names of the world's files are held
     by `test_the_instructions_say_what_the_spec_requires`, for the text
     in use.
     """
@@ -510,16 +510,16 @@ def test_no_version_names_a_condition_a_sign_or_what_a_rule_asks(version: str) -
         assert any(as_a_word(word, wording.lower()) for wording in nine), word
         assert not as_a_word(word, text), word
 
-    # No text of a sign: the first golden file's two lists and the
+    # No text of a sign: the two lists of each golden file and the
     # samples' signs.
     lists = {
         name: value
         for name, value in vars(inspection_cases).items()
-        if name.endswith("SIGNS") and isinstance(value, tuple)
+        if "SIGNS" in name and isinstance(value, tuple)
     }
-    assert sorted(lists) == ["DEV_SIGNS", "SIGNS"]
+    assert sorted(lists) == ["DEV_SIGNS", "DEV_SIGNS_2", "SIGNS", "SIGNS_2"]
     signs = [sign for value in lists.values() for sign in value] + sample_signs()
-    assert len(signs) == 4 + 8 + 6
+    assert len(signs) == 4 + 8 + 4 + 8 + 6
     for sign in signs:
         assert sign.lower() not in text, sign
         assert letters_and_digits(sign) not in squeezed, sign
