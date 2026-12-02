@@ -116,7 +116,7 @@ The replies are to 001 to 004, by `staff-manager-1`, each one part that quotes t
 
 ## The page
 
-`web/src/pages/owner-emails/`: `OwnerEmails.tsx` (the list, the choice, the button), `EmailPane.tsx` (the seven items of an open email), `AddEmail.tsx`, `ReplyForm.tsx`, `AddSection.tsx`, `AddFigure.tsx`, `SetAside.tsx`, `notice.tsx`, `calls.ts`, `reading.ts` and `words.ts`, which holds the table of the codes' words and every sentence the spec gives. The builder read `words.ts` against the spec's section "The page" sentence by sentence: the two lines that say the product sends nothing, the sentence above the form's fields, the seven sentences of whose record an address is on, the two an open email adds, and the words of the ten codes are the spec's, to the letter. No file of the folder sets HTML. Biome, `tsc --noEmit` and the whole of Vitest pass on the builder's own run: 85 files, 1,358 tests, where `main` has 76 and 1,286. By the part's count 65 of the 72 new tests are the folder's, one is new in the shell's test, and six come of the two new rows of that test's table of routes.
+`web/src/pages/owner-emails/`: `OwnerEmails.tsx` (the list, the choice, the button), `EmailPane.tsx` (the seven items of an open email), `AddEmail.tsx`, `ReplyForm.tsx`, `AddSection.tsx`, `AddFigure.tsx`, `SetAside.tsx`, `notice.tsx`, `calls.ts`, `reading.ts` and `words.ts`, which holds the table of the codes' words and every sentence the spec gives. The builder read `words.ts` against the spec's section "The page" sentence by sentence: the two lines that say the product sends nothing, the sentence above the form's fields, the seven sentences of whose record an address is on, the two an open email adds, and the words of the ten codes are the spec's, to the letter. No file of the folder sets HTML. Biome, `tsc --noEmit` and the whole of Vitest passed on the builder's own run when the page was committed: 85 files, 1,358 tests, where `main` has 76 and 1,286; the gate has 86 and 1,360, with the two tests of where the browser file stands. By the part's count 65 of the 72 new tests are the folder's, one is new in the shell's test, and six come of the two new rows of that test's table of routes.
 
 **The words the spec left to the builder.**
 
@@ -127,7 +127,7 @@ The replies are to 001 to 004, by `staff-manager-1`, each one part that quotes t
 - The form to add an email has no heading, and its own button repeats "Add an owner's email"; the button that opens it is not drawn while it is open.
 - The pane: "Received" and "From"; "Finalized by {label} · {time}"; "Set aside by {label} · {time}"; "Loading the email…", "Could not load the email.", "No such email." The list: "Loading the emails…", "Could not load the emails.", "No emails to show.", and "No email waits. Show all emails".
 
-**The tenth place's mark** is an envelope whose lower right corner is open, with an arrow that comes back out of it to the left: a reply. It is SVG in the code, hidden from assistive technology, with no text in it, and a test holds that. It has not been seen drawn yet: the browser file's photographs show it.
+**The tenth place's mark** is an envelope whose lower right corner is open, with an arrow that comes back out of it to the left: a reply. It is SVG in the code, hidden from assistive technology, with no text in it, and a test holds that. The builder has seen it drawn, in the photographs: "The look".
 
 **One sentence of the spec could not be taken to the letter.** "For what the table does not list, a body the payload would not take, a 403, a 500 and a call that got no answer, the page takes the words the questionnaires' page has for each." That page has two sentences for a call with no answer, and the one it says of an open thing is "The questionnaire has been fetched again", which cannot be said of an email. The page takes the other pair, the list's, for all three of its forms: "The result is not known. The list has been refreshed." and "The result is not known. The list could not be refreshed.", with the button "Refresh the list", and makes them true by asking the list again together with the open email. The words for a 403, "Your role cannot do this.", and for a body the payload would not take and a 500, "Could not save. Try again.", are that page's as they are. A test of `web/src/pages/owner-emails/ReplyLetter.test.tsx` reads `web/src/pages/Questionnaires.tsx` as text and holds the four sentences to it. The other choice would be the inbox's own sentence, "The email has been fetched again."; it is three constants of `words.ts`.
 
@@ -436,6 +436,59 @@ The builder's development database was left in that state and was discarded by t
 
 ## The gates
 
+Run once, from a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed, on `660b3aa`, on 2026-12-01. Every step exited 0, at the first try.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 39 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 2,105 |
+| `make check-prod` | 0 | 229 |
+| `make down` | 0 | 4 |
+
+What `make check` printed, beside what `main` has:
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 3558 collected, 3522 passed side by side, 36 passed one after another` | 3,211: 3,179 and 32 |
+| Side by side, as pytest timed it | 1,277.57 seconds, in 4 workers; the 36 after them in 51.55; `test_server: 1347 seconds` | 1,137.13; 47.09; `test_server: 1203 seconds`, as the piece before recorded of its own gate, with 3,209 tests |
+| ruff, its format check and mypy | clean, 748 files | 694 |
+| Biome | clean, 241 files | 217 |
+| Vitest | 1,360 tests in 86 files, in 16.19 seconds | 1,286 in 76 |
+| The browser tests | 107 passed, in 2.6 minutes | 107 |
+| The close desk's own file | 1 passed | 1 |
+| The Inspection agent's own file | 9 passed, in 13.6 seconds | 9 |
+| The owners' emails' own file | 7 passed, in 8.3 seconds | none |
+| The inbox's own file | 1 passed | 1 |
+| Photographs in `var/look/` | 108: the 99 of `zz-look.spec.ts`, the close desk's `28` and `29`, `102` to `105`, and `106` to `108` | 105 |
+
+`main`'s counts of tests and of photographs are the job's own; its seconds and its counts of files are the ones the progress file of the piece before records for its last gate. `main` was not run here.
+
+The 347 server tests more are this piece's: 4 of them run one after another, the four pairs of two endings sent together for one email, which hold a thread still blocked after a second. No test failed in the gate and none was run twice. ruff did not fail on its cache after the clean. `scripts/check_owner_emails.sh` said that the file is the pinned one, then "22 lines: issued 22 commands, executed 22, replayed 0, refused 0; held 0 lines and passed over 0", then at the second load "issued 17 commands, executed 0, replayed 17, refused 0; held 5 lines and passed over 0", and ended "the company holds 17 emails of owners: 4 replied, 1 set aside and 12 not finished". The readings' script ended with the line it had on `main`, and the last script with "one questionnaire taken in by the system with a return-by day".
+
+What `make check-prod` printed of this piece: the three loads each said "all 71 steps ran" and gained 27,008, 28 and 0 audit entries, where `main`'s gain 26,986, 28 and 0. The 71st step executed 22 commands in the release and none in each later load, where it issued the 17 emails as replays and held the 5 other lines. `verify_owner_emails --expect-replay` said "17 emails, 4 replies and 1 set aside are in the database as written, and 0 lines were passed over"; the script's own reading held `(17, 4, 1, 12)` with everything it held on `main`, the 24 proposals that wait among it; and the smoke test passed its 2. The script removed its own stack.
+
+After the gates `git status` named nothing, the head was `660b3aa`, and no container of the project ran. The commit after it holds this section, the seconds below and the last corrections of this file, and changes nothing else. The builder looked again at `106`, `107`, `108` and `15` as the gate wrote them: they are as "The look" says, but that the gate's reply was finalized at 4:42 PM in Los Angeles, so that `108` reads "Finalized by Dana Whitcombe · Dec 1, 2026, 4:42 PM PST" over figures "as of December 2, 2026".
+
+### Seconds gained
+
+On the founder's laptop, each figure once, so a difference of a minute is within what two runs of one tree differ by. `main`'s figures are the ones the progress file of the piece before records for its last gate; `main` was not run here.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 1,933 | 2,105 | 172 |
+| `make test`, its server's part, by `test_server`'s own line | 1,203 | 1,347 | 144, for 347 tests more |
+| The server's tests side by side, as pytest timed it | 1,137.13 | 1,277.57 | 140 |
+| The tests one after another | 47.09 | 51.55 | 4, for four tests more |
+| `make test`, Vitest, by its own line | 15.71 | 16.19 | under 1, for 74 tests more |
+| `scripts/check_owner_emails.sh`, alone | none | 27 | 27 |
+| The owners' emails' own browser run, the gate's line | none | 10 | 10 |
+| `make check-prod`, whole | 236 | 229 | none that one run shows |
+
+`make test` was not timed alone: its parts are the three lines above. The script's 27 seconds and the browser run's 10 were measured by hand, each once, the script on a database that held the emails already, where its first load replays what the gate's first load executes, a difference of a tenth of a second by the loads' own lines; Playwright's own figure for the file was 8.3 to 8.6 seconds in six runs. The three parts come to 181 where the whole gained 172: the rest is what two runs differ by. `make check-prod` took 231 seconds in the trial and 229 in the gate, where the piece before had 226 to 236: its two new steps execute 22 commands in a tenth of a second, and its one new check reads 17 rows.
+
 ### Whole runs before the gates, and what they found
 
 Not from a clean state, and none of them a gate: each was run to find what a gate would find, or to bring the stack to the state this piece's browser file runs in.
@@ -446,8 +499,6 @@ Not from a clean state, and none of them a gate: each was run to find what a gat
 - **`make check`, third**, on `9fcb362` with the five browser files brought to ten links in the tree and not yet committed, and with no browser file of this piece's yet: it was run to bring the stack to the state that file runs in, and was to stop where the file is missing. It did: exit 2 in 2,062 seconds, at "Error: /repo/web/playwright.owner-emails.config.ts does not exist", with everything before that line passed. `server tests: 3558 collected, 3522 passed side by side, 36 passed one after another`, side by side in 1,280.19 seconds as pytest timed it and the 36 after them in 51.84; Vitest 1,358 tests in 85 files; the first browser run 107 passed, in 2.6 minutes, the five files with ten links among them; the close desk's own 1 passed; the Inspection agent's own 9 passed; and `scripts/check_owner_emails.sh` ended "the company holds 17 emails of owners: 4 replied, 1 set aside and 12 not finished". No test failed and none was run twice. The builder then ran the script once more by hand on that state, to time it: exit 0 in 27 seconds, each load "issued 17 commands, executed 0, replayed 17, refused 0; held 5 lines and passed over 0".
 - **The copy for the browser file.** With the server stopped, the development database as that run left it was copied to `homeagent_snap`, and the way back was tried once: the database dropped and made again from the copy, the server healthy again, 7 seconds; read as the app role, the database then held 17 owners' emails, 4 replied, 1 set aside and 12 not finished, and 26,052 audit entries. The browser file was written and run against that state, put back before each run.
 - **`make check-prod`, once as a trial**, on the same tree, since its script's new lines had never run: exit 0 in 231 seconds. Its three loads each said "all 71 steps ran" and gained 27,008, 28 and 0 audit entries, where `main`'s gain 26,986, 28 and 0: the first gains the 22 of the two new steps and the two after it nothing of them. The 71st step said "issued 22 commands, executed 22, replayed 0, refused 0; held 0 lines and passed over 0" in the release and "issued 17 commands, executed 0, replayed 17, refused 0; held 5 lines and passed over 0" in each later load; `verify_owner_emails --expect-replay` said "17 emails, 4 replies and 1 set aside are in the database as written, and 0 lines were passed over"; the script's own reading held `(17, 4, 1, 12)` with everything it held before; and the smoke test passed its 2. Its stack was removed by the script.
-
-(The rest is filled at the end.)
 
 ## The look
 
@@ -477,7 +528,7 @@ Four things a reader may stop at, none of them a fault of the drawing:
 - It noted two more things that are not this piece's and judged neither: in `13` and `70` the invoice inbox's list, narrowed beside its open pane, shows its column of the vendor cut at the card's edge, where the card scrolls.
 - A narrow picture shows three or four links, so the order of all ten was not held there; where **Owner emails** is in view, in `41` and `84`, it stands between **Lender questionnaires** and **Agents** with its mark.
 
-The photographs looked at are those of the third run of `make check` before the gates and of the browser file's first run; the gates wrote them again from the same tree, and the builder then looked again at `106` to `108` and at `15`: "The gates".
+The photographs looked at are those of the third run of `make check` before the gates and of the browser file's first run, which finalized its reply at 3:45 PM in Los Angeles, before UTC's day turned. The gate wrote all 108 again from the same tree, and the builder then looked again at `106` to `108` and at `15`: "The gates".
 
 ## Proposed text for `CLAUDE.md`
 
