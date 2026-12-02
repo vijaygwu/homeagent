@@ -409,7 +409,9 @@ test("at 1440 by 960 the staff's sign-in is a card of 380px in the middle", asyn
   );
 });
 
-// The names of the three kinds of an inspection's rule on a page.
+// The names on a page of the three kinds the world's first file is
+// written with: the kinds of the violation and of the rule line this file
+// reads. The product has three more, which have no line while it runs.
 const KIND_NAME = {
   lawn: "Lawn",
   trash_containers: "Trash containers",
@@ -421,7 +423,7 @@ const DRAFT_NOTICE_DATE = "2025-03-12";
 const DRAFT_CURE_BY = "2025-03-26";
 
 // protects=criterion 25 of docs/specs/m4-7-1-inspections.md: a person can use the inspections on a telephone: with a photograph open beside a round's list, with a violation open and its notice form or its close form open, and on the rules with the form open, nothing moves the page sideways; the photograph and the violation stand before their lists, and every picture is drawn inside the window;
-// fails_when=at 390 by 844 the document is wider than the window on a round with a photograph open, with the finding form open on it, on the violations with one open, with its notice form and a draft, with its close form and the two pictures, on the rules, or on the rules with the form open and the long title of a document chosen; the pane stands after its list; or a picture is not decoded or reaches past an edge of the window;
+// fails_when=at 390 by 844 the document is wider than the window on a round with a photograph open, with the finding form open on it, on the violations with one open, with its notice form and a draft, with its close form and the two pictures, on the rules, or on the rules with the form open and the long title of a document chosen; the rules do not draw six cards, three with a rule's text and three that say no rule is recorded; the pane stands after its list; or a picture is not decoded or reaches past an edge of the window;
 // no_claim=Chromium only; one size of window; a table wider than its card scrolls inside the card, which is not tried by hand here. Nothing is sent: each form is cancelled. The home and the violation are two that `inspections.spec.ts` does not change, which `inspections-rows.ts` names from the world's files.
 test("at 390 by 844 the inspections fit the window: a round with a photograph open, a violation with its forms open, and the rules", async ({
   page,
@@ -554,11 +556,20 @@ test("at 390 by 844 the inspections fit the window: a round with a photograph op
   await form.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(form).toHaveCount(0);
 
-  // The rules, and the form behind Record a rule with the long title of
-  // the association's declaration chosen. It is cancelled.
+  // The rules: a card for each of the six kinds, the three the world's
+  // first file gives a line each with its rule's text, and the three
+  // after them, which have no line while these files run, each with the
+  // sentence that none is recorded. Then the form behind Record a rule
+  // with the long title of the association's declaration chosen. It is
+  // cancelled.
   await page.goto(`${under}/inspections/rules`);
-  await expect(main.getByRole("region")).toHaveCount(3);
+  await expect(main.getByRole("region")).toHaveCount(6);
   await expect(main.locator(".inspection-rule-body")).toHaveCount(3);
+  await expect(main.locator(".inspection-rule-none")).toHaveText([
+    "No rule recorded.",
+    "No rule recorded.",
+    "No rule recorded.",
+  ]);
   await expectNoSidewaysScroll(page, "the rules");
   await main
     .getByRole("button", { name: "Record a rule", exact: true })

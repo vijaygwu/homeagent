@@ -4,7 +4,8 @@
 // acceptance criterion 23). Everything here is worked out from the files
 // the world was written and loaded from, which the `e2e` service sees at
 // /repo, and from nothing the product answers: `inspections.jsonl`,
-// `world.json` and `documents.jsonl`.
+// `world.json` and `documents.jsonl`, and for the round of the world's
+// second files `inspections-2.jsonl` and `documents-2.jsonl`.
 //
 // After `scripts/check_inspections.sh`, `assoc-001` holds what the file
 // holds: 2 rounds of 100 photographs each, 16 findings, 14 violations, 15
@@ -85,6 +86,44 @@
 // a browser file that reads this page after it reads those, and a file
 // that changes one of them names it here.
 //
+// A third browser file changes rows of the inspections, after the two
+// above and after the owners' emails' own file have run:
+// `e2e-kinds/three-more-kinds.spec.ts`
+// (docs/specs/m4-7-3-three-more-kinds.md, "The pages and the browser
+// file"). Before it, `scripts/check_more_kinds.sh` has loaded the world's
+// second files, `documents-2.jsonl` and `inspections-2.jsonl`: the
+// standards of upkeep of the association, a rule line for weeds, for
+// mildew and for the mailbox, each citing its section of them, and one
+// more round, of the fifty homes after the first hundred; and has had the
+// Inspection agent read that round with the stand-in, against the six
+// rule lines then in force. No home of that round is a home of the two
+// rounds above, so nothing of it is a row the two files above change or
+// read. `upkeepRound()` says what the reading leaves, by this file's own
+// reading of the scenes of the second drawing: a covered picture is
+// handed to a person; a finding is proposed for every condition a
+// picture shows; and every other photograph is read with nothing found.
+// The file then changes these rows and no others, which
+// `chooseUpkeepRows()` names:
+//
+// - `approved`, one home for each of the three new kinds: of the homes
+//   whose photograph holds one proposed finding and no other, the first
+//   by its label that holds one of that kind. The file approves each of
+//   the three: the finding is recorded as the manager's and opens a
+//   violation of that kind, which waits for a notice. For the violation
+//   of mildew it then makes notice 1.
+//
+// The home whose photograph holds two proposed findings, of mildew and of
+// the mailbox, is `both`: the file opens and reads it, and leaves both
+// proposals waiting, so that the home is still there to be seen with the
+// two after the gate has run.
+//
+// So after that file the round of May holds 3 photographs with a finding,
+// three violations more are open, one of them with a notice and two
+// waiting for one, and of what the agent left on that round 9 proposed
+// findings, on 8 photographs, and 1 photograph that needs a person still
+// wait, which `upkeepLeftWaiting()` names. Every other row of the
+// association is as the two files above left it.
+//
 // What a scene shows is read here by this file's own rule, written out
 // again on purpose: an overgrown lawn, containers anywhere, and a vehicle
 // that is no car on the driveway. The rule is held to the file itself:
@@ -101,10 +140,31 @@ import { readFileSync } from "node:fs";
 const WORLD_DIR = "/repo/var/world/seed-1-full";
 const ASSOCIATION_KEY = "assoc-001";
 
-/** The three kinds of rule, as stored, in the product's order. */
+/** The three kinds of the world's first file, as stored, in the product's
+ * order: the kinds `inspections.jsonl` was written with, which its two
+ * rounds, its findings and the first two browser files are of. The
+ * product has six: the three after them are `UpkeepKind`. */
 export type RuleKind = "lawn" | "trash_containers" | "vehicles";
 
 const KINDS: readonly RuleKind[] = ["lawn", "trash_containers", "vehicles"];
+
+/** The three kinds the world's second file adds, as stored, in the
+ * product's order (docs/specs/m4-7-3-three-more-kinds.md). */
+export type UpkeepKind = "weeds" | "mildew" | "mailbox";
+
+/** The three new kinds, as stored, in the product's order. */
+export const UPKEEP_KINDS: readonly UpkeepKind[] = [
+  "weeds",
+  "mildew",
+  "mailbox",
+];
+
+/** A kind of rule, as stored: one of the product's six. */
+export type AnyKind = RuleKind | UpkeepKind;
+
+/** The six kinds, as stored, in the product's order: the first file's
+ * three and then the second file's. */
+export const SIX_KINDS: readonly AnyKind[] = [...KINDS, ...UPKEEP_KINDS];
 
 type Scene = {
   lawn: string;
@@ -1007,5 +1067,321 @@ export function leftWaiting(): {
       ...left.covered.filter((home) => home.key !== changed.lookedAt.key),
       ...left.otherNumber.map((one) => one.home),
     ].sort((one, other) => byText(one.label, other.label)),
+  };
+}
+
+// --- The world's second files: three more kinds and one more round ----------
+//
+// docs/specs/m4-7-3-three-more-kinds.md, "The world's second files" and
+// "What `make check` and the demo run": `scripts/check_more_kinds.sh` loads
+// `documents-2.jsonl` and `inspections-2.jsonl` and has the Inspection
+// agent read the one round of the second file with a stand-in for the
+// model, after the browser files named above have run. What follows says
+// what that leaves and which of it `e2e-kinds/three-more-kinds.spec.ts`
+// changes, from the world's files and from nothing the product answers.
+
+/** A scene of the second drawing: what a scene of the first holds, and
+ * the three values the second adds. */
+type UpkeepScene = Scene & {
+  drawing: number;
+  paving: string;
+  siding: string;
+  mailbox: string;
+};
+
+type UpkeepRuleLine = Omit<RuleLine, "kind"> & { kind: UpkeepKind };
+type UpkeepPhotographLine = Omit<PhotographLine, "scene"> & {
+  scene: UpkeepScene;
+};
+type UpkeepLine = UpkeepRuleLine | RoundLine | UpkeepPhotographLine;
+
+function upkeepLines(): UpkeepLine[] {
+  return readFileSync(`${WORLD_DIR}/inspections-2.jsonl`, "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line) as UpkeepLine);
+}
+
+/** The kinds a scene of the second drawing shows a condition of, in the
+ * product's order, by this file's own reading: what `conditionsOf` reads
+ * of the first three kinds, and then weeds through the paving, mildew on
+ * the wall and a mailbox that does not stand upright. A lawn left to grow
+ * is the lawn's and never weeds, and weeds in the paving beside a kept
+ * lawn are weeds alone: the world's texts do not settle whether they
+ * break the lawn's rule as well, and the stand-in never names what they
+ * leave open. */
+function upkeepConditionsOf(scene: UpkeepScene): AnyKind[] {
+  const shown: AnyKind[] = [...conditionsOf(scene)];
+  if (scene.paving !== "clear") {
+    shown.push("weeds");
+  }
+  if (scene.siding !== "clean") {
+    shown.push("mildew");
+  }
+  if (scene.mailbox !== "upright") {
+    shown.push("mailbox");
+  }
+  return shown;
+}
+
+/** A rule line of the association as a page shows it, of any of the six
+ * kinds. */
+export type RuleInForce = Omit<RuleOfFile, "kind"> & { kind: AnyKind };
+
+/** The rule line the second file holds for a new kind, with its section's
+ * words from `documents-2.jsonl`: the standards of upkeep, which amend
+ * nothing and which nothing amends. The helper fails where the standards
+ * are an amendment, or where the first file's documents hold an amendment
+ * of them. */
+export function upkeepRuleOf(kind: UpkeepKind): RuleInForce {
+  const line = only(
+    upkeepLines().filter(
+      (one): one is UpkeepRuleLine =>
+        one.type === "rule" &&
+        one.association === ASSOCIATION_KEY &&
+        one.kind === kind,
+    ),
+    `rule lines of ${kind} in the second file`,
+  );
+  const documentsOf = (name: string) =>
+    readFileSync(`${WORLD_DIR}/${name}`, "utf8")
+      .split("\n")
+      .filter((text) => text !== "")
+      .map((text) => JSON.parse(text) as DocumentLine)
+      .filter((document) => document.association === ASSOCIATION_KEY);
+  const cited = only(
+    documentsOf("documents-2.jsonl").filter(
+      (document) => document.key === line.document,
+    ),
+    `documents ${line.document}`,
+  );
+  const amended = documentsOf("documents.jsonl").some(
+    (document) => document.amends === cited.key,
+  );
+  if (cited.amends !== null || amended) {
+    throw new Error(`${cited.key} amends a document or is amended`);
+  }
+  const section = only(
+    cited.sections.filter((one) => one.number === line.section),
+    `sections ${line.section} of ${line.document}`,
+  );
+  return {
+    kind,
+    documentTitle: cited.title,
+    number: section.number,
+    heading: section.heading,
+    body: section.body,
+    pickupWeekday: line.pickup_weekday,
+  };
+}
+
+/** The rule line that stands for a kind once both files are loaded: the
+ * first file's for its three kinds, and the second file's for the three
+ * it adds. */
+export function ruleInForce(kind: AnyKind): RuleInForce {
+  const added = UPKEEP_KINDS.find((one) => one === kind);
+  if (added !== undefined) {
+    return upkeepRuleOf(added);
+  }
+  return ruleOf(
+    only(
+      KINDS.filter((one) => one === kind),
+      `kinds ${kind}`,
+    ),
+  );
+}
+
+/** A finding the agent proposed on a home's photograph of the second
+ * file's round. No home of that round has a violation, so an approved
+ * one opens a violation. */
+export type ProposedOnUpkeepRound = { home: Home; kind: AnyKind };
+
+/** What the agent's reading of the second file's round leaves, each list
+ * by its home's label, and the findings by the home's label and then the
+ * kind in the product's order. */
+export type UpkeepRound = {
+  key: string;
+  /** The day the round was walked. */
+  walkedOn: string;
+  /** How many photographs the file holds for the round, one for a home. */
+  photographs: number;
+  /** The homes whose photograph it read and found nothing on. */
+  nothingFound: Home[];
+  /** The homes whose picture is covered: handed to a person. */
+  covered: Home[];
+  /** The findings it proposed, one for each condition a picture it read
+   * shows. */
+  findings: ProposedOnUpkeepRound[];
+};
+
+/**
+ * What the agent's stand-in leaves of the second file's round, by this
+ * file's own reading of the scenes, with the six rule lines in force. In
+ * the order a reading is decided: a covered picture goes to a person; and
+ * otherwise a finding is proposed for each condition the picture shows,
+ * or nothing is found. No closing is proposed: no home of the round has a
+ * violation.
+ *
+ * The helper fails on what it has no words for: a scene that is not of
+ * the second drawing, a picture in the dark, a number that is not the
+ * home's, weeds beside a car across the walk, which the world never
+ * draws, a home of the first file's two rounds, a home with two
+ * photographs, and a round walked on the day the containers are collected
+ * or the day before.
+ */
+export function upkeepRound(): UpkeepRound {
+  const all = upkeepLines();
+  const round = only(
+    all.filter(
+      (line): line is RoundLine =>
+        line.type === "round" && line.association === ASSOCIATION_KEY,
+    ),
+    "rounds of the second file",
+  );
+  const first = read();
+  const pickup =
+    first.rules.find((rule) => rule.kind === "trash_containers")
+      ?.pickup_weekday ?? null;
+  const walked = WEEKDAYS.indexOf(weekdayOf(round.walked_on));
+  if (pickup !== null && (walked === pickup || (walked + 1) % 7 === pickup)) {
+    throw new Error(
+      `the second file's round was walked on a ${weekdayOf(round.walked_on)}, the pickup day or the day before it`,
+    );
+  }
+  const homes = new Map(
+    world()
+      .units.filter((unit) => unit.association === ASSOCIATION_KEY)
+      .map((unit) => [
+        unit.key,
+        { key: unit.key, label: unit.label, street: unit.street },
+      ]),
+  );
+  const earlier = new Set(first.walked.map((home) => home.home.key));
+  const photographs = all.filter(
+    (line): line is UpkeepPhotographLine =>
+      line.type === "photograph" && line.round === round.key,
+  );
+  if (
+    new Set(photographs.map((line) => line.unit)).size !== photographs.length
+  ) {
+    throw new Error("a home holds two photographs of the second file's round");
+  }
+  const taken = photographs
+    .map((line) => {
+      const home = homes.get(line.unit);
+      if (home === undefined) {
+        throw new Error(`${line.unit} is no home of ${ASSOCIATION_KEY}`);
+      }
+      if (earlier.has(home.key)) {
+        throw new Error(`${home.key} is a home of the first file's rounds`);
+      }
+      return { home, scene: line.scene };
+    })
+    .sort((left, right) => byText(left.home.label, right.home.label));
+
+  const left: UpkeepRound = {
+    key: round.key,
+    walkedOn: round.walked_on,
+    photographs: taken.length,
+    nothingFound: [],
+    covered: [],
+    findings: [],
+  };
+  for (const { home, scene } of taken) {
+    if (scene.drawing !== 2 || scene.light === "dark") {
+      throw new Error(`${home.key} is not of the second drawing, or is dark`);
+    }
+    if (!sameNumber(scene.number, houseNumber(home.street))) {
+      throw new Error(`${home.key} shows a number that is not its own`);
+    }
+    if (scene.covered) {
+      left.covered.push(home);
+      continue;
+    }
+    const shown = upkeepConditionsOf(scene);
+    if (shown.includes("weeds") && scene.vehicles.includes("car_across_walk")) {
+      throw new Error(`${home.key} shows weeds beside a car across the walk`);
+    }
+    if (shown.length === 0) {
+      left.nothingFound.push(home);
+    }
+    for (const kind of shown) {
+      left.findings.push({ home, kind });
+    }
+  }
+  return left;
+}
+
+/** The rows the browser file of the three more kinds changes, and the one
+ * it reads and leaves. */
+export type UpkeepRows = {
+  /** For each new kind, the home whose proposed finding of that kind it
+   * approves: the photograph holds that one proposal and no other. */
+  approved: Record<UpkeepKind, Home>;
+  /** The home whose photograph holds two proposed findings, with their
+   * kinds in the product's order. It is read and not changed. */
+  both: { home: Home; kinds: AnyKind[] };
+};
+
+/** The three rows `e2e-kinds/three-more-kinds.spec.ts` changes, each the
+ * first by its home's label of the photographs that hold one proposed
+ * finding, of its kind, and no other; and the one photograph of the round
+ * that holds two, of mildew and of the mailbox, which it leaves. */
+export function chooseUpkeepRows(): UpkeepRows {
+  const { findings } = upkeepRound();
+  const onIt = (home: Home) =>
+    findings.filter((one) => one.home.key === home.key);
+  const firstOf = (kind: UpkeepKind): Home => {
+    const found = findings.find(
+      (one) => one.kind === kind && onIt(one.home).length === 1,
+    );
+    if (found === undefined) {
+      throw new Error(
+        `no photograph holds a proposed finding of ${kind} alone`,
+      );
+    }
+    return found.home;
+  };
+  const several = findings
+    .map((one) => one.home)
+    .filter(
+      (home, place, all) =>
+        onIt(home).length > 1 &&
+        all.findIndex((one) => one.key === home.key) === place,
+    );
+  const both = only(several, "homes with several proposed findings");
+  const kinds = onIt(both).map((one) => one.kind);
+  if (kinds.join(" ") !== "mildew mailbox") {
+    throw new Error(`${both.key} holds proposals of "${kinds.join(" ")}"`);
+  }
+  return {
+    approved: {
+      weeds: firstOf("weeds"),
+      mildew: firstOf("mildew"),
+      mailbox: firstOf("mailbox"),
+    },
+    both: { home: both, kinds },
+  };
+}
+
+/**
+ * What the browser file of the three more kinds leaves waiting on the
+ * second file's round, for a file that reads this page after it: the
+ * proposed findings it did not decide, in the order of `upkeepRound`, and
+ * the homes whose photograph still needs a person.
+ */
+export function upkeepLeftWaiting(): {
+  findings: ProposedOnUpkeepRound[];
+  needPerson: Home[];
+} {
+  const round = upkeepRound();
+  const decided = Object.values(chooseUpkeepRows().approved).map(
+    (home) => home.key,
+  );
+  return {
+    findings: round.findings.filter(
+      (finding) => !decided.includes(finding.home.key),
+    ),
+    needPerson: round.covered,
   };
 }
