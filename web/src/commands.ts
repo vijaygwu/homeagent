@@ -118,6 +118,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Record the coding of an invoice email",
     done: "Recorded the coding of an invoice email",
   },
+  log_owner_reply_draft: {
+    proposed: "Record a drafted reply to an owner",
+    done: "Recorded a drafted reply to an owner",
+  },
   log_photograph_reading: {
     proposed: "Record the reading of a photograph",
     done: "Recorded the reading of a photograph",

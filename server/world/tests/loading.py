@@ -224,6 +224,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         "owner_email": 0,
         "owner_reply": 0,
         "owner_email_handling": 0,
+        # The loader drafts no reply: what the Owner reply agent makes of
+        # the world's emails is a step of its own
+        # (docs/specs/m4-2-2-owner-reply-agent.md).
+        "owner_reply_draft": 0,
         # The loader makes no login to the vendor's portal and invites no
         # vendor: both are a person's to do.
         "vendor_portal_invite": 0,

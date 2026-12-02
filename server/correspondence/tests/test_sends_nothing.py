@@ -55,6 +55,11 @@ SENDS_OF_THIS_PROJECT = (
     "agents.close",
     "agents.inspection",
     "agents.inspection_model",
+    # The Owner reply agent's, which is sent an owner's email: no file of
+    # this app imports its runner, its model module or its eval.
+    "agents.owner_reply",
+    "agents.owner_reply_model",
+    "agents.owner_reply_eval",
     "agents.evalrun",
     "agents.spend",
     "agents.tracing",

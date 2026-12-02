@@ -272,6 +272,7 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "add_inspection_photograph",
         "log_photograph_reading",
         "log_closing_proposal",
+        "log_owner_reply_draft",
     }
     # The payload validator refuses an autonomy row for a control command,
     # so the rows that try to open the door are inserted through the ORM.

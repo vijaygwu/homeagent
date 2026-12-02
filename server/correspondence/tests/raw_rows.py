@@ -1,16 +1,17 @@
-"""Rows of the three tables of owners' emails written by raw SQL, around
-the commands, for the tests of what the database itself holds
-(docs/specs/m4-2-1-owner-emails.md, "Tables" and "Fixture").
+"""Rows of the tables of owners' emails written by raw SQL, around the
+commands, for the tests of what the database itself holds
+(docs/specs/m4-2-1-owner-emails.md, "Tables" and "Fixture", and
+docs/specs/m4-2-2-owner-reply-agent.md, "Fixture").
 
 Each table has a function that gives a row the database accepts, as a
 dictionary of its columns, and one that inserts it. `one_of_each` writes
-one row of each of the three for a company: the tests' fixture holds none,
+one row of each of the four for a company: the tests' fixture holds none,
 so a test that asks a row of every fenced table gives its company these,
 beside the inspections' own `one_of_each`.
 
-A reply and a handling name a staff member. `a_staff_member` of the
-inspections' rows gives the company's own, and writes one by raw SQL only
-where the company has none.
+A reply and a handling name a staff member, and a draft an agent.
+`a_staff_member` and `an_agent` of the inspections' rows give the
+company's own, and write one by raw SQL only where the company has none.
 
 Not a test module. Every name, address and text here is made up.
 """
@@ -20,8 +21,8 @@ import json
 from typing import Any
 from uuid import UUID, uuid4
 
-from correspondence.tests.support import CORRESPONDENCE_TABLES, run_sql
-from inspections.tests.raw_rows import a_staff_member
+from correspondence.tests.support import CORRESPONDENCE_TABLES, DRAFT_TABLE, run_sql
+from inspections.tests.raw_rows import a_staff_member, an_agent
 
 # The letter a reply's row holds unless a test says otherwise.
 LETTER = "Hello,\n\nA made-up answer.\n\nA made-up manager\n"
@@ -126,6 +127,63 @@ def replied(reply_id: UUID) -> dict[str, Any]:
     return {"kind": "replied", "reply_id": reply_id, "reason": None}
 
 
+# Why a draft's row needs a person unless a test says otherwise: the words
+# the runner stores for a reply that held no answer.
+DRAFT_REASON = "the reply held no answer"
+
+
+def draft_row(
+    company_id: UUID,
+    email_id: UUID,
+    agent_id: UUID,
+    association_id: UUID,
+    /,
+    **columns: Any,
+) -> dict[str, Any]:
+    """What the Owner reply agent made of an email, as a draft that needs
+    a person: the reply held no answer, so the row names no proposal and
+    no home, and nothing was left out or left open. The stand-in made it,
+    which reports no tokens. `unusable` and `left_open` go in as JSON
+    text, also where `columns` give them; a `None` for one stays a SQL
+    null."""
+    row = {
+        "company_id": company_id,
+        "email_id": email_id,
+        "agent_id": agent_id,
+        "association_id": association_id,
+        "unit_id": None,
+        "sections_sent": 0,
+        "outcome": "needs_person",
+        "disposition": "nothing_to_cite",
+        "proposal_id": None,
+        "reason": DRAFT_REASON,
+        "unusable": [],
+        "left_open": [],
+        "model": "stand-in",
+        "prompt_version": "stand-in",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        **columns,
+    }
+    for name in ("unusable", "left_open"):
+        if row[name] is not None and not isinstance(row[name], str):
+            row[name] = json.dumps(row[name])
+    return row
+
+
+def proposed(proposal_id: UUID) -> dict[str, Any]:
+    """The columns of a draft of the other outcome: it waits as that
+    proposal, and has no reason."""
+    return {
+        "outcome": "proposed",
+        "disposition": "drafted",
+        "proposal_id": proposal_id,
+        "reason": None,
+    }
+
+
 # --- The same, inserted ---------------------------------------------------------
 
 
@@ -167,6 +225,31 @@ def insert_handling(
     )
 
 
+def insert_draft(
+    company_id: UUID,
+    email_id: UUID,
+    agent_id: UUID,
+    association_id: UUID,
+    /,
+    using: str = "default",
+    **columns: Any,
+) -> UUID:
+    return insert(
+        DRAFT_TABLE,
+        draft_row(company_id, email_id, agent_id, association_id, **columns),
+        using,
+    )
+
+
+def the_draft_of(email_id: UUID, using: str = "default") -> UUID:
+    """The id of the one draft of an email, as the connection sees it."""
+    ((draft_id,),) = run_sql(
+        f"SELECT id FROM {DRAFT_TABLE} WHERE email_id = %s", [email_id], using
+    )
+    assert isinstance(draft_id, UUID)
+    return draft_id
+
+
 # --- One row of each ------------------------------------------------------------
 
 
@@ -177,19 +260,24 @@ def one_of_each(
     staff_user_id: UUID | None = None,
     using: str = "default",
 ) -> dict[str, UUID]:
-    """One row of each of the three tables for a company, by raw SQL: the
-    id of each, by its table, in the order of `CORRESPONDENCE_TABLES`.
+    """One row of each of the four tables for a company, by raw SQL. It
+    gives the id of each of the first piece's three, by its table, in the
+    order of `CORRESPONDENCE_TABLES`; the draft is its email's one, which
+    `the_draft_of` finds.
 
     An email, the reply to it, which names the association and the home,
-    and the handling that says the email was replied to by that reply. The
-    home is a home of the association, which the database holds: a caller
-    hands in an association and a home of it. That the sender owns the
-    home is the command's alone to hold.
+    the handling that says the email was replied to by that reply, and
+    what the Owner reply agent made of the email before a person replied:
+    a draft of that association that needs a person, which names no
+    proposal and no home. The home is a home of the association, which the
+    database holds: a caller hands in an association and a home of it.
+    That the sender owns the home is the command's alone to hold.
 
     The staff member the reply and the handling name is the one given, or
-    the company's own of the lowest id, and is written here, by raw SQL,
+    the company's own of the lowest id, and the agent the draft names is
+    the company's own of the lowest id. Each is written here, by raw SQL,
     only where the company has none: for a company of the tests' fixture
-    no row is written outside the three tables.
+    no row is written outside the four tables.
     """
     staff_member = staff_user_id or a_staff_member(company_id, using)
     email = insert_email(company_id, using=using)
@@ -198,6 +286,9 @@ def one_of_each(
     )
     handling = insert_handling(
         company_id, email, staff_member, using=using, **replied(reply)
+    )
+    insert_draft(
+        company_id, email, an_agent(company_id, using), association_id, using=using
     )
     made = {
         "owner_email": email,

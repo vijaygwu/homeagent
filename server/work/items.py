@@ -18,8 +18,11 @@ There are ten kinds:
                        exists for it
     violation_to_notice  a violation that is not closed and has no notice
     photograph_to_look_at  a photograph whose state is `needs_person`
-    owner_email        an owner's email that is not finished
-                       (docs/specs/m4-2-1-owner-emails.md)
+    owner_email        an owner's email a person writes the reply to: one
+                       whose status is `new` or `needs_person`
+                       (docs/specs/m4-2-1-owner-emails.md). An email whose
+                       status is `drafted` waits as its proposal
+                       (docs/specs/m4-2-2-owner-reply-agent.md)
 
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
@@ -78,8 +81,8 @@ from agents.models import (
     QuestionnaireDraft,
 )
 from audit.things import Call, Thing, things_of
-from correspondence.models import OwnerEmail
-from correspondence.status import owner_emails_not_finished
+from correspondence.models import OwnerEmail, OwnerReplyDraft
+from correspondence.status import owner_emails_to_answer
 from inspections.models import NEEDS_PERSON
 from inspections.status import (
     CLOSING_COMMAND,
@@ -104,8 +107,8 @@ VIOLATION_TO_NOTICE = "violation_to_notice"
 # The photographs of a round that need a person
 # (docs/specs/m4-7-2-photograph-reading.md).
 PHOTOGRAPH_TO_LOOK_AT = "photograph_to_look_at"
-# The owners' emails that are not finished
-# (docs/specs/m4-2-1-owner-emails.md).
+# The owners' emails a person writes the reply to
+# (docs/specs/m4-2-1-owner-emails.md, docs/specs/m4-2-2-owner-reply-agent.md).
 OWNER_EMAIL = "owner_email"
 
 # The ten kinds, in the order the queue gives them.
@@ -314,7 +317,9 @@ def _first_proposals(scope: Scope) -> list[Item]:
     # in the inbox, on that email; the proposal of a questionnaire's draft
     # on that questionnaire's page; the proposal of a drafted report on the
     # drafted reports of its association, at the draft's month; and a step
-    # of a prepared close at the close desk of its association. A proposed
+    # of a prepared close at the close desk of its association. The
+    # proposal of a drafted reply to an owner's email is decided on that
+    # email, on the page of the owners' emails. A proposed
     # finding and a proposed closing are decided on the Inspections page,
     # whoever made them: they are known by their command, and their target
     # is their thing's, the photograph in its round or the violation. One
@@ -334,6 +339,13 @@ def _first_proposals(scope: Scope) -> list[Item]:
     report_months = dict(
         BoardReportDraft.objects.filter(proposal_id__in=ids).values_list(
             "proposal_id", "period__first_day"
+        )
+    )
+    # The owner's email each drafted reply's proposal is of, by the row of
+    # the Owner reply agent's draft that names the proposal.
+    owner_emails = dict(
+        OwnerReplyDraft.objects.filter(proposal_id__in=ids).values_list(
+            "proposal_id", "email_id"
         )
     )
     # The steps of the preparations of these proposals' associations, read
@@ -366,6 +378,8 @@ def _first_proposals(scope: Scope) -> list[Item]:
             return "board-reports"
         if str(proposal.id) in steps_of_closes:
             return "close"
+        if proposal.id in owner_emails:
+            return "owner_email"
         # A proposed finding and a proposed closing are known by their
         # command, whoever made them: no agent's row is asked.
         if proposal.command_name in _INSPECTION_COMMANDS:
@@ -396,7 +410,11 @@ def _first_proposals(scope: Scope) -> list[Item]:
             questionnaire_id=questionnaires[proposal.id]
             if page == "questionnaire"
             else None,
-            email_id=emails[proposal.id] if page == "invoices" else None,
+            email_id=emails[proposal.id]
+            if page == "invoices"
+            else owner_emails[proposal.id]
+            if page == "owner_email"
+            else None,
             thing=thing,
             due=proposal.due,
             round_id=of_thing(page, thing, "round_id"),
@@ -446,9 +464,12 @@ def _first_emails() -> list[Item]:
 
 
 def _waiting_owner_emails() -> QuerySet[OwnerEmail]:
-    """The owners' emails that are not finished, by the one rule of
-    `correspondence/status.py`. An owner's email has no association."""
-    return OwnerEmail.objects.filter(owner_emails_not_finished())
+    """The owners' emails a person writes the reply to, by the one rule of
+    `correspondence/status.py`: those the Owner reply agent has made
+    nothing of, and those whose draft needs a person. A drafted email is
+    not among them: it waits as its proposal. An owner's email has no
+    association."""
+    return OwnerEmail.objects.filter(owner_emails_to_answer())
 
 
 def _first_owner_emails() -> list[Item]:

@@ -11,12 +11,20 @@ status of `correspondence/status.py`, the home's figures of
 `correspondence/rules.py`, each when the reading is asked. A text of an
 email, a subject, a sender's line, an answer and a letter are data: sent
 as they are stored, for a page to show as text.
+
+An email's reading also holds what the Owner reply agent made of it
+(docs/specs/m4-2-2-owner-reply-agent.md, "Status, readings, Work and what
+the log names"): its draft, with the proposal that waits, and for an
+email the agent has made nothing of, what stands in the way of a draft
+today, asked of `correspondence/drafting.py`. A point, an answer, an open
+point and a reason of a draft are data too.
 """
 
 import datetime
 from typing import Any, Literal
 from uuid import UUID
 
+from django.db.models import Q
 from ninja import Field, Query, Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
@@ -27,15 +35,21 @@ from agents import papers
 # is asked (name rule 2).
 from audit import api as audit_api
 from audit.api import iso_utc, page_newest_first
-from correspondence import rules, sender, sheet
+from correspondence import drafting, rules, sender, sheet
 from correspondence.commands.finalize_owner_reply import ReplyParts
-from correspondence.models import OwnerEmail, OwnerEmailHandling, OwnerReply
+from correspondence.models import (
+    OwnerEmail,
+    OwnerEmailHandling,
+    OwnerReply,
+    OwnerReplyDraft,
+)
 from correspondence.status import (
     OwnerEmailStatus,
     owner_email_status,
     owner_emails_not_finished,
     owner_emails_with_status,
 )
+from documents.models import Document
 from ledger.api import DetailOut
 
 # The portal's date is reached on its module at the time it is asked.
@@ -49,7 +63,9 @@ _NOT_FOUND = {"detail": "not found"}
 # What the list of the emails may be asked for: a status, or `waiting`, the
 # emails that are not finished. `waiting` is no status of an email: no
 # answer holds it.
-OwnerEmailListStatus = Literal["new", "replied", "set_aside", "waiting"]
+OwnerEmailListStatus = Literal[
+    "new", "drafted", "needs_person", "replied", "set_aside", "waiting"
+]
 
 
 class OwnerEmailListParams(Schema):
@@ -144,10 +160,92 @@ class OwnerEmailHandlingOut(Schema):
     at: str
 
 
+class OwnerDraftUnusablePartOut(Schema):
+    """A part of the agent's reply that code left out."""
+
+    # Its place among the reply's parts, counted from 1.
+    part: int
+    # The first rule it broke, one of UNUSABLE_PART_RULES.
+    rule: Literal[
+        "unusable_text",
+        "no_source",
+        "malformed_source",
+        "unknown_source",
+        "unpaired_quotation",
+        "false_quotation",
+        "unquoted_section",
+        "figure_not_stated",
+        "uncited_figure",
+        "stray_digit",
+    ]
+    # What the part was to answer, in the model's words, where that was a
+    # usable text.
+    point: str | None
+
+
+class OwnerDraftProposalOut(Schema):
+    """The proposal of `finalize_owner_reply` a draft waits as, from its
+    stored payload."""
+
+    id: UUID
+    status: Literal["pending", "approved", "rejected"]
+    # The home the proposal names, or none: a draft that cites sections
+    # alone names none, whatever home the draft's row names.
+    unit_id: UUID | None
+    # Each section source with its document's title and its section's
+    # heading as they read now, and each figure source with the text the
+    # home's sheet gives that figure and the value the agent was sent.
+    parts: list[ReplyPartOut]
+    letter_sha256: str
+
+
+class OwnerReplyDraftOut(Schema):
+    """What the Owner reply agent made of the email."""
+
+    outcome: Literal["proposed", "needs_person"]
+    disposition: Literal[
+        "drafted",
+        "nothing_to_cite",
+        "nothing_usable",
+        "invalid_answer",
+        "refused",
+        "truncated",
+        "unparsed",
+        "too_large",
+        "tag_in_text",
+        "blocked",
+    ]
+    # Why the draft needs a person, in code's own words: it holds no
+    # character of the email or of the reply.
+    reason: str | None
+    unusable: list[OwnerDraftUnusablePartOut]
+    # The points the reply left for a person, in the model's words.
+    left_open: list[str]
+    model: str
+    # ISO 8601 in UTC with six microsecond digits.
+    drafted_at: str
+    # The association whose sections were sent, or would have been.
+    association_id: UUID
+    association_name: str
+    # The home whose sheet was sent, or none.
+    unit_id: UUID | None
+    unit_label: str | None
+    sections_sent: int
+    # Whether any document of the association was recorded after the
+    # draft was logged.
+    documents_recorded_since: bool
+    proposal: OwnerDraftProposalOut | None
+
+
 class OwnerEmailDetailOut(OwnerEmailOut):
     body: str
     reply: OwnerReplyOut | None
     handling: OwnerEmailHandlingOut | None
+    draft: OwnerReplyDraftOut | None
+    # For an email whose status is `new`: what stands in the way of a
+    # draft today, by `why_no_draft`, or null where the agent's runner
+    # would take the email up. Null for every other email.
+    agent_drafts: Literal["no_association", "several_associations", "level_off"] | None
 
 
 def _sender_out(found: sender.Sender) -> dict[str, Any]:
@@ -187,9 +285,10 @@ def list_owner_emails(
 ) -> dict[str, Any]:
     """The company's owners' emails, newest first, one page at a time: all
     of them, those of one status, or with `waiting` those that are not
-    finished. Four statements for a page of any size: the page, its
-    handlings, and the two of the sender's rule. A row holds no text of an
-    email, and the page's statement reads none."""
+    finished. Five statements for a page of any size: the page, its
+    handlings, its drafts with the state of each draft's proposal, and the
+    two of the sender's rule. A row holds no text of an email, and the
+    page's statement reads none."""
     emails = OwnerEmail.objects.defer("body")
     if params.status == "waiting":
         emails = emails.filter(owner_emails_not_finished())
@@ -198,17 +297,26 @@ def list_owner_emails(
     page, next_cursor = page_newest_first(
         emails, "created_at", params.cursor, params.limit
     )
+    ids = [email.id for email in page]
     kinds = dict(
-        OwnerEmailHandling.objects.filter(
-            email_id__in=[email.id for email in page]
-        ).values_list("email_id", "kind")
+        OwnerEmailHandling.objects.filter(email_id__in=ids).values_list(
+            "email_id", "kind"
+        )
     )
+    drafts = {
+        email_id: (outcome, proposal_status)
+        for email_id, outcome, proposal_status in OwnerReplyDraft.objects.filter(
+            email_id__in=ids
+        ).values_list("email_id", "outcome", "proposal__status")
+    }
     senders = sender.senders_of(email.from_address for email in page)
     return {
         "items": [
             _row(
                 email,
-                owner_email_status(kinds.get(email.id)),
+                owner_email_status(
+                    kinds.get(email.id), *drafts.get(email.id, (None, None))
+                ),
                 senders[email.from_address],
             )
             for email in page
@@ -278,6 +386,71 @@ def _reply_out(reply: OwnerReply) -> dict[str, Any]:
     }
 
 
+def _proposal_parts_out(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The parts of a proposal's stored payload, as a reply's parts are
+    sent: a figure source of a payload holds its name and the value the
+    agent was sent, and is given the text the home's sheet has for that
+    name; a section source its title and its heading, as they read now."""
+    return _parts_out(
+        [
+            {
+                "point": part.get("point"),
+                "answer": part["answer"],
+                "sources": [
+                    source
+                    if source["kind"] == "section"
+                    else {
+                        **source,
+                        "text": sheet.FIGURE_TEXTS.get(
+                            source["figure"], source["figure"]
+                        ),
+                    }
+                    for source in part["sources"]
+                ],
+            }
+            for part in parts
+        ]
+    )
+
+
+def _draft_out(draft: OwnerReplyDraft) -> dict[str, Any]:
+    """What the Owner reply agent made of an email, with the proposal the
+    draft waits as, read from that proposal's stored payload."""
+    association = Association.objects.get(pk=draft.association_id)
+    unit = None if draft.unit_id is None else Unit.objects.get(pk=draft.unit_id)
+    proposal = draft.proposal
+    return {
+        "outcome": draft.outcome,
+        "disposition": draft.disposition,
+        "reason": draft.reason,
+        "unusable": draft.unusable,
+        "left_open": draft.left_open,
+        "model": draft.model,
+        "drafted_at": iso_utc(draft.created_at),
+        "association_id": association.id,
+        "association_name": association.name,
+        "unit_id": None if unit is None else unit.id,
+        "unit_label": None if unit is None else unit.label,
+        "sections_sent": draft.sections_sent,
+        # A document recorded after the draft was logged: later by the
+        # time it was recorded, and of two recorded at one time, by id.
+        "documents_recorded_since": Document.objects.filter(
+            Q(created_at__gt=draft.created_at)
+            | Q(created_at=draft.created_at, id__gt=draft.id),
+            association_id=draft.association_id,
+        ).exists(),
+        "proposal": None
+        if proposal is None
+        else {
+            "id": proposal.id,
+            "status": proposal.status,
+            "unit_id": proposal.payload.get("unit_id"),
+            "parts": _proposal_parts_out(proposal.payload["parts"]),
+            "letter_sha256": proposal.payload["letter_sha256"],
+        },
+    }
+
+
 @router.get(
     "/owner-emails/{email_id}",
     auth=StaffSessionAuth(),
@@ -285,21 +458,31 @@ def _reply_out(reply: OwnerReply) -> dict[str, Any]:
 )
 def get_owner_email(request: StaffRequest, email_id: UUID) -> Status[dict[str, Any]]:
     """One email with its text, whose record its address is on today, its
-    reply and what finished it. An email of another company and an id that
-    is no email's both answer 404."""
+    reply, what finished it, and what the Owner reply agent made of it:
+    its draft with the proposal that waits, or, for an email the agent
+    has made nothing of, what stands in the way of a draft today. An
+    email of another company and an id that is no email's both answer
+    404."""
     email = OwnerEmail.objects.filter(pk=email_id).first()
     if email is None:
         return Status(404, _NOT_FOUND)
     handled = OwnerEmailHandling.objects.filter(email_id=email.id).first()
     reply = OwnerReply.objects.filter(email_id=email.id).first()
+    draft = (
+        OwnerReplyDraft.objects.filter(email_id=email.id)
+        .select_related("proposal")
+        .first()
+    )
+    status = owner_email_status(
+        None if handled is None else handled.kind,
+        None if draft is None else draft.outcome,
+        None if draft is None or draft.proposal is None else draft.proposal.status,
+    )
+    found = sender.sender_of(email.from_address)
     return Status(
         200,
         {
-            **_row(
-                email,
-                owner_email_status(None if handled is None else handled.kind),
-                sender.sender_of(email.from_address),
-            ),
+            **_row(email, status, found),
             "body": email.body,
             "reply": None if reply is None else _reply_out(reply),
             "handling": None
@@ -311,6 +494,12 @@ def get_owner_email(request: StaffRequest, email_id: UUID) -> Status[dict[str, A
                 "by": _staff_label(handled.staff_user_id),
                 "at": iso_utc(handled.created_at),
             },
+            "draft": None if draft is None else _draft_out(draft),
+            # What stands in the way of a draft is said of an email the
+            # agent has made nothing of, and of no other.
+            "agent_drafts": drafting.why_no_draft(email, found)
+            if status == "new"
+            else None,
         },
     )
 

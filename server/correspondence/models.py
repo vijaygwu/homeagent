@@ -14,8 +14,16 @@ takes up every email of that table nobody has finished, and an owner's
 email is never an invoice.
 
 An email's status is not stored. It is `replied` or `set_aside` by its row
-of `owner_email_handling`, and `new` with none: the one rule is
+of `owner_email_handling`, and otherwise `new`, `drafted` or `needs_person`
+by its row of `owner_reply_draft` and that draft's proposal: the one rule is
 `correspondence/status.py`.
+
+A fourth table, `owner_reply_draft`, is what the Owner reply agent made of
+one email (docs/specs/m4-2-2-owner-reply-agent.md, "The table and its
+command"). The app's second migration creates it, fenced and append-only as
+the three, with its own checks: a proposal exactly when the draft is
+proposed, a reason exactly when it needs a person, and its home held to its
+association by the key a reply's home is held by.
 """
 
 from django.db import models
@@ -23,6 +31,7 @@ from django.db.models import Q
 from django.db.models.functions import UUID7, Now
 
 from accounts.models import Company, StaffUser
+from actions.models import Agent, Proposal
 from audit.models import ACTOR_TYPES
 from tenancy.models import Association, Unit
 
@@ -57,6 +66,49 @@ SET_ASIDE_REASONS = [
     "other",
 ]
 MAX_NOTE_LENGTH = 200
+
+# What the Owner reply agent made of an email: a draft that waits as a
+# proposal, or an email that needs a person.
+DRAFT_OUTCOMES = ["proposed", "needs_person"]
+# What a draft came to. `drafted` goes with `proposed` and every other with
+# `needs_person`: the reply held no answer; no answer of it could be used;
+# it held more than a draft may; the model declined, was cut short, could
+# not be read, or the request was too large to send; the email's own text
+# holds a tag of the request's frame and was not sent; or the proposal was
+# not taken.
+DRAFT_DISPOSITIONS = [
+    "drafted",
+    "nothing_to_cite",
+    "nothing_usable",
+    "invalid_answer",
+    "refused",
+    "truncated",
+    "unparsed",
+    "too_large",
+    "tag_in_text",
+    "blocked",
+]
+# The rules a part of a reply can break, in the order they are tried: a
+# part gets the first it breaks (agents/owner_reply.py, `check_reply`).
+UNUSABLE_PART_RULES = [
+    "unusable_text",
+    "no_source",
+    "malformed_source",
+    "unknown_source",
+    "unpaired_quotation",
+    "false_quotation",
+    "unquoted_section",
+    "figure_not_stated",
+    "uncited_figure",
+    "stray_digit",
+]
+# A draft names at most 5 points it left open, each 1 to 200 characters.
+MAX_LEFT_OPEN = 5
+MAX_OPEN_POINT_LENGTH = 200
+# Why a draft needs a person: 1 to 500 characters.
+MAX_DRAFT_REASON_LENGTH = 500
+# The model id and the name of the fixed text: each 1 to 200 characters.
+MAX_DRAFT_MODEL_LENGTH = 200
 
 
 class OwnerEmail(models.Model):
@@ -185,5 +237,95 @@ class OwnerEmailHandling(models.Model):
             models.CheckConstraint(
                 condition=Q(reason__isnull=True) | Q(reason__in=SET_ASIDE_REASONS),
                 name="owner_email_handling_reason_check",
+            ),
+        )
+
+
+class OwnerReplyDraft(models.Model):
+    """What the Owner reply agent made of one email: a draft that waits as
+    a proposal of `finalize_owner_reply`, or an email that needs a person.
+    An email is drafted once. Never edited or deleted.
+
+    The migration holds the checks written in SQL: a proposal is named
+    exactly when the outcome is `proposed`, a reason of 1 to 500 characters
+    is given exactly when it is `needs_person`, the outcome is `proposed`
+    exactly when the disposition is `drafted`, `unusable` and `left_open`
+    are arrays, and the model and the version are 1 to 200 characters each.
+    It also holds the home to the association, by the key `unit` has of the
+    company, the association and the id, as a reply's home is held.
+
+    The association is the one whose sections were sent, or would have
+    been; the home is the one whose sheet was sent, or none. A draft that
+    was not sent holds no home, no section sent and four zeros. What the
+    draft's parts are is not stored here: they are the stored payload of
+    the proposal the row names.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    email = models.ForeignKey(OwnerEmail, on_delete=models.PROTECT)
+    agent = models.ForeignKey(Agent, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, null=True)
+    # How many sections in force the request held: zero or more.
+    sections_sent = models.SmallIntegerField()
+    # One of DRAFT_OUTCOMES.
+    outcome = models.TextField()
+    # One of DRAFT_DISPOSITIONS; `drafted` exactly when `proposed`.
+    disposition = models.TextField()
+    # Set exactly when the outcome is `proposed`.
+    proposal = models.ForeignKey(Proposal, on_delete=models.PROTECT, null=True)
+    # Set exactly when the outcome is `needs_person`: 1 to 500 characters.
+    # It holds no character of an email or of a reply.
+    reason = models.TextField(null=True)
+    # An array of `{part, rule, point}`, in the order of the parts: the
+    # parts of the reply that code left out, each with its place, counted
+    # from 1, the rule it broke, one of UNUSABLE_PART_RULES, and its point
+    # where that is a usable text, else null.
+    unusable = models.JSONField()
+    # An array of texts: the usable points the reply left for a person.
+    left_open = models.JSONField()
+    # The model id, and the name of the fixed text it was given.
+    model = models.TextField()
+    prompt_version = models.TextField()
+    # What the API reported for the call. All zero for a model that calls
+    # nothing and for a draft that was not sent.
+    input_tokens = models.BigIntegerField()
+    output_tokens = models.BigIntegerField()
+    cache_read_tokens = models.BigIntegerField()
+    cache_write_tokens = models.BigIntegerField()
+
+    class Meta:
+        db_table = "owner_reply_draft"
+        constraints = (
+            # An email is drafted once.
+            models.UniqueConstraint(
+                fields=["company", "email"], name="owner_reply_draft_email_uniq"
+            ),
+            # A proposal is named once. Two rows with no proposal stand
+            # apart: a unique key takes two nulls for two values.
+            models.UniqueConstraint(
+                fields=["company", "proposal"],
+                name="owner_reply_draft_proposal_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(outcome__in=DRAFT_OUTCOMES),
+                name="owner_reply_draft_outcome_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(disposition__in=DRAFT_DISPOSITIONS),
+                name="owner_reply_draft_disposition_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(sections_sent__gte=0),
+                name="owner_reply_draft_sections_sent_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(input_tokens__gte=0)
+                & Q(output_tokens__gte=0)
+                & Q(cache_read_tokens__gte=0)
+                & Q(cache_write_tokens__gte=0),
+                name="owner_reply_draft_tokens_check",
             ),
         )

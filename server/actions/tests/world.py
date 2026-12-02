@@ -442,6 +442,41 @@ class World:
                 "agent_id": str(company.agent_id),
                 "proposal_id": str(proposal_id),
             }
+        if name == "log_owner_reply_draft":
+            # A control command of the owners' emails: the record of what
+            # the company's agent made of an email taken in just now, which
+            # has no draft yet. The reply held no answer, so the email
+            # needs a person and no proposal comes of it.
+            email = executed(
+                "receive_owner_email",
+                {
+                    "source_key": f"valid-owner-mail-{number}",
+                    "received_date": "2025-03-10",
+                    "from_address": "A Made-up Owner <made-up-owner@example.com>",
+                    "subject": f"A made-up question {number}",
+                    "body": "Hello,\n\nMay I keep a second cat?\n\nA made-up owner",
+                },
+                self.admin,
+            )
+            return {
+                "email_id": email["email_id"],
+                "agent_id": str(company.agent_id),
+                "association_id": str(self.association_id),
+                "unit_id": None,
+                "sections_sent": 0,
+                "outcome": "needs_person",
+                "disposition": "nothing_to_cite",
+                "proposal_id": None,
+                "reason": "the reply held no answer",
+                "unusable": [],
+                "left_open": [],
+                "model": "stand-in",
+                "prompt_version": "stand-in",
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+            }
         raise KeyError(name)
 
     def _photograph(self, unit_id: UUID, number: int) -> str:

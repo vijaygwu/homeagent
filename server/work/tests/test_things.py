@@ -1909,6 +1909,55 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         day="2025-03-04",
         target=thing_target("owner_email", email_id=aside),
     )
+    # A third email, and the record of what the Owner reply agent made of
+    # it (docs/specs/m4-2-2-owner-reply-agent.md): a draft that needs a
+    # person, logged by the system. Its entry names the email by its
+    # subject and its received day, and nothing of a point, an open point
+    # or the reason.
+    taken_in = _call(
+        "receive_owner_email",
+        {
+            "source_key": "things:owner:3",
+            "received_date": "2025-03-05",
+            "from_address": "nobody-on-record@example.com",
+            "subject": "A third question of things",
+            "body": "Hello,\n\nWho mows the verge?\n\nA made-up owner",
+        },
+        admin,
+    )
+    assert taken_in.result is not None
+    drafted = taken_in.result["email_id"]
+    did(
+        "log_owner_reply_draft",
+        {
+            "email_id": drafted,
+            "agent_id": str(company.agent_id),
+            "association_id": court,
+            "unit_id": None,
+            "sections_sent": 3,
+            "outcome": "needs_person",
+            "disposition": "nothing_usable",
+            "proposal_id": None,
+            "reason": "no answer of the reply could be used",
+            "unusable": [
+                {"part": 1, "rule": "no_source", "point": "A point of things"}
+            ],
+            "left_open": ["An open point of things"],
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        system,
+    )
+    expected["log_owner_reply_draft"] = thing(
+        "owner_email",
+        name="A third question of things",
+        day="2025-03-05",
+        target=thing_target("owner_email", email_id=drafted),
+    )
 
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.
