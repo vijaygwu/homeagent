@@ -60,7 +60,7 @@ ReadingDisposition = Literal[
     "rejected_picture",
     "blocked",
 ]
-RuleKind = Literal["lawn", "trash_containers", "vehicles"]
+RuleKind = Literal["lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox"]
 # The digits read on the home: 1 to 20 of 0 to 9.
 NumberSeen = Annotated[str, Field(pattern=r"^[0-9]{1,20}$")]
 Reason = Annotated[str, Field(min_length=1, max_length=MAX_READING_REASON_LENGTH)]

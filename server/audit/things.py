@@ -113,8 +113,9 @@ ThingPage = Literal[
     "owner_email",
 ]
 # The kinds of rule an inspection holds a home to
-# (docs/specs/m4-7-1-inspections.md), as `inspections/kinds.py` has them.
-RuleKind = Literal["lawn", "trash_containers", "vehicles"]
+# (docs/specs/m4-7-1-inspections.md, docs/specs/m4-7-3-three-more-kinds.md),
+# as `inspections/kinds.py` has them.
+RuleKind = Literal["lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox"]
 
 
 class ThingTargetOut(Schema):

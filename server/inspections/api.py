@@ -110,7 +110,9 @@ ADD = "add_inspection_photograph"
 # server takes.
 MAX_BASE64_LENGTH = MAX_BYTES // 3 * 4
 
-RuleKindOut = Literal["lawn", "trash_containers", "vehicles"]
+RuleKindOut = Literal[
+    "lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox"
+]
 ViolationStatusOut = Literal["to_notice", "noticed", "cured", "withdrawn"]
 PhotographStateOut = Literal[
     "finding_proposed", "finding_recorded", "needs_person", "nothing_found", "not_read"

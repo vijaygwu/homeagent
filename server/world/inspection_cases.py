@@ -47,11 +47,12 @@ from pathlib import Path
 from typing import Any
 
 from inspections.house_number import house_number, same_number
-from inspections.kinds import LAWN, RULE_KINDS, TRASH_CONTAINERS, VEHICLES
+from inspections.kinds import LAWN, TRASH_CONTAINERS, VEHICLES
 from world import params, pictures
 from world.documents import DOCUMENTS_FILE
 from world.generator import day_offset, day_string, dump_line
 from world.inspections import (
+    FIRST_KINDS,
     INSPECTIONS_FILE,
     RULE,
     Day,
@@ -196,7 +197,7 @@ def rules_by_association(
             pickup_weekday=line["pickup_weekday"],
         )
     return {
-        association: {kind: lines[kind] for kind in RULE_KINDS if kind in lines}
+        association: {kind: lines[kind] for kind in FIRST_KINDS if kind in lines}
         for association, lines in found.items()
     }
 
@@ -417,7 +418,7 @@ def _lights(names: list[str]) -> list[str]:
 
 
 def _in_kind_order(conditions: list[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
-    return tuple(pair for kind in RULE_KINDS for pair in conditions if pair[0] == kind)
+    return tuple(pair for kind in FIRST_KINDS for pair in conditions if pair[0] == kind)
 
 
 def plans(kind_of_case: str, size: int) -> list[Plan]:

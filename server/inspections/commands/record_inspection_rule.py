@@ -34,7 +34,7 @@ from tenancy.models import Association
 
 class RecordInspectionRulePayload(CommandPayload):
     association_id: UUID
-    kind: Literal["lawn", "trash_containers", "vehicles"]
+    kind: Literal["lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox"]
     document_id: UUID
     section_number: Annotated[
         str, Field(min_length=1, max_length=MAX_SECTION_NUMBER_LENGTH)
