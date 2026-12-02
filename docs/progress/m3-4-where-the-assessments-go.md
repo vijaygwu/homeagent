@@ -261,6 +261,60 @@ The builder looked at four pictures: `109-owner-assessments` and `14-owner-home`
 - **The owner's home at 390.** The link under the name, one line; the balance's card and the activity's card under it, as before.
 - **The page at 390.** The heading, the name, the link, the years and the sentences fit and wrap; each table scrolls inside its card, and the page does not move sideways. The first three tables end flush after Budget 2024, so that nothing shows that Change and So far stand to the right until a card is moved; the fourth shows a part of its third column of figures. The spec has the tables in cards that scroll sideways, and nothing was built for it.
 
+## The gates
+
+Run once, from a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed, on `3c76cb3`, on 2026-12-01. Every step exited 0, at the first try.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 92 |
+| `make up` | 0 | 19 |
+| `make check` | 0 | 2,174 |
+| `make check-prod` | 0 | 233 |
+| `make down` | 0 | 4 |
+
+What `make check` printed, beside what `main` has:
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 3587 collected, 3551 passed side by side, 36 passed one after another` | 3,558: 3,522 and 36 |
+| Side by side, as pytest timed it | 1,335.05 seconds, in 4 workers; the 36 after them in 51.80; `test_server: 1405 seconds` | 1,277.57; 51.55; `test_server: 1347 seconds` |
+| ruff, its format check and mypy | clean, 753 files | 748 |
+| Biome | clean, 245 files | 241 |
+| Vitest | 1,381 tests in 87 files, in 16.43 seconds | 1,360 in 86 |
+| The browser tests | 109 passed, in 2.7 minutes | 107 |
+| The close desk's own file | 1 passed | 1 |
+| The Inspection agent's own file | 9 passed, in 13.9 seconds | 9 |
+| The owners' emails' own file | 7 passed, in 8.3 seconds | 7 |
+| The inbox's own file | 1 passed | 1 |
+| Photographs in `var/look/` | 109: the hundred of `zz-look.spec.ts`, `109-owner-assessments` the last of them, the close desk's `28` and `29`, `102` to `105`, and `106` to `108` | 108 |
+
+`main`'s counts of tests and of photographs are the job's own; its seconds and its counts of files are the ones the progress file of the piece before records for its last gate. `main` was not run here.
+
+The 29 server tests more are this piece's 28 and one case more of a parametrized test, as the whole run before the gates had them; the two browser tests more are the look's and the small window's. No test failed in the gate and none was run twice. ruff did not fail on its cache after the clean. The gate's first step, `make types`, wrote both generated files as they are committed.
+
+What `make check-prod` printed of this piece: the three loads each said "all 72 steps ran" and gained 27,009, 28 and 0 audit entries, where `main`'s gain 27,008, 28 and 0. The 72nd step said "assoc-002 2026: adopt_budget ended executed" in the release and "assoc-002 2026: a budget of that year is there, so nothing was sent" in each of the two later loads. The script's own reading held the four budgets with everything it held on `main`, the probe passed, and the smoke test passed its 2. The script removed its own stack.
+
+After the gates `git status` named nothing, the head was `3c76cb3`, and no container of the project ran. The commit after it holds this section and the seconds below, and changes nothing else. The builder looked again at `14-owner-home` as the gate wrote it, which is as "The look" says; `109-owner-assessments` as the gate wrote it has the bytes' count of the one looked at before, 247,304.
+
+### Seconds gained
+
+On the founder's laptop, each figure once, so a difference of a minute is within what two runs of one tree differ by. `main`'s figures are the ones the progress file of the piece before records for its last gate; `main` was not run here.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 2,105 | 2,174 | 69 |
+| `make test`, its server's part, by `test_server`'s own line | 1,347 | 1,405 | 58, for 29 tests more |
+| The server's tests side by side, as pytest timed it | 1,277.57 | 1,335.05 | 57 |
+| The tests one after another | 51.55 | 51.80 | none that one run shows |
+| `make test`, Vitest, by its own line | 16.19 | 16.43 | under 1, for 21 tests more |
+| The browser files, the gate's first run, by its own line | 2.6 minutes, 107 tests | 2.7 minutes, 109 tests | about 5: `portal.spec.ts` alone took 3.3 seconds before its additions and 5.9 with them, the look's new test 1.2 and the small window's 1.5 |
+| `make check-prod`, whole | 229 | 233 | 4, which one run does not tell from none |
+
+`make test` was not timed alone: its parts are the lines above. Of the server's 57 seconds about 20 are the reading's file, as its part timed it alone, and about 97 the seed's and the step's, 73 of them its one load of the demo at the small scale, as its part timed it alone; side by side they share four workers, and the run of the demo's thirteen older files gains the one step each. The browser files' figures were measured by Playwright's own line, each file alone, against the development database put back from the kept copy. `make check-prod` took 270 seconds in the trial, with parts' runs sharing the machine, and 233 in the gate, where the piece before had 221 to 231: its one new step executes one command, and its one new check reads four rows.
+
 ## Whole runs before the gates
 
 Not from a clean state, and none of them a gate.
