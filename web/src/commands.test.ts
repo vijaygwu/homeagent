@@ -147,6 +147,14 @@ const TABLE: [string, string, string][] = [
     "Invite an owner to the portal",
     "Invited an owner to the portal",
   ],
+  // The two commands of a vendor's login
+  // (docs/specs/m3-5-a-vendors-own-view.md, "Words for the audit log"):
+  // this one and the one that changes a vendor's access.
+  [
+    "invite_vendor",
+    "Invite a vendor to the portal",
+    "Invited a vendor to the portal",
+  ],
   [
     "log_board_report_draft",
     "Record a drafted board report",
@@ -338,6 +346,11 @@ const TABLE: [string, string, string][] = [
   ],
   ["set_up_ledger", "Start the books", "Started the books"],
   [
+    "set_vendor_portal_access",
+    "Change a vendor's portal access",
+    "Changed a vendor's portal access",
+  ],
+  [
     "start_inspection_round",
     "Start an inspection round",
     "Started an inspection round",
@@ -365,10 +378,21 @@ const TABLE: [string, string, string][] = [
     "Activate an owner's login",
     "Activated an owner's login",
   ],
+  // The two a vendor's login writes outside the action layer.
+  [
+    "take_vendor_link",
+    "Make a sign-up link for a vendor",
+    "Made a sign-up link for a vendor",
+  ],
+  [
+    "activate_vendor_login",
+    "Activate a vendor's login",
+    "Activated a vendor's login",
+  ],
 ];
 
-// protects=every command a person can meet on a screen has a phrase: the table's names are exactly the commands the action layer registers, read from the generated schema, and the four names the server writes to the audit log outside it, read from the server's own files, so that a fifth cannot be written unseen;
-// fails_when=a command is left out of the table, the table holds a name no command has, one of the four names of the bootstrap and of an owner's login is left out, a third call of `_audit` is added to one of the two files or a call names a name the table lacks, or another file of the server comes to write an audit entry of its own;
+// protects=every command a person can meet on a screen has a phrase: the table's names are exactly the commands the action layer registers, read from the generated schema, and the six names the server writes to the audit log outside it, read from the server's own files, so that a seventh cannot be written unseen;
+// fails_when=a command is left out of the table, the table holds a name no command has, one of the six names of the bootstrap, of an owner's login and of a vendor's login is left out, a third call of `_audit` is added to one of the three files or a call names a name the table lacks, or another file of the server comes to write an audit entry of its own;
 // no_claim=the server's files are read as text: a name handed to `_audit` in a variable fails here and is not followed, and an entry written by another spelling than `AuditEntry.objects.create` is not seen. `test_spend`, registered only under `HA_TESTING`, is in no schema and has no phrase.
 test("the table holds every command of the product, and no other", () => {
   const schema = JSON.parse(read("openapi.json")) as {
@@ -377,17 +401,18 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(69);
+  expect(registered).toHaveLength(71);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
 
-  // The four names written outside the action layer, from the two files
+  // The six names written outside the action layer, from the three files
   // that write them: one definition of `_audit` and two calls in each.
   const outside: string[] = [];
   for (const path of [
     "../server/accounts/bootstrap.py",
     "../server/portal/logins.py",
+    "../server/vendorportal/logins.py",
   ]) {
     const { defined, calls } = auditCalls(path);
     expect(defined, path).toBe(1);
@@ -403,20 +428,22 @@ test("the table holds every command of the product, and no other", () => {
     "create_staff",
     "take_portal_link",
     "activate_portal_login",
+    "take_vendor_link",
+    "activate_vendor_login",
   ]);
   expect([...OUTSIDE_THE_ACTION_LAYER]).toEqual(outside);
   for (const name of outside) {
     expect(Object.hasOwn(COMMAND_PHRASES, name), name).toBe(true);
-    // None of the four is a command of the action layer too.
+    // None of the six is a command of the action layer too.
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 69 and those four, none missing and none more.
+  // The table: those 71 and those six, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(73);
+  expect(COMMAND_NAMES).toHaveLength(77);
 
   // No other file of the server writes an audit entry: the action layer's
-  // own, the approval's second entry, and the two files above.
+  // own, the approval's second entry, and the three files above.
   const all = pythonFilesUnder("../server");
   expect(all.length).toBeGreaterThan(100);
   const writers = all.filter((path) =>
@@ -427,6 +454,7 @@ test("the table holds every command of the product, and no other", () => {
     "../server/actions/commands/approve_proposal.py",
     "../server/actions/execute.py",
     "../server/portal/logins.py",
+    "../server/vendorportal/logins.py",
   ]);
 });
 
@@ -441,7 +469,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(73);
+  expect(TABLE).toHaveLength(77);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -472,9 +500,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(73);
-  expect(new Set(done).size).toBe(73);
-  expect(new Set([...proposed, ...done]).size).toBe(146);
+  expect(new Set(proposed).size).toBe(77);
+  expect(new Set(done).size).toBe(77);
+  expect(new Set([...proposed, ...done]).size).toBe(154);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");

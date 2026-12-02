@@ -28,6 +28,7 @@ from ledger.tests.books import (
 )
 from ledger.tests.documents import bill_payload, invoice_payload, payment_payload
 from tenancy.context import set_company
+from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
 
 # The staff roles allowed to call each ledger command, copied by hand from
 # docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md,
@@ -134,7 +135,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
         assert name not in CONTROL_COMMANDS
     assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
     assert ADMIN_ACCOUNTANT == {"admin", "accountant"}
-    # Nothing outside the eleven command packages is registered.
+    # Nothing outside the twelve command packages is registered.
     assert all(
         command.__module__.startswith(
             (
@@ -149,6 +150,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
                 "signoffs.commands.",
                 "inspections.commands.",
                 "correspondence.commands.",
+                "vendorportal.commands.",
             )
         )
         for command in registered_commands().values()
@@ -509,6 +511,10 @@ def test_cross_company_ledger_commands(
     # Nor of the three tables of owners' emails
     # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of each.
     one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of the vendor's portal
+    # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): B is given one of
+    # each, for its own vendor.
+    one_of_each_of_vendor_portal(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

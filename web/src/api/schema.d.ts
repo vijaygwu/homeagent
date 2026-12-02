@@ -1197,6 +1197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/invite_vendor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Invite Vendor
+         * @description Run the invite_vendor command as the signed-in staff user.
+         */
+        post: operations["command_invite_vendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/log_board_report_draft": {
         parameters: {
             query?: never;
@@ -2137,6 +2157,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/set_vendor_portal_access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Set Vendor Portal Access
+         * @description Run the set_vendor_portal_access command as the signed-in staff user.
+         */
+        post: operations["command_set_vendor_portal_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/start_inspection_round": {
         parameters: {
             query?: never;
@@ -2779,6 +2819,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendor-invites/{invite_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Vendor Invite Link
+         * @description Take the link of a usable invite, to hand to the vendor. A POST,
+         *     because each taking is recorded in the audit log under the staff
+         *     member's name.
+         */
+        post: operations["vendorportal_api_take_vendor_invite_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-portal/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vendor Activate
+         * @description Set a password with a link, and sign its vendor in, whoever the
+         *     browser was signed in as before.
+         */
+        post: operations["vendorportal_api_vendor_activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-portal/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vendor Invite Details
+         * @description Whose password a link sets, for a link that still works.
+         */
+        post: operations["vendorportal_api_vendor_invite_details"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-portal/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Invoices
+         * @description Where each of the signed-in vendor's invoices stands: its bills in
+         *     every association of the company, the later invoice day first, a page
+         *     at a time, and the sums of all of them by state. The vendor is the
+         *     session's, and nothing a request says names another. It reads, and
+         *     writes nothing.
+         */
+        get: operations["vendorportal_api_vendor_invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-portal/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vendor Login
+         * @description Sign a vendor in to one company's vendor portal, with email and
+         *     password.
+         */
+        post: operations["vendorportal_api_vendor_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-portal/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vendor Logout
+         * @description End the vendor's session.
+         */
+        post: operations["vendorportal_api_vendor_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-portal/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Me
+         * @description The signed-in vendor and the management company it works for.
+         */
+        get: operations["vendorportal_api_vendor_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors": {
         parameters: {
             query?: never;
@@ -2841,6 +3029,28 @@ export interface paths {
          *     and the days it was approved and paid, one page at a time.
          */
         get: operations["ledger_vendors_api_list_vendor_bills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{vendor_id}/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Portal Access
+         * @description The state of one vendor's access to the vendor's portal: whether it
+         *     has a login, whether a link waits to be used, and the address it signs
+         *     in with. It reads, and writes nothing.
+         */
+        get: operations["vendorportal_api_vendor_portal_access"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4813,6 +5023,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["InviteOwnerResult"];
         };
+        /** Command_invite_vendor_Body */
+        Command_invite_vendor_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["InviteVendorPayload"];
+        };
+        /** Command_invite_vendor_Response */
+        Command_invite_vendor_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["InviteVendorResult"];
+        };
         /** Command_log_board_report_draft_Body */
         Command_log_board_report_draft_Body: {
             /** Idempotency Key */
@@ -5752,6 +5982,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["SetUpLedgerResult"];
+        };
+        /** Command_set_vendor_portal_access_Body */
+        Command_set_vendor_portal_access_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SetVendorPortalAccessPayload"];
+        };
+        /** Command_set_vendor_portal_access_Response */
+        Command_set_vendor_portal_access_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SetVendorPortalAccessResult"];
         };
         /** Command_start_inspection_round_Body */
         Command_start_inspection_round_Body: {
@@ -6707,6 +6957,29 @@ export interface components {
         };
         /** InviteOwnerResult */
         InviteOwnerResult: {
+            /** Expires At */
+            expires_at: string;
+            /**
+             * Invite Id
+             * Format: uuid
+             */
+            invite_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "new" | "reset";
+        };
+        /** InviteVendorPayload */
+        InviteVendorPayload: {
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** InviteVendorResult */
+        InviteVendorResult: {
             /** Expires At */
             expires_at: string;
             /**
@@ -10065,6 +10338,21 @@ export interface components {
              */
             reserve_fund_id: string;
         };
+        /** SetVendorPortalAccessPayload */
+        SetVendorPortalAccessPayload: {
+            /** Active */
+            active: boolean;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** SetVendorPortalAccessResult */
+        SetVendorPortalAccessResult: {
+            /** Active */
+            active: boolean;
+        };
         /** SheetAnswerOut */
         SheetAnswerOut: {
             /** Answer */
@@ -10673,6 +10961,168 @@ export interface components {
             items: components["schemas"]["VendorListOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** VendorPortalAccessInviteOut */
+        VendorPortalAccessInviteOut: {
+            /** Expires At */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "new" | "reset";
+        };
+        /** VendorPortalAccessOut */
+        VendorPortalAccessOut: {
+            /** Access Changed At */
+            access_changed_at: string | null;
+            invite: components["schemas"]["VendorPortalAccessInviteOut"] | null;
+            /** Last Invite Id */
+            last_invite_id: string | null;
+            /** Login Email */
+            login_email: string | null;
+            /**
+             * Portal
+             * @enum {string}
+             */
+            portal: "none" | "invited" | "active" | "disabled";
+        };
+        /** VendorPortalActivateIn */
+        VendorPortalActivateIn: {
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /** VendorPortalCountOut */
+        VendorPortalCountOut: {
+            /** Cents */
+            cents: number;
+            /** Count */
+            count: number;
+        };
+        /** VendorPortalInviteDetailsOut */
+        VendorPortalInviteDetailsOut: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+        };
+        /** VendorPortalInvoiceOut */
+        VendorPortalInvoiceOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Approved On */
+            approved_on: string | null;
+            /** Association Name */
+            association_name: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            payment: components["schemas"]["VendorPortalPaymentOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "approved" | "paid";
+        };
+        /** VendorPortalInvoicePage */
+        VendorPortalInvoicePage: {
+            /** Items */
+            items: components["schemas"]["VendorPortalInvoiceOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            summary: components["schemas"]["VendorPortalSummaryOut"];
+        };
+        /** VendorPortalInvoiceParams */
+        VendorPortalInvoiceParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("waiting" | "paid") | null;
+        };
+        /** VendorPortalLinkOut */
+        VendorPortalLinkOut: {
+            /** Path */
+            path: string;
+        };
+        /** VendorPortalLoginIn */
+        VendorPortalLoginIn: {
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** VendorPortalMeOut */
+        VendorPortalMeOut: {
+            company: components["schemas"]["CompanyOut"];
+            /** Email */
+            email: string;
+            vendor: components["schemas"]["VendorPortalVendorOut"];
+        };
+        /** VendorPortalPaymentOut */
+        VendorPortalPaymentOut: {
+            /** Check Number */
+            check_number: number | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "check" | "ach";
+            /**
+             * Paid Date
+             * Format: date
+             */
+            paid_date: string;
+            /** Reference */
+            reference: string | null;
+        };
+        /** VendorPortalSummaryOut */
+        VendorPortalSummaryOut: {
+            approved: components["schemas"]["VendorPortalCountOut"];
+            /** Days To Pay */
+            days_to_pay: number | null;
+            paid: components["schemas"]["VendorPortalCountOut"];
+            received: components["schemas"]["VendorPortalCountOut"];
+        };
+        /** VendorPortalTokenIn */
+        VendorPortalTokenIn: {
+            /** Token */
+            token: string;
+        };
+        /** VendorPortalVendorOut */
+        VendorPortalVendorOut: {
+            /** Name */
+            name: string;
+        };
+        /** VendorPortalWeakPasswordOut */
+        VendorPortalWeakPasswordOut: {
+            /**
+             * Error
+             * @constant
+             */
+            error: "weak_password";
+            /** Messages */
+            messages: string[];
         };
         /** VendorStandingDetailOut */
         VendorStandingDetailOut: {
@@ -13481,6 +13931,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_invite_owner_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_invite_vendor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_invite_vendor_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_invite_vendor_Response"];
                 };
             };
             /** @description Forbidden */
@@ -16773,6 +17292,75 @@ export interface operations {
             };
         };
     };
+    command_set_vendor_portal_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_set_vendor_portal_access_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_set_vendor_portal_access_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_start_inspection_round: {
         parameters: {
             query?: never;
@@ -17861,6 +18449,243 @@ export interface operations {
             };
         };
     };
+    vendorportal_api_take_vendor_invite_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalLinkOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorPortalActivateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalMeOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalWeakPasswordOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_invite_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorPortalTokenIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalInviteDetailsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_invoices: {
+        parameters: {
+            query?: {
+                status?: ("waiting" | "paid") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalInvoicePage"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorPortalLoginIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalMeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vendorportal_api_vendor_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalMeOut"];
+                };
+            };
+        };
+    };
     ledger_vendors_api_list_vendors: {
         parameters: {
             query?: {
@@ -17960,6 +18785,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorBillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_portal_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalAccessOut"];
                 };
             };
             /** @description Not Found */

@@ -219,6 +219,12 @@ FENCED_TABLES = {
     "owner_email": ("company_id", 0),
     "owner_reply": ("company_id", 0),
     "owner_email_handling": ("company_id", 0),
+    # A vendor's own view. The fixture gains nothing: neither command of
+    # the two is among its 57, so a company holds no row of the two tables.
+    # vendorportal/tests/test_tables.py holds rows of each for each of two
+    # companies and shows that neither reads the other's.
+    "vendor_portal_invite": ("company_id", 0),
+    "vendor_portal_user": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -412,6 +418,13 @@ SAME_COMPANY_REFERENCES = {
     ("owner_email_handling", "email_id", "owner_email"),
     ("owner_email_handling", "reply_id", "owner_reply"),
     ("owner_email_handling", "staff_user_id", "staff_user"),
+    # A vendor's own view: every reference the two tables of the vendor's
+    # portal make, as the owner's portal's two make them, with a vendor in
+    # a person's place.
+    ("vendor_portal_invite", "vendor_id", "vendor"),
+    ("vendor_portal_invite", "invited_by_id", "staff_user"),
+    ("vendor_portal_user", "vendor_id", "vendor"),
+    ("vendor_portal_user", "password_invite_id", "vendor_portal_invite"),
 }
 
 

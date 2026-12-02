@@ -3,6 +3,12 @@ import { dayInWords, rounds, ruleOf, untouched } from "./inspections-rows";
 import { labelOf } from "./zz-names-file";
 import { answerPortal, HOME_HEADING, OWNER_NAME } from "./zz-portal-mock";
 import { associationPath, signInAsAdmin, watchRequests } from "./zz-staff";
+import {
+  answerVendorPortal,
+  VENDOR_COMPANY_NAME,
+  VENDOR_NAME,
+  VENDOR_ROWS,
+} from "./zz-vendor-portal-mock";
 
 // The screens in a small window, 390 by 844 (docs/specs/
 // d1-look-of-the-screens.md, D1-10): the page never scrolls sideways, the
@@ -271,6 +277,111 @@ test("at 390 by 844 the page of where the assessments go fits the window", async
     "Back to your homes",
   ]);
   await expectNoSidewaysScroll(page, "a year with no budget");
+});
+
+// protects=criterion 16 of docs/specs/m3-5-a-vendors-own-view.md: a vendor can read where its invoices stand on a telephone: nothing is cut off sideways, the bar holds the company, the vendor's name and Sign out, the three figures and the choice of what the list shows are in view as the page opens, and the table, which is wider than the window, scrolls inside its card;
+// fails_when=at 390 by 844 the document is wider than the window on the vendor's page, as it opens, after the table was scrolled to its last column, or under All with "Load more"; a part of the bar is not shown; one of the three figures or of the three links of the `nav` Show is not wholly in the window as the page opens, with nothing scrolled; the card of the table reaches past an edge of the window, does not scroll inside itself, or its table is no wider than it, with seven columns; the last column cannot be brought into view by the card alone; or "Load more" cannot be brought wholly into view without the window moving sideways;
+// no_claim=every request to /api/vendor-portal/ is answered by the test with made-up values: no vendor signs in; Chromium only; one size of window; a card at its end may leave a part of a pixel of its last column cut, which is let pass. The sign-in and the page that sets a password are the card every sign-in is, and are not opened here.
+test("at 390 by 844 the vendor's invoices fit the window", async ({ page }) => {
+  await page.setViewportSize(SMALL);
+  await answerVendorPortal(page);
+  await page.goto("/vendor-portal");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: "Your invoices", exact: true, level: 1 }),
+  ).toBeVisible();
+  const card = main.locator("div.table-card");
+  await expect(card).toHaveCount(1);
+  const rows = card.locator("tbody tr");
+  await expect(rows).toHaveCount(VENDOR_ROWS.notPaid);
+  await expectNoSidewaysScroll(page, "the vendor's invoices");
+
+  // The bar across the top: the company, the vendor's name and Sign out.
+  const header = page.locator("header.app-header");
+  await expect(header).toHaveClass("app-header top");
+  await expect(header.locator(".brand")).toHaveText(VENDOR_COMPANY_NAME);
+  await expect(header.locator(".brand")).toBeInViewport({ ratio: 1 });
+  await expect(header.getByText(VENDOR_NAME, { exact: true })).toBeVisible();
+  await expect(
+    header.getByRole("button", { name: "Sign out", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  const bar = await header.boundingBox();
+  expect(bar?.x).toBe(0);
+  expect(bar?.width).toBe(SMALL.width);
+  expect(bar?.y).toBe(0);
+
+  // The three figures and the choice are in view as the page opens, with
+  // nothing scrolled: each wholly inside the window.
+  expect(
+    await page.evaluate(() => [window.scrollX, window.scrollY]),
+    "nothing is scrolled",
+  ).toEqual([0, 0]);
+  const figures = main.locator(".invoice-figures dl > div");
+  await expect(figures.locator("dt")).toHaveText([
+    "Received",
+    "Approved",
+    "Paid",
+  ]);
+  for (let place = 0; place < 3; place += 1) {
+    await expect(figures.nth(place), `figure ${place + 1}`).toBeInViewport({
+      ratio: 1,
+    });
+  }
+  const show = main.getByRole("navigation", { name: "Show", exact: true });
+  await expect(show).toBeInViewport({ ratio: 1 });
+  await expect(show.getByRole("link")).toHaveText(["Not paid", "Paid", "All"]);
+  for (const words of ["Not paid", "Paid", "All"]) {
+    await expect(
+      show.getByRole("link", { name: words, exact: true }),
+      words,
+    ).toBeInViewport({ ratio: 1 });
+  }
+
+  // The table stands in a card that is inside the window. With seven
+  // columns it is wider than its card, and the card scrolls inside itself.
+  const stands = await card.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return {
+      left: box.left,
+      right: box.right,
+      inside: element.clientWidth,
+      scrolls: element.scrollWidth,
+      table: element.querySelector("table")?.offsetWidth ?? 0,
+      overflow: getComputedStyle(element).overflowX,
+    };
+  });
+  expect(stands.left).toBeGreaterThanOrEqual(0);
+  expect(stands.right).toBeLessThanOrEqual(SMALL.width);
+  expect(stands.overflow).toBe("auto");
+  expect(stands.table).toBeGreaterThan(stands.inside);
+  expect(stands.scrolls).toBeGreaterThan(stands.inside);
+  // Its last column is brought into view by the card, which moves, and
+  // the page still does not. A table is not a whole number of pixels
+  // wide, so a card at its end can leave a part of a pixel of the last
+  // column cut: ninety-nine hundredths of it show.
+  const last = card.getByRole("columnheader", { name: "Paid", exact: true });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  expect(await card.evaluate((element) => element.scrollLeft)).toBeGreaterThan(
+    0,
+  );
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  await expectNoSidewaysScroll(
+    page,
+    "the vendor's invoices, the table scrolled to its last column",
+  );
+
+  // Under All, by its link: the first page of the list with "Load more"
+  // under it, which is reached without the window moving sideways.
+  await show.getByRole("link", { name: "All", exact: true }).click();
+  await expect(page).toHaveURL(/\/vendor-portal\?show=all$/);
+  await expect(show.locator('[aria-current="page"]')).toHaveText(["All"]);
+  await expect(rows).toHaveCount(VENDOR_ROWS.firstOfAll);
+  const more = main.getByRole("button", { name: "Load more", exact: true });
+  await more.scrollIntoViewIfNeeded();
+  await expect(more).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  await expectNoSidewaysScroll(page, "the vendor's invoices under All");
 });
 
 // protects=on a wide window sign-in is one card in the middle of the page, 380px wide;

@@ -204,6 +204,14 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     replied: ["Replied", "green"],
     set_aside: ["Set aside", "grey"],
   },
+  // A vendor's invoice, on the vendor's own page, in one of the three
+  // states a vendor's own view gave it
+  // (docs/specs/m3-5-a-vendors-own-view.md).
+  vendorInvoice: {
+    received: ["Received", "blue"],
+    approved: ["Approved", "blue"],
+    paid: ["Paid", "green"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -237,7 +245,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(74);
+  expect(all).toHaveLength(77);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -311,6 +319,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
   expect(placesOf("Approved")).toEqual([
     "email.approved",
     "closeStep.approved",
+    "vendorInvoice.approved",
   ]);
 
   // What is no state of one thing: the bills that are open or approved,
@@ -649,6 +658,7 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "violation",
     "photograph",
     "ownerEmail",
+    "vendorInvoice",
   ]);
   const tables: unknown[] = Object.values(STATES);
   for (const words of [AGENT_RECORD, STAFF_ROLE]) {
@@ -799,7 +809,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(74);
+  expect(ofTheTable).toHaveLength(77);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

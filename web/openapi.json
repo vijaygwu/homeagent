@@ -4760,6 +4760,49 @@
         "title": "Command_invite_owner_Response",
         "type": "object"
       },
+      "Command_invite_vendor_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/InviteVendorPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_invite_vendor_Body",
+        "type": "object"
+      },
+      "Command_invite_vendor_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/InviteVendorResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_invite_vendor_Response",
+        "type": "object"
+      },
       "Command_log_board_report_draft_Body": {
         "properties": {
           "idempotency_key": {
@@ -6779,6 +6822,49 @@
           "result"
         ],
         "title": "Command_set_up_ledger_Response",
+        "type": "object"
+      },
+      "Command_set_vendor_portal_access_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetVendorPortalAccessPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_vendor_portal_access_Body",
+        "type": "object"
+      },
+      "Command_set_vendor_portal_access_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetVendorPortalAccessResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_vendor_portal_access_Response",
         "type": "object"
       },
       "Command_start_inspection_round_Body": {
@@ -9129,6 +9215,49 @@
           "kind"
         ],
         "title": "InviteOwnerResult",
+        "type": "object"
+      },
+      "InviteVendorPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id"
+        ],
+        "title": "InviteVendorPayload",
+        "type": "object"
+      },
+      "InviteVendorResult": {
+        "properties": {
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "new",
+              "reset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "expires_at",
+          "kind"
+        ],
+        "title": "InviteVendorResult",
         "type": "object"
       },
       "InvoiceBillOut": {
@@ -17195,6 +17324,39 @@
         "title": "SetUpLedgerResult",
         "type": "object"
       },
+      "SetVendorPortalAccessPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "active"
+        ],
+        "title": "SetVendorPortalAccessPayload",
+        "type": "object"
+      },
+      "SetVendorPortalAccessResult": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "SetVendorPortalAccessResult",
+        "type": "object"
+      },
       "SheetAnswerOut": {
         "properties": {
           "answer": {
@@ -19030,6 +19192,474 @@
         "title": "VendorPage",
         "type": "object"
       },
+      "VendorPortalAccessInviteOut": {
+        "properties": {
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "new",
+              "reset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expires_at",
+          "kind"
+        ],
+        "title": "VendorPortalAccessInviteOut",
+        "type": "object"
+      },
+      "VendorPortalAccessOut": {
+        "properties": {
+          "access_changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Changed At"
+          },
+          "invite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorPortalAccessInviteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_invite_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Invite Id"
+          },
+          "login_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Email"
+          },
+          "portal": {
+            "enum": [
+              "none",
+              "invited",
+              "active",
+              "disabled"
+            ],
+            "title": "Portal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portal",
+          "access_changed_at",
+          "last_invite_id",
+          "invite",
+          "login_email"
+        ],
+        "title": "VendorPortalAccessOut",
+        "type": "object"
+      },
+      "VendorPortalActivateIn": {
+        "properties": {
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "VendorPortalActivateIn",
+        "type": "object"
+      },
+      "VendorPortalCountOut": {
+        "properties": {
+          "cents": {
+            "title": "Cents",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "cents"
+        ],
+        "title": "VendorPortalCountOut",
+        "type": "object"
+      },
+      "VendorPortalInviteDetailsOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "VendorPortalInviteDetailsOut",
+        "type": "object"
+      },
+      "VendorPortalInvoiceOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "approved_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved On"
+          },
+          "association_name": {
+            "title": "Association Name",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorPortalPaymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "received",
+              "approved",
+              "paid"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_name",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "status",
+          "approved_on",
+          "payment"
+        ],
+        "title": "VendorPortalInvoiceOut",
+        "type": "object"
+      },
+      "VendorPortalInvoicePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorPortalInvoiceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/VendorPortalSummaryOut"
+          }
+        },
+        "required": [
+          "summary",
+          "items",
+          "next_cursor"
+        ],
+        "title": "VendorPortalInvoicePage",
+        "type": "object"
+      },
+      "VendorPortalInvoiceParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting",
+                  "paid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "VendorPortalInvoiceParams",
+        "type": "object"
+      },
+      "VendorPortalLinkOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "VendorPortalLinkOut",
+        "type": "object"
+      },
+      "VendorPortalLoginIn": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "email",
+          "password"
+        ],
+        "title": "VendorPortalLoginIn",
+        "type": "object"
+      },
+      "VendorPortalMeOut": {
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/CompanyOut"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/VendorPortalVendorOut"
+          }
+        },
+        "required": [
+          "vendor",
+          "email",
+          "company"
+        ],
+        "title": "VendorPortalMeOut",
+        "type": "object"
+      },
+      "VendorPortalPaymentOut": {
+        "properties": {
+          "check_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Number"
+          },
+          "method": {
+            "enum": [
+              "check",
+              "ach"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_date": {
+            "format": "date",
+            "title": "Paid Date",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "paid_date",
+          "method",
+          "check_number",
+          "reference"
+        ],
+        "title": "VendorPortalPaymentOut",
+        "type": "object"
+      },
+      "VendorPortalSummaryOut": {
+        "properties": {
+          "approved": {
+            "$ref": "#/components/schemas/VendorPortalCountOut"
+          },
+          "days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Pay"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/VendorPortalCountOut"
+          },
+          "received": {
+            "$ref": "#/components/schemas/VendorPortalCountOut"
+          }
+        },
+        "required": [
+          "received",
+          "approved",
+          "paid",
+          "days_to_pay"
+        ],
+        "title": "VendorPortalSummaryOut",
+        "type": "object"
+      },
+      "VendorPortalTokenIn": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "VendorPortalTokenIn",
+        "type": "object"
+      },
+      "VendorPortalVendorOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VendorPortalVendorOut",
+        "type": "object"
+      },
+      "VendorPortalWeakPasswordOut": {
+        "properties": {
+          "error": {
+            "const": "weak_password",
+            "title": "Error",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "error",
+          "messages"
+        ],
+        "title": "VendorPortalWeakPasswordOut",
+        "type": "object"
+      },
       "VendorStandingDetailOut": {
         "properties": {
           "insured_through": {
@@ -20049,6 +20679,11 @@
         "type": "apiKey"
       },
       "StaffSessionAuth": {
+        "in": "cookie",
+        "name": "sessionid",
+        "type": "apiKey"
+      },
+      "VendorSessionAuth": {
         "in": "cookie",
         "name": "sessionid",
         "type": "apiKey"
@@ -23758,6 +24393,91 @@
           }
         ],
         "summary": "Command Invite Owner"
+      }
+    },
+    "/api/commands/invite_vendor": {
+      "post": {
+        "description": "Run the invite_vendor command as the signed-in staff user.",
+        "operationId": "command_invite_vendor",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_invite_vendor_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_invite_vendor_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Invite Vendor"
       }
     },
     "/api/commands/log_board_report_draft": {
@@ -27755,6 +28475,91 @@
         "summary": "Command Set Up Ledger"
       }
     },
+    "/api/commands/set_vendor_portal_access": {
+      "post": {
+        "description": "Run the set_vendor_portal_access command as the signed-in staff user.",
+        "operationId": "command_set_vendor_portal_access",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_vendor_portal_access_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_vendor_portal_access_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Vendor Portal Access"
+      }
+    },
     "/api/commands/start_inspection_round": {
       "post": {
         "description": "Run the start_inspection_round command as the signed-in staff user.",
@@ -29466,6 +30271,339 @@
         "summary": "List Staff"
       }
     },
+    "/api/vendor-invites/{invite_id}/link": {
+      "post": {
+        "description": "Take the link of a usable invite, to hand to the vendor. A POST,\nbecause each taking is recorded in the audit log under the staff\nmember's name.",
+        "operationId": "vendorportal_api_take_vendor_invite_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalLinkOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Take Vendor Invite Link"
+      }
+    },
+    "/api/vendor-portal/activate": {
+      "post": {
+        "description": "Set a password with a link, and sign its vendor in, whoever the\nbrowser was signed in as before.",
+        "operationId": "vendorportal_api_vendor_activate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorPortalActivateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalMeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalWeakPasswordOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Vendor Activate"
+      }
+    },
+    "/api/vendor-portal/invite": {
+      "post": {
+        "description": "Whose password a link sets, for a link that still works.",
+        "operationId": "vendorportal_api_vendor_invite_details",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorPortalTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalInviteDetailsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Vendor Invite Details"
+      }
+    },
+    "/api/vendor-portal/invoices": {
+      "get": {
+        "description": "Where each of the signed-in vendor's invoices stands: its bills in\nevery association of the company, the later invoice day first, a page\nat a time, and the sums of all of them by state. The vendor is the\nsession's, and nothing a request says names another. It reads, and\nwrites nothing.",
+        "operationId": "vendorportal_api_vendor_invoices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "paid"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalInvoicePage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "VendorSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Invoices"
+      }
+    },
+    "/api/vendor-portal/login": {
+      "post": {
+        "description": "Sign a vendor in to one company's vendor portal, with email and\npassword.",
+        "operationId": "vendorportal_api_vendor_login",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorPortalLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalMeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Vendor Login"
+      }
+    },
+    "/api/vendor-portal/logout": {
+      "post": {
+        "description": "End the vendor's session.",
+        "operationId": "vendorportal_api_vendor_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "VendorSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Logout"
+      }
+    },
+    "/api/vendor-portal/me": {
+      "get": {
+        "description": "The signed-in vendor and the management company it works for.",
+        "operationId": "vendorportal_api_vendor_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalMeOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "VendorSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Me"
+      }
+    },
     "/api/vendors": {
       "get": {
         "description": "The company's vendors by name and then id, those with no bill among\nthem, each with what it was billed, one page at a time. With `on`,\neach with its standing on that day; with `attention=true` as well,\nonly those that are not in good standing on it.",
@@ -29741,6 +30879,52 @@
           }
         ],
         "summary": "List Vendor Bills"
+      }
+    },
+    "/api/vendors/{vendor_id}/portal": {
+      "get": {
+        "description": "The state of one vendor's access to the vendor's portal: whether it\nhas a login, whether a link waits to be used, and the address it signs\nin with. It reads, and writes nothing.",
+        "operationId": "vendorportal_api_vendor_portal_access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalAccessOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Portal Access"
       }
     },
     "/api/violations/{violation_id}": {

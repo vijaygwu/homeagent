@@ -53,6 +53,7 @@ from inspections.tests.support import (
     system,
 )
 from tenancy.context import set_company
+from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
 
 # What a builder is handed: the caller's world, company B, the ids of the
 # one row of each of the ten tables B holds, by table, and the ids of the
@@ -316,6 +317,10 @@ def test_no_command_of_the_inspections_reaches_another_company(
     # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of
     # each, so that every fenced table holds a row of B.
     one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of the vendor's portal
+    # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): B is given one of
+    # each, for its own vendor.
+    one_of_each_of_vendor_portal(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

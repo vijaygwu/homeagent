@@ -43,6 +43,29 @@ export const BILL: Record<Schemas["BillOut"]["status"], State> = {
 export const UNPAID = "Unpaid";
 
 /**
+ * A vendor's invoice, on the vendor's own page
+ * (docs/specs/m3-5-a-vendors-own-view.md): a bill as its vendor reads it,
+ * by the state the server sends. One that is received and one that is
+ * approved ask nothing of the vendor who reads them, so both are blue; one
+ * that is paid is done.
+ */
+export const VENDOR_INVOICE: Record<
+  Schemas["VendorPortalInvoiceOut"]["status"],
+  State
+> = {
+  received: { text: "Received", colour: "blue" },
+  approved: { text: "Approved", colour: "blue" },
+  paid: { text: "Paid", colour: "green" },
+};
+
+/**
+ * A vendor's invoices that are received or approved: the first choice of
+ * the vendor's own page, which opens on it. As "Unpaid" does for the staff
+ * it stands for two states, is no state of one thing and has no pill.
+ */
+export const NOT_PAID = "Not paid";
+
+/**
  * The emails and the questionnaires that are not finished: those that are
  * new, to decide or in need of a person. It is the first choice of Status
  * in the invoice inbox and on the lender questionnaires, which open on it.
@@ -583,6 +606,7 @@ export const STATES = {
   violation: VIOLATION,
   photograph: PHOTOGRAPH,
   ownerEmail: OWNER_EMAIL,
+  vendorInvoice: VENDOR_INVOICE,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */

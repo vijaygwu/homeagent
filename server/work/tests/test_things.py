@@ -72,6 +72,7 @@ from ledger.tests.payments import approve, new_bill
 from portal import logins
 from tenancy.context import set_company
 from tenancy.models import Association
+from vendorportal import logins as vendor_logins
 from work.tests.support import (
     MISSING,
     QUEUE,
@@ -152,14 +153,17 @@ def _statements(client: ApiClient, path: str, **query: Any) -> list[str]:
 
 
 def _names_written_outside_the_action_layer() -> set[str]:
-    """The names two files write to the log outside the action layer, read
+    """The names three files write to the log outside the action layer, read
     from the files as text: two of each."""
     bootstrap = (SERVER / "accounts" / "bootstrap.py").read_text()
     of_bootstrap = set(re.findall(r'_audit\(\s*company_id,\s*"([a-z_]+)"', bootstrap))
     owners = (SERVER / "portal" / "logins.py").read_text()
     of_logins = set(re.findall(r'command_name="([a-z_]+)"', owners))
+    vendors = (SERVER / "vendorportal" / "logins.py").read_text()
+    of_vendor_logins = set(re.findall(r'command_name="([a-z_]+)"', vendors))
     assert len(of_bootstrap) == 2 and len(of_logins) == 2, (of_bootstrap, of_logins)
-    return of_bootstrap | of_logins
+    assert len(of_vendor_logins) == 2, of_vendor_logins
+    return of_bootstrap | of_logins | of_vendor_logins
 
 
 @pytest.mark.django_db
@@ -167,15 +171,15 @@ def test_the_rule_holds_every_command() -> None:
     """protects=U5-1: every command a row of Work or of the Audit log can
     show has a rule for what it names, so a new command is given a rule or
     is listed as having none, and never left out by accident;
-    fails_when=a registered command, or one of the four names written
+    fails_when=a registered command, or one of the six names written
     outside the action layer, has no rule and is not listed as having
     none; a name has a rule or is listed that no command has; a name is
     both; or another name than `test_spend` is listed as having none;
     no_claim=the names alone are held, and what each rule gives by the
-    test of U5-8; the four names are read from the two files as text.
+    test of U5-8; the six names are read from the three files as text.
     """
     outside = _names_written_outside_the_action_layer()
-    assert len(outside) == 4
+    assert len(outside) == 6
     with_a_rule = set(things.RULES) | set(things.DECISIONS)
     # A decision's rule is its proposal's command's: it is no rule of its
     # own in the table, and no name is in both.
@@ -1007,9 +1011,14 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         expected[name] = thing("named", name="Tess Thing")
 
     # --- A vendor and what is on file for it ------------------------------------
-    vendor_id = did("create_vendor", {"name": "Thing Plumbing", "trade": "plumbing"})[
-        "vendor_id"
-    ]
+    vendor_id = did(
+        "create_vendor",
+        {
+            "name": "Thing Plumbing",
+            "trade": "plumbing",
+            "email": "thing.plumbing@example.com",
+        },
+    )["vendor_id"]
     # The entry that made it names it as the payload did; every entry that
     # names it by its id reads the name it has today.
     expected["create_vendor"] = thing(
@@ -1045,11 +1054,26 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             "expires_on": "2031-06-01",
         },
     )
+    # The four names of a vendor's login, two of them written outside the
+    # action layer: a staff member takes the link, and the vendor sets a
+    # password.
+    vendor_invite_id = UUID(did("invite_vendor", {"vendor_id": vendor_id})["invite_id"])
+    assert vendor_logins.take_link(
+        StaffUser.objects.get(pk=company.admin_id), vendor_invite_id
+    )
+    vendor_logins.set_password(company.id, vendor_invite_id, PASSWORD)
+    written_outside("take_vendor_link", invite_id=str(vendor_invite_id))
+    written_outside("activate_vendor_login", invite_id=str(vendor_invite_id))
+    did("set_vendor_portal_access", {"vendor_id": vendor_id, "active": False})
     for name in (
         "update_vendor",
         "record_vendor_tax_form",
         "record_vendor_insurance",
         "record_vendor_license",
+        "invite_vendor",
+        "take_vendor_link",
+        "activate_vendor_login",
+        "set_vendor_portal_access",
     ):
         expected[name] = thing(
             "named",

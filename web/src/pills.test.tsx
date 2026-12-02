@@ -1097,6 +1097,13 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
         next_cursor: null,
       }),
     [`GET /api/vendors/${VENDOR_ID}`]: () => json(200, detail),
+    // The card "Portal access" of a vendor's page asks for itself
+    // (docs/specs/m3-5-a-vendors-own-view.md). Its reading is listed and
+    // never answered here, so that the card stays at its line of waiting
+    // and adds no pill to the lists below: the pill of a vendor's access
+    // is held in pages/VendorPortalAccess.test.tsx.
+    [`GET /api/vendors/${VENDOR_ID}/portal`]: () =>
+      new Promise<Response>(() => {}),
     [`GET ${UNDER}/bills`]: () =>
       json(200, { items: [marked], next_cursor: null }),
     [`GET ${UNDER}/bills/summary`]: () =>
@@ -1178,6 +1185,8 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
         insurance: [],
         licenses: [],
       }),
+    [`GET /api/vendors/${VENDOR_ID}/portal`]: () =>
+      new Promise<Response>(() => {}),
   });
   queryClient.setQueryData(SESSION_KEY, ADMIN);
   const good = renderAt(

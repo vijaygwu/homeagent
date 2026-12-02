@@ -16,6 +16,7 @@
 // and the 7 commands of inspections by hand, with the endpoint that takes
 // a photograph's file in the place of its command
 // and the 3 commands of owners' emails
+// and the 2 commands of a vendor's portal login (M3 piece 5)
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
@@ -832,6 +833,53 @@ export async function commandBodiesTypeCheck() {
       idempotency_key: key,
       payload: {
         person_id: id,
+        // @ts-expect-error active is a boolean, not a word
+        active: "false",
+      },
+    },
+  });
+
+  // invite_vendor. The result names the invite and holds no link.
+  const vendorInvited = await api.POST("/api/commands/invite_vendor", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
+      },
+    },
+  });
+  const vendorInviteKind: "new" | "reset" | undefined =
+    vendorInvited.data?.result.kind;
+  await api.POST("/api/commands/invite_vendor", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        // @ts-expect-error the payload names a vendor, not an email
+        email: "vendor@example.com",
+      },
+    },
+  });
+
+  // set_vendor_portal_access. `active` is a boolean.
+  const vendorAccessSet = await api.POST(
+    "/api/commands/set_vendor_portal_access",
+    {
+      body: {
+        idempotency_key: key,
+        payload: {
+          vendor_id: id,
+          active: false,
+        },
+      },
+    },
+  );
+  const vendorAccessActive: boolean | undefined =
+    vendorAccessSet.data?.result.active;
+  await api.POST("/api/commands/set_vendor_portal_access", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
         // @ts-expect-error active is a boolean, not a word
         active: "false",
       },
@@ -1685,6 +1733,8 @@ export async function commandBodiesTypeCheck() {
     codingId,
     inviteKind,
     accessActive,
+    vendorInviteKind,
+    vendorAccessActive,
     budgetId,
     packetVersion,
     documentId,
