@@ -15,6 +15,14 @@
 // sent. A person records a tax form, a certificate or a license from the
 // page, each through its command. The page states what is on file and
 // what was paid, and gives no tax advice.
+//
+// Since docs/specs/m3-5-a-vendors-own-view.md the page also holds the card
+// "Portal access": the state of the vendor's login to the vendor's portal
+// and, for an admin and a manager, the buttons that invite the vendor,
+// make a sign-up link and turn the access off and on, as a row of the
+// Owners page holds them for an owner. The card asks for itself, when it
+// is drawn and after a press. The product sends nothing: a person hands
+// the link over.
 import {
   useInfiniteQuery,
   useQuery,
@@ -37,8 +45,10 @@ import { SESSION_KEY } from "../session";
 import {
   BILL,
   IN_GOOD_STANDING,
+  OWNER_ACCESS,
   pillClass,
   recordState,
+  type State,
   standingState,
   UNPAID,
   VENDOR,
@@ -46,10 +56,12 @@ import {
   VENDOR_STANDING,
 } from "../states";
 import { dayAsked } from "../today";
-import { amountText } from "./packetText";
+import { signInAddress as vendorSignInAddress } from "../vendor-portal/company";
+import { amountText, utcDay } from "./packetText";
 import { FIRST_DAY, LAST_DAY, onOf, tradeText } from "./Vendors";
 
 type VendorDetail = components["schemas"]["VendorDetailOut"];
+type Access = components["schemas"]["VendorPortalAccessOut"];
 type TaxForm = components["schemas"]["VendorTaxFormOut"];
 type Certificate = components["schemas"]["VendorInsuranceOut"];
 type License = components["schemas"]["VendorLicenseOut"];
@@ -738,6 +750,497 @@ function Licenses({
   );
 }
 
+// --- Portal access (docs/specs/m3-5-a-vendors-own-view.md) -----------------
+
+// The roles the server lets invite a vendor, take a link and change a
+// vendor's access. The server decides; this only chooses who is offered a
+// button.
+const MAY_INVITE: readonly Role[] = ["admin", "manager"];
+
+const ACCESS_CHANGED = "This has changed. The card has been refreshed.";
+const NO_EMAIL = "This vendor has no email on file.";
+
+// What a 409 says, by the command's error code.
+const ACCESS_REFUSALS: Record<string, string> = {
+  no_email: NO_EMAIL,
+  login_disabled: "This login is disabled. Enable it first.",
+  email_in_use: "Another login already uses this email.",
+  no_access: ACCESS_CHANGED,
+};
+
+/** How a request of the card ended. */
+type Answer<Result> =
+  | { kind: "done"; result: Result }
+  | { kind: "refused"; status: number; errorCode: string | undefined }
+  // No answer came: the connection failed, so the result is not known.
+  | { kind: "unknown" };
+
+function accessRefusalText(
+  status: number,
+  errorCode: string | undefined,
+): string {
+  if (status === 403) {
+    return NOT_ALLOWED;
+  }
+  // A code the table does not hold, a name every object has among them,
+  // says only that it could not be saved.
+  if (
+    status === 409 &&
+    errorCode !== undefined &&
+    Object.hasOwn(ACCESS_REFUSALS, errorCode)
+  ) {
+    return ACCESS_REFUSALS[errorCode] ?? NOT_SAVED;
+  }
+  return NOT_SAVED;
+}
+
+/** The day a link expires, in words: the UTC day of the time the server
+ * sends. The card shows no time of day. */
+function expiryDay(time: string): string {
+  return dayInWords(utcDay(time));
+}
+
+/** When the invite of a vendor that is invited expires; null for a vendor
+ * in any other state. An invited vendor reads as a sentence that begins
+ * "Invited", which is no state of the table and has no pill. */
+function invitedUntil(access: Access): string | null {
+  return access.portal === "invited" && access.invite
+    ? access.invite.expires_at
+    : null;
+}
+
+/** The state of a vendor's access that is not such a sentence, as the one
+ * table has it for an owner's. */
+function accessState(access: Access): State {
+  if (access.portal === "active") {
+    return OWNER_ACCESS.active;
+  }
+  if (access.portal === "disabled") {
+    return OWNER_ACCESS.disabled;
+  }
+  return OWNER_ACCESS.none;
+}
+
+async function postVendorInvite(
+  key: string,
+  vendorId: string,
+): Promise<Answer<{ inviteId: string; expiresAt: string }>> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/invite_vendor",
+      { body: { idempotency_key: key, payload: { vendor_id: vendorId } } },
+    );
+    return data
+      ? {
+          kind: "done",
+          result: {
+            inviteId: data.result.invite_id,
+            expiresAt: data.result.expires_at,
+          },
+        }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+async function postVendorAccess(
+  key: string,
+  vendorId: string,
+  active: boolean,
+): Promise<Answer<null>> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/set_vendor_portal_access",
+      {
+        body: {
+          idempotency_key: key,
+          payload: { vendor_id: vendorId, active },
+        },
+      },
+    );
+    return data
+      ? { kind: "done", result: null }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+/** Take the link of an invite. The answer is the link's path. */
+async function takeVendorLink(inviteId: string): Promise<Answer<string>> {
+  try {
+    const { data, response } = await api.POST(
+      "/api/vendor-invites/{invite_id}/link",
+      { params: { path: { invite_id: inviteId } } },
+    );
+    return data
+      ? { kind: "done", result: data.path }
+      : { kind: "refused", status: response.status, errorCode: undefined };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+// How many readings of a vendor's access the cards have asked for, for as
+// long as the document is open. A reading and a link each keep the number
+// that stood when they were asked for or made, so that the card can tell a
+// reading asked after a link was made from one asked before it. It lives
+// outside the component, as the memory of `keyFor` does, so that a reading
+// kept from an earlier visit of the page is never taken for a later one.
+let readingsAsked = 0;
+
+/** One reading of a vendor's access, and which reading it was. */
+type AccessReading = { access: Access; asked: number };
+
+/** A link a staff member has just taken, to hand to the vendor. */
+type ShownLink = {
+  address: string;
+  expiresOn: string;
+  /** The invite the link is of. */
+  inviteId: string;
+  /** When the vendor's access had last been changed, as the link was made. */
+  accessChangedAt: string | null;
+  /** How many readings had been asked for when the link was made. */
+  asked: number;
+};
+
+/**
+ * A vendor's access to the vendor's portal: what a row of the Owners page
+ * holds for an owner, as a card. Under its heading stand its lines, then
+ * the state, and for an admin and a manager the buttons, a link that was
+ * made and what a press answered. It asks for itself: when it is drawn,
+ * and again after each press that was answered.
+ */
+function PortalAccess({
+  vendorId,
+  email,
+  user,
+}: {
+  vendorId: string;
+  /** The address on the vendor's record, or null. */
+  email: string | null;
+  /** Who is signed in; null when the page does not know. */
+  user: StaffUser | null;
+}) {
+  const reading = useQuery({
+    queryKey: ["vendor-portal-access", vendorId],
+    queryFn: async (): Promise<AccessReading> => {
+      readingsAsked += 1;
+      const asked = readingsAsked;
+      const { data, response } = await api.GET(
+        "/api/vendors/{vendor_id}/portal",
+        { params: { path: { vendor_id: vendorId } } },
+      );
+      if (!data) {
+        throw new Error(`GET vendor portal answered ${response.status}`);
+      }
+      return { access: data, asked };
+    },
+  });
+  // Kept in the card for as long as the page is open: reading the card
+  // again does not by itself take a shown link away. Another link made
+  // here replaces it.
+  const [made, setLink] = useState<ShownLink | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const mayAct = user !== null && MAY_INVITE.includes(user.role);
+  // The server takes a vendor with no address, or with an empty one, to
+  // have no email, and refuses its invite.
+  const hasEmail = email !== null && email.trim() !== "";
+
+  /** Reads the card again. */
+  const onRefresh = () => reading.refetch();
+
+  /**
+   * The link that is still shown. It goes away when the vendor's access is
+   * changed, from this card or by somebody else: a change of access spends
+   * every link made before it. And it goes away when a reading asked after
+   * the link was made holds no usable invite or another than the link's:
+   * the link was used, a newer invite took its place, or the vendor's
+   * address was changed, and it opens nothing any more.
+   */
+  function shownLink(held: AccessReading): ShownLink | null {
+    if (
+      made === null ||
+      made.accessChangedAt !== held.access.access_changed_at
+    ) {
+      return null;
+    }
+    if (held.asked > made.asked && held.access.invite?.id !== made.inviteId) {
+      return null;
+    }
+    return made;
+  }
+
+  /**
+   * The key of a call for this card belongs to the card as it is now: the
+   * vendor, its newest invite, the state of its access and when it last
+   * changed. So a retry of a call whose answer was lost reuses its key,
+   * and the same button pressed after any of those has changed, such as a
+   * second link once the first was used, sends a new one.
+   */
+  function keyOf(access: Access, command: string, payload: unknown): string {
+    const rowId = [
+      vendorId,
+      access.last_invite_id ?? "none",
+      access.portal,
+      access.access_changed_at ?? "none",
+    ].join(":");
+    return keyFor({ userId: user?.id ?? "", command, rowId }, payload);
+  }
+
+  /** Says why a press was refused, and reads the card again. */
+  async function refuse(status: number, errorCode: string | undefined) {
+    setMessage(accessRefusalText(status, errorCode));
+    await onRefresh();
+  }
+
+  /** Invite the vendor, then take the invite's link and show it. */
+  async function makeLink(access: Access) {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const payload = { vendor_id: vendorId };
+    const invited = await postVendorInvite(
+      keyOf(access, "invite_vendor", payload),
+      vendorId,
+    );
+    if (invited.kind === "unknown") {
+      // Nothing is read again: the card stays as it is, so that the same
+      // button sends the same key, and the server answers with what it
+      // stored if the invite had in fact been made.
+      setMessage(NOT_SAVED);
+    } else if (invited.kind === "refused") {
+      await refuse(invited.status, invited.errorCode);
+    } else {
+      // A link shown before is spent now: the new invite took its place.
+      setLink(null);
+      const taken = await takeVendorLink(invited.result.inviteId);
+      if (taken.kind === "done") {
+        setLink({
+          address: `${window.location.origin}${taken.result}`,
+          expiresOn: expiryDay(invited.result.expiresAt),
+          inviteId: invited.result.inviteId,
+          // An invite does not change it: this is what the card holds now.
+          accessChangedAt: access.access_changed_at,
+          asked: readingsAsked,
+        });
+      } else if (taken.kind === "refused" && taken.status === 404) {
+        setMessage(ACCESS_CHANGED);
+      } else if (taken.kind === "refused" && taken.status === 403) {
+        setMessage(NOT_ALLOWED);
+      } else {
+        setMessage(NOT_SAVED);
+      }
+      // The command was carried out, whatever became of the link.
+      await onRefresh();
+    }
+    setBusy(false);
+  }
+
+  async function setAccess(access: Access, active: boolean) {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const payload = { vendor_id: vendorId, active };
+    const answer = await postVendorAccess(
+      keyOf(access, "set_vendor_portal_access", payload),
+      vendorId,
+      active,
+    );
+    if (answer.kind === "unknown") {
+      // Nothing is read again, as after an invite with no answer.
+      setMessage(NOT_SAVED);
+    } else if (answer.kind === "refused") {
+      await refuse(answer.status, answer.errorCode);
+    } else {
+      await onRefresh();
+    }
+    setBusy(false);
+  }
+
+  /** To the clipboard where the browser has one; otherwise the field's
+   * text is selected, for the person to copy by hand. */
+  async function copy(address: string) {
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(address);
+        return;
+      }
+    } catch {
+      // Refused by the browser: fall through to selecting the text.
+    }
+    field.current?.select();
+  }
+
+  const held = reading.data;
+  const fieldId = `vendor-sign-up-link-${vendorId}`;
+  return (
+    <div className="vendor-access">
+      <h2 className="vendor-heading" id="vendor-access-heading">
+        Portal access
+      </h2>
+      <p className="access-line">
+        The product sends nothing. Copy the link and send it to the vendor
+        yourself.
+      </p>
+      {/* Where the page holds no session it holds no company, and the
+          address is not drawn. */}
+      {user !== null && (
+        <p className="access-line">
+          Vendors sign in at <span>{vendorSignInAddress(user.company.id)}</span>
+        </p>
+      )}
+      {/* Text, as the server sent it: never set as HTML. */}
+      {held !== undefined &&
+        held.access.portal === "active" &&
+        held.access.login_email !== null && (
+          <p className="access-line">
+            Signs in as <span>{held.access.login_email}</span>.
+          </p>
+        )}
+      {content()}
+    </div>
+  );
+
+  /** What stands when the reading failed, with a way to ask again. */
+  function failure() {
+    return (
+      <p className="error" role="alert">
+        Could not load the portal access.{" "}
+        <button type="button" onClick={() => reading.refetch()}>
+          Try again
+        </button>
+      </p>
+    );
+  }
+
+  function content() {
+    // A failed first reading has nothing to show. A failed later one keeps
+    // what the card held, with any link shown in it, and says so above it.
+    if (held === undefined) {
+      return reading.isError ? (
+        failure()
+      ) : (
+        <p className="status">Loading portal access…</p>
+      );
+    }
+    const { access } = held;
+    const until = invitedUntil(access);
+    const state = accessState(access);
+    const link = shownLink(held);
+    return (
+      <>
+        {reading.isError && failure()}
+        <p className="access-state">
+          {until !== null ? (
+            `Invited, link expires ${expiryDay(until)}`
+          ) : (
+            <span className={pillClass(state)}>{state.text}</span>
+          )}
+        </p>
+        {!hasEmail && <p className="access-line">{NO_EMAIL}</p>}
+        {buttons(access)}
+        {link !== null && (
+          <div className="sign-up-link">
+            <label htmlFor={fieldId}>Sign-up link</label>
+            <input
+              id={fieldId}
+              ref={field}
+              type="text"
+              readOnly
+              value={link.address}
+            />
+            <button type="button" onClick={() => copy(link.address)}>
+              Copy
+            </button>
+            <p>
+              Give this link to the vendor. It works once and expires on{" "}
+              {link.expiresOn}.
+            </p>
+          </div>
+        )}
+        {message !== null && (
+          <p className="error" role="alert">
+            {message}
+          </p>
+        )}
+      </>
+    );
+  }
+
+  /** The buttons of a state, each where the Owners page offers it. A
+   * vendor with no email is offered no invite: the button that makes a
+   * link is left out, and the two that turn the access off and on stay. */
+  function buttons(access: Access) {
+    if (!mayAct) {
+      return null;
+    }
+    const linkName = !hasEmail
+      ? null
+      : access.portal === "none"
+        ? "Invite"
+        : access.portal === "invited"
+          ? "New link"
+          : access.portal === "active"
+            ? "Reset link"
+            : null;
+    const disable = access.portal === "invited" || access.portal === "active";
+    const enable = access.portal === "disabled";
+    if (linkName === null && !disable && !enable) {
+      return null;
+    }
+    return (
+      <div className="row-actions">
+        {linkName !== null && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => makeLink(access)}
+          >
+            {linkName}
+          </button>
+        )}
+        {disable && (
+          <button
+            type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={() => setAccess(access, false)}
+          >
+            Disable
+          </button>
+        )}
+        {enable && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => setAccess(access, true)}
+          >
+            Enable
+          </button>
+        )}
+      </div>
+    );
+  }
+}
+
 /** The year an address asks for, when the vendor has payments dated in
  * it; the newest year otherwise. Undefined for a vendor with no payment. */
 function yearShown(years: Year[], asked: string | null): Year | undefined {
@@ -1226,6 +1729,14 @@ export function Vendor() {
         rows={data.licenses}
         recording={recording(data.id)}
         soonDays={soonDays(data)}
+      />
+      {/* One card for one vendor: what it holds of a link is not carried
+          to another vendor's page. */}
+      <PortalAccess
+        key={data.id}
+        vendorId={data.id}
+        email={data.email}
+        user={user}
       />
       <PaymentsByYear
         years={data.by_year}

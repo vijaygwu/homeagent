@@ -1538,6 +1538,147 @@ test("the rules of the vendors' records hide a form on paper, write no colour an
   expect("--amber: 1px").toMatch(/--[a-z-]+\s*:/);
 });
 
+// --- A vendor's access to the portal
+// (docs/specs/m3-5-a-vendors-own-view.md, criterion 12) -------------------
+
+// protects=M3-5 criterion 12 and look rules 1, 6 and 7: the card "Portal access" of a vendor's page is a card of the look on a screen, by a rule of its own, and does not scroll; since it does not scroll it is named in the block for paper, where it is no card, its parts stand at the edge of the paper, and its buttons, a link that was made and what a press or a failed reading said are not displayed, each by a rule that names its element as closely as the rule that displays it on a screen; and the card's rules are the nine written out here, which write no colour, define no value and stand in no block for a small window;
+// fails_when=`.vendor-access` loses its border, its corners, its ground or its shadow on a screen, is made to scroll, is taken out of the block for paper or keeps one of the four there, or is not displayed on paper; the block for paper no longer hides the card's `.row-actions`, its `.sign-up-link` or its `.error`, or hides the card's heading, a line or the state; a rule that hides one names it less closely than the rule that displays it on a screen; a rule that names the card is added or taken out, in any block; or a rule of the card writes a colour, defines a value or declares `overflow`;
+// no_claim=the style sheet is read as text; what a browser computes for the card under print media and at 390 by 844 is the browser file's, and how the card looks is judged from its photograph. That the elements the card draws carry these classes is `pages/VendorPortalAccess.test.tsx`'s. The rules the card shares with the Owners page, of `.row-actions` and `.sign-up-link`, and the rule of `.vendor-heading`, are as they were and are not held here.
+test("a vendor's portal access is a card on a screen and none on paper, where no button, no link and no message is printed", () => {
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  const ofTheCard = everywhere.filter(({ selector }) =>
+    /\.(vendor-access|access-line|access-state)(?![\w-])/.test(selector),
+  );
+  // Every rule of the card, in the style sheet's order: four selectors on
+  // a screen of any width, five in the block for paper, and none in a
+  // block for a small window.
+  expect(ofTheCard.map(({ query, selector }) => [query, selector])).toEqual([
+    ["", ".vendor-access"],
+    ["", ".vendor-access > :not(.vendor-heading)"],
+    ["", ".vendor-access > .access-line"],
+    ["", ".vendor-access > .access-line span"],
+    ["print", ".vendor-access"],
+    ["print", ".vendor-access > :not(.vendor-heading)"],
+    ["print", ".vendor-access > .row-actions"],
+    ["print", ".vendor-access > .sign-up-link"],
+    ["print", ".vendor-access > .error"],
+  ]);
+
+  // A card on a screen, by a rule of its own, with what every card has;
+  // it does not scroll.
+  const card = ruleOf(".vendor-access");
+  for (const property of [
+    "border",
+    "border-radius",
+    "background",
+    "box-shadow",
+  ]) {
+    expect(card.get(property), property).toBe(
+      ruleOf(".table-card").get(property),
+    );
+  }
+  expect(card.get("border")).toBe("1px solid var(--line)");
+  expect(
+    [...card.keys()].filter((property) => property.startsWith("overflow")),
+  ).toEqual([]);
+  // What stands under the head stands in line with it, and a line is quiet.
+  expect(ruleOf(".vendor-access > :not(.vendor-heading)").get("margin")).toBe(
+    "12px 22px 0",
+  );
+  expect(ruleOf(".vendor-access > .access-line").get("color")).toBe(
+    "var(--muted)",
+  );
+  expect(ruleOf(".vendor-access > .access-line span").get("color")).toBe(
+    "var(--ink)",
+  );
+  expect(
+    ruleOf(".vendor-access > .access-line span").get("overflow-wrap"),
+  ).toBe("anywhere");
+
+  // On paper it is no card, and it is still drawn, at the edge of the
+  // paper. It is named there as on a screen, so that nothing outranks it.
+  const paper = printRules();
+  const paperCard = ruleOf(".vendor-access", paper);
+  expect(paperCard.get("border")).toBe("0");
+  expect(paperCard.get("border-radius")).toBe("0");
+  expect(paperCard.get("background")).toBe("none");
+  expect(paperCard.get("box-shadow")).toBe("none");
+  expect(paperCard.has("display")).toBe(false);
+  const parts = ruleOf(".vendor-access > :not(.vendor-heading)", paper);
+  expect(parts.get("margin-right")).toBe("0");
+  expect(parts.get("margin-left")).toBe("0");
+  expect(parts.has("display")).toBe(false);
+
+  // The buttons, a link that was made and a message are not displayed on
+  // paper, and nothing else of the card is hidden there: its heading, its
+  // lines and its state are printed.
+  const hidden: [string, string][] = [
+    ["row-actions", ".vendor-access > .row-actions"],
+    ["sign-up-link", ".vendor-access > .sign-up-link"],
+    ["error", ".vendor-access > .error"],
+  ];
+  expect(
+    ofTheCard
+      .filter(({ query, body }) => query === "print" && /display/.test(body))
+      .map(({ selector }) => selector),
+  ).toEqual(hidden.map(([, forPaper]) => forPaper));
+  const classes = (selector: string) => (selector.match(/\./g) ?? []).length;
+  const onScreen = selectorsOf(screenRules());
+  for (const [name, forPaper] of hidden) {
+    expect(ruleOf(forPaper, paper).get("display"), forPaper).toBe("none");
+    // Each rule that gives the element a display on a screen names it no
+    // more closely than the rule for paper, which stands later.
+    const lastNames = new RegExp(`\\.${name}(?![\\w-])[^\\s>+~]*$`);
+    const displayed = onScreen.filter(
+      ([selector, body]) =>
+        lastNames.test(selector) && /(^|;)\s*display\s*:/.test(body),
+    );
+    for (const [selector] of displayed) {
+      expect(
+        classes(forPaper),
+        `${forPaper} against ${selector}`,
+      ).toBeGreaterThanOrEqual(classes(selector));
+    }
+  }
+  // The buttons' row and the link are laid out by a display on a screen,
+  // so the check above has something to hold.
+  expect(ruleOf(".row-actions").get("display")).toBe("flex");
+  expect(ruleOf(".sign-up-link").get("display")).toBe("grid");
+  // The block for paper stands after every rule of the card for a screen.
+  expect(styleSheet.indexOf("@media print")).toBeGreaterThan(
+    styleSheet.lastIndexOf(".vendor-access > .access-line span"),
+  );
+
+  // No rule of the card writes a colour, defines a value or makes
+  // anything scroll.
+  for (const { query, selector, body } of ofTheCard) {
+    const where = `${query} ${selector}`;
+    expect(body, where).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    for (const [, value] of body.matchAll(
+      /(?:^|;)\s*(?:color|background|border[a-z-]*|box-shadow|outline)\s*:\s*([^;]+)/g,
+    )) {
+      for (const word of (value ?? "").split(/\s+/)) {
+        expect(word, `${where}: ${value}`).toMatch(
+          /^(var\(--[a-z-]+\)|[0-9.]+(px|rem)?|0|none|solid|inherit)$/,
+        );
+      }
+    }
+    expect(body, where).not.toMatch(/overflow(-x|-y)?\s*:/);
+    expect(body, where).not.toMatch(/--[a-z-]+\s*:/);
+    expect(["", "print"], where).toContain(query);
+  }
+  // The first block holds the values it held: none was added for the card.
+  expect([...named().keys()].sort()).toEqual(
+    [...Object.keys(VALUES), ...Object.keys(ADDED)].sort(),
+  );
+});
+
 // --- What waits first (docs/specs/u4-what-waits-first.md, U4-31) ----------
 
 // The classes that piece adds to the screens, each of which a rule of the
@@ -4039,4 +4180,262 @@ test("every rule of the page of where the assessments go begins with the page's 
   expect("overflow-wrap: anywhere").not.toMatch(
     /overflow(-[xy])?\s*:\s*(auto|scroll)/,
   );
+});
+
+// --- A vendor's own view of its invoices ------------------------------------
+// (docs/specs/m3-5-a-vendors-own-view.md)
+
+// A rule of the vendor's screens begins with the class of the element the
+// vendors' app is drawn in.
+const VENDOR_SCREENS = /^\.vendor-portal(?![\w-])/;
+// The classes the vendor's screens are drawn by that are their own, written
+// out: a rule of the style sheet names each, and a class the screens gain
+// is added here.
+const VENDOR_SCREEN_CLASSES = [
+  "invoice-company",
+  "invoice-currency",
+  "invoice-figures",
+  "invoice-amount",
+  "invoice-note",
+  "invoice-days",
+  "invoice-choice",
+  "invoice-table",
+  "invoice-number",
+  "invoice-for",
+  "invoice-day",
+  "invoice-paid-day",
+  "invoice-how",
+  "invoice-record",
+];
+// The classes the vendor's screens are drawn by that every page shares:
+// the header's, the sign-in card's, a wait's and a failure's, a table's
+// card, a column of figures and the button that loads more.
+const VENDOR_SHARED_CLASSES = [
+  "app-header",
+  "top",
+  "brand",
+  "who",
+  "signin",
+  "status",
+  "error",
+  "table-card",
+  "number",
+  "load-more",
+];
+// A selector that is the vendor's screens': it names the class of the
+// element the app is drawn in, or a class that begins as the screens' own
+// classes do.
+const NAMES_THE_VENDOR_SCREENS = /\.(vendor-portal|invoice-[\w-]+)(?![\w-])/;
+
+/**
+ * What the files of the vendor's screens write as a class, tests aside:
+ * every word between the quotation marks of a `className`, each once, A to
+ * Z, and beside them every `className` that is worked out and not written.
+ */
+function classesOfTheVendorScreens(): { written: string[]; worked: string[] } {
+  type FileSystem = {
+    readFileSync(path: string, encoding: "utf8"): string;
+    readdirSync(path: string): string[];
+  };
+  const node = globalThis as unknown as {
+    process: {
+      cwd(): string;
+      getBuiltinModule(name: "node:fs"): FileSystem;
+    };
+  };
+  const files = node.process.getBuiltinModule("node:fs");
+  const folder = `${node.process.cwd()}/src/vendor-portal`;
+  const written = new Set<string>();
+  const worked = new Set<string>();
+  for (const name of files.readdirSync(folder)) {
+    if (!/\.tsx$/.test(name) || /\.test\./.test(name)) {
+      continue;
+    }
+    const source = files.readFileSync(`${folder}/${name}`, "utf8");
+    for (const [, classes] of source.matchAll(/className="([^"]*)"/g)) {
+      for (const one of (classes ?? "").split(/\s+/)) {
+        if (one !== "") {
+          written.add(one);
+        }
+      }
+    }
+    for (const [, how] of source.matchAll(/className=\{([^}]*)\}/g)) {
+      worked.add((how ?? "").trim());
+    }
+  }
+  return { written: [...written].sort(), worked: [...worked].sort() };
+}
+
+// protects=M3-5 criterion 15, its first half, and "The vendor's screens": every rule of the style sheet for the vendor's screens begins with `.vendor-portal`, the class of the element the vendors' app is drawn in, on a screen, in a small window and on paper, so that none reaches the owner's portal or a page of the staff; the classes those screens are drawn by are that one, the fourteen written out here and ten every page shares, and no other; none of their rules writes a colour or names a value the first block lacks (look rule 1), names a font or an image, or makes an element scroll, since the table stands in the card every table stands in (look rule 6); the three figures stand in a row that wraps, in a card that is named in the block for paper, where it is no card (look rule 7); and on paper the choice and the button that loads more are not printed;
+// fails_when=a selector that names `.vendor-portal` or a class that begins `invoice-` does not begin with `.vendor-portal`, or begins with a class that only starts with those letters, as `.vendor-portals` or `.vendor-portal-x`; a class of the list has no rule, or a rule names a class of the screens that the list lacks; a file of `web/src/vendor-portal/` writes a class that is none of the app's, the list's and the ten shared ones, or works a class out by anything but `pillClass`; a class called shared has no rule of its own outside the vendor's; fewer than twenty-five selectors are the screens'; a rule of the screens writes a `#` colour, a colour function or a colour's word, names a value the first block does not hold, names a font's family or an image, or declares an overflow that scrolls; the figures do not wrap, their card is not a card on a screen or is one on paper; or the choice or the button is printed;
+// no_claim=the style sheet and the screens' sources are read as text: a class put together from parts would not be seen, and that a browser draws no page wider than a window of 390px is a browser file's. How the page looks is judged from its photographs. The rules every page shares, the header's, the sign-in card's and a table's among them, are held by no test (packet rule 2).
+test("every rule of the vendor's screens begins with .vendor-portal, writes no colour, and the figures' card is no card on paper", () => {
+  // The whole style sheet is read: the rules of a screen, of the three
+  // small windows and of paper.
+  const blocks = everyBlock();
+  expect(blocks.map((block) => block.query)).toEqual([
+    "",
+    "(max-width: 1100px)",
+    "(max-width: 900px)",
+    "(max-width: 480px)",
+    "print",
+  ]);
+  const everywhere = blocks.flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  const ofTheScreens = everywhere.filter(({ selector }) =>
+    NAMES_THE_VENDOR_SCREENS.test(selector),
+  );
+  expect(ofTheScreens.length).toBeGreaterThanOrEqual(25);
+  const values = named();
+  for (const { query, selector, body } of ofTheScreens) {
+    const where = `${query} ${selector}`;
+    // Every rule begins with the class of the app's element, and with no
+    // class that only begins with its letters, in every block.
+    expect(VENDOR_SCREENS.test(selector), where).toBe(true);
+    // No colour is written: no `#` value, no colour function and no
+    // colour's word, once the names of the first block's values are set
+    // aside; and every value named is one of that block's.
+    const written = body.replace(/var\(\s*--[a-z0-9-]+\s*\)/g, "");
+    expect(written, where).not.toMatch(/#[0-9a-f]/i);
+    expect(written, where).not.toMatch(
+      /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\s*\(/i,
+    );
+    expect(written.replace(/white-space/g, ""), where).not.toMatch(COLOUR_WORD);
+    for (const [, name] of body.matchAll(/var\(\s*--([a-z0-9-]+)/g)) {
+      expect(values.has(name ?? ""), `${where} names --${name}`).toBe(true);
+    }
+    // Nothing for a font or an image: no family, no shorthand that could
+    // hold one, and no address.
+    expect(body, where).not.toMatch(
+      /font-family|(^|;)\s*font\s*:|url\(|image|@font-face/i,
+    );
+    // None makes an element scroll: the table stands in `div.table-card`.
+    expect(body, where).not.toMatch(/overflow(-[xy])?\s*:\s*(auto|scroll)/);
+  }
+
+  // Every class of the list has a rule, and no rule of the style sheet
+  // names a class of the screens' own that the list lacks.
+  for (const name of VENDOR_SCREEN_CLASSES) {
+    expect(
+      ofTheScreens.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  const classes = new Set(
+    everywhere.flatMap(({ selector }) =>
+      [...selector.matchAll(/\.(invoice-[\w-]+)/g)].map(
+        ([, name]) => name ?? "",
+      ),
+    ),
+  );
+  expect([...classes].sort()).toEqual([...VENDOR_SCREEN_CLASSES].sort());
+
+  // What the screens' own files write as a class: the app's element's,
+  // the list's and the ten every page shares, and no other. So a class of
+  // the vendor's own cannot stand in a rule that begins otherwise.
+  const { written: drawnBy, worked } = classesOfTheVendorScreens();
+  expect(drawnBy).toEqual(
+    [
+      "vendor-portal",
+      ...VENDOR_SCREEN_CLASSES,
+      ...VENDOR_SHARED_CLASSES,
+    ].sort(),
+  );
+  // The one class that is worked out is a pill's, by the table of states.
+  expect(worked).toEqual(["pillClass(state)"]);
+  // A class called shared is one: a rule that does not begin with the
+  // vendor's class names it.
+  for (const name of VENDOR_SHARED_CLASSES) {
+    expect(
+      everywhere.some(
+        ({ selector }) =>
+          new RegExp(`\\.${name}(?![\\w-])`).test(selector) &&
+          !VENDOR_SCREENS.test(selector),
+      ),
+      `.${name} is every page's`,
+    ).toBe(true);
+    expect(NAMES_THE_VENDOR_SCREENS.test(`.${name}`), name).toBe(false);
+  }
+
+  // The element the app is drawn in fills the root as a column, and lays
+  // nothing out on paper.
+  const app = ruleOf(".vendor-portal");
+  expect(app.get("display")).toBe("flex");
+  expect(app.get("flex-direction")).toBe("column");
+  expect(app.get("flex")).toBe("1");
+  const paper = printRules();
+  expect(ruleOf(".vendor-portal", paper).get("display")).toBe("block");
+
+  // The three figures stand in a row that wraps where the window is
+  // small, with no rule of a small window's own.
+  const row = ruleOf(".vendor-portal .invoice-figures dl");
+  expect(row.get("display")).toBe("flex");
+  expect(row.get("flex-wrap")).toBe("wrap");
+  // Their card is a card on a screen, which does not scroll, and is named
+  // in the block for paper, where it is none (look rule 7).
+  const card = ruleOf(".vendor-portal .invoice-figures");
+  expect(card.get("border")).toBe("1px solid var(--line)");
+  expect(card.get("border-radius")).toBe("var(--radius)");
+  expect(card.get("background")).toBe("var(--surface)");
+  expect(card.get("box-shadow")).toBe("var(--shadow)");
+  expect(
+    [...card.keys()].filter((name) => name.startsWith("overflow")),
+  ).toEqual([]);
+  const cardOnPaper = ruleOf(".vendor-portal .invoice-figures", paper);
+  expect(cardOnPaper.get("border")).toBe("0");
+  expect(cardOnPaper.get("border-radius")).toBe("0");
+  expect(cardOnPaper.get("background")).toBe("none");
+  expect(cardOnPaper.get("box-shadow")).toBe("none");
+  expect(cardOnPaper.get("padding")).toBe("0");
+
+  // The choice in view: filled, on the pair the look holds. On paper
+  // neither the choice nor the button that loads more is printed.
+  const inView = ruleOf(
+    '.vendor-portal .invoice-choice a[aria-current="page"]',
+  );
+  expect(inView.get("background")).toBe("var(--primary)");
+  expect(inView.get("color")).toBe("var(--on-primary)");
+  expect(ruleOf(".vendor-portal .invoice-choice", paper).get("display")).toBe(
+    "none",
+  );
+  expect(ruleOf(".vendor-portal .load-more", paper).get("display")).toBe(
+    "none",
+  );
+
+  // The checks see what they look for.
+  expect(VENDOR_SCREENS.test(".vendor-portal .invoice-how")).toBe(true);
+  expect(VENDOR_SCREENS.test(".vendor-portal > p.status")).toBe(true);
+  expect(VENDOR_SCREENS.test(".vendor-portal")).toBe(true);
+  expect(VENDOR_SCREENS.test(".vendor-portals .invoice-how")).toBe(false);
+  expect(VENDOR_SCREENS.test(".vendor-portal-x .invoice-how")).toBe(false);
+  expect(VENDOR_SCREENS.test("main .vendor-portal .invoice-how")).toBe(false);
+  expect(VENDOR_SCREENS.test(".table-card .invoice-table")).toBe(false);
+  expect(VENDOR_SCREENS.test(".invoice-how")).toBe(false);
+  expect(NAMES_THE_VENDOR_SCREENS.test(".invoice-how")).toBe(true);
+  expect(NAMES_THE_VENDOR_SCREENS.test(".table-card .invoice-table td")).toBe(
+    true,
+  );
+  expect(NAMES_THE_VENDOR_SCREENS.test("div.vendor-portal")).toBe(true);
+  // The staff's classes for a vendor's page, and the owner's, are none.
+  expect(NAMES_THE_VENDOR_SCREENS.test(".vendor-figures dt")).toBe(false);
+  expect(NAMES_THE_VENDOR_SCREENS.test(".vendor-bills td")).toBe(false);
+  expect(NAMES_THE_VENDOR_SCREENS.test(".vendor-access")).toBe(false);
+  expect(NAMES_THE_VENDOR_SCREENS.test(".portal-unit > .portal-balance")).toBe(
+    false,
+  );
+  expect("color: #5d6b80").toMatch(/#[0-9a-f]/i);
+  expect("color: grey").toMatch(COLOUR_WORD);
+  expect("font: 12px Inter").toMatch(/(^|;)\s*font\s*:/i);
+  expect("margin: 0; font: inherit").toMatch(/(^|;)\s*font\s*:/i);
+  expect("font-size: 12px; font-weight: 600").not.toMatch(
+    /font-family|(^|;)\s*font\s*:|url\(|image|@font-face/i,
+  );
+  expect("background-image: none").toMatch(/image/i);
 });

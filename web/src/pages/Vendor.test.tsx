@@ -32,6 +32,15 @@ const DETAIL = `GET /api/vendors/${VENDOR_ID}`;
 // The request as it is sent: with the day the page asks with.
 const ASKED = `${DETAIL}?on=2026-12-15`;
 const BILLS = `GET /api/vendors/${VENDOR_ID}/bills`;
+// The card "Portal access" asks for itself once the vendor is drawn
+// (docs/specs/m3-5-a-vendors-own-view.md). In this file its reading is
+// listed and never answered: the card stays at its line of waiting, so
+// that what these tests hold of the page's other cards, their buttons,
+// their pills and their words, is not moved by it. The card's own tests,
+// and the page's buttons with the card's reading answered, are in
+// VendorPortalAccess.test.tsx.
+const PORTAL = `GET /api/vendors/${VENDOR_ID}/portal`;
+const portalWaits = () => new Promise<Response>(() => {});
 
 const NO_BILL: Totals = {
   bill_count: 0,
@@ -256,6 +265,7 @@ test("says that it is loading, that it failed, and that the vendor was not found
         ? json(500, { detail: "figure too large" })
         : json(200, { ...EVERGREEN, totals: NO_BILL });
     },
+    [PORTAL]: portalWaits,
   });
   renderPage();
   const alert = await screen.findByRole("alert");
@@ -274,7 +284,7 @@ test("says that it is loading, that it failed, and that the vendor was not found
     }),
   ).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(seen()).toEqual([ASKED, ASKED]);
+  expect(seen()).toEqual([ASKED, ASKED, PORTAL]);
 });
 
 // protects=a vendor's page is headed by its name, says its trade and how to reach it in one line, with the email and the phone only where it has them, and shows a vendor that is not active by the grey pill "Inactive" in an element of its own; "Active" is no longer written;
@@ -312,6 +322,7 @@ test.each([
           by_association: [],
           by_month: [],
         }),
+      [PORTAL]: portalWaits,
     });
     const { container } = renderPage();
 
@@ -417,6 +428,7 @@ test.each([
   async (_, totals, expected) => {
     const { seen } = stubFetch({
       [DETAIL]: () => json(200, { ...EVERGREEN, totals }),
+      [PORTAL]: portalWaits,
       [BILLS]: () => json(200, billPage([PAID])),
     });
     const { container } = renderPage();
@@ -442,7 +454,7 @@ test.each([
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.queryByLabelText("Status")).toBeNull();
       await new Promise((resolve) => setTimeout(resolve, 25));
-      expect(seen()).toEqual([ASKED]);
+      expect(seen()).toEqual([ASKED, PORTAL]);
     } else {
       expect(screen.queryByText("No bills yet.")).toBeNull();
       expect(await screen.findByRole("table", { name: "Bills" })).toBeTruthy();
@@ -457,6 +469,7 @@ test.each([
 test("the three tables, their columns and their words", async () => {
   const { seen } = stubFetch({
     [DETAIL]: () => json(200, EVERGREEN),
+    [PORTAL]: portalWaits,
     [BILLS]: () => json(200, billPage([OPEN, APPROVED, PAID])),
   });
   const { container } = renderPage();
@@ -572,7 +585,7 @@ test("the three tables, their columns and their words", async () => {
     Array.from(filter.options).map((option) => option.textContent),
   ).toEqual(["All", "To approve", "To pay", "Paid"]);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-  expect(seen()).toEqual([ASKED, `${BILLS}?limit=50`]);
+  expect(seen()).toEqual([ASKED, PORTAL, `${BILLS}?limit=50`]);
 });
 
 // protects=the filter of a vendor's bills is kept in the address and sent to the server, "Load more" asks for the next page with the cursor under the same filter, and a filter that finds none says so;
@@ -581,6 +594,7 @@ test("the three tables, their columns and their words", async () => {
 test("the filter is kept in the address, and Load more asks with the cursor and the status", async () => {
   const { seen } = stubFetch({
     [DETAIL]: () => json(200, EVERGREEN),
+    [PORTAL]: portalWaits,
     [BILLS]: (request) => {
       const query = new URL(request.url).searchParams;
       if (query.get("status") === "approved") {
@@ -630,9 +644,10 @@ test("the filter is kept in the address, and Load more asks with the cursor and 
   // The vendor was asked for once. The bills were asked for at every
   // change of the filter and at "Load more": back at All they are shown
   // at once from what was read before, and are read again behind it.
-  await vi.waitFor(() => expect(seen()).toHaveLength(6));
+  await vi.waitFor(() => expect(seen()).toHaveLength(7));
   expect(seen()).toEqual([
     ASKED,
+    PORTAL,
     `${BILLS}?limit=50`,
     `${BILLS}?status=approved&limit=50`,
     `${BILLS}?status=approved&limit=50&cursor=after-the-first`,
@@ -649,6 +664,7 @@ test("the bills load and fail in their own place, while the vendor stays shown",
   let calls = 0;
   const { seen } = stubFetch({
     [DETAIL]: () => json(200, EVERGREEN),
+    [PORTAL]: portalWaits,
     [BILLS]: () => {
       calls += 1;
       if (calls === 1) {
@@ -695,6 +711,7 @@ test("the bills load and fail in their own place, while the vendor stays shown",
   expect(screen.queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
     ASKED,
+    PORTAL,
     `${BILLS}?status=paid&limit=50`,
     `${BILLS}?status=paid&limit=50`,
   ]);
@@ -713,6 +730,7 @@ test("a name and a description that hold markup are shown as text", async () => 
         name,
         by_association: [{ ...EVERGREEN.by_association[0], association }],
       }),
+    [PORTAL]: portalWaits,
     [BILLS]: () =>
       json(
         200,
@@ -785,6 +803,7 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
         by_association: [],
         by_month: [],
       }),
+    [PORTAL]: portalWaits,
   });
   renderAt(`/associations/${ABBOTT_ID}/bills`, <App />);
 
@@ -835,6 +854,7 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
     `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50&on=2026-12-15`,
     `GET /api/associations/${ABBOTT_ID}/bills/summary?on=2026-12-15`,
     ASKED,
+    PORTAL,
   ]);
 });
 
@@ -1029,6 +1049,7 @@ test.each([
             }),
           }),
         ),
+      [PORTAL]: portalWaits,
     });
     const { container } = renderPage();
     const heading = await screen.findByRole("heading", {
@@ -1079,6 +1100,7 @@ test("the three cards of what is on file, their columns, their days and their st
           standing: standing("license_expired", { soon_days: 45 }),
         }),
       ),
+    [PORTAL]: portalWaits,
   });
   const { container } = renderAs(staff("read_only"));
 
@@ -1198,6 +1220,7 @@ test("the seven classifications in words, and the one line of an empty card", as
           })),
         }),
       ),
+    [PORTAL]: portalWaits,
   });
   const first = renderPage();
   const forms = await screen.findByRole("table", { name: "Tax form" });
@@ -1229,6 +1252,7 @@ test("the seven classifications in words, and the one line of an empty card", as
   stubFetch({
     [DETAIL]: () =>
       json(200, withRecords({ standing: standing("no_tax_form") })),
+    [PORTAL]: portalWaits,
   });
   const { container } = renderPage();
   await screen.findByText("No tax form on file.");
@@ -1291,6 +1315,7 @@ const LIMITS =
 test("the card of a year: the threshold, each association's row, the sum and the limits", async () => {
   stubFetch({
     [DETAIL]: () => json(200, withRecords({ ...ON_FILE, by_year: YEARS })),
+    [PORTAL]: portalWaits,
   });
   const { container } = renderPage();
   const table = await screen.findByRole("table", { name: "Payments by year" });
@@ -1389,6 +1414,7 @@ test.each([
           200,
           withRecords({ by_year: YEARS, standing: standing("no_tax_form") }),
         ),
+      [PORTAL]: portalWaits,
     });
     renderPage(`${PAGE}${search}`);
     await screen.findByRole("table", { name: "Payments by year" });
@@ -1417,6 +1443,7 @@ test("the year, the bills' filter and the day keep each other in the address", a
         by_year: YEARS,
         standing: standing("good", { on: "2026-11-28" }),
       }),
+    [PORTAL]: portalWaits,
     [BILLS]: () => json(200, billPage([PAID])),
   });
   renderPage(`${PAGE}?on=2026-11-28`);
@@ -1452,6 +1479,7 @@ test("the year, the bills' filter and the day keep each other in the address", a
   );
   expect(seen().filter((request) => !request.includes("/bills"))).toEqual([
     `${DETAIL}?on=2026-11-28`,
+    PORTAL,
   ]);
 });
 
@@ -1467,6 +1495,7 @@ test.each([
 ] as const)("the buttons that open a form, for %s", async (role, offered) => {
   stubFetch({
     [DETAIL]: () => json(200, withRecords({ ...ON_FILE, by_year: YEARS })),
+    [PORTAL]: portalWaits,
   });
   const { container } = renderAs(role === null ? null : staff(role));
   await screen.findByRole("table", { name: "Tax form" });
@@ -1612,6 +1641,7 @@ test("each form sends its one command, and a carried-out command closes the form
   };
   const { calls, seen } = stubFetch({
     [DETAIL]: () => json(200, withRecords(recorded === 0 ? {} : ON_FILE)),
+    [PORTAL]: portalWaits,
     [`POST ${TAX_FORM}`]: done({ tax_form_id: VENDOR_ID }),
     [`POST ${INSURANCE}`]: done({ certificate_id: VENDOR_ID }),
     [`POST ${LICENSE}`]: done({ license_id: VENDOR_ID }),
@@ -1640,7 +1670,7 @@ test("each form sends its one command, and a carried-out command closes the form
   expect(
     within(card).getByRole("button", { name: "Record a tax form" }),
   ).toBeTruthy();
-  expect(seen()).toEqual([ASKED, `POST ${TAX_FORM}`, ASKED]);
+  expect(seen()).toEqual([ASKED, PORTAL, `POST ${TAX_FORM}`, ASKED]);
   const forms = await sentTo(calls, TAX_FORM);
   expect(forms.map((sent) => sent.payload)).toEqual([
     {
@@ -1718,6 +1748,7 @@ test("each form sends its one command, and a carried-out command closes the form
   // nothing else was sent.
   expect(seen()).toEqual([
     ASKED,
+    PORTAL,
     `POST ${TAX_FORM}`,
     ASKED,
     `POST ${INSURANCE}`,
@@ -1744,6 +1775,7 @@ test("a refusal keeps the form and says why, and an unchanged form is sent again
   let answer: (() => Response | Promise<Response>) | undefined;
   const { calls, seen } = stubFetch({
     [DETAIL]: () => json(200, withRecords({})),
+    [PORTAL]: portalWaits,
     [`POST ${LICENSE}`]: () => {
       if (answer === undefined) {
         throw new TypeError("Failed to fetch");
@@ -1796,7 +1828,7 @@ test("a refusal keeps the form and says why, and an unchanged form is sent again
   expect(alert.textContent).toBe("Your role cannot do this.");
   expect(alert.classList.contains("error")).toBe(true);
   expect((number() as HTMLInputElement).value).toBe("DEMO-LIC-000300");
-  expect(seen()).toEqual([ASKED, `POST ${LICENSE}`]);
+  expect(seen()).toEqual([ASKED, PORTAL, `POST ${LICENSE}`]);
 
   // 422: could not save. The unchanged form goes under the same key.
   answer = refused(422, "validation_error");
@@ -1877,6 +1909,7 @@ test("a refusal keeps the form and says why, and an unchanged form is sent again
 test("a form opens with the keyboard's place in its first field, and gives it back to its button", async () => {
   stubFetch({
     [DETAIL]: () => json(200, withRecords(ON_FILE)),
+    [PORTAL]: portalWaits,
     [`POST ${LICENSE}`]: () =>
       json(200, {
         outcome: "executed",

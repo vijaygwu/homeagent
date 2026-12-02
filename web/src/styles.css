@@ -1100,6 +1100,36 @@ p.vendor-status {
   color: var(--muted);
 }
 
+/* A vendor's access to the vendor's portal
+   (docs/specs/m3-5-a-vendors-own-view.md): a card of its own on a vendor's
+   page, after what is on file. It holds no table and does not scroll.
+   Under its head stand its lines, the state and, for a role that may
+   invite, the buttons, a link that was made and what a press answered, as
+   a row of the Owners page holds them, each in line with the head. */
+.vendor-access {
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.vendor-access > :not(.vendor-heading) {
+  margin: 12px 22px 0;
+}
+
+/* A line of the card is quiet, and an address in one stands in the ink and
+   breaks where it must, so that it widens nothing. */
+.vendor-access > .access-line {
+  color: var(--muted);
+}
+
+.vendor-access > .access-line span {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
 /* A year's payments: the threshold and where it was read above the table,
    the tax form and the limits of what the card says under it. */
 .vendor-years > p {
@@ -5335,6 +5365,179 @@ h1 + .list-note {
   color: var(--muted);
 }
 
+/* --- A vendor's own view of its invoices ----------------------------------
+   (docs/specs/m3-5-a-vendors-own-view.md). Every rule of the vendor's
+   screens begins with the class of the element the vendors' app is drawn
+   in, so that none reaches the owner's portal or a page of the staff. The
+   header, the sign-in card and the card of the table are drawn by the
+   rules every such part has; what follows is the vendor's own. Its table
+   stands in the card every table stands in, and nothing here scrolls. */
+
+/* What the vendors' app is drawn in fills the app's root as the root fills
+   the window: a column, so that the sign-in card stands in its middle and
+   the page under its header. */
+.vendor-portal {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Before the app knows who is signed in there is no page around this. */
+.vendor-portal > p.status {
+  padding: 28px 36px;
+}
+
+/* Under the title: the company the invoices are with, and what the
+   amounts are in. Two quiet lines, close to one another. */
+.vendor-portal .invoice-company {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.vendor-portal .invoice-currency {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The three figures stand in one card, in a row that wraps where the
+   window is small: each takes a share of the row, and on a telephone two
+   stand side by side with the third under them. */
+.vendor-portal .invoice-figures {
+  margin-bottom: 12px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.vendor-portal .invoice-figures dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.vendor-portal .invoice-figures dl > div {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+}
+
+/* A figure: the state's name, the count of its invoices, what they come
+   to, and under the first two what those invoices wait for. */
+.vendor-portal .invoice-figures dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.vendor-portal .invoice-figures dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.vendor-portal .invoice-figures .invoice-amount {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.vendor-portal .invoice-figures .invoice-note {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* How long the paid invoices took: a quiet line under the figures. */
+.vendor-portal .invoice-days {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The choice of what the list shows: a row of three links that wraps, the
+   one in view filled, each with an address of its own. */
+.vendor-portal .invoice-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 6px 0 18px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.vendor-portal .invoice-choice a {
+  padding: 5px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.vendor-portal .invoice-choice a:hover {
+  background: var(--line-soft);
+  text-decoration: none;
+}
+
+.vendor-portal .invoice-choice a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* The table of the invoices. A cell stands at the top of its row, since
+   the cell of a payment holds two lines: the rows are told so, and a cell
+   takes it from its row. An invoice's number and a day stay on one line,
+   and the association's name keeps room enough that it does not stand a
+   word to a line. */
+.vendor-portal .invoice-table tbody {
+  vertical-align: top;
+}
+
+.vendor-portal .invoice-number,
+.vendor-portal .invoice-day,
+.vendor-portal .invoice-paid-day {
+  white-space: nowrap;
+}
+
+.vendor-portal .invoice-for {
+  min-width: 9.5rem;
+}
+
+/* How an invoice was paid stands under the day it was paid, in that cell:
+   the day on one line, and under it the check's number or the transfer's
+   reference, which may break where it must, so that the cell asks for no
+   more width than a day. */
+.vendor-portal .invoice-paid-day,
+.vendor-portal .invoice-how {
+  display: block;
+}
+
+.vendor-portal .invoice-how {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+/* The last line: whose record this is, and whom to ask. */
+.vendor-portal .invoice-record {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -5638,6 +5841,31 @@ h1 + .list-note {
     padding-left: 0;
   }
 
+  /* A vendor's access to the portal does not scroll, so it is named here
+     (docs/specs/m3-5-a-vendors-own-view.md): on paper it is no card, as no
+     card is, and its heading, its lines and its state stand at the edge of
+     the paper. The buttons, a link that was made and what a press or a
+     failed reading said are not printed: each is named as closely as the
+     rule that lays it out on a screen. */
+  .vendor-access {
+    padding-bottom: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .vendor-access > :not(.vendor-heading) {
+    margin-right: 0;
+    margin-left: 0;
+  }
+
+  .vendor-access > .row-actions,
+  .vendor-access > .sign-up-link,
+  .vendor-access > .error {
+    display: none;
+  }
+
   .board-packet .statement-fund {
     border-top: 0;
   }
@@ -5871,6 +6099,30 @@ h1 + .list-note {
   .owner-emails-page .owner-email-pane {
     padding-right: 0;
     padding-left: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* A vendor's own view (docs/specs/m3-5-a-vendors-own-view.md). What
+     the vendors' app is drawn in lays nothing out on paper, as the app's
+     root does not. Of the vendor's page the choice of what the list shows
+     and the button that loads more are not printed: each is named as
+     closely as the rule that lays it out on a screen. The card of the
+     three figures does not scroll, so it is named here: on paper it is no
+     card, as no card is, and its figures stand at the edge of the paper. */
+  .vendor-portal {
+    display: block;
+  }
+
+  .vendor-portal .invoice-choice,
+  .vendor-portal .load-more {
+    display: none;
+  }
+
+  .vendor-portal .invoice-figures {
+    padding: 0;
     border: 0;
     border-radius: 0;
     background: none;
