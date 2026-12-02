@@ -12,12 +12,14 @@ so that a test does not take the module's word for them.
 
 import datetime
 import json
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from world.sightings import InForce
 from world.tests.inspecting import HOMES, LAWN, WALKED, Folder, read_folder
+from world.tests.loading import Ran, run
 from world.upkeep import DOCUMENTS_2_FILE, INSPECTIONS_2_FILE
 
 Json = dict[str, Any]
@@ -260,3 +262,157 @@ def read_upkept(label: str, path: Path, before: dict[str, bytes]) -> Upkept:
         lines=read_lines(path / INSPECTIONS_2_FILE),
         before=before,
     )
+
+
+# --- The loads of the second files ("Loading and verifying") -----------------------------
+
+# The names of the two reports a load of a second file writes, written out
+# here and not taken from the module.
+DOCUMENTS_2_REPORT = "documents-2-report.json"
+INSPECTIONS_2_REPORT = "inspections-2-report.json"
+# The five files the commands write beside a world, in the order they are
+# written: the first three by `build_documents` and `build_inspections`,
+# the last two by `build_upkeep`.
+BUILT_FILES = (
+    "documents.jsonl",
+    "document-facts.jsonl",
+    "inspections.jsonl",
+    DOCUMENTS_2_FILE,
+    INSPECTIONS_2_FILE,
+)
+# What the second files of seed 1 hold, as the spec states it. At the
+# small scale: two associations whose owners keep their lots, one of them
+# the walked one, which keeps its walls itself and so has two rule lines,
+# and the other with three; the round and its ten photographs.
+SMALL_STANDARDS = 2
+SMALL_LINES_2 = {"rule": 5, "round": 1, "photograph": 10}
+SMALL_COMMANDS_2 = 2 + 5 + 1 + 10
+# At full scale: 35 documents, and 95 rule lines, the round and its fifty
+# photographs.
+FULL_STANDARDS = 35
+FULL_LINES_2 = {"rule": 95, "round": 1, "photograph": 50}
+FULL_COMMANDS_2 = 35 + 95 + 1 + 50
+# The rows a load of both second files adds on the small world, by table.
+SMALL_ROWS_2 = {
+    "document": 2,
+    "document_section": 2 + 3,
+    "inspection_rule": 5,
+    "inspection_round": 1,
+    "inspection_photograph": 10,
+    "inspection_photograph_image": 10,
+}
+# The title of the standards of an association, but for its name.
+STANDARDS_TITLE = "Standards for the Upkeep of Homes of"
+
+
+def write_built_files(path: Path, world_file: Path) -> Path:
+    """The five files of `BUILT_FILES` written beside a copy of a world's
+    world.json in `path`, by the three commands that write them. No
+    database is needed."""
+    shutil.copy(world_file, path / world_file.name)
+    for command in ("build_documents", "build_inspections", "build_upkeep"):
+        ran = run(command, path)
+        assert ran.exit_code == 0, ran.output
+    return path
+
+
+def with_built_files(folder: Path, built: Path) -> Path:
+    """Copy the five files of `BUILT_FILES` from `built` into `folder`,
+    which holds the same world."""
+    for name in BUILT_FILES:
+        shutil.copy(built / name, folder / name)
+    return folder
+
+
+def build_upkeep(folder: Path) -> Ran:
+    return run("build_upkeep", folder)
+
+
+def load_standards(folder: Path) -> Ran:
+    """`load_documents --file documents-2.jsonl`."""
+    return run("load_documents", folder, "--file", DOCUMENTS_2_FILE)
+
+
+def load_round(folder: Path) -> Ran:
+    """`load_inspections --file inspections-2.jsonl`."""
+    return run("load_inspections", folder, "--file", INSPECTIONS_2_FILE)
+
+
+def verify_both_documents(folder: Path, *flags: str) -> Ran:
+    """`verify_documents --also documents-2.jsonl`."""
+    return run("verify_documents", folder, "--also", DOCUMENTS_2_FILE, *flags)
+
+
+def verify_both_inspections(folder: Path, *flags: str) -> Ran:
+    """`verify_inspections --also inspections-2.jsonl`."""
+    return run("verify_inspections", folder, "--also", INSPECTIONS_2_FILE, *flags)
+
+
+def first_files_loaded(folder: Path) -> Path:
+    """Record the documents and the inspections of the first files of a
+    folder whose world is loaded: what a copy holds before the second
+    files are loaded."""
+    for command in ("load_documents", "load_inspections"):
+        ran = run(command, folder)
+        assert ran.exit_code == 0, ran.output
+    return folder
+
+
+def standards_title(world: Json, association: str) -> str:
+    """The title of an association's standards of upkeep."""
+    (name,) = [
+        entry["name"] for entry in world["associations"] if entry["key"] == association
+    ]
+    return f"{STANDARDS_TITLE} {name}"
+
+
+# The command whose call a line of the second files is refused at, by the
+# line's type: only a document and a round are ever passed over for a
+# refusal of their own.
+REFUSED_AT = {"document": "record_document", "round": "start_inspection_round"}
+
+
+def passed(
+    line: int, kind: str, key: str, refusal: str, rests_on: str | None = None
+) -> Json:
+    """A line a load of a second file passed over, as its report names
+    it: its place in the file, counted from 1, its type, its key and the
+    refusal; and, for a line that was not sent, the key of the line it
+    rests on, whose refusal it then names."""
+    return {
+        "line": line,
+        "type": kind,
+        "key": key,
+        "refusal": refusal,
+        "rests_on": rests_on,
+    }
+
+
+def said_passed(entry: Json) -> str:
+    """The line a command prints for a line it passed over."""
+    told = f"passed over: line {entry['line']}, {entry['type']} {entry['key']}: "
+    if entry["rests_on"] is None:
+        return f"{told}{REFUSED_AT[entry['type']]} was refused ({entry['refusal']})\n"
+    return (
+        f"{told}not sent, since {entry['rests_on']} was passed over "
+        f"({entry['refusal']})\n"
+    )
+
+
+def counted(issued: int, executed: int, replayed: int, refused: int, over: int) -> str:
+    """The counts a load of a second file prints."""
+    return (
+        f"issued {issued} commands, executed {executed}, replayed {replayed}, "
+        f"refused {refused}; passed over {over} lines"
+    )
+
+
+def ended_well(ran: Ran, file: str, counts: str, *over: Json) -> None:
+    """A load of a second file that exited 0, printed its one line of
+    counts and after it one line for each line it passed over, in file
+    order, and nothing else."""
+    assert ran.exit_code == 0, ran.output
+    printed = ran.output.splitlines(keepends=True)
+    assert len(printed) == 1 + len(over), ran.output
+    assert f": {file}: {counts}, in " in printed[0], ran.output
+    assert printed[1:] == [said_passed(entry) for entry in over], ran.output

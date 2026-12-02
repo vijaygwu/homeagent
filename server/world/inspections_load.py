@@ -13,12 +13,36 @@ the bytes come beside the call as a function that draws the scene: a
 replay runs no handler, so it draws nothing. A notice's payload holds no
 digest of a draft. So every payload is a function of the file alone, and a
 second load is a replay whatever a visitor has done since.
+
+The world has a second file of inspections, inspections-2.jsonl, which
+`world/upkeep.py` writes: the rule lines of the standards of upkeep and
+one more round with its photographs
+(docs/specs/m4-7-3-three-more-kinds.md, "Loading and verifying"). It is a
+file of its own, loaded only where it is named: `load_inspections` given
+`file` reads that file and writes inspections-2-report.json, and without
+it reads inspections.jsonl and writes inspections-report.json, as it did
+before there was a second file, with the same commands under the same
+keys.
+
+A release loads the second file on a copy that people have used, and a
+row of these tables is never changed or deleted. So a load of the second
+file, and only that, passes two things over, says so and ends well:
+
+- a round whose day a visitor's round holds: its call ends `round_exists`,
+  or `duplicate` where the visitor's row was committed between the
+  command's look and its insert. No photograph of that round is sent;
+- a rule line whose document the load of documents-2.jsonl passed over,
+  which documents-2-report.json names. The rule line is not sent.
+
+The report names each such line with the refusal. A refused call frees
+its key, so every later load sends the round's call again and is refused
+again; nothing that rests on the line is ever sent.
 """
 
 import hashlib
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -42,9 +66,10 @@ from inspections.models import (
     ViolationNoticeSighting,
 )
 from tenancy.context import set_company
-from world import pictures
+from world import pictures, upkeep
 from world.documents import DOCUMENTS_FILE, FACTS_FILE
 from world.documents import REPORT_FILE as DOCUMENTS_REPORT_FILE
+from world.documents_load import DOCUMENT, DUPLICATE, passed
 from world.generator import WORLD_FILE
 from world.inspections import (
     CLOSING,
@@ -65,6 +90,13 @@ from world.inspections import (
     without_pictures,
 )
 from world.loader import ID_MAP_FILE, LoadError, read_id_map, write_json
+from world.upkeep import (
+    DOCUMENTS_2_FILE,
+    DOCUMENTS_2_REPORT_FILE,
+    INSPECTIONS_2_FILE,
+    INSPECTIONS_2_REPORT_FILE,
+    UpkeepError,
+)
 
 Json = dict[str, Any]
 
@@ -89,11 +121,38 @@ LOAD_FILES = (
     DOCUMENTS_REPORT_FILE,
 )
 VERIFY_FILES = (*LOAD_FILES, REPORT_FILE)
+# The same for the second file. Its load reads the four files the second
+# file is worked out from, to hold it to them, and both reports of the
+# documents: a rule line of the second file cites a document of either. A
+# check of both files reads what a check of the first reads, and the
+# second file with the two reports of the second loads.
+LOAD_FILES_2 = (
+    WORLD_FILE,
+    DOCUMENTS_FILE,
+    FACTS_FILE,
+    INSPECTIONS_FILE,
+    INSPECTIONS_2_FILE,
+    ID_MAP_FILE,
+    DOCUMENTS_REPORT_FILE,
+    DOCUMENTS_2_REPORT_FILE,
+)
+VERIFY_FILES_2 = (
+    *VERIFY_FILES,
+    INSPECTIONS_2_FILE,
+    DOCUMENTS_2_REPORT_FILE,
+    INSPECTIONS_2_REPORT_FILE,
+)
 # The most problems verify_inspections names before it stops listing them.
 MAX_PROBLEMS = 20
 # A violation is no line of the file: a finding's line names the one it
 # opened or was added to, by a key. The report and the check call it this.
 VIOLATION = "violation"
+# How a round's call of the second file's load may end that is no failure
+# of the load: a visitor's round holds the day. The first is the command's
+# own code. The second is the action layer's, where the visitor's row was
+# committed between the command's look and its insert.
+ROUND_EXISTS = "round_exists"
+VISITORS_ROUND = (ROUND_EXISTS, DUPLICATE)
 
 
 class InspectionsLoadError(Exception):
@@ -133,19 +192,32 @@ def _read_json(path: Path, holds: tuple[str, ...]) -> Json:
 @dataclass(frozen=True)
 class _Ids:
     """What the world's earlier loads gave: the company's id, and the ids
-    of its associations, its homes and its documents, by their keys."""
+    of its associations, its homes and its documents, by their keys. For
+    the second file the documents are those of both documents' reports,
+    and `passed_documents` holds the documents the load of
+    documents-2.jsonl passed over, each with the code its call was
+    refused with."""
 
     folder: Path
     company: UUID
     associations: Json
     units: Json
     documents: Json
+    second: bool = False
+    passed_documents: dict[str, str] = field(default_factory=dict)
 
     def of(self, table: str, key: str) -> str:
         """The id of a key, or an error that names the load to run."""
         held: Json = getattr(self, table)
         found = held.get(key)
         if not isinstance(found, str):
+            if table == "documents" and self.second:
+                raise InspectionsLoadError(
+                    f"neither {self.folder / DOCUMENTS_REPORT_FILE} nor "
+                    f"{self.folder / DOCUMENTS_2_REPORT_FILE} has an id for {key}, "
+                    "and the second names no such document as passed over; run "
+                    f"load_documents --file {DOCUMENTS_2_FILE}"
+                )
             source, command = (
                 (DOCUMENTS_REPORT_FILE, "load_documents")
                 if table == "documents"
@@ -157,9 +229,34 @@ class _Ids:
         return found
 
 
-def _read_ids(folder: Path) -> _Ids:
+def _passed_documents(path: Path, report: Json) -> dict[str, str]:
+    """The documents a load of documents-2.jsonl passed over, as its
+    report at `path` names them: each key with the code its call was
+    refused with."""
+    named = report.get("passed_over")
+    if not isinstance(named, list):
+        raise InspectionsLoadError(
+            f"{path} does not parse: it names no lines passed over"
+        )
+    found: dict[str, str] = {}
+    for entry in named:
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("key"), str)
+            or not isinstance(entry.get("refusal"), str)
+        ):
+            raise InspectionsLoadError(
+                f"{path} does not parse: a line passed over has no key or no refusal"
+            )
+        if entry.get("type") == DOCUMENT:
+            found[entry["key"]] = entry["refusal"]
+    return found
+
+
+def _read_ids(folder: Path, second: bool = False) -> _Ids:
     """id-map.json, which `load_world` wrote, and documents-report.json,
-    which `load_documents` wrote."""
+    which `load_documents` wrote; for the second file documents-2-report.json
+    as well, with the documents it names as passed over."""
     try:
         id_map = read_id_map(folder)
     except LoadError as exc:
@@ -172,13 +269,46 @@ def _read_ids(folder: Path) -> _Ids:
                 f"{folder / ID_MAP_FILE} holds no {name}; run load_world again"
             )
     report = _read_json(folder / DOCUMENTS_REPORT_FILE, ("documents",))
+    documents: Json = report["documents"]
+    passed_documents: dict[str, str] = {}
+    if second:
+        path = folder / DOCUMENTS_2_REPORT_FILE
+        report_2 = _read_json(path, ("documents",))
+        documents = {**documents, **report_2["documents"]}
+        passed_documents = _passed_documents(path, report_2)
     return _Ids(
         folder=folder,
         company=UUID(id_map["company"]),
         associations=id_map["associations"],
         units=id_map["units"],
-        documents=report["documents"],
+        documents=documents,
+        second=second,
+        passed_documents=passed_documents,
     )
+
+
+def _held(
+    folder: Path, file: str, lines: list[Json], given: list[Json], made_by: str
+) -> None:
+    """Raise unless the lines of a file of `folder` are, but for what
+    comes from drawing a picture, the lines `given`, which the world's
+    files in the folder give without a picture; `made_by` is the command
+    that writes the file."""
+    try:
+        same = lines_text(without_pictures(lines)) == lines_text(given)
+    except KeyError:
+        same = False
+    if not same:
+        raise InspectionsLoadError(
+            f"{folder / file} is not what the world's files in "
+            f"{folder} give; run {made_by}"
+        )
+    # The two values that were left out of the hold must still be there:
+    # a photograph's command names its bytes by them.
+    for line in lines:
+        for name in PICTURE_FIELDS:
+            if line["type"] == PHOTOGRAPH and name not in line:
+                raise InspectionsLoadError(f"{folder / file}: a line lacks {name!r}")
 
 
 def _read_file(folder: Path) -> tuple[Json, list[Json]]:
@@ -198,24 +328,38 @@ def _read_file(folder: Path) -> tuple[Json, list[Json]]:
         lines = read_lines(folder / INSPECTIONS_FILE, "build_inspections")
     except InspectionsError as exc:
         raise InspectionsLoadError(exc.reason) from exc
-    try:
-        same = lines_text(without_pictures(lines)) == lines_text(built.lines)
-    except KeyError:
-        same = False
-    if not same:
-        raise InspectionsLoadError(
-            f"{folder / INSPECTIONS_FILE} is not what the world's files in "
-            f"{folder} give; run build_inspections"
-        )
-    # The two values that were left out of the hold must still be there:
-    # a photograph's command names its bytes by them.
-    for line in lines:
-        for name in PICTURE_FIELDS:
-            if line["type"] == PHOTOGRAPH and name not in line:
-                raise InspectionsLoadError(
-                    f"{folder / INSPECTIONS_FILE}: a line lacks {name!r}"
-                )
+    _held(folder, INSPECTIONS_FILE, lines, built.lines, "build_inspections")
     return world, lines
+
+
+def _read_second(folder: Path) -> tuple[Json, list[Json]]:
+    """world.json and the lines of inspections-2.jsonl, once the file is
+    held to what `world/upkeep.py` gives for the world's files in the
+    folder, without a picture, as the first file is held."""
+    try:
+        world, built = upkeep.build_from(folder, drawn=False)
+    except UpkeepError as exc:
+        raise InspectionsLoadError(exc.reason) from exc
+    try:
+        lines = read_lines(folder / INSPECTIONS_2_FILE, "build_upkeep")
+    except InspectionsError as exc:
+        raise InspectionsLoadError(exc.reason) from exc
+    _held(folder, INSPECTIONS_2_FILE, lines, built.lines, "build_upkeep")
+    return world, lines
+
+
+def _names_the_second(name: str | None, option: str) -> bool:
+    """Whether an option names the world's second file of inspections:
+    false where it is left out. It takes that one name and no other, and a
+    load or a check that is given another reads nothing."""
+    if name is None:
+        return False
+    if name != INSPECTIONS_2_FILE:
+        raise InspectionsLoadError(
+            f"{option} takes the name {INSPECTIONS_2_FILE} and no other: "
+            f"{name!r} was given"
+        )
+    return True
 
 
 def idempotency_key(world: Json, command: str, line_key: str) -> str:
@@ -299,7 +443,27 @@ def _drawing(line: Json) -> Callable[[], bytes]:
     return drawn
 
 
-def load_inspections(folder: Path) -> Json:
+def _rests_on(
+    line: Json, ids: _Ids, passed_rounds: dict[str, str]
+) -> tuple[str, str] | None:
+    """The line a line of the second file rests on that was passed over,
+    as its key and the code its call was refused with, or None: for a
+    rule line its document, where neither documents' report gives it an id
+    and the second names it as passed over, and for a photograph its
+    round. A line of the first file rests on none: nothing of that file is
+    passed over."""
+    if line["type"] == RULE:
+        document: str = line["document"]
+        if document not in ids.documents and document in ids.passed_documents:
+            return document, ids.passed_documents[document]
+    if line["type"] == PHOTOGRAPH:
+        walked: str = line["round"]
+        if walked in passed_rounds:
+            return walked, passed_rounds[walked]
+    return None
+
+
+def load_inspections(folder: Path, file: str | None = None) -> Json:
     """Record every line of inspections.jsonl in `folder`, in file order,
     or find it recorded already. Returns the report it wrote.
 
@@ -310,29 +474,62 @@ def load_inspections(folder: Path) -> Json:
     Each command commits on its own, so the rows before that one stay, and
     so does the audit entry of the call that was refused; no report is
     written.
+
+    With `file`, which takes the name of the second file and no other, it
+    records the lines of inspections-2.jsonl in the same way, under the
+    keys a line is given today, once that file is held to what
+    `world/upkeep.py` gives without a picture, and writes
+    inspections-2-report.json: what the first report holds, and with it
+    how many calls were refused, how many lines were passed over, and each
+    such line with its refusal. A rule line's document is found in the ids
+    of either documents' report. A round whose call ends
+    `rejected_invalid` with `round_exists` or `duplicate` is passed over,
+    and no photograph of it is sent; a rule line whose document
+    documents-2-report.json names as passed over is not sent. Such a line
+    is counted as neither executed nor replayed. A rule line whose
+    document is in neither report's ids nor that list raises before any
+    command, and every other ending of a call raises, as without `file`.
+    Another name raises before anything is read.
     """
-    _require(folder, LOAD_FILES)
-    world, lines = _read_file(folder)
-    ids = _read_ids(folder)
+    second = _names_the_second(file, "--file")
+    _require(folder, LOAD_FILES_2 if second else LOAD_FILES)
+    world, lines = _read_second(folder) if second else _read_file(folder)
+    ids = _read_ids(folder, second)
+    name = INSPECTIONS_2_FILE if second else INSPECTIONS_FILE
     # Every id of the world is looked up before the first command, so that
-    # a world that was not loaded whole stops here.
+    # a world that was not loaded whole stops here. A rule line whose
+    # document was passed over names no id: it is not sent.
     try:
-        named = [_from_the_world(line, ids) for line in lines]
+        named = [
+            {} if _rests_on(line, ids, {}) is not None else _from_the_world(line, ids)
+            for line in lines
+        ]
     except KeyError as exc:
         raise InspectionsLoadError(
-            f"{folder / INSPECTIONS_FILE}: a line lacks {exc.args[0]!r}"
+            f"{folder / name}: a line lacks {exc.args[0]!r}"
         ) from exc
 
     actor = Actor.system(ids.company)
     rows: dict[str, str] = {}
     violations: dict[str, str] = {}
-    replayed = 0
-    for issued, (line, of_the_world) in enumerate(
+    # The lines of the second file that were passed over, and the rounds
+    # among them, each with the code its call was refused with.
+    passed_over: list[Json] = []
+    passed_rounds: dict[str, str] = {}
+    issued = replayed = refused = 0
+    for number, (line, of_the_world) in enumerate(
         zip(lines, named, strict=True), start=1
     ):
         key: str = line["key"]
         command, result_key = COMMANDS[line["type"]]
+        rests_on = _rests_on(line, ids, passed_rounds)
+        if rests_on is not None:
+            # Nothing is sent for a line that rests on one passed over.
+            on, refusal = rests_on
+            passed_over.append(passed(number, line["type"], key, refusal, on))
+            continue
         payload = _payload(line, of_the_world, rows, violations)
+        issued += 1
         with transaction.atomic():
             set_company(ids.company)
             if line["type"] == PHOTOGRAPH:
@@ -346,12 +543,31 @@ def load_inspections(folder: Path) -> Json:
                 )
         # The command's transaction is committed by now, a refusal's audit
         # entry with it.
+        if (
+            second
+            and line["type"] == ROUND
+            and outcome.outcome == "rejected_invalid"
+            and outcome.error_code in VISITORS_ROUND
+        ):
+            # A visitor's round holds the day: the line is passed over,
+            # and the load goes on without its photographs.
+            refused += 1
+            passed_rounds[key] = outcome.error_code
+            passed_over.append(passed(number, ROUND, key, outcome.error_code, None))
+            continue
         if outcome.outcome != "executed" or outcome.result is None:
             code = f" ({outcome.error_code})" if outcome.error_code else ""
-            raise InspectionsLoadError(
-                f"{key}: {command} ended {outcome.outcome}{code}, as command "
-                f"{issued} of {len(lines)}; {issued - 1 - replayed} were "
+            executed = issued - 1 - replayed - refused
+            before = (
+                f"as line {number} of {len(lines)}; {executed} commands were "
+                f"executed and {replayed} replayed, and {len(passed_over)} lines "
+                "were passed over before it"
+                if second
+                else f"as command {number} of {len(lines)}; {executed} were "
                 f"executed and {replayed} replayed before it"
+            )
+            raise InspectionsLoadError(
+                f"{key}: {command} ended {outcome.outcome}{code}, {before}"
             )
         if outcome.replayed:
             replayed += 1
@@ -366,14 +582,18 @@ def load_inspections(folder: Path) -> Json:
                     f"{line['violation']}, where the file has it"
                 )
 
-    report = {
-        "commands_issued": len(lines),
-        "commands_executed": len(lines) - replayed,
+    report: Json = {
+        "commands_issued": issued,
+        "commands_executed": issued - replayed - refused,
         "commands_replayed": replayed,
         "rows": rows,
         "violations": violations,
     }
-    write_json(folder / REPORT_FILE, report)
+    if second:
+        report["commands_refused"] = refused
+        report["lines_passed_over"] = len(passed_over)
+        report["passed_over"] = passed_over
+    write_json(folder / (INSPECTIONS_2_REPORT_FILE if second else REPORT_FILE), report)
     return report
 
 
@@ -492,7 +712,11 @@ def _expected(
             held: tuple[Any, ...] = (
                 ids.of("associations", line["association"]),
                 line["kind"],
-                ids.of("documents", line["document"]),
+                # A document a load of the second file passed over has no
+                # id, and its rule lines no row: they are then missing.
+                None
+                if _rests_on(line, ids, {}) is not None
+                else ids.of("documents", line["document"]),
                 line["section"],
                 line["pickup_weekday"],
                 True,
@@ -561,7 +785,9 @@ def _expected(
     return expected
 
 
-def verify_inspections(folder: Path, expect_replay: bool = False) -> dict[str, int]:
+def verify_inspections(
+    folder: Path, expect_replay: bool = False, also: str | None = None
+) -> dict[str, int]:
     """Check that the database holds, for the company of the world in
     `folder`, exactly the rows of inspections.jsonl: every rule line,
     round, photograph with its size and its SHA-256, finding, violation,
@@ -575,10 +801,21 @@ def verify_inspections(folder: Path, expect_replay: bool = False) -> dict[str, i
     Raises InspectionsLoadError naming the first file that is missing, or
     listing what differs. With `expect_replay` it also requires that the
     last `load_inspections` executed no command, as the report says.
+
+    With `also`, which takes the name of the second file and no other, it
+    holds the database to the lines of both files together, each file
+    held to what the world's files give and with its own report, and with
+    `expect_replay` requires of both reports that nothing was executed. A
+    line a load passed over is reported as missing: the check is for a
+    copy no visitor has used. Without `also` the database is held to
+    inspections.jsonl alone, so a row of the second file is one that file
+    does not hold. It draws nothing and reads no picture's bytes with
+    `also` either. Another name raises before anything is read.
     """
-    _require(folder, VERIFY_FILES)
+    second = _names_the_second(also, "--also")
+    _require(folder, VERIFY_FILES_2 if second else VERIFY_FILES)
     _, lines = _read_file(folder)
-    ids = _read_ids(folder)
+    ids = _read_ids(folder, second)
     report = _read_json(folder / REPORT_FILE, ("rows", VIOLATION + "s"))
     rows: Json = report["rows"]
     violations: Json = report[VIOLATION + "s"]
@@ -590,17 +827,43 @@ def verify_inspections(folder: Path, expect_replay: bool = False) -> dict[str, i
             f"{REPORT_FILE} names {len(rows)} rows and {INSPECTIONS_FILE} "
             f"holds {len(keys)} lines, or their keys differ"
         )
+    # The files the database is held to, as a problem names them.
+    files, reports = INSPECTIONS_FILE, f"{REPORT_FILE} names"
+    a_line = f"{folder / INSPECTIONS_FILE}: a line"
+    held_by = f"{INSPECTIONS_FILE} does not hold"
+    withdraws = f"{INSPECTIONS_FILE} withdraws none"
+    if second:
+        # The second file and its report, held as the first two are. The
+        # lines of both files are then looked for together, each under
+        # the id its own report gives it.
+        _, lines_2 = _read_second(folder)
+        report_2 = _read_json(
+            folder / INSPECTIONS_2_REPORT_FILE, ("rows", VIOLATION + "s")
+        )
+        keys_2 = [line["key"] for line in lines_2]
+        if sorted(report_2["rows"]) != sorted(keys_2):
+            problems.append(
+                f"{INSPECTIONS_2_REPORT_FILE} names {len(report_2['rows'])} rows "
+                f"and {INSPECTIONS_2_FILE} holds {len(keys_2)} lines, or their "
+                "keys differ"
+            )
+        lines = [*lines, *lines_2]
+        rows = {**rows, **report_2["rows"]}
+        violations = {**violations, **report_2[VIOLATION + "s"]}
+        files = f"{INSPECTIONS_FILE} and {INSPECTIONS_2_FILE}"
+        reports = f"{REPORT_FILE} and {INSPECTIONS_2_REPORT_FILE} name"
+        a_line = f"{folder}: a line of {files}"
+        held_by = f"neither {INSPECTIONS_FILE} nor {INSPECTIONS_2_FILE} holds"
+        withdraws = f"neither of {files} withdraws one"
     try:
         expected = _expected(lines, ids, rows, violations)
     except KeyError as exc:
-        raise InspectionsLoadError(
-            f"{folder / INSPECTIONS_FILE}: a line lacks {exc.args[0]!r}"
-        ) from exc
+        raise InspectionsLoadError(f"{a_line} lacks {exc.args[0]!r}") from exc
     named = [key for kind, key, _, _ in expected if kind == VIOLATION]
     if sorted(violations) != sorted(named):
         problems.append(
-            f"{REPORT_FILE} names {len(violations)} violations and the "
-            f"findings of {INSPECTIONS_FILE} name {len(named)}, or their keys "
+            f"{reports} {len(violations)} violations and the "
+            f"findings of {files} name {len(named)}, or their keys "
             "differ"
         )
 
@@ -628,14 +891,13 @@ def verify_inspections(folder: Path, expect_replay: bool = False) -> dict[str, i
         counts[kind] += 1
     # What is left is in the database and not in the file.
     problems += [
-        f"{row_id}: a {kind} of the company that {INSPECTIONS_FILE} does not hold"
+        f"{row_id}: a {kind} of the company that {held_by}"
         for kind, left in stored.items()
         for row_id in left
     ]
     if withdrawals:
         problems.append(
-            f"{withdrawals} photographs of the company are withdrawn, and "
-            f"{INSPECTIONS_FILE} withdraws none"
+            f"{withdrawals} photographs of the company are withdrawn, and {withdraws}"
         )
 
     if expect_replay:
@@ -650,6 +912,19 @@ def verify_inspections(folder: Path, expect_replay: bool = False) -> dict[str, i
                 f"{report.get('commands_executed')} and replayed "
                 f"{report.get('commands_replayed')}: it was to execute none"
             )
+        if second:
+            issued = report_2.get("commands_issued")
+            if (
+                report_2.get("commands_executed") != 0
+                or report_2.get("commands_replayed") != issued
+                or issued != len(keys_2)
+            ):
+                problems.append(
+                    f"the last load_inspections of {INSPECTIONS_2_FILE} issued "
+                    f"{issued} commands, executed "
+                    f"{report_2.get('commands_executed')} and replayed "
+                    f"{report_2.get('commands_replayed')}: it was to execute none"
+                )
 
     if problems:
         listed = "; ".join(problems[:MAX_PROBLEMS])
