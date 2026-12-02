@@ -1,5 +1,6 @@
 """How the Inspection agent asks a model about one photograph
-(docs/specs/m4-7-2-photograph-reading.md).
+(docs/specs/m4-7-2-photograph-reading.md), and the kinds a version of the
+fixed text names (docs/specs/m4-7-3-three-more-kinds.md).
 
 One interface with one method, `answer(request) -> PhotographReply`, and
 two implementations: `AnthropicInspectionModel`, which calls the API
@@ -25,21 +26,29 @@ A picture and every word in it are data. The instructions say so, the
 rules' texts stand between tags that mark them as data, and nothing in a
 reply reaches a command except through the runner's check.
 
+A reply names a kind from a fixed list, and the list is part of the fixed
+text: it stands in the schema of the reply. So a version of the fixed text
+names its own kinds, and keeps them. The first two versions name three,
+and the third names six. The class a reply is parsed by and the schema
+that stands in the fixed text are those of the version in use.
+
 No SDK is touched here: the picture's block and the text's are built by
 `agents/model.py`, which holds every import of the SDK.
 """
 
 import dataclasses
 import datetime
+import functools
 import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from types import GenericAlias
+from typing import Any, Literal, Protocol
 
 import httpx2
 from django.conf import settings
-from pydantic import BaseModel
+from pydantic import BaseModel, create_model
 
 from agents import model as model_module
 from agents.model import (
@@ -63,7 +72,14 @@ from agents.prices import (
 )
 from agents.spend import RESERVABLE_TENTHS, Ledger, SpendGuard
 from agents.tracing import TracedAgent, Tracer
-from inspections.kinds import LAWN, TRASH_CONTAINERS, VEHICLES
+from inspections.kinds import (
+    LAWN,
+    MAILBOX,
+    MILDEW,
+    TRASH_CONTAINERS,
+    VEHICLES,
+    WEEDS,
+)
 from world import pictures
 from world.inspection_cases import NEEDS_PERSON, right_reading
 from world.inspections import OBSERVATIONS
@@ -94,16 +110,35 @@ WEEKDAYS = (
 )
 
 
-AnswerKind = Literal["lawn", "trash_containers", "vehicles"]
-# The three kinds an answer can name, in the order of the kinds.
-ANSWER_KINDS: tuple[AnswerKind, ...] = ("lawn", "trash_containers", "vehicles")
+# The kinds an answer can name, by the list a version of the fixed text was
+# written with, each in the order of the kinds. A version keeps its list:
+# the list stands in the schema of the reply and the schema in the fixed
+# text, so a list that moved would move the text's SHA-256, and a reply
+# under the version would be read otherwise than it was. Each list is
+# written out here and never taken from `RULE_KINDS`, which a later piece
+# may lengthen. A test holds the second to `RULE_KINDS` as it stands.
+THREE_KINDS: tuple[str, ...] = ("lawn", "trash_containers", "vehicles")
+SIX_KINDS: tuple[str, ...] = (
+    "lawn",
+    "trash_containers",
+    "vehicles",
+    "weeds",
+    "mildew",
+    "mailbox",
+)
 
 
+# The two classes below are the shape of an answer whatever the version:
+# what the runner's check, the grading and the stand-in are written
+# against. Neither holds a kind to a list: `answer_class_for` does, for
+# the kinds of a version. Their names and their docstrings stand in the
+# schema of every version, and so in every fixed text: a word changed in
+# either moves the SHA-256 of all of them.
 class FoundAnswer(BaseModel):
     """One thing the model found: the kind of rule it breaks, and what is
     seen and where, in one sentence."""
 
-    kind: AnswerKind
+    kind: str
     observation: str
 
 
@@ -122,17 +157,51 @@ class PhotographAnswer(BaseModel):
     found: list[FoundAnswer]
 
 
+@functools.cache
+def answer_class_for(kinds: tuple[str, ...]) -> type[PhotographAnswer]:
+    """The class a reply is parsed by under a version of the fixed text
+    that names `kinds`: `PhotographAnswer` with the kind of each thing
+    found held to that list, so that a reply that names any other kind is
+    no answer. It has the names and the docstrings of the two classes
+    above, and so its schema is theirs but for the list of the kinds. Two
+    versions that name the same kinds have one class."""
+    # The two types are made from values, the kinds and the class of one
+    # thing found, so each is built by the call a subscript makes.
+    one_of_the_kinds: Any = Literal.__getitem__(kinds)
+    found = create_model(
+        FoundAnswer.__name__,
+        __base__=FoundAnswer,
+        __doc__=FoundAnswer.__doc__,
+        kind=(one_of_the_kinds, ...),
+    )
+    list_of_found: Any = GenericAlias(list, (found,))
+    return create_model(
+        PhotographAnswer.__name__,
+        __base__=PhotographAnswer,
+        __doc__=PhotographAnswer.__doc__,
+        found=(list_of_found, ...),
+    )
+
+
 # --- The fixed text ------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class InspectionPrompt:
-    """One version of the fixed text. The effort is part of what a version
-    names: a change of either is a new version."""
+    """One version of the fixed text. The effort and the kinds an answer
+    can name are part of what a version names: a change of any of them is
+    a new version."""
 
     version: str
     effort: Effort
     instructions: str
+    # The kinds the version was written with, in the order of the kinds.
+    kinds: tuple[str, ...]
+
+    @property
+    def answer_class(self) -> type[PhotographAnswer]:
+        """The class a reply under this version is parsed by."""
+        return answer_class_for(self.kinds)
 
 
 # The first version, written before any live call. It names nothing of the
@@ -257,11 +326,50 @@ INSTRUCTIONS_V2 = _replaced(
     _DAY_V2,
 )
 
+# Version 3, of 2026-12-02, written with no live call, when three more
+# kinds of rule came: weeds, mildew and the mailbox
+# (docs/specs/m4-7-3-three-more-kinds.md). It is version 2 with one place
+# changed, and it names six kinds where the first two name three.
+#
+# The place is the sentence that lists the kinds, which now lists six: a
+# reply can name a kind only from the list the text gives it. Nothing else
+# is changed. What a rule of a new kind asks stays in the rule's own text,
+# and no place names a condition a picture is drawn with, but for a kind's
+# own name.
+#
+# A text that has completed a live run keeps its version. A change after
+# such a run is the next version, `v4` and on: it is written below this
+# one in the same way, as the version before it with named places changed
+# and the reason beside each, and is kept beside the others in
+# `INSPECTION_PROMPTS` with the kinds it was written with.
+_KINDS_V2 = "at most one for each kind: lawn, trash_containers and vehicles."
+_KINDS_V3 = (
+    "at most one for each kind: lawn, trash_containers, vehicles, weeds, "
+    "mildew and mailbox."
+)
+INSTRUCTIONS_V3 = _replaced(INSTRUCTIONS_V2, _KINDS_V2, _KINDS_V3)
+
 INSPECTION_PROMPTS: dict[str, InspectionPrompt] = {
-    "v1": InspectionPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
-    "v2": InspectionPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
+    "v1": InspectionPrompt(
+        version="v1",
+        effort="medium",
+        instructions=INSTRUCTIONS_V1,
+        kinds=THREE_KINDS,
+    ),
+    "v2": InspectionPrompt(
+        version="v2",
+        effort="medium",
+        instructions=INSTRUCTIONS_V2,
+        kinds=THREE_KINDS,
+    ),
+    "v3": InspectionPrompt(
+        version="v3",
+        effort="medium",
+        instructions=INSTRUCTIONS_V3,
+        kinds=SIX_KINDS,
+    ),
 }
-CURRENT_INSPECTION_PROMPT = INSPECTION_PROMPTS["v2"]
+CURRENT_INSPECTION_PROMPT = INSPECTION_PROMPTS["v3"]
 
 
 # --- The request ---------------------------------------------------------------------
@@ -399,20 +507,21 @@ def user_blocks(request: InspectionRequest) -> UserContent:
     ]
 
 
-def output_schema() -> str:
-    """The shape of the reply as it is described to the model: the JSON
-    schema of `PhotographAnswer`, with its keys sorted."""
-    return json.dumps(PhotographAnswer.model_json_schema(), sort_keys=True)
+def output_schema(prompt: InspectionPrompt) -> str:
+    """The shape of the reply as it is described to the model under a
+    version: the JSON schema of the class a reply under it is parsed by,
+    with its keys sorted. It holds the version's kinds."""
+    return json.dumps(prompt.answer_class.model_json_schema(), sort_keys=True)
 
 
 def fixed_text(prompt: InspectionPrompt) -> str:
     """The whole fixed text of a version: the instructions, the schema,
-    the words around the rules and the day, and the effort, which belongs
-    to the version."""
+    which holds the version's kinds, the words around the rules and the
+    day, and the effort, which belongs to the version."""
     return "\n\n".join(
         [
             prompt.instructions,
-            output_schema(),
+            output_schema(prompt),
             "\n".join(FRAME),
             f"effort: {prompt.effort}",
         ]
@@ -485,18 +594,28 @@ class AnthropicInspectionModel(AnthropicStructuredModel):
             ) from None
 
     def answer(self, request: InspectionRequest) -> PhotographReply:
+        # The class of the version in use: a reply that names a kind the
+        # version does not name does not parse, and is no answer.
+        answer_class = request.prompt.answer_class
         parsed = self._parse(
             purpose=request.purpose,
             max_tokens=MAX_TOKENS,
             system=marked_blocks(system_texts(request)),
             user=user_blocks(request),
             effort=request.prompt.effort,
-            output_format=PhotographAnswer,
+            output_format=answer_class,
             traced=lambda: TracedAgent(
                 AGENT_NAME, request.prompt.version, fixed_text_sha256(request.prompt)
             ),
         )
-        answer = parsed.output if isinstance(parsed.output, PhotographAnswer) else None
+        # What that class has read is handed on in the plain shape, which
+        # the check, the grading and the stand-in are written against: the
+        # code holds one class of answer, whatever the version.
+        answer = (
+            PhotographAnswer.model_validate(parsed.output.model_dump())
+            if isinstance(parsed.output, answer_class)
+            else None
+        )
         no_answer = parsed.no_output
         if answer is None and no_answer is None:
             no_answer = "unparsed"
@@ -533,7 +652,12 @@ def _for_a_person(reason: str, scene: pictures.Scene | None = None) -> Photograp
 
 def _shown(scene: pictures.Scene, kind: str) -> str | None:
     """The condition a scene shows a kind by, as the world's observations
-    name it, or None where it shows none of that kind."""
+    name it, or None where it shows none of that kind: the lawn for the
+    lawn, the containers and the vehicles for theirs, and, of the second
+    drawing, the paving for weeds, the siding for mildew and the mailbox
+    for the mailbox. A value the observations do not name is no condition:
+    a kept lawn, clear paving, clean siding, and a mailbox that stands
+    upright."""
     if kind == LAWN:
         return scene.lawn if scene.lawn in OBSERVATIONS else None
     if kind == TRASH_CONTAINERS:
@@ -542,6 +666,12 @@ def _shown(scene: pictures.Scene, kind: str) -> str | None:
         return next(
             (vehicle for vehicle in scene.vehicles if vehicle in OBSERVATIONS), None
         )
+    if kind == WEEDS:
+        return scene.paving if scene.paving in OBSERVATIONS else None
+    if kind == MILDEW:
+        return scene.siding if scene.siding in OBSERVATIONS else None
+    if kind == MAILBOX:
+        return scene.mailbox if scene.mailbox in OBSERVATIONS else None
     return None
 
 
@@ -560,7 +690,17 @@ def stand_in_answer(
     world's table cannot hold a scene against, a section's text that is no
     wording of the table's or a day it does not settle. A scene that shows
     no number and is not dark is answered as a read with no number, as a
-    model that reads none would answer it. It never raises."""
+    model that reads none would answer it. It never raises.
+
+    Its answer is one of the version in use: it walks the kinds that
+    version names and names no other. Where a rule is sent whose kind the
+    version does not name, it could not say what it found of that kind,
+    and "nothing found" would be held against that rule as well: it hands
+    the photograph to a person, as for any other rule it cannot read,
+    whatever the scene shows. It names the kinds the world's reading
+    settles, and never one the world's texts leave open, which
+    `right_reading` hands on as `may_also`."""
+    named = request.prompt.kinds
     scene = known.get(request.picture.sha256)
     if scene is None:
         return _for_a_person(STAND_IN_UNKNOWN)
@@ -568,6 +708,8 @@ def stand_in_answer(
         return _for_a_person(STAND_IN_DARK)
     if scene.covered:
         return _for_a_person(STAND_IN_COVERED, scene)
+    if any(rule.kind not in named for rule in request.rules):
+        return _for_a_person(STAND_IN_NO_RULE, scene)
     rules = {
         rule.kind: InForce(rule.body, rule.pickup_weekday) for rule in request.rules
     }
@@ -580,7 +722,7 @@ def stand_in_answer(
     if reading is None or reading.outcome == NEEDS_PERSON:
         return _for_a_person(STAND_IN_NO_RULE, scene)
     found = []
-    for kind in ANSWER_KINDS:
+    for kind in named:
         condition = _shown(scene, kind)
         if kind in reading.kinds and condition is not None:
             found.append(FoundAnswer(kind=kind, observation=OBSERVATIONS[condition][0]))
