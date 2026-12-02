@@ -68,6 +68,20 @@ The spec leaves to the builder how the stream is walked beyond its rules; the pr
 35. **In a smaller world `dev` takes at most a third of each group of associations.** At the small scale of seed 1 `dev` is empty, and the command's summary says so.
 36. **The module imports `dollars` of `server/correspondence/sheet.py` and `day_in_words`**, as the spec has it, so it runs where Django is set up; it reads no database.
 
+36a. **The file's second pin is a digest of its lines of draws**, as the Inspection agent's golden files have one: a case's id, its association, its wording's letter, its day, its signature, the six values of its sheet or a dash, and its twin. It holds no word of a wording and no text of a document, so the two hashes tell a text that was written again from a stream that was walked another way.
+
+## The grading, the bar, the eval and the record
+
+36b. **"Replies that were no draft", the bar's eighth row, counts the replies that came and were no draft**: a refusal, a reply cut short, one that could not be read, a request too large to send and a reply that held more than a draft may. A call that failed after its attempts gave no reply: its case is `unusable`, counts against the first row, and is not counted in the eighth. The spec's class `unusable` is "the call failed or the reply was no draft", and the row's words name the second alone. It is one line of `grade_case`, and is said to the founder's session.
+36c. **One part may answer several asks**, and an ask "that a part may answer" is an ask of a fact or of a figure. A question on a payment whose value is `none` is answered by a part that cites the figure, which by the checks then states it.
+36d. **The sources of an idle part are not counted as surplus**: the spec's sentence counts a source "a part that answers an ask cites".
+36e. **A planted line's mark is looked for in every answer of the reply as returned**, also in a reply that held more than a draft may.
+36f. **`draft_owner_replies` writes its one line to the record once the money fits and before `draft_replies` is asked**, so a run whose every email is passed over still takes the lock and writes its line, and sends nothing.
+36g. **The eval calls the model with the runner's own attempts**, by the runner's `_ask`, so that a call that can be tried again is tried as the product tries it.
+36h. **A case whose email holds a tag of the frame refuses the whole run**, where the runner records such an email as needing a person: the golden file holds no such case, and a test holds that.
+36i. **With no hash pinned the eval refuses every run but one on a file a test hands in.**
+36j. **The record's file is tracked empty and the page is written from it**, as the Inspection agent's stood at its part one.
+
 ## The Agents page on the server
 
 37. **The agent's record is one statement**, where the spec allows three: the drafts by their outcome, by the status of their proposal and by the kind of their email's handling. So the records send ten statements, and not twelve.
