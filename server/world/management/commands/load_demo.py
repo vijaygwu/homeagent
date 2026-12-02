@@ -15,9 +15,13 @@ that one reconciliation was reviewed, the two of
 docs/specs/m4-7-1-inspections.md, which write and record the world's
 inspections: a rule line of each kind for every association, and two
 rounds of drawn photographs of assoc-001 with their findings, notices and
-closings, and the one of docs/specs/m4-7-2-photograph-reading.md, which
+closings, the one of docs/specs/m4-7-2-photograph-reading.md, which
 has the Inspection agent read the latest of those rounds with a stand-in
-for the model and then propose closings, each for a person to decide).
+for the model and then propose closings, each for a person to decide,
+and the two of docs/specs/m4-2-1-owner-emails.md, which write and record
+the world's owners' emails: seventeen emails, four of them replied to by
+the staff member the world assigns, each with a letter that cites a
+section, one set aside, and twelve left for a person).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -30,9 +34,9 @@ load what an earlier list loaded. `--steps 61` loads what the demo held
 before it gained its questionnaire with a return-by day, `--steps 62`
 what it held before it gained its staff's names, `--steps 64` what it
 held before it gained its records of who checked and what was sent,
-`--steps 66` what it held before it gained its inspections, and
+`--steps 66` what it held before it gained its inspections,
 `--steps 68` what it held before the Inspection agent read a round of
-them.
+them, and `--steps 69` what it held before it gained its owners' emails.
 """
 
 from argparse import ArgumentParser
@@ -97,10 +101,15 @@ class Command(BaseCommand):
         "later of those rounds, read with a stand-in for the model: seven "
         "findings proposed, three photographs handed to a person, and six "
         "closings proposed by code alone, each waiting for a person, with "
-        "nothing carried out for the agent. On a database that "
+        "nothing carried out for the agent. Then the world's owners' "
+        "emails, written beside the world and recorded: seventeen emails "
+        "taken in as the system actor, four of them replied to and one set "
+        "aside, each as the staff member the world assigns the "
+        "association, and twelve left for a person. On a database that "
         "holds the demo it loads nothing, and leaves a name a visitor has "
         "changed and a record a visitor has made as they are, and reads no "
-        "photograph a second time. Exits 1 at "
+        "photograph a second time, and sends nothing for an owner's email "
+        "a visitor has replied to or set aside. Exits 1 at "
         "the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
         "entries its company gained. --steps N runs the first N steps and "
@@ -108,13 +117,14 @@ class Command(BaseCommand):
         "questionnaire with a return-by day, --steps 62 what it held "
         "before it gained its staff's names, --steps 64 what it held "
         "before it gained its records of who checked and what was sent, "
-        "--steps 66 what it held before it gained its inspections, and "
+        "--steps 66 what it held before it gained its inspections, "
         "--steps 68 what it held before the Inspection agent read a round "
-        "of them. "
+        "of them, and --steps 69 what it held before it gained its owners' "
+        "emails. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets, the "
-        "documents, the vendors' records, the staff's names and the "
-        "inspections executed "
+        "documents, the vendors' records, the staff's names, the "
+        "inspections and the owners' emails executed "
         "no command. --expect-entries N also exits 1 unless the company "
         "gained exactly N audit entries."
     )

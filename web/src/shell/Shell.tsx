@@ -4,7 +4,7 @@
 // the address alone, and asks the server two things and no other. On a
 // page of an association it draws the header of
 // docs/specs/u1-the-association-in-view.md above the tabs, which asks one
-// reading to say which association a person is in. And beside three of
+// reading to say which association a person is in. And beside four of
 // its links it shows how many things wait there, from the one reading
 // `./waiting.ts` holds, which says when it is asked
 // (docs/specs/u5-rows-that-name-the-thing.md). Below 900px the links
@@ -21,6 +21,7 @@ import {
   AuditIcon,
   InboxIcon,
   Mark,
+  OwnerEmailsIcon,
   QuestionnairesIcon,
   StaffIcon,
   TodayIcon,
@@ -30,16 +31,17 @@ import {
 import { useWaiting, type Waiting } from "./waiting";
 
 /**
- * The nine places of the side navigation, in its order. A place is marked
+ * The ten places of the side navigation, in its order. A place is marked
  * on its own address and on every address under it: the run of an agent is
  * under `/agents`, as the pages of an association are under
  * `/associations`. A vendor belongs to the company and to no association,
  * so a vendor's page is under `/vendors` and has no tabs.
  *
- * Three places show how many things wait there: `counts` names the figure
+ * Four places show how many things wait there: `counts` names the figure
  * of the shell's reading that is the place's own, the number its page
- * counts. The ninth, the staff, counts nothing
- * (docs/specs/n1-names-and-records.md).
+ * counts. The seventh, the owners' emails, counts those that are not
+ * finished (docs/specs/m4-2-1-owner-emails.md). The tenth, the staff,
+ * counts nothing (docs/specs/n1-names-and-records.md).
  */
 const PLACES: {
   to: string;
@@ -63,6 +65,12 @@ const PLACES: {
     Icon: QuestionnairesIcon,
     counts: "questionnaires",
   },
+  {
+    to: "/owner-emails",
+    label: "Owner emails",
+    Icon: OwnerEmailsIcon,
+    counts: "owner_emails",
+  },
   { to: "/agents", label: "Agents", Icon: AgentsIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
   { to: "/staff", label: "Staff", Icon: StaffIcon },
@@ -71,8 +79,8 @@ const PLACES: {
 /**
  * What a count counts, in words that follow the number for assistive
  * technology and are not drawn. Work counts its items, as Today writes a
- * square. The two lists count what is not finished, the word their filters
- * open on, which is the one table's.
+ * square. The three lists count what is not finished, the word their
+ * filters open on, which is the one table's.
  */
 function countedAs(counts: keyof Waiting, count: number): string {
   if (counts === "work") {
@@ -179,7 +187,7 @@ export function Shell({
   const stoodAt = useRef<number | null>(null);
   // Whether the counts have arrived once.
   const counted = useRef(false);
-  // The counts beside three links, or nothing while they are on their way
+  // The counts beside four links, or nothing while they are on their way
   // and when they could not be read: the links work without them.
   const waiting = useWaiting();
 

@@ -278,11 +278,11 @@ def test_the_table_holds_the_seven_rules_and_what_came_with_them() -> None:
     alone, and the kinds, the page, the value and the three ids the rules
     need are the ones the spec states;
     fails_when=one of the seven has no rule, is listed as naming nothing
-    or as a decision, two of the seven share one rule, the last four kinds
-    of a thing are others than the four written out here, the last page is
-    not `inspections`, a kind of rule is another than the three, or the
-    names of a thing or of a target are others than the twelve and the
-    twelve written out here;
+    or as a decision, two of the seven share one rule, the sixteenth to
+    the nineteenth kinds of a thing are others than the four written out
+    here, the tenth page is not `inspections`, a kind of rule is another
+    than the three, or the names of a thing or of a target are others
+    than the twelve and the twelve written out here;
     no_claim=the table and the types are read, and no call is made: what
     each rule gives is in the tests below. That the table holds every
     registered command is held by server/work/tests/test_things.py.
@@ -301,8 +301,8 @@ def test_the_table_holds_the_seven_rules_and_what_came_with_them() -> None:
     assert not set(COMMANDS) & set(things.DECISIONS)
     # Seven rules for the seven.
     assert len({things.RULES[name] for name in COMMANDS}) == 7
-    assert get_args(things.ThingKind)[-4:] == INSPECTION_KINDS
-    assert get_args(things.ThingPage)[-1] == "inspections"
+    assert get_args(things.ThingKind)[15:19] == INSPECTION_KINDS
+    assert get_args(things.ThingPage)[9] == "inspections"
     assert get_args(things.RuleKind) == RULE_KINDS
     assert list(things.ThingOut.model_fields) == THING_NAMES
     assert list(things.ThingTargetOut.model_fields) == TARGET_NAMES

@@ -32,7 +32,7 @@
 # there, and 2 on homes that hold none, whose condition is new; and 5
 # proposals to close; that all ten proposals wait; that ten of the agent's
 # calls ended `proposed` and none any other way; and that no finding and
-# no closing is recorded as an agent's. The same command is the last step
+# no closing is recorded as an agent's. The same command is the 69th step
 # of the demo a hosted copy shows (`DEMO_STEPS` of server/world/demo.py),
 # where nobody has recorded a thing by hand and its counts are 98, 7, 3,
 # 88 and 6: scripts/check_prod.sh reads those.

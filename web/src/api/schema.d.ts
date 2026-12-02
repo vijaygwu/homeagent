@@ -1137,6 +1137,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/finalize_owner_reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Finalize Owner Reply
+         * @description Run the finalize_owner_reply command as the signed-in staff user.
+         */
+        post: operations["command_finalize_owner_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/import_bank_statement": {
         parameters: {
             query?: never;
@@ -1557,6 +1577,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/receive_owner_email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Receive Owner Email
+         * @description Run the receive_owner_email command as the signed-in staff user.
+         */
+        post: operations["command_receive_owner_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/reconcile_bank_account": {
         parameters: {
             query?: never;
@@ -1951,6 +1991,26 @@ export interface paths {
          * @description Run the set_board_seat command as the signed-in staff user.
          */
         post: operations["command_set_board_seat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/set_owner_email_aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Set Owner Email Aside
+         * @description Run the set_owner_email_aside command as the signed-in staff user.
+         */
+        post: operations["command_set_owner_email_aside"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2392,6 +2452,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/owner-emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Owner Emails
+         * @description The company's owners' emails, newest first, one page at a time: all
+         *     of them, those of one status, or with `waiting` those that are not
+         *     finished. Four statements for a page of any size: the page, its
+         *     handlings, and the two of the sender's rule. A row holds no text of an
+         *     email, and the page's statement reads none.
+         */
+        get: operations["correspondence_api_list_owner_emails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/owner-emails/{email_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Owner Email
+         * @description One email with its text, whose record its address is on today, its
+         *     reply and what finished it. An email of another company and an id that
+         *     is no email's both answer 404.
+         */
+        get: operations["correspondence_api_get_owner_email"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/owner-emails/{email_id}/home-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Home Sheet
+         * @description The six figures of a home the email's sender owns today, as of the
+         *     database's date. It takes no day. A home the sender does not own today
+         *     and a home whose association has no books answer 409 with the code
+         *     `finalize_owner_reply` would refuse a figure with.
+         */
+        get: operations["correspondence_api_read_home_sheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/owner-emails/{email_id}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Reply Letter
+         * @description The letter `finalize_owner_reply` would make of these parts, by the
+         *     same function, or the code and the detail the command would refuse
+         *     with. It is a reading that is sent as a POST because its parts do not
+         *     fit an address: it writes nothing and stores no key.
+         */
+        post: operations["correspondence_api_read_reply_letter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal-invites/{invite_id}/link": {
         parameters: {
             query?: never;
@@ -2814,10 +2966,10 @@ export interface paths {
         };
         /**
          * Waiting
-         * @description The three counts of the shell. `work` is a whole count of the
-         *     board, by `tally`: the sum of the queue's eight counts under no scope,
-         *     and the sum of the board's `totals`. The two lists are counted by the
-         *     condition each gives `status=waiting`. The three rules are read by
+         * @description The four counts of the shell. `work` is a whole count of the
+         *     board, by `tally`: the sum of the queue's counts under no scope, and
+         *     the sum of the board's `totals`. The three lists are counted by the
+         *     condition each gives `status=waiting`. The four rules are read by
          *     their names when this is asked. It reads, and it reads no name.
          */
         get: operations["work_api_waiting"];
@@ -4576,6 +4728,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["FinalizeLenderQuestionnaireResult"];
         };
+        /** Command_finalize_owner_reply_Body */
+        Command_finalize_owner_reply_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["FinalizeOwnerReplyPayload"];
+        };
+        /** Command_finalize_owner_reply_Response */
+        Command_finalize_owner_reply_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["FinalizeOwnerReplyResult"];
+        };
         /** Command_import_bank_statement_Body */
         Command_import_bank_statement_Body: {
             /** Idempotency Key */
@@ -4996,6 +5168,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["ReceiveLenderQuestionnaireResult"];
         };
+        /** Command_receive_owner_email_Body */
+        Command_receive_owner_email_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReceiveOwnerEmailPayload"];
+        };
+        /** Command_receive_owner_email_Response */
+        Command_receive_owner_email_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReceiveOwnerEmailResult"];
+        };
         /** Command_reconcile_bank_account_Body */
         Command_reconcile_bank_account_Body: {
             /** Idempotency Key */
@@ -5395,6 +5587,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["SetBoardSeatResult"];
+        };
+        /** Command_set_owner_email_aside_Body */
+        Command_set_owner_email_aside_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SetOwnerEmailAsidePayload"];
+        };
+        /** Command_set_owner_email_aside_Response */
+        Command_set_owner_email_aside_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SetOwnerEmailAsideResult"];
         };
         /** Command_set_ownership_Body */
         Command_set_ownership_Body: {
@@ -5966,6 +6178,35 @@ export interface components {
              */
             answer_sheet_id: string;
         };
+        /** FinalizeOwnerReplyPayload */
+        FinalizeOwnerReplyPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Letter Sha256 */
+            letter_sha256: string;
+            /** Parts */
+            parts: components["schemas"]["ReplyPartPayload"][];
+            /** Unit Id */
+            unit_id?: string | null;
+        };
+        /** FinalizeOwnerReplyResult */
+        FinalizeOwnerReplyResult: {
+            /** Letter Sha256 */
+            letter_sha256: string;
+            /**
+             * Reply Id
+             * Format: uuid
+             */
+            reply_id: string;
+        };
         /** FiscalYearOut */
         FiscalYearOut: {
             /** First Month */
@@ -6033,6 +6274,48 @@ export interface components {
             /** Max Lines */
             max_lines: number;
             period: components["schemas"]["PeriodOut"];
+        };
+        /** HomeFigureOut */
+        HomeFigureOut: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /** HomeSheetOut */
+        HomeSheetOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Figures */
+            figures: components["schemas"]["HomeFigureOut"][];
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Label */
+            unit_label: string;
+        };
+        /** HomeSheetParams */
+        HomeSheetParams: {
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** HomeSheetRefusedOut */
+        HomeSheetRefusedOut: {
+            /**
+             * Error Code
+             * @enum {string}
+             */
+            error_code: "not_the_senders_home" | "no_books";
         };
         /**
          * ImportBankStatementLinePayload
@@ -7159,6 +7442,91 @@ export interface components {
             /** Periods Created */
             periods_created: number;
         };
+        /** OwnerEmailDetailOut */
+        OwnerEmailDetailOut: {
+            /** Body */
+            body: string;
+            /** From Address */
+            from_address: string;
+            handling: components["schemas"]["OwnerEmailHandlingOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            reply: components["schemas"]["OwnerReplyOut"] | null;
+            sender: components["schemas"]["SenderOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "replied" | "set_aside";
+            /** Subject */
+            subject: string;
+        };
+        /** OwnerEmailHandlingOut */
+        OwnerEmailHandlingOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "replied" | "set_aside";
+            /** Note */
+            note: string | null;
+            /** Reason */
+            reason: string | null;
+        };
+        /** OwnerEmailListParams */
+        OwnerEmailListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("new" | "replied" | "set_aside" | "waiting") | null;
+        };
+        /** OwnerEmailOut */
+        OwnerEmailOut: {
+            /** From Address */
+            from_address: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            sender: components["schemas"]["SenderOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "replied" | "set_aside";
+            /** Subject */
+            subject: string;
+        };
+        /** OwnerEmailPage */
+        OwnerEmailPage: {
+            /** Items */
+            items: components["schemas"]["OwnerEmailOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** OwnerInviteOut */
         OwnerInviteOut: {
             /** Expires At */
@@ -7207,6 +7575,76 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * OwnerReplyLetterIn
+         * @description The payload of `finalize_owner_reply` without the email and the
+         *     digest, read by that payload's own classes for a part and a source, so
+         *     that a text is trimmed here as the command trims it.
+         */
+        OwnerReplyLetterIn: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Parts */
+            parts: components["schemas"]["ReplyPartPayload"][];
+            /** Unit Id */
+            unit_id?: string | null;
+        };
+        /** OwnerReplyLetterOut */
+        OwnerReplyLetterOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Letter */
+            letter: string;
+            /** Letter Sha256 */
+            letter_sha256: string;
+        };
+        /** OwnerReplyOut */
+        OwnerReplyOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Association Name */
+            association_name: string;
+            /** Finalized At */
+            finalized_at: string;
+            /** Finalized By */
+            finalized_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Letter */
+            letter: string;
+            /** Letter Sha256 */
+            letter_sha256: string;
+            /** Parts */
+            parts: components["schemas"]["ReplyPartOut"][];
+            /** Unit Id */
+            unit_id: string | null;
+            /** Unit Label */
+            unit_label: string | null;
+        };
+        /** OwnerReplyRefusedOut */
+        OwnerReplyRefusedOut: {
+            /** Detail */
+            detail: string;
+            /** Error Code */
+            error_code: string;
         };
         /** OwnerUnitRef */
         OwnerUnitRef: {
@@ -8252,6 +8690,30 @@ export interface components {
              */
             questionnaire_id: string;
         };
+        /** ReceiveOwnerEmailPayload */
+        ReceiveOwnerEmailPayload: {
+            /** Body */
+            body: string;
+            /** From Address */
+            from_address: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Source Key */
+            source_key: string;
+            /** Subject */
+            subject: string;
+        };
+        /** ReceiveOwnerEmailResult */
+        ReceiveOwnerEmailResult: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+        };
         /** ReconcileBankAccountPayload */
         ReconcileBankAccountPayload: {
             /**
@@ -8775,6 +9237,96 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ReplyFigureSourceOut */
+        ReplyFigureSourceOut: {
+            /** Figure */
+            figure: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "figure";
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * ReplyFigureSourcePayload
+         * @description A figure of the home's sheet, by its name, with the value the
+         *     person read when they added it. Its text is not in a payload: the
+         *     handler stores it from the sheet.
+         */
+        ReplyFigureSourcePayload: {
+            /** Figure */
+            figure: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "figure";
+            /** Value */
+            value: string;
+        };
+        /** ReplyPartOut */
+        ReplyPartOut: {
+            /** Answer */
+            answer: string;
+            /** Point */
+            point: string | null;
+            /** Sources */
+            sources: (components["schemas"]["ReplySectionSourceOut"] | components["schemas"]["ReplyFigureSourceOut"])[];
+        };
+        /**
+         * ReplyPartPayload
+         * @description One part of a reply: an answer with what it rests on.
+         */
+        ReplyPartPayload: {
+            /** Answer */
+            answer: string;
+            /** Point */
+            point?: string | null;
+            /** Sources */
+            sources: (components["schemas"]["ReplySectionSourcePayload"] | components["schemas"]["ReplyFigureSourcePayload"])[];
+        };
+        /** ReplySectionSourceOut */
+        ReplySectionSourceOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Heading */
+            heading: string | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "section";
+            /** Section */
+            section: string;
+            /** Title */
+            title: string | null;
+        };
+        /**
+         * ReplySectionSourcePayload
+         * @description A section of a document of the reply's association, by the
+         *     document's id and the section's number.
+         */
+        ReplySectionSourcePayload: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /** Section */
+            section: string;
+        };
         /**
          * ReportBillOut
          * @description One bill a statement rests on.
@@ -9138,6 +9690,41 @@ export interface components {
             /** Section */
             section: string;
         };
+        /** SenderHomeOut */
+        SenderHomeOut: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Association Name */
+            association_name: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Label */
+            unit_label: string;
+        };
+        /**
+         * SenderOut
+         * @description Whose record the sender's address is on today, by the one rule of
+         *     `correspondence/sender.py`. It does not say who wrote the email.
+         */
+        SenderOut: {
+            /** Homes */
+            homes: components["schemas"]["SenderHomeOut"][];
+            /** Name */
+            name: string | null;
+            /** People */
+            people: number;
+            /**
+             * Standing
+             * @enum {string}
+             */
+            standing: "owner_of_one" | "owner_of_several" | "owns_no_home" | "unknown";
+        };
         /** SetAutonomyLevelPayload */
         SetAutonomyLevelPayload: {
             /** Association Id */
@@ -9190,6 +9777,29 @@ export interface components {
              * Format: uuid
              */
             board_seat_id: string;
+        };
+        /** SetOwnerEmailAsidePayload */
+        SetOwnerEmailAsidePayload: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_reply_needed" | "not_for_us" | "answered_another_way" | "duplicate" | "other";
+        };
+        /** SetOwnerEmailAsideResult */
+        SetOwnerEmailAsideResult: {
+            /**
+             * Handling Id
+             * Format: uuid
+             */
+            handling_id: string;
         };
         /** SetOwnershipPayload */
         SetOwnershipPayload: {
@@ -9480,7 +10090,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -9514,7 +10124,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation";
+            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email";
             /** Name */
             name: string | null;
             /** Name Set */
@@ -9547,7 +10157,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections";
+            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -10208,12 +10818,14 @@ export interface components {
         };
         /**
          * WaitingOut
-         * @description How many things wait beside three links of the side navigation.
+         * @description How many things wait beside four links of the side navigation.
          *     Each is the number its own page counts, and has no rule of its own.
          */
         WaitingOut: {
             /** Invoice Emails */
             invoice_emails: number;
+            /** Owner Emails */
+            owner_emails: number;
             /** Questionnaires */
             questionnaires: number;
             /** Work */
@@ -10295,7 +10907,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at";
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email";
         };
     };
     responses: never;
@@ -12570,6 +13182,75 @@ export interface operations {
             };
         };
     };
+    command_finalize_owner_reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_finalize_owner_reply_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_finalize_owner_reply_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_import_bank_statement: {
         parameters: {
             query?: never;
@@ -14019,6 +14700,75 @@ export interface operations {
             };
         };
     };
+    command_receive_owner_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_receive_owner_email_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_receive_owner_email_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_reconcile_bank_account: {
         parameters: {
             query?: never;
@@ -15399,6 +16149,75 @@ export interface operations {
             };
         };
     };
+    command_set_owner_email_aside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_set_owner_email_aside_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_set_owner_email_aside_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_set_ownership: {
         parameters: {
             query?: never;
@@ -16403,6 +17222,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffUserOut"];
+                };
+            };
+        };
+    };
+    correspondence_api_list_owner_emails: {
+        parameters: {
+            query?: {
+                status?: ("new" | "replied" | "set_aside" | "waiting") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerEmailPage"];
+                };
+            };
+        };
+    };
+    correspondence_api_get_owner_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerEmailDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    correspondence_api_read_home_sheet: {
+        parameters: {
+            query: {
+                unit_id: string;
+            };
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSheetOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSheetRefusedOut"];
+                };
+            };
+        };
+    };
+    correspondence_api_read_reply_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerReplyLetterIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerReplyLetterOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerReplyRefusedOut"];
                 };
             };
         };

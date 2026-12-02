@@ -168,6 +168,7 @@ INSTALLED_APPS = [
     "vendors",
     "signoffs",
     "inspections",
+    "correspondence",
     "work",
     "world",
 ]

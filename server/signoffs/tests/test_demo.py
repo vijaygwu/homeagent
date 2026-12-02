@@ -54,12 +54,13 @@ from world.tests.test_load_demo import expected_steps
 # The steps a hosted copy had run before this piece, the last of them the
 # second of the staff's names (docs/specs/n1-names-and-records.md), and
 # the list's length today: the two steps of the inspections
-# (docs/specs/m4-7-1-inspections.md) come after this piece's two, and the
+# (docs/specs/m4-7-1-inspections.md) come after this piece's two, the
 # one of the agent that reads the photographs
-# (docs/specs/m4-7-2-photograph-reading.md) after those. Written out
-# here, not taken from the code.
+# (docs/specs/m4-7-2-photograph-reading.md) after those, and the two of
+# the owners' emails (docs/specs/m4-2-1-owner-emails.md) last. Written
+# out here, not taken from the code.
 BEFORE = 64
-ALL = 69
+ALL = 71
 # The association whose packet and whose reconciliation the two steps
 # record for, the month, and the two steps with what follows `--dir`.
 FIRST = "assoc-001"
@@ -88,11 +89,16 @@ MATCHINGS = 28
 # beside the world, which at the small scale holds 8 rule lines, 2 rounds,
 # 200 photographs, 16 findings, 15 notices and 2 closings.
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
-# What the list's last step leaves on a database that does not hold it, an
+# What the list's 69th step leaves on a database that does not hold it, an
 # audit entry for each: the Inspection agent is made, 98 readings are
 # recorded, 7 findings and 6 closings are proposed, and the 6 closings are
 # recorded as proposed.
 READINGS = 1 + 98 + 7 + 6 + 6
+# What the list's last two steps execute on a database that does not hold
+# them: one command for each line of the file the first of them writes
+# beside the world, which at the small scale holds 16 owners' emails, 4
+# replies and 1 setting aside.
+OWNER_EMAILS = 16 + 4 + 1
 # What each step says of a record that is there.
 THERE = "a record is there, so nothing was sent"
 REVIEWED = "a review is there, so nothing was sent"
@@ -288,10 +294,10 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
     """protects=R1-21: a copy that holds what the first 64 steps loaded
     gains the records of who checked and what was sent at its next load,
     after its staff are named, since the two steps come after;
-    fails_when=the list holds another number of steps than 69, the two
+    fails_when=the list holds another number of steps than 71, the two
     steps are missing, stand before the two of the staff's names or
     anywhere but directly after the 64, as the 65th and the 66th, with
-    another number of steps than three after them, are given another
+    another number of steps than five after them, are given another
     association or another month than February 2025 of `assoc-001`, write
     a report or take `--expect-replay`, one of the 64 before them is
     changed, moved or renumbered, or `manage.py` has no such command in
@@ -301,10 +307,12 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
     `main` held when this piece's branch was cut. The two steps after
     these two, of the inspections, are held by
     `test_the_two_steps_follow_the_66_and_stand_before_the_readings` of
-    world/tests/test_inspections_demo.py, and the one after those, of the
+    world/tests/test_inspections_demo.py, the one after those, of the
     agent's reading of the photographs, by
-    `test_the_step_is_the_demos_last` of
-    agents/tests/test_photograph_readings_demo.py.
+    `test_the_step_is_the_demos_69th` of
+    agents/tests/test_photograph_readings_demo.py, and the two after
+    it, of the owners' emails, by `test_the_two_steps_are_the_demos_last`
+    of world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -313,12 +321,12 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
         for one in demo.DEMO_STEPS
     ]
     month = ["--dir", str(folder), "--association", FIRST, "--period", MONTH]
-    # The two after the 64, and before the three steps that follow them.
+    # The two after the 64, and before the five steps that follow them.
     assert lines[BEFORE : BEFORE + 2] == [
         (PACKET_STEP, month, None),
         (REVIEW_STEP, month, None),
     ]
-    assert len(lines[BEFORE + 2 :]) == 3
+    assert len(lines[BEFORE + 2 :]) == 5
     # The 64 before them are as they were, the two of the staff's names
     # the 63rd and the 64th.
     assert len(expected_steps(folder)) == ALL
@@ -392,25 +400,26 @@ def test_the_demo_gains_the_three_records_once(
     # 2. The next release: the whole list on that database. The 64 are
     # found there, but for the matchings; the two steps execute three
     # commands, the two of the inspections after them one for each
-    # line of the file the first of them wrote, and the one of the agent
+    # line of the file the first of them wrote, the one of the agent
     # that reads the photographs leaves an entry for each reading and each
-    # proposal. The load is not run under
-    # `--expect-replay`: a list whose 68th step writes a report cannot be
-    # a replay on a copy that does not hold that step. The exact sum holds
-    # in the flag's place that no loader, replay, budget's adoption or
-    # document executed a command, since every command writes one audit
-    # entry.
+    # proposal, and the two of the owners' emails execute one command for
+    # each line of the file the first of them wrote. The load is not run
+    # under `--expect-replay`: a list whose 68th and 71st steps write a
+    # report cannot be a replay on a copy that does not hold those steps.
+    # The exact sum holds in the flag's place that no loader, replay,
+    # budget's adoption or document executed a command, since every
+    # command writes one audit entry.
     ran = load_demo(folder)
-    assert gained(ran) == MATCHINGS + 3 + INSPECTIONS + READINGS
+    assert gained(ran) == MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS
     said = ran.output.splitlines()
     month = f"--dir {folder} --association {FIRST} --period {MONTH}"
-    assert said[-6:-4] == [
+    assert said[-8:-6] == [
         f"load_demo: step 65 ({PACKET_STEP}) of {ALL}: {month}",
         f"load_demo: step 66 ({REVIEW_STEP}) of {ALL}: {month}",
     ]
     assert said[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + 3 + INSPECTIONS + READINGS} audit entries"
+        f"{MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS} audit entries"
     )
     # Three rows: the packet's two and one review, of the operating
     # account's reconciliation. The reserve account's has none.
@@ -523,10 +532,12 @@ def test_the_seeds_leave_a_visitors_records(tmp_path: Path, small_demo: None) ->
     def whole_load() -> int:
         """A whole load on the database as it is, which holds the 64 and
         not the two steps of the inspections nor the one of the agent's
-        reading after them: it ends well, and what the company gained is
+        reading after them nor the two of the owners' emails after it: it
+        ends well, and what the company gained is
         returned. It is not run under `--expect-replay`: the list's 68th
-        step writes a report and executes its commands on such a copy, and
-        the 69th leaves its entries. The exact sum each caller holds the
+        step writes a report and executes its commands on such a copy, the
+        69th leaves its entries, and the 71st writes a report and executes
+        its commands too. The exact sum each caller holds the
         load to is what
         shows that no loader, replay, budget's adoption or document
         executed a command, since every command writes one audit entry.
@@ -553,7 +564,7 @@ def test_the_seeds_leave_a_visitors_records(tmp_path: Path, small_demo: None) ->
             "sheets sent": [],
         }
         assert records(company_id) == visited
-        assert whole_load() == MATCHINGS + INSPECTIONS + READINGS
+        assert whole_load() == MATCHINGS + INSPECTIONS + READINGS + OWNER_EMAILS
         assert records(company_id) == visited
         assert sent(company_id) == NOTHING_SENT
         # And each step by itself says so.
@@ -579,7 +590,7 @@ def test_the_seeds_leave_a_visitors_records(tmp_path: Path, small_demo: None) ->
             )["reconciliation_id"]
         )
         assert again != held.operating_reconciliation_id
-        assert whole_load() == MATCHINGS + 2 + INSPECTIONS + READINGS
+        assert whole_load() == (MATCHINGS + 2 + INSPECTIONS + READINGS + OWNER_EMAILS)
         after = records(company_id)
         assert after["reviews"] == []
         assert (after["deliveries"], after["ratifications"]) == (
@@ -613,7 +624,7 @@ def test_the_seeds_leave_a_visitors_records(tmp_path: Path, small_demo: None) ->
             admin,
         )
         assert second["version"] == 2
-        assert whole_load() == MATCHINGS + 3 + INSPECTIONS + READINGS
+        assert whole_load() == (MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS)
         assert records(company_id) == the_demos_own(held)
         assert not PacketDelivery.objects.filter(
             packet_id=second["board_packet_id"]

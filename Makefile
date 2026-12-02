@@ -59,6 +59,8 @@ check:
 	scripts/check_close_desk_closed.sh
 	scripts/check_photograph_readings.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inspections.config.ts
+	scripts/check_owner_emails.sh
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-emails.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 	scripts/check_return_by.sh
 
@@ -208,6 +210,18 @@ inspection-golden: build
 .PHONY: picture-samples
 picture-samples: build
 	$(COMPOSE) run --rm server uv run manage.py draw_picture_samples --out /repo/var/pictures
+
+# Writes the owners' emails of the world beside world.json: seventeen
+# emails of owners and residents, four replies of the made-up company and
+# the one email it set aside (docs/specs/m4-2-1-owner-emails.md). It reads
+# documents.jsonl and document-facts.jsonl there as well. Calls no model.
+.PHONY: owner-emails
+owner-emails: build
+	$(COMPOSE) run --rm server uv run manage.py build_owner_emails --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+.PHONY: load-owner-emails
+load-owner-emails: build
+	$(COMPOSE) run --rm server uv run manage.py load_owner_emails --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # The proof of the production image and of the commands a host runs
 # (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds

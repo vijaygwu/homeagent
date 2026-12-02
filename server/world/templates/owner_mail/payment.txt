@@ -1,0 +1,2 @@
+Did my payment arrive | Hello, | I sent a payment for my assessment a little while ago. Could you check whether it has reached my account?
+Checking on a payment | Hi, | Has my latest payment been received? My bank shows that the money has left my account, and I want to be sure it was credited to my home.

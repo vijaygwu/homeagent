@@ -72,9 +72,10 @@ MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # (docs/specs/r1-who-checked-and-what-was-sent.md), and after those the
 # two of the inspections (docs/specs/m4-7-1-inspections.md), and after
 # those the one of the agent that reads the photographs
-# (docs/specs/m4-7-2-photograph-reading.md).
+# (docs/specs/m4-7-2-photograph-reading.md), and after it the two of the
+# owners' emails (docs/specs/m4-2-1-owner-emails.md).
 BEFORE = 12
-ALL = 69
+ALL = 71
 # What the lender questionnaires' step executes on a database that does
 # not hold it: two questionnaires taken in, the agent created, a draft
 # proposed and logged.
@@ -96,6 +97,11 @@ INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
 # recorded as proposed. And the proposals it leaves waiting.
 READINGS = 1 + 98 + 7 + 6 + 6
 READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * 7
+# What the two steps of the owners' emails execute there: one command for
+# each line of the file the first of them writes beside the world, which
+# at the small scale holds 16 owners' emails, 4 replies and 1 setting
+# aside. None of them leaves a proposal.
+OWNER_EMAILS = 16 + 4 + 1
 # The seven steps of the month that waits at the close desk, as the
 # proposals that wait name their commands, sorted.
 CLOSE_STEPS = [
@@ -287,9 +293,11 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # which execute three commands: the packet recorded as given, its
     # review as ratified, and one reconciliation as reviewed, the two
     # of the inspections after those, which execute one command for each
-    # line of the file the first of them wrote, and the one of the agent
-    # that reads the photographs last, which leaves an entry for each
-    # reading and each proposal.
+    # line of the file the first of them wrote, the one of the agent
+    # that reads the photographs after those, which leaves an entry for
+    # each reading and each proposal, and the two of the owners' emails
+    # last, which execute one command for each line of the file the first
+    # of them wrote.
     upgrade = gained(load_demo(folder))
     assert upgrade == (
         4
@@ -304,6 +312,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         + 3
         + INSPECTIONS
         + READINGS
+        + OWNER_EMAILS
     )
     set_company(UUID(ids["company"]))
     the_packet = [(first, "2025-02", 1, None, "staff", manager_id)]

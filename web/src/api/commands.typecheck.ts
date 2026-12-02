@@ -15,6 +15,7 @@
 // and the 4 commands of who checked and what was sent
 // and the 7 commands of inspections by hand, with the endpoint that takes
 // a photograph's file in the place of its command
+// and the 3 commands of owners' emails
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
@@ -1561,6 +1562,105 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // receive_owner_email: an owner's email as it came, under a key of the
+  // source's own. The subject may be empty, and the screens always send
+  // it.
+  const ownerEmail = await api.POST("/api/commands/receive_owner_email", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        source_key: "form:9f1c2a4e-typecheck",
+        received_date: "2025-03-10",
+        from_address: "Dana Whitcombe <dana.whitcombe@example.com>",
+        subject: "",
+        body: "May I keep a second dog?",
+      },
+    },
+  });
+  const ownerEmailId: string | undefined = ownerEmail.data?.result.email_id;
+  await api.POST("/api/commands/receive_owner_email", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error body is required
+      payload: {
+        source_key: "form:9f1c2a4e-typecheck",
+        received_date: "2025-03-10",
+        from_address: "dana.whitcombe@example.com",
+        subject: "A second dog",
+      },
+    },
+  });
+
+  // finalize_owner_reply: the email, the association whose documents the
+  // reply may cite, the home whose account it may cite, or null, the
+  // parts, each an answer with a section or a figure it rests on, and the
+  // digest of the letter the person read. The home and a part's point
+  // each have a default of null, and the screens always send them.
+  const ownerReply = await api.POST("/api/commands/finalize_owner_reply", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        email_id: id,
+        association_id: id,
+        unit_id: null,
+        parts: [
+          {
+            point: "A second dog",
+            answer: "An owner may keep two pets.",
+            sources: [
+              { kind: "section", document_id: id, section: "7.2" },
+              { kind: "figure", figure: "owed", value: "$125.00" },
+            ],
+          },
+          { point: null, answer: "Thank you for writing.", sources: [] },
+        ],
+        letter_sha256:
+          "0000000000000000000000000000000000000000000000000000000000000000",
+      },
+    },
+  });
+  const ownerReplyId: string | undefined = ownerReply.data?.result.reply_id;
+  const ownerLetterSha256: string | undefined =
+    ownerReply.data?.result.letter_sha256;
+  await api.POST("/api/commands/finalize_owner_reply", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        email_id: id,
+        association_id: id,
+        unit_id: null,
+        parts: [
+          {
+            point: null,
+            answer: "An owner may keep two pets.",
+            // @ts-expect-error a source is a section or a figure
+            sources: [{ kind: "page", document_id: id, section: "7.2" }],
+          },
+        ],
+        letter_sha256:
+          "0000000000000000000000000000000000000000000000000000000000000000",
+      },
+    },
+  });
+
+  // set_owner_email_aside. The note has a default of null, and the
+  // screens always send it: the few words for `other`, and null
+  // otherwise.
+  const ownerAside = await api.POST("/api/commands/set_owner_email_aside", {
+    body: {
+      idempotency_key: key,
+      payload: { email_id: id, reason: "other", note: "Asked by phone" },
+    },
+  });
+  const ownerAsideId: string | undefined = ownerAside.data?.result.handling_id;
+  await api.POST("/api/commands/set_owner_email_aside", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error a reason is one of the five
+      payload: { email_id: id, reason: "spam", note: null },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1618,5 +1718,9 @@ export async function commandBodiesTypeCheck() {
     noticeNumber,
     closingId,
     lookId,
+    ownerEmailId,
+    ownerReplyId,
+    ownerLetterSha256,
+    ownerAsideId,
   };
 }

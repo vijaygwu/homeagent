@@ -218,6 +218,12 @@ def expected_counts(world: Json) -> dict[str, int]:
         "photograph_reading_proposal": 0,
         "violation_closing_proposal": 0,
         "photograph_look": 0,
+        # The loader takes no owner's email in, finalizes no reply and sets
+        # none aside: loading the world's owners' emails is a step of its
+        # own.
+        "owner_email": 0,
+        "owner_reply": 0,
+        "owner_email_handling": 0,
     }
 
 

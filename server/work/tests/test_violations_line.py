@@ -54,7 +54,7 @@ FEBRUARY, MARCH, APRIL = "2025-02-12", "2025-03-12", "2025-04-09"
 # to put it right.
 SOON = ("2025-02-14", "2025-02-28")
 LATER = ("2025-04-11", "2025-04-25")
-# The nine kinds of work, written out here.
+# The ten kinds of work, written out here.
 NINE_KINDS = (
     "proposal",
     "invoice_email",
@@ -65,6 +65,7 @@ NINE_KINDS = (
     "packet_to_make",
     "violation_to_notice",
     "photograph_to_look_at",
+    "owner_email",
 )
 # The twelve names of an item, written out here.
 ITEM_NAMES = {
@@ -233,11 +234,11 @@ def _assign(world: World, role: str, association_id: UUID) -> None:
 def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     """protects=work rule 3 and the spec's paragraph Work: the violations
     that wait for a notice are the eighth kind of work, the last but for
-    the photographs that need a person, which came after it, and a kind
-    whose items are lines, and a target can name the page `inspections`
-    and the status `to_notice`;
+    the photographs that need a person and the owners' emails, which came
+    after it, and a kind whose items are lines, and a target can name the
+    page `inspections` and the status `to_notice`;
     fails_when=`KINDS` of server/work/items.py is another list than the
-    nine written out here, `violation_to_notice` is not its eighth or is
+    ten written out here, `violation_to_notice` is not its eighth or is
     not among `LINE_KINDS`, `LINE_KINDS` is another list than the four
     written out here, or `WorkKind`, `TargetPage` or the values of a
     target's `status` in server/work/api.py are others than those written
@@ -266,6 +267,7 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
         "board-reports",
         "close",
         "inspections",
+        "owner_email",
     )
     # A target's status is one of the two of the bills, the one of the
     # violations, the one of a round's photographs, or none.

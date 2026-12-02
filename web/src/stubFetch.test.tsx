@@ -1,7 +1,7 @@
 // The helper every test of the screens asks the server through
 // (docs/specs/u5-rows-that-name-the-thing.md, U5-22): `stubFetch` of
 // `web/src/test/helpers.tsx` answers the shell's own reading, the counts
-// beside three side links, where a test names no route for it, and `seen()`
+// beside four side links, where a test names no route for it, and `seen()`
 // leaves that one request out, so that what a page asks is held as it was.
 // This file holds the helper to exactly that, and to nothing more.
 import { expect, test } from "vitest";
@@ -12,10 +12,10 @@ function ask(path: string, method = "GET"): Promise<Response> {
   return fetch(new Request(path, { method }));
 }
 
-// protects=U5-22: a test that draws the whole app is answered the shell's reading without naming it: 200 with three zeros, so that no count is drawn; a route a test names for it is used as any route is; and every other request no test named still fails, so nothing else is answered by accident;
-// fails_when=the shell's reading with no route fails or is answered anything but 200 with `work`, `invoice_emails` and `questionnaires` at 0, a route named for it is passed over, or a request with no route is answered: another path under `/api/work/`, a path that only begins with the shell's, or the shell's path with another method;
+// protects=U5-22: a test that draws the whole app is answered the shell's reading without naming it: 200 with four zeros, so that no count is drawn; a route a test names for it is used as any route is; and every other request no test named still fails, so nothing else is answered by accident;
+// fails_when=the shell's reading with no route fails or is answered anything but 200 with `work`, `invoice_emails`, `questionnaires` and `owner_emails` at 0, a route named for it is passed over, or a request with no route is answered: another path under `/api/work/`, a path that only begins with the shell's, or the shell's path with another method;
 // no_claim=the helper alone, asked by the test itself; that the shell asks its reading once at every route is held by `web/src/shell/Shell.test.tsx`.
-test("stubFetch answers the shell's reading with three zeros, and fails every other request no test named", async () => {
+test("stubFetch answers the shell's reading with four zeros, and fails every other request no test named", async () => {
   const bare = stubFetch({});
   const answered = await ask("/api/work/waiting");
   expect(answered.status).toBe(200);
@@ -23,6 +23,7 @@ test("stubFetch answers the shell's reading with three zeros, and fails every ot
     work: 0,
     invoice_emails: 0,
     questionnaires: 0,
+    owner_emails: 0,
   });
   // With a query it is the same reading.
   const again = await ask("/api/work/waiting?scope=all");
@@ -31,6 +32,7 @@ test("stubFetch answers the shell's reading with three zeros, and fails every ot
     work: 0,
     invoice_emails: 0,
     questionnaires: 0,
+    owner_emails: 0,
   });
 
   // Every other request no test named still fails, each by its own words.

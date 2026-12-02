@@ -69,7 +69,15 @@
 # finding proposed and 3 that need a person; 7 proposals of a finding and
 # 6 to close, each waiting; and nothing carried out for the agent: the 16
 # findings, the 14 violations and the 2 closings are as the 68th step left
-# them; the settings a host's services load take in no photograph
+# them; and the owners' emails, which the demo's 70th and 71st steps leave
+# (docs/specs/m4-2-1-owner-emails.md): the file is written beside the
+# world, which fails unless it is the pinned one, and each line is
+# recorded, an email as the system actor and a reply and the setting aside
+# as the staff member its line names, so that `verify_owner_emails` finds
+# every row as written, each stored letter the one the file's parts give,
+# and the last load a replay, and the company holds 17 emails, by the one
+# rule of an email's status 4 replied, 1 set aside and 12 not finished;
+# the settings a host's services load take in no photograph
 # from a person; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
 # browser and opens one photograph. `KEEP=1` leaves the stack up at
@@ -92,6 +100,9 @@
 # picture held to its SHA-256, with no photograph taken in from a person,
 # and the Inspection agent's reading of one round, once, with seven
 # findings and six closings proposed, each waiting, and none carried out,
+# and the world's owners' emails, once, four of them replied to and one
+# set aside by the staff member the world assigns, and twelve left for a
+# person,
 # serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
@@ -119,8 +130,12 @@
 # that need a person, of proposals of a finding or to close, a proposal of
 # the agent's that does not wait, a call of the agent's that ended other
 # than `proposed`, a photograph a person marked, or a finding or a closing
-# recorded as an agent's, or another number of proposals that wait than
-# 24;
+# recorded as an agent's, or the owners' emails are not what its 70th and
+# 71st leave, once: a row missing, altered or one too many, a stored
+# letter that is not the one the file's parts give, or another number of
+# emails than 17, of emails replied to than 4, of emails set aside than 1
+# or of emails not finished than 12, or another number of proposals that
+# wait than 24;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -152,7 +167,11 @@
 # the first 68, and of one where a visitor approved, rejected or marked
 # what the agent left, started a round since or recorded a rule line
 # again, is server/agents/tests/test_photograph_readings_demo.py's, which
-# also holds which homes the readings and the proposals are of; the
+# also holds which homes the readings and the proposals are of; that of
+# one that holds the first 69, and of one where a visitor replied to an
+# owner's email, set one aside, recorded an amendment that replaces a
+# section a reply cites or took an email in under a key of the world's, is
+# server/world/tests/test_owner_emails_demo.py's; the
 # stand-in is no model, and what a model makes of a picture is `make
 # eval-inspection-agent`'s;
 # the 24 proposals that wait are not decided here, since that would use up
@@ -260,8 +279,14 @@ $C up -d --wait prod-app
 # the first load, each with its audit entry, 13 of them ending `proposed`,
 # and none at a later one: it takes up the photographs that have neither
 # a reading nor a finding, of which there are none then, and proposes no
-# closing where one waits (docs/specs/m4-7-2-photograph-reading.md). So
-# the 28 and the 0 are what they were.
+# closing where one waits (docs/specs/m4-7-2-photograph-reading.md). And
+# so do the two steps of the owners' emails, which execute 22 commands at
+# the first load, one for each line of the file the first of them writes,
+# 17 as the system actor and 5 as a staff member, and at a later one issue
+# the 17 emails again as replays and send nothing for the five other
+# lines, whose own rows are there: a replay writes no entry
+# (docs/specs/m4-2-1-owner-emails.md). So the 28 and the 0 are what they
+# were.
 #
 # Then, in the same container: the books and the statements of the two
 # closed months of assoc-001, the documents, the books and the statements
@@ -330,6 +355,13 @@ $C up -d --wait prod-app
 # photograph a person marked as looked at; and nothing carried out for the
 # agent: no finding and no closing is recorded as an agent's, and the 16
 # findings, the 14 violations and the 2 closings above are the world's.
+# And what the demo's 70th and 71st steps leave
+# (docs/specs/m4-2-1-owner-emails.md): the owners' emails, which
+# `verify_owner_emails` holds to the file row by row, each stored letter
+# to the one the file's parts and the sections of documents.jsonl give,
+# and of which the company holds 17: by the one rule of an email's status
+# (server/correspondence/status.py) 4 replied, 1 set aside and 12 not
+# finished. None is a proposal, so the 24 that wait are what they were.
 # And the
 # inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
@@ -357,6 +389,7 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py verify_vendor_records --dir $W --expect-replay \
   && python manage.py verify_staff_names --dir $W --expect-replay \
   && python manage.py verify_inspections --dir $W --expect-replay \
+  && python manage.py verify_owner_emails --dir $W --expect-replay \
   && python manage.py verify_ledger --dir $W --association assoc-002 --period 2025-12 --expect-replay \
   && python manage.py verify_statements --dir $W --association assoc-002 --period 2025-12 \
   && python manage.py verify_year_end --dir $W --association assoc-002 --year 2025 \
@@ -374,6 +407,8 @@ from agents import duplicates
 from agents.api import email_status
 from agents.models import BoardReportDraft, ClosePreparation, DifferentInvoices, EmailHandling, InboundEmail, InvoiceCoding, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
 from audit.models import AuditEntry
+from correspondence.models import OwnerEmail
+from correspondence.status import owner_emails_not_finished, owner_emails_with_status
 from inspections.models import InspectionFinding, InspectionPhotograph, InspectionPhotographImage, InspectionPhotographWithdrawal, InspectionRound, InspectionRule, PhotographLook, PhotographReading, PhotographReadingProposal, Violation, ViolationClosing, ViolationClosingProposal, ViolationNotice
 from inspections.status import VIOLATION_STATUS_JOINS, VIOLATION_WAITING_SQL
 from ledger.models import BankMatch, BankReconciliation, JournalEntry, Period
@@ -460,9 +495,10 @@ with transaction.atomic():
     agent_calls = sorted(Counter(AuditEntry.objects.filter(actor_type='agent', actor_id__in=inspection_agents).values_list('command_name', 'outcome')).items())
     looked_at = PhotographLook.objects.count()
     by_an_agent = (InspectionFinding.objects.filter(recorded_by_type='agent').count(), ViolationClosing.objects.filter(closed_by_type='agent').count())
+    owner_emails = (OwnerEmail.objects.count(), OwnerEmail.objects.filter(owner_emails_with_status('replied')).count(), OwnerEmail.objects.filter(owner_emails_with_status('set_aside')).count(), OwnerEmail.objects.filter(owner_emails_not_finished()).count())
 made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent}
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -503,6 +539,7 @@ wanted = {
     'its own calls': [(('close_violation', 'proposed'), 6), (('record_inspection_finding', 'proposed'), 7)],
     'photographs a person marked as looked at': 0,
     'findings and closings recorded as of an agent': (0, 0),
+    'emails of owners, and those of them replied to, set aside and not finished': (17, 4, 1, 12),
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)

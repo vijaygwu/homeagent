@@ -12,6 +12,7 @@ from actions.api import router as actions_router
 from agents.api import router as agents_router
 from agents.close_api import router as close_router
 from audit.api import router as audit_router
+from correspondence.api import router as correspondence_router
 from documents.api import router as documents_router
 from inspections.api import router as inspections_router
 from ledger.api import router as ledger_router
@@ -37,6 +38,7 @@ api.add_router("", portal_router)
 api.add_router("", packets_router)
 api.add_router("", documents_router)
 api.add_router("", inspections_router)
+api.add_router("", correspondence_router)
 api.add_router("", work_router)
 # One POST /commands/<name> per registered command.
 add_command_operations(api.default_router)

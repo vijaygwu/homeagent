@@ -323,6 +323,17 @@ INSPECTIONS_SEED_OFFSET = 8_000_003
 # holds that offset to the last line of this file.
 INSPECTION_CASES_SEED_OFFSET = 9_000_003
 
+# The owners' emails of the world, with the replies of the made-up company
+# and the one email it set aside (world/owner_mail.py). Every draw there
+# comes from an eleventh stream, random.Random(seed +
+# OWNER_MAIL_SEED_OFFSET), so that no draw of the first ten streams moves,
+# and world.json, events.jsonl, the four golden sets, the governing
+# documents, the vendors' records and the world's inspections stay what
+# they were. It stands above the eighth stream's offset too, as the ninth
+# and the tenth do: a test of the vendors' records holds that offset to the
+# last line of this file.
+OWNER_MAIL_SEED_OFFSET = 10_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw

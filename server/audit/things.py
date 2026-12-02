@@ -28,7 +28,8 @@ each of the proposals, the associations, the vendors, the bills, the bank
 accounts, the statements, the bank lines, the units, the people, the staff,
 the questionnaires, the emails, the packets, the documents, the
 reconciliations, the answer sheets, the inspection rounds, the inspection
-photographs and the violations. A statement's month and a bank line's
+photographs, the violations and the owners' emails. A statement's month
+and a bank line's
 statement are read in the statement that reads the row, by a join, and so
 are a reconciliation's bank account and month, a packet's month, an answer
 sheet's questionnaire with its lender and its home, a photograph's round
@@ -55,6 +56,7 @@ from ninja import Schema
 from accounts.models import StaffUser
 from actions.models import Proposal
 from agents.models import InboundEmail, LenderQuestionnaire, QuestionnaireAnswerSheet
+from correspondence.models import OwnerEmail
 from documents.models import Document
 from inspections.kinds import RULE_KINDS
 from inspections.models import (
@@ -93,6 +95,7 @@ ThingKind = Literal[
     "inspection_round",
     "inspection_photograph",
     "violation",
+    "owner_email",
 ]
 # The pages a thing is shown on by itself, or as the one subject of the
 # page.
@@ -107,6 +110,7 @@ ThingPage = Literal[
     "vendor",
     "document",
     "inspections",
+    "owner_email",
 ]
 # The kinds of rule an inspection holds a home to
 # (docs/specs/m4-7-1-inspections.md), as `inspections/kinds.py` has them.
@@ -146,7 +150,8 @@ class ThingOut(Schema):
     # A stored name: a vendor's, a lender's, a bank account's, a person's,
     # an agent's, an association's, the company's; a staff member's label,
     # and the email address of a login that was made or named; an email's
-    # subject; a document's title; a journal entry's memo.
+    # subject, an owner's email's among them; a document's title; a journal
+    # entry's memo.
     name: str | None
     # The name a call gave a staff member, for `set_staff_name` alone, and
     # null for every other thing and for a call that removed the name.
@@ -398,6 +403,17 @@ def _read_emails(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     }
 
 
+def _read_owner_emails(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # An owner's email's subject and the day it was received, and nothing
+    # of its text or of its sender's line.
+    return {
+        row[0]: row
+        for row in OwnerEmail.objects.filter(pk__in=ids).values_list(
+            "id", "subject", "received_date"
+        )
+    }
+
+
 def _read_packets(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     # The month's first day is read here, by a join.
     return {
@@ -507,6 +523,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "round": _read_rounds,
     "photograph": _read_photographs,
     "violation": _read_violations,
+    "owner_email": _read_owner_emails,
 }
 
 
@@ -846,6 +863,38 @@ def _an_email(call: Call, rows: _Rows) -> Thing:
     # An email with no subject has its target and no name.
     return Thing(
         "email", name=email[1] or None, target=Target("invoices", email_id=email_id)
+    )
+
+
+def _receive_owner_email(call: Call, rows: _Rows) -> Thing:
+    """An owner's email that was taken in: the subject and the received
+    day the call was sent, and the email's own address where the call made
+    one. Nothing of its text or of its sender's line."""
+    email_id = _id(call.result, "email_id")
+    return Thing(
+        "owner_email",
+        name=_text(call.payload, "subject") or None,
+        day=_day(call.payload, "received_date"),
+        target=None
+        if rows.row("owner_email", email_id) is None
+        else Target("owner_email", email_id=email_id),
+    )
+
+
+def _an_owner_email(call: Call, rows: _Rows) -> Thing:
+    """The owner's email the payload names as `email_id`, read: its subject
+    and its received day. A finalized reply's call and a setting aside's
+    name their email, and nothing of an answer, a letter or a note."""
+    email_id = _id(call.payload, "email_id")
+    email = rows.row("owner_email", email_id)
+    if email is None:
+        return Thing("owner_email")
+    # An email with no subject has its day and its target and no name.
+    return Thing(
+        "owner_email",
+        name=email[1] or None,
+        day=email[2],
+        target=Target("owner_email", email_id=email_id),
     )
 
 
@@ -1199,6 +1248,9 @@ RULES: dict[str, Rule] = {
     "log_photograph_reading": _a_photograph,
     "log_closing_proposal": _a_violation,
     "record_photograph_looked_at": _a_photograph,
+    "receive_owner_email": _receive_owner_email,
+    "finalize_owner_reply": _an_owner_email,
+    "set_owner_email_aside": _an_owner_email,
 }
 
 # The commands whose call names nothing: a row of such a call shows its

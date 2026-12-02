@@ -197,6 +197,13 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     nothing_found: ["Nothing found", "green"],
     not_read: ["Not read", "grey"],
   },
+  // An owner's email, in one of the three states owners' emails gave it
+  // (docs/specs/m4-2-1-owner-emails.md).
+  ownerEmail: {
+    new: ["To answer", "amber"],
+    replied: ["Replied", "green"],
+    set_aside: ["Set aside", "grey"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -230,7 +237,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(71);
+  expect(all).toHaveLength(74);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -641,6 +648,7 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "due",
     "violation",
     "photograph",
+    "ownerEmail",
   ]);
   const tables: unknown[] = Object.values(STATES);
   for (const words of [AGENT_RECORD, STAFF_ROLE]) {
@@ -791,7 +799,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(71);
+  expect(ofTheTable).toHaveLength(74);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

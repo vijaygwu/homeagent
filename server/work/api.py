@@ -37,6 +37,8 @@ from accounts.auth import StaffRequest, StaffSessionAuth
 from agents.api import emails_not_finished, questionnaires_not_finished
 from agents.models import InboundEmail, LenderQuestionnaire
 from audit.things import ThingOut
+from correspondence.models import OwnerEmail
+from correspondence.status import owner_emails_not_finished
 from ledger.api import MAX_SAFE_CENTS, DetailOut
 from ledger.balances import closing_cash
 from tenancy.models import Association, StaffAssignment
@@ -68,6 +70,7 @@ WorkKind = Literal[
     "packet_to_make",
     "violation_to_notice",
     "photograph_to_look_at",
+    "owner_email",
 ]
 TargetPage = Literal[
     "invoices",
@@ -80,9 +83,11 @@ TargetPage = Literal[
     "board-reports",
     "close",
     "inspections",
+    "owner_email",
 ]
 # The pages of an association: a target of one of these names it. A
-# questionnaire's page is a page of the company, as the inbox is.
+# questionnaire's page is a page of the company, as the inbox is, and so is
+# an owner's email's.
 _ASSOCIATION_PAGES = (
     "bills",
     "bank",
@@ -155,7 +160,8 @@ class TargetOut(Schema):
     status: Literal["open", "approved", "to_notice", "needs_person"] | None
     # The questionnaire whose page it is, for the page `questionnaire`.
     questionnaire_id: UUID | None
-    # The email it opens, for the page `invoices`.
+    # The email it opens, for the page `invoices`, and the owner's email it
+    # opens, for the page `owner_email`.
     email_id: UUID | None
     # For the page `inspections`, as a thing's target has them: a round, a
     # photograph in its round, or a violation. With a photograph the page
@@ -228,7 +234,7 @@ class QueueOut(Schema):
     scope: ScopeName
     # The association that was asked for, or null.
     association: WorkAssociationOut | None
-    # The nine kinds, in order.
+    # The ten kinds, in order.
     kinds: list[WorkKindOut]
 
 
@@ -442,7 +448,7 @@ def work_queue(
 
 
 class WaitingOut(Schema):
-    """How many things wait beside three links of the side navigation.
+    """How many things wait beside four links of the side navigation.
     Each is the number its own page counts, and has no rule of its own."""
 
     # The items of the scope the Work page opens with for the person who
@@ -452,14 +458,17 @@ class WaitingOut(Schema):
     invoice_emails: int
     # The questionnaires that page opens on: those that are not finished.
     questionnaires: int
+    # The owners' emails that page opens on: those that are not finished
+    # (docs/specs/m4-2-1-owner-emails.md).
+    owner_emails: int
 
 
 @router.get("/work/waiting", auth=StaffSessionAuth(), response=WaitingOut)
 def waiting(request: StaffRequest) -> dict[str, Any]:
-    """The three counts of the shell. `work` is a whole count of the
-    board, by `tally`: the sum of the queue's eight counts under no scope,
-    and the sum of the board's `totals`. The two lists are counted by the
-    condition each gives `status=waiting`. The three rules are read by
+    """The four counts of the shell. `work` is a whole count of the
+    board, by `tally`: the sum of the queue's counts under no scope, and
+    the sum of the board's `totals`. The three lists are counted by the
+    condition each gives `status=waiting`. The four rules are read by
     their names when this is asked. It reads, and it reads no name."""
     _, scope = _scope(None, _mine(request))
     counted = tally(scope)
@@ -470,6 +479,7 @@ def waiting(request: StaffRequest) -> dict[str, Any]:
         "questionnaires": LenderQuestionnaire.objects.filter(
             questionnaires_not_finished()
         ).count(),
+        "owner_emails": OwnerEmail.objects.filter(owner_emails_not_finished()).count(),
     }
 
 

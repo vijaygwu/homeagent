@@ -83,6 +83,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Finalize a lender questionnaire",
     done: "Finalized a lender questionnaire",
   },
+  finalize_owner_reply: {
+    proposed: "Finalize a reply to an owner",
+    done: "Finalized a reply to an owner",
+  },
   import_bank_statement: {
     proposed: "Import a bank statement",
     done: "Imported a bank statement",
@@ -164,6 +168,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Add a lender questionnaire",
     done: "Added a lender questionnaire",
   },
+  receive_owner_email: {
+    proposed: "Add an owner's email",
+    done: "Added an owner's email",
+  },
   reconcile_bank_account: {
     proposed: "Reconcile a bank account",
     done: "Reconciled a bank account",
@@ -240,6 +248,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   set_board_seat: {
     proposed: "Change a board seat",
     done: "Changed a board seat",
+  },
+  set_owner_email_aside: {
+    proposed: "Mark an owner's email as set aside",
+    done: "Marked an owner's email as set aside",
   },
   set_ownership: {
     proposed: "Change who owns a unit",

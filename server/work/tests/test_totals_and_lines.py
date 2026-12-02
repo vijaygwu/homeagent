@@ -159,10 +159,11 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
     association. Returns the associations by what they hold.
 
     Of no association: the fixture's proposal, and three emails that wait,
-    the fixture's, a new one and one that needs a person. The email whose
-    coding waits is the proposal of that coding, under the inbox's
-    association, which is the admin's. The email whose coding was approved
-    left one bill to approve in that association.
+    the fixture's, a new one and one that needs a person, and one owner's
+    email that is not finished. The email whose coding waits is the
+    proposal of that coding, under the inbox's association, which is the
+    admin's. The email whose coding was approved left one bill to approve
+    in that association.
 
     `admins`: one open bill and two approved ones, assigned to the admin.
     `managers`: four open bills, assigned to the manager.
@@ -208,6 +209,19 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
         world,
         added(system(world), walked, world.fresh_unit(), png(tail=b"needs a person")),
         "declined",
+    )
+    # An owner's email that is not finished, of no association: one taken
+    # in from an address on no record, with the command itself.
+    executed(
+        "receive_owner_email",
+        {
+            "source_key": "work:every-kind:1",
+            "received_date": "2025-03-09",
+            "from_address": "A Made-up Owner <made.up.owner@example.com>",
+            "subject": "A question about the gate",
+            "body": "Hello,\n\nWhen is the gate mended?\n\nA made-up owner",
+        },
+        admin,
     )
     return {
         "admins": admins.association_id,
@@ -262,14 +276,16 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "violation_to_notice": 1,
         # The one photograph of that association that needs a person.
         "photograph_to_look_at": 1,
+        # The one owner's email, of no association.
+        "owner_email": 1,
     }
     assert list(body["totals"]) == KINDS
     # Each kind: the sum over the squares, and the items of no association.
-    of_none = {"proposal": 1, "invoice_email": 3}
+    of_none = {"proposal": 1, "invoice_email": 3, "owner_email": 1}
     for kind in KINDS:
         over_squares = sum(item["kinds"].get(kind, 0) for item in body["items"])
         assert body["totals"][kind] == over_squares + of_none.get(kind, 0), kind
-    assert body["unplaced"] == sum(of_none.values()) == 4
+    assert body["unplaced"] == sum(of_none.values()) == 5
     assert sum(body["totals"].values()) == (
         sum(item["waiting"] for item in body["items"]) + body["unplaced"]
     )
@@ -293,8 +309,9 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         # The fixture's first association is the admin's.
         "violation_to_notice": 1,
         "photograph_to_look_at": 1,
+        "owner_email": 1,
     }
-    assert mine["unplaced"] == 4
+    assert mine["unplaced"] == 5
     assert sum(mine["totals"].values()) == (
         sum(item["waiting"] for item in mine["items"]) + mine["unplaced"]
     )
@@ -304,6 +321,7 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "proposal": 1,
         "invoice_email": 3,
         "bill_to_approve": 4,
+        "owner_email": 1,
     }
 
 
