@@ -4,9 +4,11 @@ Spec: `docs/specs/m4-7-3-three-more-kinds.md`. Branch `m4-7-3-three-more-kinds`,
 
 ## Where it stands
 
-Part one is being built. Committed so far, in the job's order: the test that holds every picture of drawing 1 to one digest, taken before `server/world/pictures.py` was changed (`77aa3a9`); the six kinds, their five lists, the migration and the tuple of the first files' three kinds (`8b7df24`).
+Part one is built. Every acceptance criterion that part one can show, 1 to 24, is shown by a test or, for the last two of them, by the browser file and the gates; criterion 25 waits for part two. From a clean state on `e1d3a39`, `make check` and `make check-prod` each exited 0 at the first try ("The gates"). One stop was met that held up a gate; the founder's session decided it the same day ("Stops, first"). The first hand-back was made after the samples of drawing 2 were drawn, two things were drawn again by the founder's session's order, and everything this piece pins was pinned after its second reading.
 
-Nothing of this piece is pinned yet: no digest of a picture of drawing 2, no hash of a new file of the world, no digest of a draw. The first hand-back, after the samples of drawing 2 are drawn, comes before any of them.
+Committed in the job's order: the test that holds every picture of drawing 1 to one digest, before `server/world/pictures.py` was changed (`77aa3a9`); the six kinds with their migration, on the server and on the screens (`8b7df24`, `40ee86f`, `731825b`); drawing 2 and its samples (`402dabf`), the two things drawn again (`4d8a550`) and its three pinned scenes (`8108376`); the standards' templates with the reading of their wordings (`e43cbab`), the world's second files (`9b1487d`) and their loading and verifying (`5bc3aef`); the fixed text's third version with the stand-in (`ee203a1`), the second golden file (`0caf963`) and the eval of its sets (`e2aea8d`); the demo's four steps with the seed's `--file` (`e703170`), the gate's script, the production check and the hosting procedure (`c8ff1a1`); and the browser file with the photographs' names and the tests of the gate's end (`0bcfa82`). A commit is not a gate, and two lean on a later one ("Deviations from the job's rules").
+
+What the founder may want to weigh before the merge, each said where it belongs below: a version of the fixed text handed to the runner in code where a rule of a kind it does not name is in force ("The fixed text's third version"); the build of `dev-2`, which rests on its stream ("The second golden file"); the statements a round's reading sends under six rule lines, which nobody counted ("Not verified"); the comments that still say three kinds in files the spec's table does not let the build change ("Left as they are"); and that the new line of the test of the 72nd step is held by the lines above it ("Stops, first").
 
 ## Stops, first
 
@@ -644,6 +646,57 @@ Seen and not this piece's: in the round's list at 1440 the agent's words under a
 
 One, by hand, on `1d33c11` with the web part's files in the tree as they were then committed in `0bcfa82`: a script of the builder's under `var/m4-7-3/` ran the lines of `make check` one after another, each with its exit and its seconds, through `scripts/check_more_kinds.sh`. Every line ended 0 at its first try: `make types` with no difference in the two generated files; `make test`, 1,585 seconds, "server tests: 4185 collected, 4148 passed side by side, 37 passed one after another", the side-by-side part 1,471.49 seconds and the others 54.45, and Vitest 1,447 tests in 91 files in 15.62; the nine scripts; the first browser run, 113 tests in 2.8 minutes; the close desk's script and its file, 1 test; the script after it; the photograph readings' script and the agent's own file, 9 tests; the owners' emails' script and file, 7 tests; and `scripts/check_more_kinds.sh`, 68 seconds, which counted 181 calls for the first load, none for the second, 62 for the seed and none for its second run, on the copy the browser files had used. No test failed in it, so none was run again.
 
+## The gates
+
+From a clean state, on `e1d3a39`, with `ANTHROPIC_API_KEY` exported empty, the tree committed and no part running, by a script of the builder's under `var/m4-7-3/` that runs the seven steps one after another and stops at the first that fails. Each step ended 0 at its first try.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 33 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 2,475 |
+| `make check-prod` | 0 | 255 |
+| `make down` | 0 | 3 |
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 4185 collected, 4148 passed side by side, 37 passed one after another` | 3,711 collected, 3,674 and 37 |
+| Side by side, as pytest timed it | 1,466.11 seconds, in 4 workers; the 37 after them in 55.33; `test_server: 1543 seconds` | 1,358.06; 54.57; `test_server: 1433 seconds` |
+| Vitest | 1,447 tests in 91 files, in 17.71 seconds | 1,432 in 90, in 15.90 |
+| The browser files, the gate's first run | 113 passed, in 3.0 minutes | 113, in 2.8 minutes |
+| The close desk's own file | 1 passed, in 4.2 seconds | 1 |
+| The Inspection agent's own file | 9 passed, in 14.1 seconds | 9 |
+| The owners' emails' own file | 7 passed, in 9.3 seconds | 7 |
+| Three more kinds' own file | 7 passed, in 11.8 seconds | none |
+| The inbox's own file | 1 passed, in 3.9 seconds | 1 |
+| Photographs in `var/look/` | 115, the last four `112-rules-six-kinds`, `113-round-of-may`, `114-photograph-two-proposed-findings` and `115-notice-about-mildew` | 111 |
+| `make check-prod`, the three loads | "all 76 steps ran", gaining 27,252, 28 and 0 audit entries; the database held what it must; the browser's 2 tests passed | "all 72 steps ran", 27,009, 28 and 0 |
+
+`main`'s counts are the job's own; its seconds are the ones the progress file of the piece before records for its last gate. `main` was not run here. The 27,252 are the 27,009 of the 72 steps and the 243 of the four: the two numbers `docs/hosting/railway.md` states of the four steps, 243 at the first load and the later loads' 28 and 0 as they were, came out so.
+
+No test failed side by side, in the whole run before the gates or in the gate, so none was run again. After the gates `git status` named the progress file alone, in which the builder had written while the gate ran, the head was `e1d3a39`, and no container of the project was left. The commits after it hold this file and change nothing else.
+
+### Seconds gained
+
+On the founder's laptop, each figure once, so a difference of a minute is within what two runs of one tree differ by.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 2,228 | 2,475 | 247 |
+| `make test`, its server's part, by `test_server`'s own line | 1,433 | 1,543 | 110, for 474 tests more |
+| The server's tests side by side, as pytest timed it | 1,358.06 | 1,466.11 | 108 |
+| The tests one after another | 54.57 | 55.33 | under 1; no test more that commits |
+| `make test`, Vitest, by its own line | 15.90 | 17.71 | about 2, for 15 tests more in one file more |
+| `make test`, whole, in the whole run before the gates | not timed | 1,585 | |
+| The browser files, the gate's first run | 2.8 minutes | 3.0 minutes | about 12 seconds, with no test more: the small window's file reads six cards |
+| Three more kinds' own browser file | none | 11.8 | 11.8, and its container's start |
+| `scripts/check_more_kinds.sh` | none | 68, in the whole run before the gates | 68 |
+| `make check-prod`, whole | 235 | 255 | 20 |
+
+The gain of `make check` beyond its tests is the new script, the new browser run, and the standards and the round in every later reading of the world. Of the new server tests the slowest files, each alone on one copy: the demo's four steps' test 173 seconds, the seed's 62, the loaders' two files 64 together; the drawing's 185 tests take about 30 seconds and draw every sample.
+
 ## How the build was made
 
 The builder wrote in its own session: the first commit's test of the one digest; `server/inspections/kinds.py`, the five lists and the migration; `FIRST_KINDS` and the sixteen sentences of `OBSERVATIONS` in `server/world/inspections.py`; the three tables, the three branches and `unsettled` of `server/world/sightings.py`; `may_also` of a right reading; the three templates; the two offsets; `RULE_KIND` of the screens; the three pinned scenes of drawing 2; `scripts/check_more_kinds.sh`; the readings of `scripts/check_prod.sh`; the Makefile's targets and lines; `web/playwright.kinds.config.ts`; the proof of the migration; and the edits to the existing tests that hold the digests of `sightings.py`, the world's sentences and the lists of signs. It ran `make types` and made every commit.
@@ -668,6 +721,7 @@ Each one, however small.
 - **The trailer of the commits** is the job's and the project's, `Co-Authored-By: Claude <noreply@anthropic.com>`. The harness proposed a trailer that names a model; the job's line was followed. No git configuration was changed, nothing was pushed and nothing was merged.
 - **Two commits lean on a later one.** `8b7df24` holds six kinds while the tests that held three were brought in `731825b` and `40ee86f`; and `c8ff1a1` holds the gate's line for the browser run of `playwright.kinds.config.ts`, whose file and tests come with the browser file's commit.
 - **The parts' slips**, as each reported them. Copies for breaks were made with `rsync`, `tar` or `cp` and removed with `rm`, where the rules file named `cp -R`. Host tools beyond the ones the rules file names were used for reading: `shasum`, `cmp`, `diff`, `awk`, `sort`, `uniq`, `du`, `tail`, `docker ps` and `docker wait` on a part's own container. Scratch scripts ran in the `tools` container from `var/<part>/`, and a few are left there, with logs. Two parts wrote helper scripts under `var/` with a shell heredoc. One part had two `type: ignore` comments in its own new test for a few minutes, and none is left. One part printed the 60 cases of `dev-2` once to read them. One part ran two pytest sessions on one copy of the test database at the same time, once. One part mounted this project's `web_node_modules` volume into its copy to run Vitest there. Parts read lines of `CLAUDE.md` beyond the ranges their brief named, since the harness had put the file's head in their context. One part ran `git cat-file` once.
+- **Files held to the spec's table.** `git diff --name-status 87e15e8` names 113 files, and each is one the table names or a test. Three things at its edges: `web/src/api/commands.typecheck.ts`, a file of type checks that the table does not name by itself, had three comments brought from three kinds to six, and no code; `server/inspections/models.py`, `server/agents/files.py` and `server/world/management/commands/build_inspections.py`, which the table names, needed no change and have none; and two comments of `server/inspections/api.py` say six where they said three. No file of `server/actions/`, `server/tenancy/`, `server/documents/` or `db/` changed, no other app's migration, none of `prices.py`, `spend.py`, `model.py`, `tracing.py` and `record.py`, neither package file, neither lock file, no spec and not `CLAUDE.md`.
 - No other checkout was read or run in, nothing under `docs/research/` was opened, no web site was opened, no model was called and no eval target was run.
 
 ## Proposed text
