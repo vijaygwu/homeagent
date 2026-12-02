@@ -54,12 +54,13 @@ NO_STORE = "no-store"
 # The schema the web app is built against, as committed.
 OPENAPI_FILE = Path(__file__).resolve().parents[3] / "web" / "openapi.json"
 
-# The four portal endpoints that need an owner's session.
+# The five portal endpoints that need an owner's session.
 OWNER_ENDPOINTS = (
     ("post", "/api/portal/logout"),
     ("get", "/api/portal/me"),
     ("get", "/api/portal/units"),
     ("get", "/api/portal/units/{unit_id}/activity"),
+    ("get", "/api/portal/associations/{association_id}/assessments"),
 )
 # The two operations outside /api/portal/ that need no session at all.
 OPEN_TO_ALL = {("get", "/api/auth/csrf"), ("post", "/api/auth/login")}
@@ -664,7 +665,7 @@ def test_sessions_do_not_cross(world: World) -> None:
         response = _call(staff_client, method, path, ids)
         assert response.status_code != 401, (method, path)
 
-    # With a staff session: the four owner endpoints answer 401.
+    # With a staff session: the five owner endpoints answer 401.
     for role in ("admin", "read_only"):
         staff_client = world.client(role)
         for method, path in OWNER_ENDPOINTS:
@@ -696,6 +697,7 @@ def test_every_portal_answer_is_marked_not_to_be_stored(world: World) -> None:
     ids = {
         "invite_id": invite(world.admin, owner.person_id),
         "unit_id": owner.unit_id,
+        "association_id": world.association_id,
     }
     marked = [
         (method, path)
