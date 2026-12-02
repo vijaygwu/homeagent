@@ -537,7 +537,7 @@ test("the counts beside three side links are the numbers their pages show", asyn
   const shown = async (words: string) =>
     Number.parseInt((await count(words).textContent()) ?? "", 10);
 
-  // The nine links, by their names, and the three counts.
+  // The ten links, by their names, and the three counts.
   const places = [
     "Today",
     "Work",
@@ -545,6 +545,7 @@ test("the counts beside three side links are the numbers their pages show", asyn
     "Vendors",
     "Invoice inbox",
     "Lender questionnaires",
+    "Owner emails",
     "Agents",
     "Audit log",
     "Staff",
