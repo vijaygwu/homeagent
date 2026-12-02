@@ -86,6 +86,19 @@ Where the code was not what the brief or the spec said: `write_golden` cannot wr
 
 A break that no assertion caught at first: a mailbox `none` in a clean scene. `pictures.draw`'s own `check` raised as the file was written, so every test of the file ended in an error, but a build that draws no picture took the scene and the tests of `test_sightings.py` passed. Two assertions were added, in `test_draw_order` and in the test of the files' scenes in `test_sightings.py`: every scene built without a picture is `check`ed. The break made again for the build without pictures alone was caught by four tests.
 
+## The fixed text's third version, the request and the stand-in (commit `ee203a1`)
+
+A part wrote it. By the founder's session's word it read whole, before any code, the second piece's sections "What the agent is given and what it returns", "Calling the model", "The runner" and "Settled at the merge", and its progress file's "The first live call", "The first whole run of `dev`, with the fixed text `v1`", "The fixed text's second version" and "The fixed text"; it changed nothing because of them.
+
+- `server/agents/inspection_model.py` holds two lists written out, `THREE_KINDS` and `SIX_KINDS`, and a version of the fixed text names its own (`InspectionPrompt.kinds`, with no default, so that a later version cannot take three by silence). `answer_class_for(kinds)` gives the class a reply under a version is parsed by, `PhotographAnswer` with the kind of each thing found held to that list; `output_schema(prompt)` is that class's schema. The client parses by the version's class and hands on the plain `PhotographAnswer`, so the runner's check, the grading and the stand-in hold one class of answer. `AnswerKind` and `ANSWER_KINDS` are gone; nothing outside the module read them.
+- `v1` is `c70f0a3d…c870` and `v2` is `6a9df3ef…8b64`, each computed before the change and after, and `v2`'s is the one the tracked record holds for the measurement of 2026-12-01. `v3` is `v2` with one place changed by `_replaced`, the sentence that lists the kinds: "at most one for each kind: lawn, trash_containers, vehicles, weeds, mildew and mailbox." It is current. Its digest today is `590fcbd1…b411`, and no test writes it out: it has completed no live run, and a tuned text is `v4`, beside it.
+- `build_request` already sent the rules in the order of `RULE_KINDS`; only its docstring changed.
+- The stand-in's `_shown` reads `paving`, `siding` and `mailbox`, and gives a condition only where `OBSERVATIONS` names the value. Under a version that does not name the kind of a rule that is sent, the stand-in hands the photograph to a person with its own reason for a rule it cannot read: it could not name the kind, and "nothing found" would be held against that rule's line.
+
+**What is no stop and is the founder's to look at.** No setting, flag or command chooses a version: every command of the product asks under the current one, `v3`. But `read_photographs` and `build_request` take a `prompt`, and so does the eval's `run_eval`. Handed `v2` in code where a new kind's rule line is in force, the runner reads all six lines, sends six rules under a text that names three, and a reply with nothing found is logged as held against the new kind's line too, on which a closing from readings could then rest. The real client takes a reply that names the kind as no answer, and the stand-in hands the photograph to a person; only a reply of nothing found from a real or a scripted model gets there, and nothing in the product asks under `v2`. `check_answer` holds a kind to the rules sent and not to the version's kinds. The spec asks for no refusal here and none was added; two ways to close it are to send and log only the lines of the version's kinds, or to refuse a version that does not name a kind in force. It stands with the spec's known limit that a set of the first golden file can still be run with the fixed text in use.
+
+For the tuning of part two, as the part read `v3`: it still calls a picture a read when the yard and the driveway can be seen, and says nothing of a wall or of a mailbox that is out of view.
+
 ## The migration, shown on loaded data
 
 On the builder's own development database (`homeagent`, of the Compose project `homeagent-m4-7-3`) and on nothing else. The database stood at the inspections' second migration, as `make up` had left it before the third was written, and the demo's world was loaded into it by `manage.py load_demo` in the `tools` container, with the tree at `e43cbab`: "all 72 steps ran; the company gained 27009 audit entries", the number `main` gains. So the database held 88 tables and 103,705 rows, among them 135 rule lines, 2 rounds, 200 photographs with their 200 pictures, 16 findings, 14 violations, 15 notices, 2 closings, 98 readings with their 294 rule rows and 7 proposal rows, and no row of a new kind.
@@ -130,6 +143,11 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/world/tests/test_pictures.py` | 2053-2067 | `test_the_samples_hold_every_choice_of_every_value`: `28 <= len(SAMPLES) <= 36` to `== 57`; every earlier choice is held on the first 33 alone | 24 samples more |
 | `server/world/tests/test_pictures.py` | 2190-2303 | `test_the_command_writes_the_samples_and_their_sheet`: `names[-1]` and `lines[-1]` to `[32]`; the list of files and the printed line gain `sheet-2.png`; the tiles are held for both sheets | a second sheet |
 | `server/world/tests/test_inspections.py` | 176-204 | `CONDITIONS` gains the four new conditions with the words each text holds, and `FIRST_WORDS` the five words a new sentence begins with | sixteen sentences more in `OBSERVATIONS` |
+| `server/agents/tests/test_inspection_model.py` | 332, 474, 575-576 | the current version's name, `"v2"` to `"v3"`; the list of versions gains `"v3"` | a third version |
+| `server/agents/tests/test_inspection_model.py` | 638-640 | the schema's list of kinds gains three | the current version names six |
+| `server/agents/tests/test_inspection_model.py` | 689-696 | `THIRD_AND_FOURTH` gains `"v3"`, with the second version's four sentences | `v3` keeps those sentences |
+| `server/agents/tests/test_inspection_runner.py` | 823, 826, 833, 997, 1389 | `"v2"` to `"v3"` | the version a reading is logged with |
+| `server/agents/tests/test_inspection_runs.py`, `test_inspection_eval.py` | 378; 803 | `"v2"` to `"v3"` | the same, in a run's detail and in the eval's first line |
 
 ### 2. Edits that go beyond a count or a list
 
@@ -151,6 +169,9 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/world/tests/test_inspection_cases.py` | 90-98, 708-714 | `test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own`: `SIGHTINGS_SHA256` and `SIGHTINGS_TEST_SHA256` are the digests of `world/sightings.py` and of its test as this piece leaves them, with a comment that names the two `main` had; the docstring says "what the piece that last changed it left" | the test still holds both files byte for byte. The founder's session agreed at the first hand-back that both digests are brought and that it is no stop |
 | `server/world/tests/test_inspection_cases.py` | 724-729, 748 | the same test's two exact lists gain `unsettled`: what the module imports from `world.sightings`, and what `right_reading` calls | `right_reading` hands `unsettled` on as `may_also`, as the spec has it; both lists stay exact |
 | `server/world/tests/test_sightings.py` | 16, 22, 30 | `import itertools` and two import lines widened; the module's docstring gained a paragraph | no existing test function, table or assertion changed; the new tests stand after the 41 cases it had |
+| `server/agents/tests/test_inspection_model.py` | 560-574 | `InspectionPrompt(…)` is written with its fourth value, the kinds, for `v1` and `v2`, and a line holds `v3` | it holds more: each version with the kinds it was written with |
+| `server/agents/tests/test_inspection_model.py` | 583, 607, 622 | `output_schema()` to `output_schema(prompt)`, and the stand-in for it in one test takes the version | the same assertions |
+| `server/agents/tests/test_inspection_model.py` | 15, 32, 699-720, 826-854 | `test_the_instructions_say_what_the_spec_requires` also walks the names drawing 2 gives what it shows, and lets `weeds` and `mildew` through only for a version whose kinds hold them; an import and three constants for it | assertions added, none removed |
 
 ### Left as they are, and what they now say
 
@@ -242,6 +263,27 @@ No break of the drawing went uncaught. One test was sharpened on the way: the br
 | `random.shuffle` in the place of `randrange` | `test_the_module_keeps_the_worlds_rules` and seven more |
 | One character of a pin changed | `test_the_files_for_seed_1_at_full_scale_are_the_pinned_ones`, `test_the_second_files_are_deterministic` |
 | A template of two wordings taken | `test_a_template_that_is_not_three_plain_wordings_is_refused` |
+
+### The fixed text, the request and the stand-in (criteria 13, 14 and 15)
+
+| Break | Caught by |
+|---|---|
+| `v2` given six kinds | `test_the_first_two_versions_are_what_they_were_by_their_sha256`, by its digest, and 7 more |
+| `v3`'s sentence lists five kinds | `test_the_third_version_is_the_second_with_the_kinds_sentence_changed` |
+| `v3` given three kinds under its sentence of six | `test_a_version_names_its_own_kinds_and_its_schema_holds_them`, the test of the sentence, 10 more |
+| The client parses by the current class whatever the request's version: a reply of `weeds` under `v1` taken | `test_a_reply_is_parsed_with_the_kinds_of_the_version_in_use` |
+| The client parses `v3` by the plain class: a reply of `fences` taken | the same, and the existing `test_a_reply_that_is_no_answer_is_named_by_how_it_ended` |
+| The current version left at `v2` | `test_a_version_names_its_own_kinds…` and 13 more |
+| "such as streaks on a wall" added to `v3` | `test_no_version_names_a_condition_a_sign_or_what_a_rule_asks[v3]`; the test that `v3` differs in one place |
+| A wording of a new template pasted into `v3` | the same; the existing `test_the_instructions_say_what_the_spec_requires`. Made again with a wording that holds none of the five words: the run of 40 characters caught it |
+| `build_request` keeps the order the rules were handed in | `test_a_request_sends_six_rules_in_the_order_of_the_kinds`; the existing `test_build_request_reads_no_database…` |
+| `build_request` sends three rules at most | the same new test and 8 more |
+| `_shown` gives `upright` as a condition | `test_a_value_the_observations_do_not_name_is_no_condition`, alone: the world's reading never names the mailbox for `upright`, so it cannot be seen through the stand-in's answer |
+| The stand-in names what `may_also` holds | `test_the_stand_in_never_names_a_kind_the_worlds_texts_leave_open` and 4 more |
+| The stand-in names weeds where no weeds rule is sent | `test_the_stand_in_answers_a_new_condition_where_its_rule_is_sent` and 2 more |
+| The runner's check keeps only the first three kinds found | the three tests of `test_the_runner_proposes_a_finding_of_a_new_kind_and_a_person_approves_it` and `test_the_runner_on_what_the_second_drawing_shows_beside_a_finding`; no earlier test of the runner saw it |
+| The stand-in's hand-over under `v2` removed | `test_the_stand_in_hands_over_what_it_cannot_read_of_the_second_drawing`, and a runner test, by a reading logged as nothing found under `v2` |
+| A word of `FoundAnswer`'s docstring changed | the test of the two digests |
 
 ### The six kinds, on the screens (criteria 3 and 22)
 

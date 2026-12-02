@@ -43,3 +43,12 @@ Each is a choice the spec left to the builder. None changes what a kind is, what
 25. **The two reports of an earlier load are removed after both files are written**, inside `write_upkeep`. A refusal writes nothing and leaves files and reports as they were.
 26. **The module walks tuples of its own**, `UPKEEP_KINDS` and `KINDS_SHOWN`, and never `RULE_KINDS`, as rule 4 of the spec's rules has it for a file of the world that is pinned.
 27. **`build_upkeep`'s words follow `build_documents`'s**, which also holds two files: "both files are the pinned ones". The round's day stands in the line of counts.
+
+## The agent's third fixed text and its stand-in
+
+28. **One class of answer flows through the code.** The client parses a reply by the class of the version in use and hands on the plain `PhotographAnswer`, whose `kind` is a text. The runner's check, the grading and the stand-in are written against that one class, and every existing comparison of two answers stayed as it was.
+29. **A version's kinds have no default**, and `output_schema` takes the version: a later version cannot name three kinds by silence.
+30. **`v3`'s digest is written out in no test.** It has completed no live run. The test of the digests walks the tracked record, so from the day the record names `v3` it is held, with no edit.
+31. **Under a version that does not name the kind of a rule that is sent, the stand-in hands the photograph to a person**, with the reason it has for a rule it cannot read. With the three earlier rules alone it answers under `v2` as it did.
+32. **The names drawing 2 gives what it shows are held out of every version of the fixed text** so: `clear`, `clean` and `down` as whole words; `weeds`, `mildew`, `upright` and `leaning` wherever they stand; `none` not at all, since it names an absence and the text says "Where there is none, null." `weeds` and `mildew` pass only where the version's kinds hold them. The spec's five words, streak, stain, crack, lean and post, are held as beginnings of words.
+33. **"Nothing of what a rule asks" is held three ways**: no run of 40 characters of any of the sixteen wordings; none of nine words the new wordings ask by, mold, algae, dirt, washed, cleaned, repair, fallen, straight and firmly; and `v3` adds no word to `v2` but `weeds`, `mildew` and `mailbox`. The parts of a home and "grass" are left out of the nine on purpose: the tuning of part two may need them to say what a kind is about.
