@@ -629,7 +629,8 @@ def test_sessions_do_not_cross(world: World) -> None:
     staff_side = [
         (method, path)
         for method, path in operations
-        if not path.startswith("/api/portal/") and (method, path) not in OPEN_TO_ALL
+        if not path.startswith(("/api/portal/", "/api/vendor-portal/"))
+        and (method, path) not in OPEN_TO_ALL
     ]
     # The list is the committed schema's: every command is in it, and so is
     # the taking of a link, whose path only looks like a portal path.

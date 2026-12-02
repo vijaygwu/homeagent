@@ -124,6 +124,15 @@ def vendor_login(
     )
 
 
+def must_be(status: int, expected: int) -> None:
+    """Hold an answer's status to what it must be. The assertion stands in
+    a function of its own, which is handed a status and nothing else: where
+    an assertion fails, pytest prints the arguments of the function it
+    stands in and the values of the expression it holds, and neither may be
+    a password, a token or a link."""
+    assert status == expected
+
+
 def signed_up(
     world: World, vendor: VendorOf, password: str = VENDOR_PASSWORD
 ) -> ApiClient:
@@ -132,9 +141,8 @@ def signed_up(
     set to the world's."""
     token = token_of(invite(world.admin, vendor.vendor_id))
     client = ApiClient()
-    response = activate(client, token, password)
-    # The answer's body is not shown on a failure: only its status.
-    assert response.status_code == 200
+    status = activate(client, token, password).status_code
+    must_be(status, 200)
     set_company(world.company.id)
     return client
 
@@ -145,8 +153,8 @@ def signed_in(
     """A new client signed in to a company's vendor portal as the vendor
     with that email."""
     client = ApiClient()
-    response = vendor_login(client, company_id, email, password)
-    assert response.status_code == 200
+    status = vendor_login(client, company_id, email, password).status_code
+    must_be(status, 200)
     return client
 
 

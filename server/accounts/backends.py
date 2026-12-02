@@ -32,6 +32,10 @@ class StaffBackend:
         # that this backend does nothing at all for the other kind of name.
         if username.startswith("portal:"):
             return None
+        # A name that starts with `vendor:` is a vendor's, and the vendor
+        # portal's backend answers for it. Refused the same way.
+        if username.startswith("vendor:"):
+            return None
         with connection.cursor() as cursor:
             cursor.execute("SELECT id, company_id FROM staff_lookup(%s)", [username])
             row = cursor.fetchone()

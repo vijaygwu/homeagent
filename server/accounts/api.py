@@ -99,6 +99,10 @@ def login_view(request: HttpRequest, body: LoginIn) -> Status[dict[str, Any]]:
     # however it is typed, counts against an owner's login or reads its lock.
     if email.startswith("portal:"):
         return Status(401, {"error": "invalid_credentials"})
+    # A name that starts with `vendor:` is the name a vendor's sign-in is
+    # counted under, and is refused the same way, for the same reason.
+    if email.startswith("vendor:"):
+        return Status(401, {"error": "invalid_credentials"})
     user = authenticate(request, username=email, password=body.password)
     if getattr(request, "axes_locked_out", False):
         return Status(403, {"error": "locked"})
