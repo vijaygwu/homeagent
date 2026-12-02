@@ -1,0 +1,3 @@
+Amount owed on my home | Hello, | Please let me know the amount I currently owe on my account. I would like to pay it this week.
+What is due from me | Good afternoon, | How much do I owe the association at the moment? I am going through my bills.
+Money owed on my account | Hi, | Could you look up what is owed on the account of my home as of today?

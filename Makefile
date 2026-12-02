@@ -142,6 +142,21 @@ eval-report-agent: build
 eval-inspection-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_inspection_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
 
+# Calls the model and spends money, as the four targets above do, from the
+# same key, the same spend ledger and under the same limit. It runs the
+# Owner reply agent on one set of its golden file, which `make
+# owner-reply-golden` writes beside the world: for each case it sends the
+# email, the sections in force of its association's documents and, where
+# the case has them, the figures of a home's account, checks the reply as
+# the runner checks one, and grades it. It needs no database. The emails
+# and the documents are made up. LIMIT=1, for SET=dev alone, takes the
+# first case of the set and no more: it is how the first live call is
+# tried. The target sets no default for SET or MAX_USD. Nothing in `make
+# check` runs it.
+.PHONY: eval-owner-reply-agent
+eval-owner-reply-agent: build
+	$(COMPOSE) run --rm server uv run manage.py eval_owner_reply_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
+
 # Prepares the books for the board report agent's eval
 # (docs/specs/m4-4-board-report-agent.md). It is not part of `make check`.
 # It runs what `make prepare-lender-eval` runs, which wipes the development
@@ -238,6 +253,17 @@ inspection-golden: build
 .PHONY: inspection-golden-2
 inspection-golden-2: build
 	$(COMPOSE) run --rm server uv run manage.py build_inspection_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE) --second
+
+# Writes the golden file of the agent that drafts replies to owners'
+# emails beside world.json: 400 made-up emails in the sets test, dev,
+# holdout-a and holdout-b, each with its association, the figures of a
+# home's account where it is sent with them, and what is right for it
+# (docs/specs/m4-2-2-owner-reply-agent.md). It reads documents.jsonl,
+# document-facts.jsonl and documents-2.jsonl there as well and changes
+# none. Calls no model.
+.PHONY: owner-reply-golden
+owner-reply-golden: build
+	$(COMPOSE) run --rm server uv run manage.py build_owner_reply_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # Writes a picture for each named scene of the world's drawing, a sheet
 # for each of its two versions that sets that version's scenes side by

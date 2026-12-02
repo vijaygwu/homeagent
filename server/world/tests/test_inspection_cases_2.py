@@ -112,6 +112,10 @@ OLDER_OFFSETS = [
     10_000_003,
     11_000_003,
 ]
+# The offset of the stream that came after it, written out: the golden
+# file's of the agent that drafts replies
+# (docs/specs/m4-2-2-owner-reply-agent.md).
+LATER_OFFSETS = [13_000_003]
 
 # The six kinds, in the order every list of them has.
 SIX = (LAWN, TRASH, VEHICLES, WEEDS, MILDEW, MAILBOX)
@@ -1678,7 +1682,8 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     and the offset stands above the eighth's, whose test holds that one to
     the last line of the parameters;
     fails_when=the offset is another or one another stream uses, an
-    offset of the parameters is not under it, it is named twice in the
+    older offset of the parameters is not under it, an offset over it is
+    another than the one later stream's, it is named twice in the
     parameters, stands under `VENDOR_RECORDS_SEED_OFFSET` or over the
     twelfth's in the file, the vendors' offset is not the file's last
     line, `build_2` seeds its stream with anything else, or the first
@@ -1691,9 +1696,14 @@ def test_the_new_parameter_is_the_specified_one() -> None:
         for name, value in vars(params).items()
         if name.endswith("_SEED_OFFSET") and name != "INSPECTION_CASES_2_SEED_OFFSET"
     }
-    # Above every other: the eleven older offsets and no more.
-    assert sorted(others.values()) == OLDER_OFFSETS[1:]
-    assert SEED_OFFSET > max(others.values())
+    # The eleven older offsets under it and the one later stream's over
+    # it, and no more.
+    assert sorted(others.values()) == [*OLDER_OFFSETS[1:], *LATER_OFFSETS]
+    assert SEED_OFFSET > max(OLDER_OFFSETS)
+    # The offsets above it are the one later stream's, and no other.
+    assert [
+        value for value in sorted(others.values()) if value > SEED_OFFSET
+    ] == LATER_OFFSETS
     # The thirteenth stream: twelve before it, the world's own among them.
     assert len({*OLDER_OFFSETS, SEED_OFFSET}) == 13
     assert SEED_OFFSET == max(OLDER_OFFSETS) + 1_000_000
@@ -1706,7 +1716,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     eighth = lines.index("VENDOR_RECORDS_SEED_OFFSET = 7_000_003")
     assert twelfth < thirteenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
-    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 12
+    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 13
     # The second file's writer seeds its stream with it, and the first
     # file's with its own.
     assert streams_of(function("build_2")) == [
