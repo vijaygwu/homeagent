@@ -351,3 +351,9 @@ Fitted to the file as this branch has it. Each is one sentence or one rule to ad
 - **`web/e2e/` under `tsc`**: the gate's type check does not read the browser files.
 - **An ownership that ended on a day before yesterday** in criterion 1: shown with one that ended yesterday and one that ended today.
 - **The world test of criterion 4**: seed 1 at the small scale, January 2025 replayed and not closed.
+
+## Merged
+
+Merged into `main` on 2026-12-01, as `7815c73`, by the founder's session, on the founder's own word given that day, to merge this piece when it was done, after the founder's session's checks: its own gate from a clean state on the head `b7ee65f`, each step exit 0; eight deliberate breaks of its own, each caught; a fresh reading of every edit to an existing test and one of the code for what must hold whatever else; the changed files held to the spec's table; and the photographs `109` and `14`.
+
+What the founder's session settled is in the section "Settled at the merge" of the spec: the stop decided while the build ran, where the code was not what the spec said, the words left as they are, the known limits the readings found, and the text taken into `CLAUDE.md`.
