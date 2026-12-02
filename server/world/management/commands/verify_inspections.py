@@ -21,17 +21,26 @@ class Command(BaseCommand):
         "picture and reads no picture's bytes. --expect-replay also "
         "requires that the last load_inspections executed no command. "
         "Exits 1 naming the first file that is missing, or listing what "
-        "differs."
+        "differs. --also inspections-2.jsonl holds the database to the "
+        "lines of both files together, each with its own report, and with "
+        "--expect-replay requires of both reports that nothing was "
+        "executed; it takes no other name. Without it a row of the second "
+        "file is one that inspections.jsonl does not hold. It is a check "
+        "for a copy no visitor has used: a line a load passed over is "
+        "reported as missing."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument("--dir", type=Path, required=True)
         parser.add_argument("--expect-replay", action="store_true")
+        parser.add_argument("--also")
 
     def handle(self, *args: Any, **options: Any) -> None:
         folder: Path = options["dir"]
         try:
-            counts = verify_inspections(folder, options["expect_replay"])
+            counts = verify_inspections(
+                folder, options["expect_replay"], also=options["also"]
+            )
         except InspectionsLoadError as exc:
             raise CommandError(exc.reason) from exc
         self.stdout.write(

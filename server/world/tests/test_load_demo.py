@@ -50,6 +50,8 @@ VENDOR_RECORDS_REPORT = "vendor-records-report.json"
 STAFF_NAMES_REPORT = "staff-names-report.json"
 INSPECTIONS_REPORT = "inspections-report.json"
 OWNER_EMAILS_REPORT = "owner-emails-report.json"
+DOCUMENTS_2_REPORT = "documents-2-report.json"
+INSPECTIONS_2_REPORT = "inspections-2-report.json"
 # How many steps the demo has, how many it had before the year and the
 # packet, how many with them, before the lender questionnaires, and how
 # many with those, before the two drafted board reports, and how many with
@@ -60,9 +62,10 @@ OWNER_EMAILS_REPORT = "owner-emails-report.json"
 # those, before the two steps of who checked and what was sent, and how
 # many with those, before the two steps of the inspections, and how many
 # with those, before the step of the agent that reads the photographs,
-# and how many with that, before the two steps of the owners' emails:
-# written out here, not taken from the code.
-STEPS = 72
+# and how many with that, before the two steps of the owners' emails,
+# the one of the second budget and the four of three more kinds, which
+# stand after it: written out here, not taken from the code.
+STEPS = 76
 FIRST_STEPS = 12
 YEAR_STEPS = 52
 LENDER_STEPS = 53
@@ -78,7 +81,8 @@ READING_STEPS = 69
 # loader, the first association's two replays, the documents, the second
 # association's twelve replays, the third association's one, the load of
 # the vendors' records, the load of the staff's names, the load of the
-# inspections, and the load of the owners' emails.
+# inspections, the load of the owners' emails, and the two loads of the
+# world's second files.
 REPORTING = (
     2,
     3,
@@ -101,6 +105,8 @@ REPORTING = (
     64,
     68,
     71,
+    74,
+    75,
 )
 # Of those, the replays, which each add a run to one file.
 REPLAYS = (3, 7, 13, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 56)
@@ -118,8 +124,10 @@ def expected_steps(folder: Path) -> list[tuple[str, list[str]]]:
     docs/specs/n1-names-and-records.md, then the two of
     docs/specs/r1-who-checked-and-what-was-sent.md, then the two of
     docs/specs/m4-7-1-inspections.md, then the one of
-    docs/specs/m4-7-2-photograph-reading.md, and last the two of
-    docs/specs/m4-2-1-owner-emails.md."""
+    docs/specs/m4-7-2-photograph-reading.md, then the two of
+    docs/specs/m4-2-1-owner-emails.md, then the one of
+    docs/specs/m3-4-where-the-assessments-go.md, and last the four of
+    docs/specs/m4-7-3-three-more-kinds.md."""
     d = str(folder)
     month = ["--dir", d, "--association", "assoc-001"]
     year = ["--dir", d, "--association", "assoc-002"]
@@ -216,6 +224,14 @@ def expected_steps(folder: Path) -> list[tuple[str, list[str]]]:
         ("load_owner_emails", ["--dir", d]),
         # The second budget: one step.
         ("seed_second_budget", ["--dir", d]),
+        # Three more kinds: four steps. The world's second files written,
+        # each loaded by the loader of its first file, which is given the
+        # second by name, and the round of the second file read by the
+        # agent.
+        ("build_upkeep", ["--dir", d]),
+        ("load_documents", ["--dir", d, "--file", "documents-2.jsonl"]),
+        ("load_inspections", ["--dir", d, "--file", "inspections-2.jsonl"]),
+        ("seed_photograph_readings", [*month, "--file", "inspections-2.jsonl"]),
     ]
 
 
@@ -277,9 +293,11 @@ def write_reports(
     commands write: a run added to load-report.json, one to
     replay-report.json for each of the fourteen replays,
     documents-report.json, vendor-records-report.json,
-    staff-names-report.json, inspections-report.json and
-    owner-emails-report.json. Each says it executed nothing, but for the
-    steps `executed` names."""
+    staff-names-report.json, inspections-report.json,
+    owner-emails-report.json, documents-2-report.json and
+    inspections-2-report.json. Each says it executed nothing, but for the
+    steps `executed` names, and the two of the second files that no call
+    was refused and no line passed over."""
     counts = {number: 0 for number in REPORTING} | (executed or {})
 
     def add_run(name: str, number: int) -> Callable[[], None]:
@@ -341,6 +359,16 @@ def write_reports(
         }
         (folder / OWNER_EMAILS_REPORT).write_text(dump(report))
 
+    def write_documents_2() -> None:
+        (folder / DOCUMENTS_2_REPORT).write_text(
+            dump(second_report(counts[74], "documents"))
+        )
+
+    def write_inspections_2() -> None:
+        (folder / INSPECTIONS_2_REPORT).write_text(
+            dump(second_report(counts[75], "rows"))
+        )
+
     stubs.during[2] = add_run(LOAD_REPORT, 2)
     for number in REPLAYS:
         stubs.during[number] = add_run(REPLAY_REPORT, number)
@@ -349,6 +377,26 @@ def write_reports(
     stubs.during[64] = write_staff_names
     stubs.during[68] = write_inspections
     stubs.during[71] = write_owner_emails
+    stubs.during[74] = write_documents_2
+    stubs.during[75] = write_inspections_2
+
+
+def second_report(
+    executed: int, ids: str, refused: int = 0, passed_over: int = 0
+) -> dict[str, Any]:
+    """What a load of one of the world's second files writes: what a load
+    of a first file writes, the ids under the name `ids`, and with it how
+    many calls were refused and how many lines were passed over. A call
+    that was refused is neither executed nor replayed."""
+    return {
+        "commands_issued": 5 + refused,
+        "commands_executed": executed,
+        "commands_replayed": 5 - executed,
+        ids: {},
+        "commands_refused": refused,
+        "lines_passed_over": passed_over,
+        "passed_over": [],
+    }
 
 
 def dump(value: Any) -> str:
@@ -428,6 +476,8 @@ def test_load_demo_runs_its_steps_in_order(stubs: Stubs, folder: Path) -> None:
         STAFF_NAMES_REPORT,
         INSPECTIONS_REPORT,
         OWNER_EMAILS_REPORT,
+        DOCUMENTS_2_REPORT,
+        INSPECTIONS_2_REPORT,
     ):
         (folder / name).unlink()
     stubs.made.clear()
@@ -529,6 +579,8 @@ def test_expect_replay_fails_when_any_report_says_a_command_was_executed(
         STAFF_NAMES_REPORT,
         INSPECTIONS_REPORT,
         OWNER_EMAILS_REPORT,
+        DOCUMENTS_2_REPORT,
+        INSPECTIONS_2_REPORT,
     ):
         (folder / report).unlink()
     assert run(folder).exit_code == 0
@@ -572,6 +624,10 @@ def test_expect_replay_never_reads_an_older_run(
         (folder / INSPECTIONS_REPORT).unlink()
     if number == 71:
         (folder / OWNER_EMAILS_REPORT).unlink()
+    if number == 74:
+        (folder / DOCUMENTS_2_REPORT).unlink()
+    if number == 75:
+        (folder / INSPECTIONS_2_REPORT).unlink()
     stubs.made.clear()
     ran = run(folder, "--expect-replay")
     assert ran.exit_code == 1
@@ -918,8 +974,9 @@ def test_the_demo_gains_the_year_and_the_packet_after_its_twelve() -> None:
     # questionnaire with a return-by day after those, the two of the
     # staff's names after it, the two of who checked and what was sent
     # after those, the two of the inspections after those, the one of the
-    # agent that reads the photographs after those, and the two of the
-    # owners' emails last.
+    # agent that reads the photographs after those, the two of the
+    # owners' emails after it, the one of the second budget after those,
+    # and the four of three more kinds last.
     names = [name for name, _ in lines]
     assert names[YEAR_STEPS - 3 :] == [
         "open_year",
@@ -945,6 +1002,10 @@ def test_the_demo_gains_the_year_and_the_packet_after_its_twelve() -> None:
         "build_owner_emails",
         "load_owner_emails",
         "seed_second_budget",
+        "build_upkeep",
+        "load_documents",
+        "load_inspections",
+        "seed_photograph_readings",
     ]
     assert len(lines[LENDER_STEPS:REPORT_STEPS]) == 2
     assert len(lines[REPORT_STEPS:CLOSE_STEPS]) == 4
@@ -954,7 +1015,7 @@ def test_the_demo_gains_the_year_and_the_packet_after_its_twelve() -> None:
     assert len(lines[NAMES_STEPS:SIGNOFF_STEPS]) == 2
     assert len(lines[SIGNOFF_STEPS:INSPECTION_STEPS]) == 2
     assert len(lines[INSPECTION_STEPS:READING_STEPS]) == 1
-    assert len(lines[READING_STEPS:]) == 3
+    assert len(lines[READING_STEPS:]) == 7
     assert names.index("open_year") > max(
         at for at, name in enumerate(names) if name == "close_month"
     )
@@ -974,10 +1035,10 @@ def test_load_demo_says_each_step_and_the_count_of_the_list(
     assert ran.exit_code == 0
     assert ran.output.splitlines() == [
         *(
-            f"load_demo: step {number} ({name}) of 72: {' '.join(arguments)}"
+            f"load_demo: step {number} ({name}) of 76: {' '.join(arguments)}"
             for number, (name, arguments) in enumerate(steps, start=1)
         ),
-        "load_demo: all 72 steps ran; the company gained 0 audit entries",
+        "load_demo: all 76 steps ran; the company gained 0 audit entries",
     ]
 
     # Another list, another count.
@@ -1020,40 +1081,41 @@ def test_steps_runs_the_first_steps_and_no_more(stubs: Stubs, folder: Path) -> N
     assert stubs.made == steps[:12]
     lines = ran.output.splitlines()
     assert lines[0] == (
-        f"load_demo: step 1 (generate_world) of 72: {' '.join(steps[0][1])}"
+        f"load_demo: step 1 (generate_world) of 76: {' '.join(steps[0][1])}"
     )
-    assert lines[-2] == f"load_demo: step 12 (load_documents) of 72: --dir {folder}"
+    assert lines[-2] == f"load_demo: step 12 (load_documents) of 76: --dir {folder}"
     assert lines[-1] == (
-        "load_demo: the first 12 of 72 steps ran; the company gained 0 audit entries"
+        "load_demo: the first 12 of 76 steps ran; the company gained 0 audit entries"
     )
     assert len(lines) == 13
 
     # The whole list, asked for by its number, what the demo held before
-    # its owners' emails, 69, before the agent read its photographs, 68,
+    # its three more kinds, 72, before its second budget, 71, before its
+    # owners' emails, 69, before the agent read its photographs, 68,
     # before its inspections, 66, before its records of who checked and
     # what was sent, 64, before its staff's names, 62, and before its
     # questionnaire with a return-by day, 61, and one step.
     del stubs.during[13]
-    for first in (72, 71, 69, 68, 66, 64, 62, 61, 59, 55, 53, 52, 1, 13):
+    for first in (76, 72, 71, 69, 68, 66, 64, 62, 61, 59, 55, 53, 52, 1, 13):
         stubs.made.clear()
         ran = run(folder, "--steps", str(first))
         assert ran.exit_code == 0
         assert stubs.made == steps[:first]
         assert ran.output.splitlines()[-1] == (
-            f"load_demo: the first {first} of 72 steps ran; the company gained "
+            f"load_demo: the first {first} of 76 steps ran; the company gained "
             "0 audit entries"
         )
 
     # A number below 1 or above the list's length is refused, and nothing
     # is run.
-    for refused in (0, -1, 73, 520):
+    for refused in (0, -1, 77, 520):
         stubs.made.clear()
         ran = run(folder, "--steps", str(refused))
         assert ran.exit_code == 1
         assert stubs.made == []
         assert ran.output == (
-            f"load_demo: --steps {refused}: the demo has 72 steps, and the "
-            "number must be from 1 to 72; nothing was run"
+            f"load_demo: --steps {refused}: the demo has 76 steps, and the "
+            "number must be from 1 to 76; nothing was run"
         )
 
     # A step among the first N that fails still stops the run there.
@@ -1090,7 +1152,7 @@ def test_steps_holds_with_the_two_flags(stubs: Stubs, folder: Path) -> None:
     with_flag[3] = (steps[3][0], [*steps[3][1], "--expect-replay"])
     assert stubs.made == with_flag
     assert ran.output.splitlines()[-1] == (
-        "load_demo: the first 12 of 72 steps ran; the company gained 4 audit entries"
+        "load_demo: the first 12 of 76 steps ran; the company gained 4 audit entries"
     )
 
     # One step more, and both flags fail the load.
@@ -1127,7 +1189,7 @@ def test_a_run_that_stops_before_the_loader_counts_no_company(
     assert ran.exit_code == 0, ran.output
     assert [name for name, _ in stubs.made] == ["generate_world"]
     assert ran.output.splitlines()[-1] == (
-        "load_demo: the first 1 of 72 steps ran; the company gained 0 audit entries"
+        "load_demo: the first 1 of 76 steps ran; the company gained 0 audit entries"
     )
 
 
@@ -1162,6 +1224,10 @@ def test_a_run_that_stops_before_the_loader_counts_no_company(
         70,
         71,
         72,
+        73,
+        74,
+        75,
+        76,
     ),
 )
 def test_load_demo_stops_at_a_step_of_the_year_or_the_packet_that_fails(
@@ -1179,8 +1245,11 @@ def test_load_demo_stops_at_a_step_of_the_year_or_the_packet_that_fails(
     `seed_packet_signoffs` and `seed_reconciliation_review`, so do the
     two of the inspections, `build_inspections` and `load_inspections`,
     so does the one of the agent that reads the photographs,
-    `seed_photograph_readings`, and so do the two of the owners' emails,
-    `build_owner_emails` and `load_owner_emails`, the list's last."""
+    `seed_photograph_readings`, so do the two of the owners' emails,
+    `build_owner_emails` and `load_owner_emails`, so does the one of the
+    second budget, `seed_second_budget`, and so do the four of three more
+    kinds, `build_upkeep`, the two loads of the world's second files and
+    the agent's reading of their round, the list's last."""
     steps = expected_steps(folder)
     line = "assoc-002 2025: close_fiscal_year ended rejected_invalid (year_open)"
     stubs.during[number] = fail_with(CommandError(line))
@@ -1214,5 +1283,131 @@ def test_steps_finds_the_company_again_as_a_whole_load_does(
     assert seen == [{"company": company}]
     assert [name for name, _ in stubs.made] == ["generate_world", "load_world"]
     assert ran.output.splitlines()[-1] == (
-        "load_demo: the first 2 of 72 steps ran; the company gained 0 audit entries"
+        "load_demo: the first 2 of 76 steps ran; the company gained 0 audit entries"
     )
+
+
+def passed_over_words(lines: int, refused: int) -> str:
+    """What the last line says after the count where the loads of the
+    world's second files passed lines over."""
+    return (
+        f"; {lines} lines of the world's second files were passed over, since "
+        f"a visitor's row stands in their way, and {refused} calls were "
+        "refused: the count holds an entry for each refused call"
+    )
+
+
+@pytest.mark.django_db
+def test_the_last_line_says_what_the_loads_of_the_second_files_passed_over(
+    stubs: Stubs, folder: Path
+) -> None:
+    """protects="Where a visitor's row stands in the way" of
+    docs/specs/m4-7-3-three-more-kinds.md: a person who reads how many
+    audit entries a load gained, on a copy where a line of the world's
+    second files was passed over, is told that the count holds the
+    entries of the refused calls, and the two flags hold as they did;
+    fails_when=the last line says nothing after the count where a report
+    of a second file names a line passed over, or does not add the lines
+    and the refused calls of the two reports; it says something where
+    both name none, where a report says neither, or for a report of a
+    step that did not run; `--expect-replay` fails a load whose calls
+    were refused and executed nothing; `--expect-entries` does not count
+    the entry of a refused call; or a report that does not parse is read
+    as naming none;
+    no_claim=the commands are stubs, and the reports are written as the
+    loads write them: world/tests/test_more_kinds_demo.py runs the real
+    ones on the two copies a visitor used.
+    """
+    with transaction.atomic():
+        company_id, _ = create_company("The demo's own", "first@example.com", PASSWORD)
+    (folder / ID_MAP_FILE).write_text(dump({"company": str(company_id)}))
+
+    def second_files(
+        documents: tuple[int, int], inspections: tuple[int, int], entries: int
+    ) -> None:
+        """Make the stubs of the two loads write their reports: for each,
+        how many calls were refused and how many lines were passed over,
+        with nothing executed; and have the second leave `entries` audit
+        entries, as a refused call does."""
+
+        def write_documents_2() -> None:
+            report = second_report(0, "documents", *documents)
+            (folder / DOCUMENTS_2_REPORT).write_text(dump(report))
+
+        def write_inspections_2() -> None:
+            report = second_report(0, "rows", *inspections)
+            (folder / INSPECTIONS_2_REPORT).write_text(dump(report))
+            add_audit_entries(company_id, entries)
+
+        stubs.during[74] = write_documents_2
+        stubs.during[75] = write_inspections_2
+
+    def loaded(*flags: str) -> Ran:
+        """One more load, with the steps counted from 1 again."""
+        stubs.made.clear()
+        return run(folder, *flags)
+
+    # A round was passed over with its ten photographs: one call refused,
+    # eleven lines passed over, and the one entry of the refused call.
+    # No command was executed, so the load passes `--expect-replay`, and
+    # it gained one entry, which `--expect-entries` holds it to.
+    write_reports(stubs, folder)
+    second_files((0, 0), (1, 11), entries=1)
+    ran = loaded("--expect-replay", "--expect-entries", "1")
+    assert ran.exit_code == 0, ran.output
+    assert len(stubs.made) == STEPS
+    assert ran.output.splitlines()[-1] == gained_line(1) + passed_over_words(11, 1)
+    ran = loaded("--expect-replay", "--expect-entries", "0")
+    assert ran.exit_code == 1
+    assert ran.output.splitlines()[-2:] == [
+        gained_line(1) + passed_over_words(11, 1),
+        "load_demo: --expect-entries 0: the company gained 1 audit entries",
+    ]
+
+    # A document was passed over, and the two rule lines that cite it were
+    # not sent: the lines and the refused calls of both reports are added.
+    second_files((1, 1), (0, 2), entries=1)
+    ran = loaded("--expect-replay")
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines()[-1] == gained_line(1) + passed_over_words(3, 1)
+    second_files((1, 1), (1, 11), entries=2)
+    ran = loaded()
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines()[-1] == gained_line(2) + passed_over_words(12, 2)
+
+    # The reports of that load are still in the folder. A load that stops
+    # before the two loads reads neither, and one that stops between them
+    # reads the first alone.
+    stubs.during.clear()
+    for first in (72, 73):
+        ran = loaded("--steps", str(first))
+        assert ran.output.splitlines()[-1] == (
+            f"load_demo: the first {first} of 76 steps ran; the company gained 0 "
+            "audit entries"
+        )
+    ran = loaded("--steps", "74")
+    assert ran.output.splitlines()[-1] == (
+        "load_demo: the first 74 of 76 steps ran; the company gained 0 audit entries"
+        + passed_over_words(1, 1)
+    )
+
+    # Nothing passed over, and a report that says neither, as a first
+    # file's does: the line is the line it was.
+    second_files((0, 0), (0, 0), entries=0)
+    ran = loaded("--expect-entries", "0")
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines()[-1] == gained_line(0)
+    for name in (DOCUMENTS_2_REPORT, INSPECTIONS_2_REPORT):
+        (folder / name).write_text(dump({"commands_executed": 0}))
+    stubs.during.clear()
+    assert loaded().output.splitlines()[-1] == gained_line(0)
+
+    # A report that does not parse fails the load, and is not read as one
+    # that names no line.
+    (folder / INSPECTIONS_2_REPORT).write_text("not a report")
+    ran = loaded()
+    assert ran.exit_code == 1
+    last = ran.output.splitlines()[-1]
+    assert last.startswith("load_demo: read the lines passed over failed: ")
+    assert f"{folder / INSPECTIONS_2_REPORT} does not parse" in last
+    assert "steps ran" not in ran.output

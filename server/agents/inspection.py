@@ -197,6 +197,10 @@ def build_request(
     database. The runner hands it what it read, and the eval what the
     world's files hold. It names what a request holds: the rules, in the
     order of the kinds, the day and the picture, and nothing of the home.
+    The rules are sent in the order of `RULE_KINDS`, whatever order they
+    were handed in, one for a kind, and so six at most. `prompt` is the
+    version of the fixed text in use: the kinds a reply can name are that
+    version's.
 
     Raises ValueError for rules that cannot be sent: none at all, a kind
     twice, or a section that holds a tag as written."""

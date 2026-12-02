@@ -25,7 +25,11 @@ class Command(BaseCommand):
         "allowed only after the run is closed as failed or as not "
         "completed, and looking spends the set: before anything is printed "
         "an `inspected` line is appended to "
-        "docs/evals/inspection-agent-runs.jsonl."
+        "docs/evals/inspection-agent-runs.jsonl. A run on test-2 or "
+        "holdout-2, the second golden file's sets of 200, is held to the "
+        "same and spends its own set; its cases are read from "
+        "inspection-golden-2.jsonl, and a case that names kinds as "
+        "may_also is printed with them."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:

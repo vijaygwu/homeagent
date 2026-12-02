@@ -44,6 +44,7 @@ from world.inspection_cases import (
     write_golden,
 )
 from world.inspections import INSPECTIONS_FILE, scene_json, write_inspections
+from world.management.commands.draw_picture_samples import SAMPLES
 from world.sightings import InForce
 from world.tests.conftest import Written
 from world.tests.inspecting import (
@@ -86,10 +87,14 @@ OLDER_OFFSETS = [
     8_000_003,
 ]
 
-# `world/sightings.py` and its test, as `main` had them at `0e17a63`.
-SIGHTINGS_SHA256 = "9d07f234003ed1bee1c4263733d54b37dab1549537e542daaa1cb9979ae8a421"
+# `world/sightings.py` and its test. `main` had them at `0e17a63` with the
+# digests 9d07f234…a421 and 32d5ab79…947a. The piece of three more kinds
+# (docs/specs/m4-7-3-three-more-kinds.md) gave the module its three tables,
+# its three branches and `unsettled`, and its test the tests of them after
+# the ones it had, and brought both digests to that.
+SIGHTINGS_SHA256 = "1a6542ce510386dcc5efdb9d7f680d84e395d723bb057bc87b7b7af4eca368e5"
 SIGHTINGS_TEST_SHA256 = (
-    "32d5ab79d02688c9ba23bbe3eb348cb75494d935680c42abee2b7624a93e947a"
+    "56f4da37466b502f51f6261e13b3dd8ab6527540cb63da0b14e5290fdde39445"
 )
 
 # The sets in the order the file holds them, each with its size.
@@ -696,8 +701,10 @@ def test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own() ->
     `same_number`: the golden file's answers come from both and from no
     second table;
     fails_when=`world/sightings.py` or its test is not byte for byte what
-    `main` had, the module does not call `breaches` and `same_number`,
-    reads the table's wordings for itself, or holds a wording as text;
+    the piece that last changed it left, the module does not call
+    `breaches` and `same_number`, takes what the texts do not settle from
+    anything but `unsettled` of that module, reads the table's wordings for
+    itself, or holds a wording as text;
     no_claim=read on the syntax tree and as text.
     """
     world = SERVER_DIR / "world"
@@ -718,6 +725,7 @@ def test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own() ->
         "Day",
         "InForce",
         "breaches",
+        "unsettled",
     ]
     called = Counter(
         node.func.id
@@ -736,7 +744,7 @@ def test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own() ->
         for node in ast.walk(function)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
     ]
-    assert sorted(inside) == ["RightReading", "breaches", "same_number"]
+    assert sorted(inside) == ["RightReading", "breaches", "same_number", "unsettled"]
     # No wording stands in the module, whole or in part.
     for text in (*TRASH_TEXTS, *PARKING):
         for start in range(0, len(text) - 30, 10):
@@ -1460,7 +1468,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     assert ninth < tenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
     offsets = [line for line in lines if "_SEED_OFFSET = " in line]
-    assert len(offsets) == 10
+    assert len(offsets) == 12
 
 
 def imports_of(tree: ast.AST) -> list[str]:
@@ -1496,15 +1504,18 @@ def test_the_module_keeps_the_worlds_rules() -> None:
         and node.func.attr == "randrange"
     ]
     # A case's association, its home, the home's shape, wall, roof and
-    # garden, and its day; and a sign case's twin.
-    assert drawn_from == ["rng"] * 8
+    # garden, and its day; and a sign case's twin: eight draws where the
+    # first file is written, and the same eight where the second is.
+    assert drawn_from == ["rng"] * 16
     streams = [
         ast.unparse(node)
         for node in ast.walk(TREE)
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "random.Random"
     ]
+    # The first file's stream, and the second file's own.
     assert streams == [
-        "random.Random(world['seed'] + params.INSPECTION_CASES_SEED_OFFSET)"
+        "random.Random(world['seed'] + params.INSPECTION_CASES_SEED_OFFSET)",
+        "random.Random(world['seed'] + params.INSPECTION_CASES_2_SEED_OFFSET)",
     ]
     # Whole numbers only.
     for node in ast.walk(TREE):
@@ -1524,6 +1535,7 @@ def test_the_module_keeps_the_worlds_rules() -> None:
         "world.inspections",
         "world.sightings",
         "world.sightings",
+        "world.upkeep",
     ]
     assert sorted(module for module in modules if module.startswith("inspections")) == [
         "inspections.house_number",
@@ -1778,3 +1790,43 @@ def test_a_number_the_spec_states_that_does_not_hold_stops_the_build(
     # As it stands the build is the file.
     cases = inspection_cases.build(folder.world, folder.documents, lines)
     assert cases == golden.cases
+
+
+# --- What drawing 1 draws, held over a later drawing ------------------------------------
+
+# One SHA-256 over the pictures of the first 33 samples of
+# `make picture-samples` and of the 660 cases of this file, in the order the
+# command and the file give them. It was taken on `87e15e8`, the commit the
+# branch of docs/specs/m4-7-3-three-more-kinds.md was cut from, before
+# `world/pictures.py` was changed at all, and stands after it. Each picture
+# goes into the one digest as the count of its bytes, eight bytes with the
+# greatest first, and then its bytes, so that no two lists of pictures give
+# one stream.
+DRAWING_1_SAMPLES = 33
+DRAWING_1_PICTURES = 693
+DRAWING_1_SHA256 = "a984a28778aee87965c394219250744adfdd0a92ce4a1f1246c3a847d033fd36"
+
+
+def test_every_picture_of_drawing_1_is_what_it_was(golden: Golden) -> None:
+    """protects=what drawing 1 draws is never changed (inspection rule 11):
+    a later version of the drawing is drawn beside it, and every picture of
+    drawing 1 this project draws, for a person to look at and for a case of
+    the first golden file, is to the byte what it was;
+    fails_when=one of the first 33 samples or one picture of the 660 cases
+    of `inspection-golden.jsonl` is drawn to other bytes than the code of
+    `87e15e8` drew it, one is drawn in another place of the order, or the
+    samples before the 34th or the cases are no longer of drawing 1;
+    no_claim=the scenes are read from the samples and from the file as
+    they stand, and each file's own test holds them; the 200 pictures of
+    `inspections.jsonl` are held by that file's hash.
+    """
+    scenes = [scene for _, scene in SAMPLES[:DRAWING_1_SAMPLES]]
+    scenes += [scene_from(case["scene"]) for case in golden.cases]
+    assert len(scenes) == DRAWING_1_PICTURES
+    assert {scene.drawing for scene in scenes} == {1}
+    whole = hashlib.sha256()
+    for scene in scenes:
+        picture = pictures.draw(scene)
+        whole.update(len(picture).to_bytes(8, "big"))
+        whole.update(picture)
+    assert whole.hexdigest() == DRAWING_1_SHA256

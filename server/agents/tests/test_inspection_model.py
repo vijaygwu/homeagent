@@ -12,6 +12,7 @@ import dataclasses
 import datetime
 import itertools
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,7 @@ from agents.inspection_model import (
     INSPECTION_PROMPTS,
     INSTRUCTIONS_V1,
     INSTRUCTIONS_V2,
+    INSTRUCTIONS_V3,
     MAX_TOKENS,
     TIMEOUT_SECONDS,
     AnthropicInspectionModel,
@@ -327,7 +329,7 @@ def test_a_request_holds_the_rules_the_day_and_the_picture_and_nothing_of_the_ho
     assert [line["images"] for line in reserved] == [1, 1]
     # The reading keeps what the reply reported.
     reading = reading_of(first)
-    assert (reading.model, reading.prompt_version) == (MODEL, "v2")
+    assert (reading.model, reading.prompt_version) == (MODEL, "v3")
     assert (
         reading.input_tokens,
         reading.output_tokens,
@@ -469,7 +471,7 @@ def test_a_reply_that_is_no_answer_is_named_by_how_it_ended(
         ),
         no_answer=None,
         model=MODEL,
-        prompt_version="v2",
+        prompt_version="v3",
         input_tokens=USAGE["input_tokens"],
         output_tokens=USAGE["output_tokens"],
         cache_read_tokens=USAGE["cache_read_input_tokens"],
@@ -557,17 +559,31 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     prompt = CURRENT_INSPECTION_PROMPT
     assert INSPECTION_PROMPTS[prompt.version] is prompt
     assert all(version == one.version for version, one in INSPECTION_PROMPTS.items())
-    assert INSPECTION_PROMPTS["v1"] == InspectionPrompt("v1", "medium", INSTRUCTIONS_V1)
-    # The first version is kept beside the second, which is the current
-    # one.
-    assert INSPECTION_PROMPTS["v2"] == InspectionPrompt("v2", "medium", INSTRUCTIONS_V2)
-    assert list(INSPECTION_PROMPTS) == ["v1", "v2"]
-    assert prompt.version == "v2"
+    three = ("lawn", "trash_containers", "vehicles")
+    six = (*three, "weeds", "mildew", "mailbox")
+    assert INSPECTION_PROMPTS["v1"] == InspectionPrompt(
+        "v1", "medium", INSTRUCTIONS_V1, three
+    )
+    # The first two versions are kept beside the third, which is the
+    # current one. Each holds the kinds it was written with.
+    assert INSPECTION_PROMPTS["v2"] == InspectionPrompt(
+        "v2", "medium", INSTRUCTIONS_V2, three
+    )
+    assert INSPECTION_PROMPTS["v3"] == InspectionPrompt(
+        "v3", "medium", INSTRUCTIONS_V3, six
+    )
+    assert list(INSPECTION_PROMPTS) == ["v1", "v2", "v3"]
+    assert prompt.version == "v3"
     seen = [(one.instructions, one.effort) for one in INSPECTION_PROMPTS.values()]
     assert len({*seen}) == len(seen)
     text = fixed_text(prompt)
     assert text == "\n\n".join(
-        [prompt.instructions, output_schema(), "\n".join(FRAME), "effort: medium"]
+        [
+            prompt.instructions,
+            output_schema(prompt),
+            "\n".join(FRAME),
+            "effort: medium",
+        ]
     )
     assert fixed_text_sha256(prompt) == sha256(text.encode("utf-8"))
     digest = fixed_text_sha256(prompt)
@@ -587,7 +603,9 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
         assert fixed_text_sha256(prompt) != digest
     # The schema, with its descriptions.
     with monkeypatch.context() as patch:
-        patch.setattr(inspection_model, "output_schema", lambda: output_schema() + " ")
+        patch.setattr(
+            inspection_model, "output_schema", lambda one: output_schema(one) + " "
+        )
         assert fixed_text_sha256(prompt) != digest
     assert fixed_text_sha256(prompt) == digest
     # The frame holds every word a request writes around its data, and the
@@ -601,7 +619,7 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     for line in filter(None, around.split("\n")):
         stem = line.split('"')[0].split(":")[0].split("(")[0]
         assert any(stem in part for part in FRAME), line
-    schema = json.loads(output_schema())
+    schema = json.loads(output_schema(prompt))
     assert sorted(schema["properties"]) == [
         "found",
         "number_seen",
@@ -617,6 +635,9 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
         "lawn",
         "trash_containers",
         "vehicles",
+        "weeds",
+        "mildew",
+        "mailbox",
     ]
     assert schema["properties"]["outcome"]["enum"] == ["read", "needs_person"]
 
@@ -665,7 +686,38 @@ THIRD_AND_FOURTH = {
         "it is not broken where the part is kept",
         "The text is broken on the day the photograph was taken.",
     ),
+    # The third version words the two as the second does: it changes the
+    # sentence that lists the kinds and no other place.
+    "v3": (
+        "The rule's own text is broken by it, as that text is worded.",
+        "A text may instead lay a duty of upkeep on someone",
+        "it is not broken where the part is kept",
+        "The text is broken on the day the photograph was taken.",
+    ),
 }
+
+# The names the second drawing gives what it shows
+# (docs/specs/m4-7-3-three-more-kinds.md): the values of a scene's paving,
+# its siding and its mailbox, but for "none", which says that a thing is not
+# there and names no condition, as the "none" of the containers does, which
+# the walk below leaves out too. Two of them are kinds' names as well, and
+# stand in a version that names six kinds and in no earlier one.
+SECOND_DRAWING_NAMES = (
+    "clear",
+    "weeds",
+    "clean",
+    "mildew",
+    "upright",
+    "leaning",
+    "down",
+)
+ALSO_KINDS = ("weeds", "mildew")
+
+
+def as_a_word(name: str, text: str) -> bool:
+    """Whether a name stands in a text as a word of its own, with no
+    letter before it or after it."""
+    return re.search(rf"(?<![a-z]){re.escape(name)}(?![a-z])", text) is not None
 
 
 def test_the_second_version_is_the_first_with_three_places_changed() -> None:
@@ -771,6 +823,35 @@ def test_the_instructions_say_what_the_spec_requires(tmp_path: Path) -> None:
             "dusk",
         ):
             assert name not in lowered, name
+        # Nor a name the second drawing gives what it shows. Three of them
+        # are common words, "clear", "clean" and "down", and are held as
+        # words of their own; the others are held wherever they stand,
+        # inside a longer word as well. Weeds and mildew are kinds' names
+        # too: a version that names them as kinds may hold them, and no
+        # earlier one does.
+        assert SECOND_DRAWING_NAMES == tuple(
+            name
+            for name in (*pictures.PAVINGS, *pictures.SIDINGS, *pictures.MAILBOXES)
+            if name != "none"
+        )
+        for name in SECOND_DRAWING_NAMES:
+            if name in ALSO_KINDS and name in prompt.kinds:
+                assert as_a_word(name, lowered), (prompt.version, name)
+                continue
+            assert not as_a_word(name, lowered), (prompt.version, name)
+            if name not in ("clear", "clean", "down"):
+                assert name not in lowered, (prompt.version, name)
+    # The two names are let through for the versions that name six kinds
+    # and for no other: the first two name three.
+    assert {
+        version: [name for name in ALSO_KINDS if name in one.kinds]
+        for version, one in INSPECTION_PROMPTS.items()
+    } == {"v1": [], "v2": [], "v3": ["weeds", "mildew"]}
+    # The search does see a name where one stands as a word, and not
+    # where it is part of another.
+    assert as_a_word("clear", "the walk is clear.") and as_a_word("down", "(down)")
+    assert not as_a_word("clear", "clearly") and not as_a_word("down", "download")
+    assert not as_a_word("clean", "unclean") and as_a_word("clean", "clean")
 
     # Nothing of the world: no association, no person, no street and no
     # vendor of a generated world, and no name of the tests' fixture.

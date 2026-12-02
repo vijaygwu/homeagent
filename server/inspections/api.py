@@ -110,7 +110,9 @@ ADD = "add_inspection_photograph"
 # server takes.
 MAX_BASE64_LENGTH = MAX_BYTES // 3 * 4
 
-RuleKindOut = Literal["lawn", "trash_containers", "vehicles"]
+RuleKindOut = Literal[
+    "lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox"
+]
 ViolationStatusOut = Literal["to_notice", "noticed", "cured", "withdrawn"]
 PhotographStateOut = Literal[
     "finding_proposed", "finding_recorded", "needs_person", "nothing_found", "not_read"
@@ -229,8 +231,8 @@ def _lines_in_force(
 ) -> dict[str, LineInForce]:
     """The rule lines in force with the digest of their words as they
     stand, by kind, in the order of the kinds, from words that were read
-    already: what `reading_stands` holds a reading to. Three at most,
-    whatever the photographs."""
+    already: what `reading_stands` holds a reading to. Six at most, one
+    for each kind, whatever the photographs."""
     return {
         kind: LineInForce(
             rule=in_force[kind],
@@ -611,7 +613,7 @@ def _not_read_against(round_id: UUID, association_id: UUID) -> list[dict[str, An
     """For each kind in force for a round's association, how many of the
     round's photographs have a reading that read them and was not held
     against that kind's line and words as they stand, by `reading_stands`.
-    The lines in force and their digests are worked out once, three at
+    The lines in force and their digests are worked out once, six at
     most, and the readings' rows are one statement, whatever the
     photographs."""
     lines = standing.rules_in_force(association_id)

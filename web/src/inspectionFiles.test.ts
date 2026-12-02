@@ -78,7 +78,7 @@ const LOOK_GAINED_SINCE = [
 ];
 
 // protects=the browser files that were there meet the world they have always met, in which nothing was read and no proposal of a finding or of a closing waits: the first run of `make check` reads `web/e2e/`, where no file decides such a proposal or marks a photograph as looked at, and this piece's own file runs alone, by a config that changes the folder and nothing else, after the close desk's file and the script that has the agent read a round, and before the inbox's file, which stays the last;
-// fails_when=this piece's browser file is put under `web/e2e/`, a file of `web/e2e/`, `web/e2e-close/` or `web/e2e-inbox/` names the element of a proposed finding, of a proposed closing or of their buttons, presses "Mark as looked at" or sends `record_photograph_looked_at`, a file there but the helper of the rows names this folder, the helper does not name the file, the folder `web/e2e-inspections/` holds another file or none, the file there decides nothing, `playwright.inspections.config.ts` sets anything but `testDir` or does not take the first config's settings, `make check` does not end with the ten lines written here, runs the browser another number of times than five, or runs this file anywhere but third of the five, directly after `scripts/check_photograph_readings.sh`, which stands directly after `scripts/check_close_desk_closed.sh`;
+// fails_when=this piece's browser file is put under `web/e2e/`, a file of `web/e2e/`, `web/e2e-close/` or `web/e2e-inbox/` names the element of a proposed finding, of a proposed closing or of their buttons, presses "Mark as looked at" or sends `record_photograph_looked_at`, a file there but the helper of the rows names this folder, the helper does not name the file, the folder `web/e2e-inspections/` holds another file or none, the file there decides nothing, `playwright.inspections.config.ts` sets anything but `testDir` or does not take the first config's settings, `make check` does not end with the twelve lines written here, runs the browser another number of times than six, or runs this file anywhere but third of the six, directly after `scripts/check_photograph_readings.sh`, which stands directly after `scripts/check_close_desk_closed.sh`;
 // no_claim=the files are read as text, with their comments: a press written another way would not be seen. That Playwright then runs what they say is `make check`'s own run, whose counts the progress file records.
 test("the browser file of the readings stands outside the first run, and runs alone, after the close desk's and before the inbox's", () => {
   // The first run reads `e2e`, and nothing there decides a proposal of
@@ -134,7 +134,9 @@ test("the browser file of the readings stands outside the first run, and runs al
   // `make check`: the first run of the browser files, the close desk's
   // three lines, then the script that has the agent read a round and this
   // file's run, then the script that loads the owners' emails and their
-  // own browser run (docs/specs/m4-2-1-owner-emails.md), then the inbox's
+  // own browser run (docs/specs/m4-2-1-owner-emails.md), then the script
+  // that loads the world's second files and the browser run of the three
+  // more kinds (docs/specs/m4-7-3-three-more-kinds.md), then the inbox's
   // run and the one script after it.
   const makefile = code("../Makefile");
   const target = /^check:\n((?:\t.*\n)+)/m.exec(makefile)?.[1] ?? "";
@@ -142,7 +144,7 @@ test("the browser file of the readings stands outside the first run, and runs al
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-10)).toEqual([
+  expect(lines.slice(-12)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -151,14 +153,17 @@ test("the browser file of the readings stands outside the first run, and runs al
     RUN,
     "scripts/check_owner_emails.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-emails.config.ts",
+    "scripts/check_more_kinds.sh",
+    "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.kinds.config.ts",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts",
     "scripts/check_return_by.sh",
   ]);
-  // Five runs of the browser in all, and this file's is the third: after
+  // Six runs of the browser in all, and this file's is the third: after
   // its script, which stands after the close desk's last, and before the
-  // owners' emails' run and the inbox's run.
+  // owners' emails' run, the run of the three more kinds and the inbox's
+  // run.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(5);
+  expect(runs).toHaveLength(6);
   expect(runs.indexOf(RUN)).toBe(2);
   expect(lines.filter((line) => line === RUN)).toHaveLength(1);
   const place = lines.indexOf(RUN);

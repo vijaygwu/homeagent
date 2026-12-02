@@ -33,6 +33,7 @@ from world import demo
 from world.management.commands import load_demo as command
 from world.tests.loading import Json, Ran, read_id_map, read_json, read_world, run
 from world.tests.test_load_demo import expected_steps
+from world.tests.upkeeping import the_four_steps_said
 from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 
 # The steps a hosted copy had run before this piece, and the list's length:
@@ -43,11 +44,14 @@ from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 # (docs/specs/r1-who-checked-and-what-was-sent.md), after those the
 # two of the inspections (docs/specs/m4-7-1-inspections.md), after
 # those the one of the agent that reads the photographs
-# (docs/specs/m4-7-2-photograph-reading.md), and after it the two of the
-# owners' emails (docs/specs/m4-2-1-owner-emails.md). Written out here,
-# not taken from the code.
+# (docs/specs/m4-7-2-photograph-reading.md), after it the two of the
+# owners' emails (docs/specs/m4-2-1-owner-emails.md), after them the one
+# of the second budget (docs/specs/m3-4-where-the-assessments-go.md), and
+# after it the four of three more kinds
+# (docs/specs/m4-7-3-three-more-kinds.md). Written out here, not taken
+# from the code.
 BEFORE = 59
-ALL = 72
+ALL = 76
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -64,14 +68,20 @@ INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
 # recorded, 7 findings and 6 closings are proposed, and the 6 closings are
 # recorded as proposed.
 READINGS = 1 + 98 + 7 + 6 + 6
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 70th and 71st steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 16 owners' emails, 4
 # replies and 1 setting aside.
 OWNER_EMAILS = 16 + 4 + 1
 # What the list's 72nd step executes on a database that does not hold it:
 # one budget adopted, the world's of 2026 for the second association.
 SECOND_BUDGET = 1
+# What the list's last four steps leave on a database that does not hold
+# them, an audit entry for each: one command for each line of the world's
+# two second files, which at the small scale hold 2 documents, 5 rule
+# lines, one round and its 10 photographs, and then the agent's reading of
+# that round, 10 readings recorded and 6 findings proposed.
+MORE_KINDS = 2 + 5 + 1 + 10 + 10 + 6
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -132,10 +142,15 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
     `test_the_two_steps_follow_the_66_and_stand_before_the_readings` of
     world/tests/test_inspections_demo.py, the one of the agent's
     reading of the photographs by `test_the_step_is_the_demos_69th` of
-    agents/tests/test_photograph_readings_demo.py, and the two of the
-    owners' emails, the list's last, by
+    agents/tests/test_photograph_readings_demo.py, the two of the
+    owners' emails by
     `test_the_two_steps_are_the_demos_70th_and_71st` of
-    world/tests/test_owner_emails_demo.py.
+    world/tests/test_owner_emails_demo.py, the one of the second budget
+    by `test_the_step_is_the_demos_72nd` of
+    world/tests/test_second_budget_demo.py, and the four of three more
+    kinds, the list's last, by
+    `test_the_four_steps_are_the_demos_73rd_to_76th` of
+    world/tests/test_more_kinds_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -143,17 +158,18 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The two after the 59, and before the eleven steps that follow them:
+    # The two after the 59, and before the fifteen steps that follow them:
     # the one of the questionnaire with a return-by day, after it the two
     # of the staff's names, after them the two of who checked and what
     # was sent, after those the two of the inspections, after those the
-    # one of the agent's reading of the photographs, and after it the two
-    # of the owners' emails, which are the list's last.
+    # one of the agent's reading of the photographs, after it the two
+    # of the owners' emails, after them the one of the second budget, and
+    # after it the four of three more kinds, which are the list's last.
     assert lines[BEFORE : BEFORE + 2] == [
         ("build_vendor_records", ["--dir", str(folder)], None),
         ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 11
+    assert len(lines[BEFORE + 2 :]) == 15
     assert lines[BEFORE + 3 : BEFORE + 5] == [
         ("build_staff_names", ["--dir", str(folder)], None),
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
@@ -220,8 +236,11 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
     # ratified, and one reconciliation reviewed, the two of the
     # inspections one for each line of theirs, the one of the agent
     # that reads the photographs an entry for each reading and each
-    # proposal, and the two of the owners' emails, the list's last, one
-    # for each line of theirs.
+    # proposal, the two of the owners' emails one for each line of
+    # theirs, the one of the second budget one adoption, and the four of
+    # three more kinds, the list's last, one for each line of the world's
+    # second files and an entry for each reading and each proposal of
+    # their round.
     ran = load_demo(folder)
     lines: list[Json] = [
         json.loads(line)
@@ -240,10 +259,11 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
         + READINGS
         + OWNER_EMAILS
         + SECOND_BUDGET
+        + MORE_KINDS
     )
     said = ran.output.splitlines()
     month = f"--dir {folder} --association assoc-001 --period 2025-02"
-    assert said[-14:-1] == [
+    assert said[-18:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
@@ -259,7 +279,8 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
         ),
         f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
         f"load_demo: step 71 (load_owner_emails) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (seed_second_budget) of {ALL}: --dir {folder}",
+        f"load_demo: step 72 (seed_second_budget) of {ALL}: --dir {folder}",
+        *the_four_steps_said(folder, ALL),
     ]
     report = read_json(folder / REPORT_FILE)
     assert (report["commands_issued"], report["commands_executed"]) == (

@@ -9,6 +9,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from agents.inspection_eval import (
+    ALL_SET_NAMES,
     DEFAULT_WORLD_DIR,
     EvalError,
     RecordError,
@@ -16,7 +17,6 @@ from agents.inspection_eval import (
 )
 from agents.model import ModelError
 from agents.spend import SpendError
-from world.inspection_cases import SET_NAMES
 
 
 class Command(BaseCommand):
@@ -44,12 +44,22 @@ class Command(BaseCommand):
         "the run's opening line and no closing line, and prints each call's "
         "tokens beside the bytes of its request's text: it is how the first "
         "live call is tried. Under HA_TESTING, and only there, --golden "
-        "names a fixture file in place of the pinned one."
+        "names a fixture file in place of the pinned one. The sets test-2, "
+        "dev-2 and holdout-2 are those of the second golden file, "
+        "inspection-golden-2.jsonl, whose pictures are of the second "
+        "drawing: such a run also reads documents-2.jsonl and "
+        "inspections-2.jsonl, which must be the pinned ones too, and holds "
+        "a case to its association's rules of both inspections files. dev-2 "
+        "is to that file what dev is to the first: --limit and the stand-in "
+        "are taken for it. A run on test-2 or holdout-2 needs a completed "
+        "live run of dev-2, and no run of dev stands for one; holdout-2 "
+        "opens only after the measurement on test-2 was closed as failed; "
+        "and such a run passes only by the second file's seven numbers."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument("--dir", type=Path, default=DEFAULT_WORLD_DIR)
-        parser.add_argument("--set", choices=list(SET_NAMES), required=True)
+        parser.add_argument("--set", choices=list(ALL_SET_NAMES), required=True)
         parser.add_argument("--max-usd", required=True)
         parser.add_argument("--model", default=settings.INSPECTION_AGENT_MODEL)
         parser.add_argument("--limit", type=int)

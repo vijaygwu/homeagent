@@ -11,6 +11,7 @@ import {
   ACCOUNTANT,
   ASSOCIATION_ID,
   frameProps,
+  LAWN_RULE,
   MANAGER,
   READ_ONLY,
   READING_ROUTE,
@@ -129,6 +130,148 @@ test("a letter is the stored notice's text, paragraph by paragraph, with its pho
   // The violation's reading, once, and no draft.
   expect(fetched.seen()).toEqual([violationRoute()]);
 });
+
+type FileSystem = { readFileSync(path: string, encoding: "utf8"): string };
+const node = globalThis as unknown as {
+  process: {
+    cwd(): string;
+    getBuiltinModule(name: "node:fs"): FileSystem;
+  };
+};
+
+/**
+ * What a notice says it is about, after the word "about", for each kind
+ * as stored: `ABOUT` of `server/inspections/kinds.py`. The `web` service
+ * has the whole repository at `/repo`, so the server's file is read from
+ * the disk, as text, as `web/src/commands.test.ts` reads the server's.
+ */
+function serverAbout(): Record<string, string> {
+  const text = node.process
+    .getBuiltinModule("node:fs")
+    .readFileSync(
+      `${node.process.cwd()}/../server/inspections/kinds.py`,
+      "utf8",
+    );
+  // A constant and the text it holds, as `MAILBOX = "mailbox"`.
+  const constants = new Map<string, string>();
+  for (const found of text.matchAll(/^([A-Z_]+) = "([a-z_]+)"$/gm)) {
+    constants.set(String(found[1]), String(found[2]));
+  }
+  const block = /^ABOUT = \{\n([\s\S]*?)^\}$/m.exec(text)?.[1] ?? "";
+  const about: Record<string, string> = {};
+  for (const found of block.matchAll(/^\s+([A-Z_]+): "([^"]*)",$/gm)) {
+    const kind = constants.get(String(found[1])) ?? String(found[1]);
+    about[kind] = String(found[2]);
+  }
+  return about;
+}
+
+/** A first notice's letter in the form the server writes one, for a
+ * sighting of May 12, 2025: what it is about, what was seen, and the
+ * section of the standards of upkeep with its own text. */
+function letterAbout(
+  about: string,
+  seen: string,
+  section: string,
+  body: string,
+): string {
+  return [
+    "Example Management\nOn behalf of Taylor Homeowners Association",
+    "May 14, 2025",
+    "To the owner of 0042, 961 Ashlee Grove, Springfield 32003",
+    `Notice 1 about ${about}`,
+    `On May 12, 2025, during an inspection of the community, this was seen at the home: ${seen}`,
+    `Standards for the Upkeep of Homes of Taylor Homeowners Association, section ${section}, says:`,
+    body,
+    "Please put this right by May 28, 2025.",
+    "If you have put it right already, or if you believe this notice is a mistake, contact Example Management.",
+  ].join("\n\n");
+}
+
+// protects=M4-7-3 criterion 22, "the letter's line 'Notice 1 about' with the kind's words for each new kind", and inspection rule 8: a notice of weeds, of mildew and of the mailbox is shown as the letter that was made, paragraph by paragraph as text, and its fourth paragraph is the server's line: "Notice 1 about weeds", "Notice 1 about mildew" and "Notice 1 about the mailbox", in the words the server's own file has for what each kind is about; the page writes no such words itself;
+// fails_when=the page of a letter of a new kind shows no letter or another paragraph in the line's place, words the line itself, as with the kind's name on a page, "Mailbox", or with its stored name, or the words written out here are no longer those of `ABOUT` of the server's file;
+// no_claim=the letters are stubbed, written out here in the form `notice_letter` gives one; that the server writes the line from `ABOUT`, and the letter from the rule line that stands, is the server's tests'. The server's file is read as text.
+test.each([
+  [
+    "weeds",
+    "weeds",
+    "Notice 1 about weeds",
+    "Weeds stand in the joints of the driveway.",
+    "1, Walks and Driveways",
+    "Each owner keeps the walk and the driveway of the home free of weeds and of grass growing through the paving.",
+  ],
+  [
+    "mildew",
+    "mildew",
+    "Notice 1 about mildew",
+    "Dark streaks run down the wall beside the door.",
+    "2, Outside Walls",
+    "Siding and other outside walls are washed as often as needed, so that no mildew or staining shows from the street.",
+  ],
+  [
+    "mailbox",
+    "the mailbox",
+    "Notice 1 about the mailbox",
+    "The mailbox leans toward the street.",
+    "3, Mailboxes",
+    "A mailbox that leans, has fallen or is broken is set right or replaced by the owner of the home without delay.",
+  ],
+] as const)(
+  'the letter of a notice of %s reads "Notice 1 about %s"',
+  async (kind, about, line, seen, section, body) => {
+    // The words are the server's own for that kind.
+    expect(serverAbout()[kind]).toBe(about);
+    const letter = letterAbout(about, seen, section, body);
+    const [number, heading] = section.split(", ");
+    stubFetch({
+      [violationRoute()]: () =>
+        json(
+          200,
+          violation({
+            kind,
+            status: "noticed",
+            rule: {
+              ...LAWN_RULE,
+              kind,
+              document: {
+                id: "01960000-0000-7000-8000-0000000000d4",
+                title:
+                  "Standards for the Upkeep of Homes of Taylor Homeowners Association",
+              },
+              section: {
+                number: String(number),
+                heading: String(heading),
+                body,
+                replaced_by: null,
+              },
+            },
+            sightings: [{ ...SIGHTING_FEBRUARY, observation: seen }],
+            notices: [
+              {
+                ...NOTICE_ONE,
+                notice_date: "2025-05-14",
+                cure_by: "2025-05-28",
+                letter,
+              },
+            ],
+          }),
+        ),
+    });
+    const { container } = drawLetter("1");
+    const shown = await screen.findByText(line);
+
+    // The line is a paragraph of the letter, the fourth, as text.
+    expect(shown.tagName).toBe("P");
+    expect(paragraphs()).toHaveLength(9);
+    expect(paragraphs()[3]).toBe(line);
+    expect(paragraphs().join("\n\n")).toBe(letter);
+    // The letter and its photograph, and nothing the page words itself.
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Print"]);
+  },
+);
 
 // protects=the number of the address chooses the notice: the second notice's letter and its own photograph are shown under its number, and an address that names a number the violation has no notice of, or anything that is no number of a notice, says so in the letter's place and shows no letter of another notice;
 // fails_when=the second number shows the first notice, a number with a zero before it, a number with a sign, a word or a number past the last shows a letter, the sentence is worded otherwise, or a button or a picture stands beside it;

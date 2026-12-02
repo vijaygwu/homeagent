@@ -11,9 +11,9 @@
 # must execute nothing: the company's audit entries are counted before and
 # after it. The third reads in the database that the company holds one
 # draft, of that month, `drafted`, with a pending proposal of
-# `make_board_packet`. The same command is the last two steps of the demo
-# a hosted copy shows (`DEMO_STEPS` of server/world/demo.py), so it ends
-# well whatever a person has done with the draft since.
+# `make_board_packet`. The same command is the 54th and 55th steps of the
+# demo a hosted copy shows (`DEMO_STEPS` of server/world/demo.py), so it
+# ends well whatever a person has done with the draft since.
 #
 # protects=a closed month is drafted and its packet proposed through the
 # action layer, with no model call and no key, once;

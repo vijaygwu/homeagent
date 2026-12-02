@@ -36,7 +36,7 @@ from ledger.owner import lock_unit
 
 class RecordInspectionFindingPayload(CommandPayload):
     photograph_id: UUID
-    kind: Literal["lawn", "trash_containers", "vehicles"]
+    kind: Literal["lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox"]
     # What is seen and where, in one sentence.
     observation: Annotated[str, Field(min_length=1, max_length=MAX_OBSERVATION_LENGTH)]
 

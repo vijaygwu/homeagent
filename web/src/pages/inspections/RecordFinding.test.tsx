@@ -38,10 +38,11 @@ import {
   MANAGER,
   RULES_ID,
   RULES_TITLE,
+  reading,
   TRASH_RULE,
   VEHICLES_RULE,
 } from "../../test/inspections";
-import type { Photograph, RoundPhotograph } from "./reading";
+import type { Photograph, RoundPhotograph, Rule } from "./reading";
 
 // What `keyFor` was asked with and what it gave, in order: the function
 // is the real one, and each call of it is kept here beside it.
@@ -73,6 +74,52 @@ const OPEN_ADDRESS = `${ROUND_PAGE}?photograph=${PHOTOGRAPH_0043}`;
 const NEW_FINDING = "01960000-0000-7000-8000-000000000350";
 const NEW_VIOLATION = "01960000-0000-7000-8000-000000000450";
 const SEEN = "Two bins stand at the curb, and it is not a pickup day.";
+
+// The rule lines of the three kinds of
+// docs/specs/m4-7-3-three-more-kinds.md: each a section of a made-up
+// document of standards, in force, with no pickup day.
+const STANDARDS_ID = "01960000-0000-7000-8000-0000000000d4";
+const STANDARDS_TITLE =
+  "Standards for the Upkeep of Homes of Taylor Homeowners Association";
+function standardsRule(
+  kind: Rule["kind"],
+  ruleId: string,
+  number: string,
+  heading: string,
+  body: string,
+): Rule {
+  return {
+    kind,
+    rule_id: ruleId,
+    in_force: true,
+    pickup_weekday: null,
+    document: { id: STANDARDS_ID, title: STANDARDS_TITLE },
+    section: { number, heading, body, replaced_by: null },
+    recorded_by: "Dana Whitcombe",
+    recorded_at: "2026-12-02T17:30:00.000000Z",
+  };
+}
+const WEEDS_RULE = standardsRule(
+  "weeds",
+  "01960000-0000-7000-8000-0000000000e4",
+  "1",
+  "Walks and Driveways",
+  "Each owner keeps the walk and the driveway of the home free of weeds and of grass growing through the paving.",
+);
+const MILDEW_RULE = standardsRule(
+  "mildew",
+  "01960000-0000-7000-8000-0000000000e5",
+  "2",
+  "Outside Walls",
+  "Siding and other outside walls are washed as often as needed, so that no mildew or staining shows from the street.",
+);
+const MAILBOX_RULE = standardsRule(
+  "mailbox",
+  "01960000-0000-7000-8000-0000000000e6",
+  "3",
+  "Mailboxes",
+  "A mailbox that leans, has fallen or is broken is set right or replaced by the owner of the home without delay.",
+);
 
 /** What the command answers for a finding that was recorded. */
 function recorded(opened = true) {
@@ -309,6 +356,178 @@ test("the line of the weekdays goes by the kind, whatever weekday a rule line ho
       kind,
     ).toBeNull();
   }
+});
+
+// protects=M4-7-3 criterion 22: the form that records a finding offers the kinds in force, as it did with three: where a rule line of each of the six kinds is in force it offers the six, in their order, each under its stored value; under a new kind stands the text of that kind's own rule, the section of the standards, and no line of the weekdays, since none of the three has a pickup day, while trash containers keep theirs; and a finding of a new kind is sent with its kind as stored;
+// fails_when=a new kind in force is not offered, the six stand in another order than the kinds, a new kind is offered under its name on a page in the place of its stored value, the rule under a new kind is another kind's or lacks its section's text, "Collected on" stands under weeds, mildew or the mailbox or is gone under trash containers, or the payload of a finding of the mailbox holds another kind;
+// no_claim=the photograph's reading is stubbed with six rule lines in force, in the order the server sends them, which is the order of the kinds: the form draws them as they come, and that the reading sends them so is the server's tests'.
+test("with a rule of each of the six kinds in force the form offers the six in their order, each new kind with its own rule and no weekday", async () => {
+  const { fetched } = await drawOpen(
+    routes(
+      () =>
+        photograph({
+          rules: [
+            LAWN_RULE,
+            TRASH_RULE,
+            VEHICLES_RULE,
+            WEEDS_RULE,
+            MILDEW_RULE,
+            MAILBOX_RULE,
+          ],
+        }),
+      () => recorded(),
+    ),
+  );
+  await userEvent.click(opener());
+  expect(Array.from(kindField().options).map((option) => option.text)).toEqual([
+    "Choose a kind",
+    "Lawn",
+    "Trash containers",
+    "Vehicles",
+    "Weeds",
+    "Mildew",
+    "Mailbox",
+  ]);
+  expect(Array.from(kindField().options).map((option) => option.value)).toEqual(
+    ["", "lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox"],
+  );
+
+  // Each new kind: its own section of the standards, and no weekday.
+  for (const [name, rule] of [
+    ["Weeds", WEEDS_RULE],
+    ["Mildew", MILDEW_RULE],
+    ["Mailbox", MAILBOX_RULE],
+  ] as const) {
+    await userEvent.selectOptions(kindField(), name);
+    expect(kindField().value, name).toBe(rule.kind);
+    expect(sentences(), name).toEqual([
+      `${STANDARDS_TITLE}, section ${rule.section.number}, ${rule.section.heading}`,
+      rule.section.body,
+    ]);
+    expect(
+      within(theForm())
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+      name,
+    ).toEqual([`${UNDER}/documents/${STANDARDS_ID}`]);
+    expect(screen.queryByText(/Collected on/), name).toBeNull();
+    expect(
+      theForm().querySelector(".inspection-finding-pickup"),
+      name,
+    ).toBeNull();
+  }
+  expect(sentences()).toEqual([
+    `${STANDARDS_TITLE}, section 3, Mailboxes`,
+    "A mailbox that leans, has fallen or is broken is set right or replaced by the owner of the home without delay.",
+  ]);
+  // Trash containers keep their line.
+  await userEvent.selectOptions(kindField(), "Trash containers");
+  expect(
+    screen.getByText(
+      "Collected on Tuesday. This round was walked on a Wednesday.",
+    ),
+  ).toBeTruthy();
+
+  // A finding of the mailbox is sent with its kind as stored.
+  const LEANS = "The mailbox leans toward the street.";
+  await userEvent.selectOptions(kindField(), "Mailbox");
+  await userEvent.type(seenField(), LEANS);
+  await press();
+  await waitFor(() => expect(document.querySelector("form")).toBeNull());
+  const bodies = await sentBodies<Body>(fetched.calls);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.payload).toEqual({
+    photograph_id: PHOTOGRAPH_0043,
+    kind: "mailbox",
+    observation: LEANS,
+  });
+});
+
+// protects=the line of the weekdays, held to the kind for the three new kinds as the test above holds it for the three earlier ones: the line stands for trash containers alone, so a rule line of weeds, of mildew or of the mailbox that came with a weekday, which the server never sends, still shows none;
+// fails_when=the line is drawn for every kind that is neither the lawn nor vehicles, or for whichever kind's rule line holds a weekday, so that a new kind reads "Collected on" as trash containers do;
+// no_claim=the rule lines of this test are ones the server does not send: the database holds a weekday exactly for trash containers.
+test("the line of the weekdays stands under no new kind, whatever weekday its rule line holds", async () => {
+  await drawOpen(
+    routes(
+      () =>
+        photograph({
+          rules: [
+            TRASH_RULE,
+            { ...WEEDS_RULE, pickup_weekday: 1 },
+            { ...MILDEW_RULE, pickup_weekday: 2 },
+            { ...MAILBOX_RULE, pickup_weekday: 0 },
+          ],
+        }),
+      () => recorded(),
+    ),
+  );
+  await userEvent.click(opener());
+  for (const kind of ["Weeds", "Mildew", "Mailbox"]) {
+    await userEvent.selectOptions(kindField(), kind);
+    expect(screen.queryByText(/Collected on/), kind).toBeNull();
+    expect(screen.queryByText(/This round was walked on/), kind).toBeNull();
+    expect(
+      theForm().querySelector(".inspection-finding-pickup"),
+      kind,
+    ).toBeNull();
+  }
+  // Trash containers, beside them, keep the line.
+  await userEvent.selectOptions(kindField(), "Trash containers");
+  expect(
+    screen.getByText(
+      "Collected on Tuesday. This round was walked on a Wednesday.",
+    ),
+  ).toBeTruthy();
+});
+
+// protects=M4-7-3 criterion 22, "a form that offers a kind in force": the form offers the kinds whose rule the photograph's reading sends as in force, and no other: where mildew alone is in force it offers that one kind, though the table of the kinds holds six and the page's own reading holds a line of every kind, five of them withdrawn; and its finding is sent as mildew;
+// fails_when=the form offers a kind that is not in force, as when it lists every kind of the table or the lines of the page's reading, in force or not, offers no kind at all, shows another kind's rule under mildew, or sends another kind;
+// no_claim=which lines are in force is the server's to say: the photograph's reading is stubbed with the one line, and the page's reading with six lines of which five are not in force. That the server sends a photograph the lines in force and no other is its tests'.
+test("with only the rule for mildew in force the form offers that kind and no other", async () => {
+  const notInForce = (rule: Rule): Rule => ({ ...rule, in_force: false });
+  const { fetched } = await drawOpen(
+    routes(
+      () => photograph({ rules: [MILDEW_RULE] }),
+      () => recorded(),
+    ),
+    {
+      reading: reading({
+        rules: [
+          notInForce(LAWN_RULE),
+          notInForce(TRASH_RULE),
+          notInForce(VEHICLES_RULE),
+          notInForce(WEEDS_RULE),
+          MILDEW_RULE,
+          notInForce(MAILBOX_RULE),
+        ],
+      }),
+    },
+  );
+  await userEvent.click(opener());
+  expect(Array.from(kindField().options).map((option) => option.text)).toEqual([
+    "Choose a kind",
+    "Mildew",
+  ]);
+  expect(Array.from(kindField().options).map((option) => option.value)).toEqual(
+    ["", "mildew"],
+  );
+
+  await userEvent.selectOptions(kindField(), "Mildew");
+  expect(sentences()).toEqual([
+    `${STANDARDS_TITLE}, section 2, Outside Walls`,
+    "Siding and other outside walls are washed as often as needed, so that no mildew or staining shows from the street.",
+  ]);
+  const STAINS = "Dark streaks run down the wall beside the door.";
+  await userEvent.type(seenField(), STAINS);
+  await press();
+  await waitFor(() => expect(document.querySelector("form")).toBeNull());
+  const bodies = await sentBodies<Body>(fetched.calls);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.payload).toEqual({
+    photograph_id: PHOTOGRAPH_0043,
+    kind: "mildew",
+    observation: STAINS,
+  });
 });
 
 // protects=the spec's sentence for a home that has an open violation of the chosen kind: the form says that the home has one, the day it was first seen, in words, and that the finding is added to it, so that the person knows the finding opens no second violation; for a kind with no open violation it says nothing of the kind;

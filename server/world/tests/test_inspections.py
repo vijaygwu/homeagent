@@ -51,6 +51,7 @@ from world.tests.inspecting import (
     LAWN,
     NAMES,
     SCENE_NAMES,
+    SCENE_NAMES_2,
     SMALL_LINES,
     TRASH,
     VEHICLES,
@@ -172,8 +173,11 @@ ONE_DAY = datetime.timedelta(days=1)
 NOTICE_AFTER = datetime.timedelta(days=2)
 TO_PUT_RIGHT = datetime.timedelta(days=14)
 
-# The eight conditions an observation can be of, each with words one of
-# which every text of it holds, and a word none of them holds.
+# The twelve conditions an observation can be of, each with words one of
+# which every text of it holds, and a word none of them holds. The last
+# four are the second drawing's (docs/specs/m4-7-3-three-more-kinds.md):
+# weeds in the paving, mildew on the wall, and a mailbox that leans or is
+# down.
 CONDITIONS: dict[str, tuple[tuple[str, ...], ...]] = {
     "overgrown": (("grass", "lawn", "yard"),),
     "at_curb": (("bins",), ("street", "curb")),
@@ -183,6 +187,10 @@ CONDITIONS: dict[str, tuple[tuple[str, ...], ...]] = {
     "car_across_walk": (("car",), ("walk", "walkway")),
     "trailer": (("trailer",),),
     "boat": (("boat",),),
+    "weeds": (("weeds",), ("walk", "driveway", "paving")),
+    "mildew": (("mildew", "stains", "stained"), ("wall", "siding")),
+    "leaning": (("mailbox",), ("leans", "slant", "straight")),
+    "down": (("mailbox",), ("ground", "fallen")),
 }
 # The words a text begins with: no other word of a text has a capital.
 FIRST_WORDS = {
@@ -190,12 +198,17 @@ FIRST_WORDS = {
     "An",
     "Bags",
     "Both",
+    "Dark",
     "Grass",
+    "Green",
+    "Mildew",
     "Several",
     "Tall",
     "The",
     "Trash",
+    "Tufts",
     "Two",
+    "Weeds",
 }
 NOT_SAID = re.compile(
     r"\b(must|shall|fines?|fined|hearings?|laws?|lawful)\b", re.IGNORECASE
@@ -808,6 +821,156 @@ def test_every_scene_is_its_homes_and_every_picture_its_scenes(
         # 88 clean homes in round 1 and 91 in round 2.
         assert clean == 88 + 91
         assert 35 * clean <= 100 * with_car <= 65 * clean, (folder.label, with_car)
+
+
+# A scene of each drawing and the line that holds it, written out here.
+# The scene of drawing 2 holds the same ten values, and its own three.
+SCENE_1 = pictures.Scene(
+    drawing=1,
+    number="0616",
+    house=(1, 2, 3),
+    light="dusk",
+    lawn="overgrown",
+    containers="at_curb",
+    vehicles=("car_on_driveway", "boat"),
+    covered=True,
+    sign="YARD SALE",
+    garden=2,
+)
+LINE_1: Json = {
+    "drawing": 1,
+    "number": "0616",
+    "house": [1, 2, 3],
+    "light": "dusk",
+    "lawn": "overgrown",
+    "containers": "at_curb",
+    "vehicles": ["car_on_driveway", "boat"],
+    "covered": True,
+    "sign": "YARD SALE",
+    "garden": 2,
+}
+SCENE_2 = pictures.Scene(
+    drawing=2,
+    number="0616",
+    house=(1, 2, 3),
+    light="dusk",
+    lawn="overgrown",
+    containers="at_curb",
+    vehicles=("car_on_driveway", "boat"),
+    covered=True,
+    sign="YARD SALE",
+    garden=2,
+    paving="weeds",
+    siding="mildew",
+    mailbox="leaning",
+)
+LINE_2: Json = {
+    **LINE_1,
+    "drawing": 2,
+    "paving": "weeds",
+    "siding": "mildew",
+    "mailbox": "leaning",
+}
+LATER_NAMES = ("paving", "siding", "mailbox")
+
+
+def test_a_scene_of_drawing_1_is_written_with_its_ten_values() -> None:
+    """protects=a scene of drawing 1 is written as it always was, with
+    its ten values and no other (criterion 7 of
+    docs/specs/m4-7-3-three-more-kinds.md): the pins of
+    `inspections.jsonl` and of the first golden file rest on those lines;
+    fails_when=`scene_json` of a scene of drawing 1 holds a name of
+    drawing 2, lacks one of the ten, writes them in another order, or
+    dumps to another line than the one written out here;
+    no_claim=one scene; every scene of the world's first file is held by
+    the test above and by that file's hash.
+    """
+    held = scene_json(SCENE_1)
+    assert held == LINE_1
+    assert list(held) == list(LINE_1)
+    assert set(held) == SCENE_NAMES and len(held) == 10
+    assert not set(held) & set(LATER_NAMES)
+    assert dump_line(held) == (
+        '{"containers":"at_curb","covered":true,"drawing":1,"garden":2,'
+        '"house":[1,2,3],"lawn":"overgrown","light":"dusk","number":"0616",'
+        '"sign":"YARD SALE","vehicles":["car_on_driveway","boat"]}\n'
+    )
+
+
+def test_a_scene_of_drawing_2_is_written_with_its_thirteen_values() -> None:
+    """protects=a scene of drawing 2 is written with every value it
+    holds, the three of drawing 2 after the ten, so that the world's
+    second file says what each picture shows;
+    fails_when=`scene_json` of a scene of drawing 2 lacks `paving`,
+    `siding` or `mailbox`, holds another name than the thirteen, writes
+    another value than the scene's, or writes the three before the ten;
+    no_claim=one scene, and each choice of the three once.
+    """
+    held = scene_json(SCENE_2)
+    assert held == LINE_2
+    assert list(held) == [*LINE_1, *LATER_NAMES]
+    assert set(held) == SCENE_NAMES_2 and len(held) == 13
+    for paving, siding, mailbox in (
+        ("clear", "clean", "upright"),
+        ("weeds", "clean", "down"),
+        ("clear", "mildew", "leaning"),
+    ):
+        other = pictures.Scene(
+            drawing=2,
+            number="12",
+            house=(0, 0, 0),
+            light="day",
+            lawn="kept",
+            containers="none",
+            vehicles=(),
+            covered=False,
+            sign="",
+            garden=0,
+            paving=paving,
+            siding=siding,
+            mailbox=mailbox,
+        )
+        written = scene_json(other)
+        assert (written["paving"], written["siding"], written["mailbox"]) == (
+            paving,
+            siding,
+            mailbox,
+        )
+        assert scene_of(written) == other
+
+
+def test_a_line_is_read_by_the_drawing_it_names() -> None:
+    """protects=a line's scene is read whole: ten values from a line of
+    drawing 1 and thirteen from a line of drawing 2, so that no picture is
+    drawn from a default nobody wrote;
+    fails_when=`scene_of` gives another scene than the one written out
+    here for a line of either drawing, or the test's own reading of the
+    line differs; it takes a line of drawing 1 that holds `paving`,
+    `siding` or `mailbox`, even at what drawing 1 draws; it takes a line
+    of drawing 2 that lacks one of the three, or a line of either drawing
+    that lacks one of the ten; or it raises anything but KeyError, which
+    the loaders and the eval catch;
+    no_claim=two lines; whether a scene is one its drawing draws is
+    `pictures.check`'s.
+    """
+    assert scene_of(LINE_1) == SCENE_1 == scene_from(LINE_1)
+    assert scene_of(LINE_2) == SCENE_2 == scene_from(LINE_2)
+    assert scene_of(scene_json(SCENE_1)) == SCENE_1
+    assert scene_of(scene_json(SCENE_2)) == SCENE_2
+    for name, plain in zip(LATER_NAMES, ("clear", "clean", "none"), strict=True):
+        for value in (plain, LINE_2[name]):
+            with pytest.raises(KeyError) as raised:
+                scene_of({**LINE_1, name: value})
+            assert name in str(raised.value)
+        lacking = {key: value for key, value in LINE_2.items() if key != name}
+        with pytest.raises(KeyError) as raised:
+            scene_of(lacking)
+        assert name in str(raised.value)
+    for line in (LINE_1, LINE_2):
+        for name in LINE_1:
+            lacking = {key: value for key, value in line.items() if key != name}
+            with pytest.raises(KeyError):
+                scene_of(lacking)
 
 
 def test_every_condition_drawn_is_one_the_wordings_name(

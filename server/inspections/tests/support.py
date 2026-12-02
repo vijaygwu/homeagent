@@ -67,7 +67,12 @@ READING_COMMANDS = (LOG_READING, LOG_CLOSING, LOOKED_AT)
 LAWN = "lawn"
 TRASH = "trash_containers"
 VEHICLES = "vehicles"
-KINDS = (LAWN, TRASH, VEHICLES)
+WEEDS = "weeds"
+MILDEW = "mildew"
+MAILBOX = "mailbox"
+KINDS = (LAWN, TRASH, VEHICLES, WEEDS, MILDEW, MAILBOX)
+# The three that came with docs/specs/m4-7-3-three-more-kinds.md.
+NEW_KINDS = (WEEDS, MILDEW, MAILBOX)
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 

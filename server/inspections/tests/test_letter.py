@@ -262,8 +262,9 @@ def test_the_words_after_about_for_each_kind() -> None:
     fails_when=a kind's words are another's or are written differently,
     as with a capital or as the kind is stored, or the line holds
     anything but "Notice", the number, "about" and the words;
-    no_claim=the three kinds; a kind that is none of them is refused
-    before a letter is written, by the commands' payloads.
+    no_claim=the first three kinds: the words of the three that came
+    after them are test_six_kinds_lists.py's; a kind that is none of the
+    six is refused before a letter is written, by the commands' payloads.
     """
     assert [
         _letter(kind=kind, number=number).split("\n\n")[3]

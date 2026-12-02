@@ -239,14 +239,14 @@ def test_a_reading_keeps_the_rules(world: World) -> None:
     """protects=a reading is well formed whoever writes it: its outcome is
     one of three and its disposition one of twelve, the outcome is
     `nothing_found` exactly for `read_nothing` and `proposed` exactly for
-    `read_findings`, it was held against 0 to 3 rule lines, the digits it
+    `read_findings`, it was held against 0 to 6 rule lines, the digits it
     kept are 1 to 20 of 0 to 9 or none, it gives a reason of 1 to 500
     characters exactly when a person must look, it names a model and a
     fixed text of 1 to 200 characters each, and no count of tokens is
     below zero;
     fails_when=the database accepts another outcome or disposition; a
     reading that found nothing or proposed under another disposition, or
-    one of those two dispositions under another outcome; -1 or 4 rule
+    one of those two dispositions under another outcome; -1 or 7 rule
     lines; digits that are none, 21, or hold a letter, a space, a sign, a
     point or a digit of another script; a reason where no person must
     look, none where one must, an empty one or one of 501 characters; a
@@ -309,12 +309,12 @@ def test_a_reading_keeps_the_rules(world: World) -> None:
     _refused(nothing_found, ground.row, reading, **_handed_over("read_nothing"))
     _refused(proposed, ground.row, reading, **_handed_over("read_findings"))
 
-    # 0 to 3 rule lines.
-    for count in (-1, 4, 30):
+    # 0 to 6 rule lines.
+    for count in (-1, 7, 30):
         _refused(
             "photograph_reading_rules_sent_check", ground.row, reading, rules_sent=count
         )
-    for count in (0, 1, 2, 3):
+    for count in (0, 1, 2, 3, 4, 5, 6):
         ground.row(reading, rules_sent=count)
 
     # The digits read on the home: 1 to 20 of 0 to 9, or none. A digit of
@@ -403,13 +403,13 @@ def test_a_reading_keeps_the_rules(world: World) -> None:
 @pytest.mark.django_db
 def test_what_a_reading_names_and_a_look_keep_the_rules(world: World) -> None:
     """protects=a rule line a reading was held against and a finding a
-    reading led to are each of one of the three kinds, the digest of a
+    reading led to are each of one of the six kinds, the digest of a
     rule's words is 64 hexadecimal characters in lower case, and a look's
     note is at most 300 characters;
     fails_when=the database accepts another kind in either table; a digest
     in upper case, of 63 or 65 characters, with a letter after `f`, with a
     letter of another script, or empty; or a note of 301 characters; or
-    refuses each of the three kinds, a digest of the form, or a note of no
+    refuses each of the six kinds, a digest of the form, or a note of no
     character or of 300; or the check on the digest does not say that its
     ranges are of ASCII;
     no_claim=rows written by raw SQL. The database does not hold a row's
@@ -425,7 +425,14 @@ def test_what_a_reading_names_and_a_look_keep_the_rules(world: World) -> None:
             _refused(f"{table}_kind_check", ground.row, table, kind=value)
         for kind in KINDS:
             ground.row(table, kind=kind)
-    assert KINDS == ("lawn", "trash_containers", "vehicles")
+    assert KINDS == (
+        "lawn",
+        "trash_containers",
+        "vehicles",
+        "weeds",
+        "mildew",
+        "mailbox",
+    )
 
     digest = "photograph_reading_rule_text_sha256_check"
     for value in (

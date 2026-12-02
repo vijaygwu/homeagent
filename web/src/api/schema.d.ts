@@ -6899,7 +6899,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Pickup Weekday */
             pickup_weekday: number | null;
             /** Recorded At */
@@ -7654,7 +7654,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Photographs */
             photographs: number;
         };
@@ -8296,7 +8296,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Observation */
             observation: string;
             /** Recorded At */
@@ -8339,7 +8339,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /**
              * Status
              * @enum {string}
@@ -8371,7 +8371,7 @@ export interface components {
             /** Reason */
             reason: string | null;
             /** Recorded After */
-            recorded_after: ("lawn" | "trash_containers" | "vehicles")[];
+            recorded_after: ("lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox")[];
             /** Rules */
             rules: components["schemas"]["ReadingRuleOut"][];
         };
@@ -8736,7 +8736,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Observation */
             observation: string;
             /**
@@ -8953,7 +8953,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /**
              * Proposal Id
              * Format: uuid
@@ -8971,7 +8971,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Section Number */
             section_number: string;
             /** Stands */
@@ -8986,7 +8986,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /**
              * Rule Id
              * Format: uuid
@@ -9294,7 +9294,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Observation */
             observation: string;
             /**
@@ -9336,7 +9336,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Pickup Weekday */
             pickup_weekday?: number | null;
             /** Section Number */
@@ -9635,7 +9635,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Rejected At */
             rejected_at: string;
             /** Rejected By */
@@ -9891,7 +9891,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Observation */
             observation: string;
             /** Taken Back */
@@ -10561,7 +10561,7 @@ export interface components {
             /** Period */
             period: string | null;
             /** Rule Kind */
-            rule_kind?: ("lawn" | "trash_containers" | "vehicles") | null;
+            rule_kind?: ("lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox") | null;
             target: components["schemas"]["ThingTargetOut"] | null;
             /** Version */
             version: number | null;
@@ -11276,7 +11276,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /**
              * Last Seen
              * Format: date
@@ -11354,7 +11354,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lawn" | "trash_containers" | "vehicles";
+            kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Later Photographs */
             later_photographs: components["schemas"]["LaterPhotographOut"][];
             /** Notices */

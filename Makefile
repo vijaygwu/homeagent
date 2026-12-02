@@ -61,6 +61,8 @@ check:
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inspections.config.ts
 	scripts/check_owner_emails.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-emails.config.ts
+	scripts/check_more_kinds.sh
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.kinds.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 	scripts/check_return_by.sh
 
@@ -131,8 +133,11 @@ eval-report-agent: build
 # inspection-golden` writes beside the world: it draws each case's picture,
 # sends it with the rules and the day, and grades the reply. It needs no
 # database. LIMIT=1, for SET=dev alone, takes the first case of the set and
-# no more: it is how the first live call is tried. Nothing in `make check`
-# runs it.
+# no more: it is how the first live call is tried. SET=dev-2, test-2 or
+# holdout-2 runs a set of the second golden file, which `make
+# inspection-golden-2` writes, with both documents files and the rule
+# lines of both inspections files; LIMIT=1 is taken for SET=dev-2 as it is
+# for SET=dev. Nothing in `make check` runs it.
 .PHONY: eval-inspection-agent
 eval-inspection-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_inspection_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
@@ -194,6 +199,27 @@ inspections: build
 load-inspections: build
 	$(COMPOSE) run --rm server uv run manage.py load_inspections --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
+# Writes the world's second files beside world.json
+# (docs/specs/m4-7-3-three-more-kinds.md): documents-2.jsonl, the
+# standards of upkeep of every association whose owners keep their lots,
+# and inspections-2.jsonl, a rule line for weeds, mildew and mailboxes for
+# each of them and one more round of drawn photographs of assoc-001, of
+# its homes after the first hundred. It reads documents.jsonl,
+# document-facts.jsonl and inspections.jsonl there as well and changes
+# none. Calls no model.
+.PHONY: upkeep
+upkeep: build
+	$(COMPOSE) run --rm server uv run manage.py build_upkeep --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Records the world's second files in the development database, with the
+# loaders of the first files: the standards as the system actor, and then
+# the rule lines, the round and its photographs. Running it again executes
+# nothing and draws nothing.
+.PHONY: load-upkeep
+load-upkeep: build
+	$(COMPOSE) run --rm server uv run manage.py load_documents --dir /repo/var/world/seed-$(SEED)-$(SCALE) --file documents-2.jsonl
+	$(COMPOSE) run --rm server uv run manage.py load_inspections --dir /repo/var/world/seed-$(SEED)-$(SCALE) --file inspections-2.jsonl
+
 # Writes the golden file of the agent that reads the photographs beside
 # world.json: 660 cases, each a scene, a home and a day with what is right
 # for them (docs/specs/m4-7-2-photograph-reading.md). It reads
@@ -203,10 +229,22 @@ load-inspections: build
 inspection-golden: build
 	$(COMPOSE) run --rm server uv run manage.py build_inspection_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
-# Writes a picture for each named scene of the world's drawing, one sheet
-# that sets them side by side and what each scene holds, to var/pictures/,
-# for a person to look at (docs/specs/m4-7-1-inspections.md). It reads no
-# world and no database, and calls no model.
+# Writes the second golden file of that agent beside world.json: 460 cases
+# of the second drawing and the six kinds, in the sets test-2, dev-2 and
+# holdout-2 (docs/specs/m4-7-3-three-more-kinds.md). It reads both
+# documents files and the rule lines of both inspections files there,
+# draws no picture, and calls no model. The first golden file is written
+# as it was, by the target above.
+.PHONY: inspection-golden-2
+inspection-golden-2: build
+	$(COMPOSE) run --rm server uv run manage.py build_inspection_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE) --second
+
+# Writes a picture for each named scene of the world's drawing, a sheet
+# for each of its two versions that sets that version's scenes side by
+# side, and what each scene holds, to var/pictures/, for a person to look
+# at (docs/specs/m4-7-1-inspections.md,
+# docs/specs/m4-7-3-three-more-kinds.md). It reads no world and no
+# database, and calls no model.
 .PHONY: picture-samples
 picture-samples: build
 	$(COMPOSE) run --rm server uv run manage.py draw_picture_samples --out /repo/var/pictures

@@ -35,7 +35,7 @@ function code(path: string): string {
 }
 
 // protects=the browser files that were there meet the world they have always met: the first run of `make check` reads `web/e2e/` and nothing of the close desk, and the desk's own file runs alone, afterwards, by a config that changes the folder and nothing else;
-// fails_when=the desk's browser file is put under `web/e2e/`, the folder `web/e2e-close/` holds another file or none, `playwright.config.ts` reads another folder than `e2e`, `playwright.close.config.ts` sets anything but `testDir` or does not take the first config's settings, or `make check` runs the desk's file before the others or before its month is prepared, or does not run it, or its three lines are not followed by the script that has the Inspection agent read a round and that agent's own browser run, then the script that loads the owners' emails and their own browser run, then the inbox's own run, then `scripts/check_return_by.sh`, and nothing else;
+// fails_when=the desk's browser file is put under `web/e2e/`, the folder `web/e2e-close/` holds another file or none, `playwright.config.ts` reads another folder than `e2e`, `playwright.close.config.ts` sets anything but `testDir` or does not take the first config's settings, or `make check` runs the desk's file before the others or before its month is prepared, or does not run it, or its three lines are not followed by the script that has the Inspection agent read a round and that agent's own browser run, then the script that loads the owners' emails and their own browser run, then the script that loads the world's second files and the browser run of the three more kinds, then the inbox's own run, then `scripts/check_return_by.sh`, and nothing else, or runs the browser another number of times than six;
 // no_claim=the files are read as text; that Playwright then runs what they say is `make check`'s own run, whose counts the progress file records.
 test("the desk's browser file stands outside the first run, and runs alone after it", () => {
   // The first run reads `e2e`, and nothing there is the close desk's.
@@ -66,7 +66,9 @@ test("the desk's browser file stands outside the first run, and runs alone after
   // that has the Inspection agent read a round and that agent's own
   // browser run (docs/specs/m4-7-2-photograph-reading.md), then the
   // script that loads the owners' emails and their own browser run
-  // (docs/specs/m4-2-1-owner-emails.md), then the inbox's own run
+  // (docs/specs/m4-2-1-owner-emails.md), then the script that loads the
+  // world's second files and the browser run of the three more kinds
+  // (docs/specs/m4-7-3-three-more-kinds.md), then the inbox's own run
   // (docs/specs/i2-a-next-step-in-the-inbox.md), and last the script
   // that takes in a questionnaire with a return-by day
   // (docs/specs/w1-when-it-is-due.md), after every browser file.
@@ -76,7 +78,7 @@ test("the desk's browser file stands outside the first run, and runs alone after
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-10)).toEqual([
+  expect(lines.slice(-12)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -85,11 +87,13 @@ test("the desk's browser file stands outside the first run, and runs alone after
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inspections.config.ts",
     "scripts/check_owner_emails.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-emails.config.ts",
+    "scripts/check_more_kinds.sh",
+    "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.kinds.config.ts",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts",
     "scripts/check_return_by.sh",
   ]);
   expect(lines.filter((line) => line.includes("--profile e2e"))).toHaveLength(
-    5,
+    6,
   );
   // The `e2e` service itself runs every file of the first config.
   expect(code("../docker-compose.yml")).toMatch(

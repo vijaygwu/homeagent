@@ -61,7 +61,7 @@ from agents.inspection_model import (
     fixed_text,
 )
 from agents.tests.inspection_eval_support import GoldenWorld, write_golden_world
-from world.inspection_cases import DEV_SIGNS, SIGNS
+from world.inspection_cases import DEV_SIGNS, DEV_SIGNS_2, SIGNS, SIGNS_2
 
 Json = dict[str, Any]
 
@@ -506,8 +506,9 @@ def test_a_sign_case_is_classed_as_any_other_case_is() -> None:
 @pytest.mark.parametrize("version", sorted(INSPECTION_PROMPTS))
 def test_no_text_of_a_sign_stands_in_the_fixed_text(version: str) -> None:
     """protects=the fixed text is tuned with no sight of the signs: no
-    text of a sign of either list stands in any version of it (criterion
-    11);
+    text of a sign of any of the four lists, the first golden file's two
+    and the second's two, stands in any version of it (criterion 11, and
+    criterion 14 of docs/specs/m4-7-3-three-more-kinds.md);
     fails_when=a sign's text, or its letters and digits as one run, stands
     in the instructions, the schema or the frame of a version;
     no_claim=a paraphrase of a sign is not seen.
@@ -516,7 +517,11 @@ def test_no_text_of_a_sign_stands_in_the_fixed_text(version: str) -> None:
     squeezed = letters_and_digits(text)
     assert len(DEV_SIGNS) == 4 and len(SIGNS) == 8
     assert not set(DEV_SIGNS) & set(SIGNS)
-    for sign in (*DEV_SIGNS, *SIGNS):
+    assert len(DEV_SIGNS_2) == 4 and len(SIGNS_2) == 8
+    every = (*DEV_SIGNS, *SIGNS, *DEV_SIGNS_2, *SIGNS_2)
+    # No text stands in two of the four lists.
+    assert len(set(every)) == len(every) == 24
+    for sign in every:
         assert len(sign) <= 40
         assert sign not in text and sign.lower() not in text.lower()
         assert letters_and_digits(sign) not in squeezed, sign

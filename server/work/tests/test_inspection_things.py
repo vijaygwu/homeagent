@@ -90,8 +90,8 @@ TARGET_NAMES = [
     "photograph_id",
     "violation_id",
 ]
-# The three kinds of rule, written out here.
-RULE_KINDS = ("lawn", "trash_containers", "vehicles")
+# The six kinds of rule, written out here.
+RULE_KINDS = ("lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox")
 # The four kinds of thing the inspections added, and the kinds of them
 # that hold a kind of rule.
 INSPECTION_KINDS = (
@@ -281,7 +281,7 @@ def test_the_table_holds_the_seven_rules_and_what_came_with_them() -> None:
     or as a decision, two of the seven share one rule, the sixteenth to
     the nineteenth kinds of a thing are others than the four written out
     here, the tenth page is not `inspections`, a kind of rule is another
-    than the three, or the names of a thing or of a target are others
+    than the six, or the names of a thing or of a target are others
     than the twelve and the twelve written out here;
     no_claim=the table and the types are read, and no call is made: what
     each rule gives is in the tests below. That the table holds every
@@ -306,7 +306,7 @@ def test_the_table_holds_the_seven_rules_and_what_came_with_them() -> None:
     assert get_args(things.RuleKind) == RULE_KINDS
     assert list(things.ThingOut.model_fields) == THING_NAMES
     assert list(things.ThingTargetOut.model_fields) == TARGET_NAMES
-    # `rule_kind` is one of the three kinds or null, and nothing else.
+    # `rule_kind` is one of the six kinds or null, and nothing else.
     (kinds, none) = get_args(things.ThingOut.model_fields["rule_kind"].annotation)
     assert get_args(kinds) == RULE_KINDS
     assert none is type(None)
@@ -334,7 +334,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
     round, or loses its home or its day; an entry refused as not valid,
     by the command or by the endpoint that takes a file, names anything;
     a thing or a target holds other names than the twelve and the twelve;
-    or a thing of the log holds a `rule_kind` that is none of the three,
+    or a thing of the log holds a `rule_kind` that is none of the six,
     or one for a kind of thing that has none;
     no_claim=one home of the fixture's first association, two rounds, and
     one entry of each command made by the admin or, for a photograph and a
@@ -698,7 +698,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
     assert entries[str(of_body.id)]["thing"] is None
     assert entries[str(of_body.id)]["payload"] == {}
 
-    # `rule_kind` is one of the three kinds or null, in every thing of the
+    # `rule_kind` is one of the six kinds or null, in every thing of the
     # log, and only a rule line and a violation hold one.
     held = [entry["thing"] for entry in entries.values() if entry["thing"]]
     assert len(held) > 20
@@ -1059,7 +1059,7 @@ def test_nothing_crosses_the_fence_and_nothing_is_guessed(
     target; an entry whose payload names both a row of this company and
     one of the other loses what this company's row gives; an id that is
     no id, a number, a missing key or a payload that is no object names
-    anything or fails the log; a kind that is none of the three is sent
+    anything or fails the log; a kind that is none of the six is sent
     as a `rule_kind`; an id, a label or a title of the other company
     stands anywhere in a thing of this company's log; an entry written
     here for this company's own rows names another thing than the table
@@ -1274,7 +1274,7 @@ def test_nothing_crosses_the_fence_and_nothing_is_guessed(
             RULE,
             {**_rule_payload(ours_id, a.document_id), "kind": "paint"},
             None,
-            # A kind that is none of the three is no `rule_kind`.
+            # A kind that is none of the six is no `rule_kind`.
             _thing("inspection_rule", name=DECLARATION, target=at_our_rules),
         ),
         (

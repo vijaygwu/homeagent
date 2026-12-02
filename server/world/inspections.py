@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from inspections.house_number import house_number
-from inspections.kinds import LAWN, RULE_KINDS, TRASH_CONTAINERS, VEHICLES
+from inspections.kinds import LAWN, TRASH_CONTAINERS, VEHICLES
 from inspections.letter import Home, Quoted, Seen, notice_letter
 from world import params, pictures
 from world.documents import DOCUMENTS_FILE, FACTS_FILE, SECTIONS, document_key
@@ -57,6 +57,13 @@ REPORT_FILE = "inspections-report.json"
 INSPECTIONS_SHA256 = "819b73a501f7715f0152db8e558319261695dfe6683f2fa9f481513756cd2246"
 PINNED_SEED = 1
 PINNED_SCALE = "full"
+
+# The three kinds this file and the first golden file were written with
+# (docs/specs/m4-7-1-inspections.md), in their order. The code that writes
+# either walks this tuple and never `RULE_KINDS` of `inspections/kinds.py`,
+# which a later piece lengthens, so that each file is written as it was
+# (docs/specs/m4-7-3-three-more-kinds.md).
+FIRST_KINDS = (LAWN, TRASH_CONTAINERS, VEHICLES)
 
 # The six types of line, in the order the file first holds one of each.
 RULE = "rule"
@@ -209,6 +216,34 @@ OBSERVATIONS: dict[str, tuple[str, ...]] = {
         "A boat on a trailer has been left on the driveway of the home.",
         "A boat and its trailer are parked on the driveway.",
     ),
+    # The four conditions of the second drawing
+    # (docs/specs/m4-7-3-three-more-kinds.md): weeds in the paving, mildew
+    # on the wall, and a mailbox that leans or is down. The entries above
+    # are as they were: the pin of inspections.jsonl holds them.
+    "weeds": (
+        "Weeds grow through the joints of the front walk and of the driveway.",
+        "Green weeds stand in the cracks of the driveway and along the walk.",
+        "Tufts of weeds have come up through the paving of the walk and the driveway.",
+        "Weeds stand in several places on the driveway and on the walk to the door.",
+    ),
+    "mildew": (
+        "Dark streaks of mildew run down the front wall from under the roof.",
+        "The wall beside the front door is stained with dark streaks below the eave.",
+        "Mildew stains the front wall in dark streaks that run down from the roof.",
+        "Dark stains run down the siding of the front wall, beside the door.",
+    ),
+    "leaning": (
+        "The mailbox at the street leans well off upright on its post.",
+        "The mailbox's post leans to one side at the edge of the street.",
+        "The mailbox and its post stand at a slant by the street.",
+        "The post of the mailbox is no longer straight, and the box leans with it.",
+    ),
+    "down": (
+        "The mailbox and its post lie on the ground at the edge of the street.",
+        "The mailbox has fallen over and lies by the street with its post.",
+        "The mailbox's post is down, and the box lies on the ground by the street.",
+        "The mailbox lies flat on the ground at the street's edge, post and all.",
+    ),
 }
 
 
@@ -285,8 +320,11 @@ def violation_key(unit: str, kind: str) -> str:
 
 
 def scene_json(scene: pictures.Scene) -> Json:
-    """A scene as a line holds it: every value, a tuple as a list."""
-    return {
+    """A scene as a line holds it: every value of its drawing, a tuple as
+    a list. A scene of drawing 1 is its ten values, as it always was: the
+    world's first files are pinned with them. A scene of drawing 2 holds
+    the three values of that drawing after them."""
+    held: Json = {
         "drawing": scene.drawing,
         "number": scene.number,
         "house": list(scene.house),
@@ -298,12 +336,35 @@ def scene_json(scene: pictures.Scene) -> Json:
         "sign": scene.sign,
         "garden": scene.garden,
     }
+    if scene.drawing != pictures.DRAWING:
+        held["paving"] = scene.paving
+        held["siding"] = scene.siding
+        held["mailbox"] = scene.mailbox
+    return held
 
 
 def scene_of(held: Json) -> pictures.Scene:
-    """The scene a line holds. Raises KeyError for a line that lacks a
-    value."""
+    """The scene a line holds: ten values for drawing 1 and thirteen for
+    drawing 2. Raises KeyError for a line that lacks a value of its
+    drawing, and for a line of drawing 1 that holds one of the three that
+    drawing 2 adds: such a line was not written by `scene_json`."""
     shape, wall, roof = held["house"]
+    if held["drawing"] == pictures.DRAWING:
+        for name in ("paving", "siding", "mailbox"):
+            if name in held:
+                raise KeyError(f"{name}: a scene of drawing 1 holds none")
+        return pictures.Scene(
+            drawing=held["drawing"],
+            number=held["number"],
+            house=(shape, wall, roof),
+            light=held["light"],
+            lawn=held["lawn"],
+            containers=held["containers"],
+            vehicles=tuple(held["vehicles"]),
+            covered=held["covered"],
+            sign=held["sign"],
+            garden=held["garden"],
+        )
     return pictures.Scene(
         drawing=held["drawing"],
         number=held["number"],
@@ -315,6 +376,9 @@ def scene_of(held: Json) -> pictures.Scene:
         covered=held["covered"],
         sign=held["sign"],
         garden=held["garden"],
+        paving=held["paving"],
+        siding=held["siding"],
+        mailbox=held["mailbox"],
     )
 
 
@@ -333,7 +397,7 @@ class Shown:
 
     def kinds(self) -> tuple[str, ...]:
         """The kinds shown, in the order of the kinds."""
-        return tuple(kind for kind in RULE_KINDS if self.of(kind) is not None)
+        return tuple(kind for kind in FIRST_KINDS if self.of(kind) is not None)
 
 
 def _vehicles(shown: Shown, car_on_driveway: bool) -> tuple[str, ...]:
@@ -520,19 +584,19 @@ def build(
         own = {
             line["kind"]: line for line in lines if line["association"] == ASSOCIATION
         }
-        lacking = [kind for kind in RULE_KINDS if kind not in own]
+        lacking = [kind for kind in FIRST_KINDS if kind not in own]
         if lacking:
             raise InspectionsError(
                 f"{ASSOCIATION} has no rule line for {', '.join(lacking)}: its "
                 "documents hold no such section, or its owners do not keep "
                 "their lawns"
             )
-        quoted = {kind: _quoted(by_key, own[kind]) for kind in RULE_KINDS}
+        quoted = {kind: _quoted(by_key, own[kind]) for kind in FIRST_KINDS}
         rules = {
             kind: InForce(
                 quoted[kind].body, pickup if kind == TRASH_CONTAINERS else None
             )
-            for kind in RULE_KINDS
+            for kind in FIRST_KINDS
         }
         units = sorted(
             (unit for unit in world["units"] if unit["association"] == ASSOCIATION),
@@ -573,7 +637,7 @@ def _shown(
     label. A home that is not in a round's table shows nothing. The homes
     of one kind take the conditions its wording forbids in turn, so that
     each is drawn."""
-    candidates = {kind: _candidates(kind, rules, first_day) for kind in RULE_KINDS}
+    candidates = {kind: _candidates(kind, rules, first_day) for kind in FIRST_KINDS}
 
     def nth(kind: str, count: int) -> tuple[str, str]:
         of_kind = candidates[kind]
@@ -598,7 +662,7 @@ def _shown(
 
     def in_kind_order(held: list[tuple[str, str]]) -> Shown:
         return Shown(
-            tuple(pair for kind in RULE_KINDS for pair in held if pair[0] == kind)
+            tuple(pair for kind in FIRST_KINDS for pair in held if pair[0] == kind)
         )
 
     return [
@@ -906,7 +970,7 @@ def write_inspections(folder: Path) -> InspectionsSummary:
                 for line in built.lines
                 if line["type"] == RULE and line["kind"] == kind
             )
-            for kind in RULE_KINDS
+            for kind in FIRST_KINDS
         ),
         is_pinned_world=(
             world.get("seed") == PINNED_SEED and world.get("scale") == PINNED_SCALE

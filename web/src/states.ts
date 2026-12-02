@@ -412,10 +412,11 @@ export const ASSOCIATION_KIND: Colour = "grey";
 type RuleKind = Schemas["InspectionRuleOut"]["kind"];
 
 /**
- * The three kinds of rule an inspection holds a home to: the name a page
- * shows for each, and the product's words under it. The words say what a
- * kind is about and state no rule: the rule is the section a rule line
- * cites. They are no states and have no pill.
+ * The six kinds of rule an inspection holds a home to, in the order every
+ * list of the kinds has (docs/specs/m4-7-3-three-more-kinds.md added the
+ * last three): the name a page shows for each, and the product's words
+ * under it. The words say what a kind is about and state no rule: the rule
+ * is the section a rule line cites. They are no states and have no pill.
  */
 export const RULE_KIND: Record<RuleKind, { name: string; words: string }> = {
   lawn: {
@@ -430,6 +431,20 @@ export const RULE_KIND: Record<RuleKind, { name: string; words: string }> = {
   vehicles: {
     name: "Vehicles",
     words: "Where a vehicle may stand, and what may not be kept at a home.",
+  },
+  weeds: {
+    name: "Weeds",
+    words:
+      "Weeds in the walk and the driveway of a home, where the owner keeps them.",
+  },
+  mildew: {
+    name: "Mildew",
+    words:
+      "Mildew and stains on the outside walls of a home, where the owner keeps them.",
+  },
+  mailbox: {
+    name: "Mailbox",
+    words: "A home's mailbox and its post.",
   },
 };
 

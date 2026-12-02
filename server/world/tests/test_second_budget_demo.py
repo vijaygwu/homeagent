@@ -24,6 +24,14 @@ is the scale: `DEMO_STEPS` of the command's module is put in place with
 `--scale small` in its first step. scripts/check_prod.sh holds the full
 world.
 
+The list has four steps after this one, those of three more kinds
+(docs/specs/m4-7-3-three-more-kinds.md). The loads here stop at the 72nd
+step, with `--steps 72`: each is held under `--expect-replay` on a copy
+that holds the first 71 steps, which the two loads of the world's second
+files, the 74th and the 75th, would not pass the first time they run.
+What the four do on such a copy is server/world/tests/
+test_more_kinds_demo.py's.
+
 Every test here is rolled back.
 """
 
@@ -66,10 +74,14 @@ from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, the last of them the
 # second of the owners' emails (docs/specs/m4-2-1-owner-emails.md), and
-# the list's length with this piece's one. Written out here, not taken
-# from the code.
+# the list's length with this piece's one and, after it, the four of three
+# more kinds (docs/specs/m4-7-3-three-more-kinds.md). Written out here,
+# not taken from the code.
 BEFORE = 71
-ALL = 72
+ALL = 76
+# What a load here is handed so that it stops at this piece's step, the
+# 72nd: the four after it are another piece's.
+THROUGH = ("--steps", "72")
 STEP = "seed_second_budget"
 # The association the step adopts a budget for and the year, and the two
 # other associations of the demo that have books. Written out here: the
@@ -362,12 +374,12 @@ def the_steps_call(company_id: UUID) -> list[tuple[Any, ...]]:
     ]
 
 
-def test_the_step_is_the_demos_72nd_and_last() -> None:
-    """protects=criterion 11: `load_demo` holds the step last, after
+def test_the_step_is_the_demos_72nd() -> None:
+    """protects=criterion 11: `load_demo` holds the step as its 72nd, after
     every step a hosted copy holds, so that a copy that holds what the
     first 71 steps loaded gains the second budget at its next load;
-    fails_when=the list holds another number of steps than 72, the step is
-    missing, stands twice or anywhere but 72nd, anything stands after it,
+    fails_when=the list holds another number of steps than 76, the step is
+    missing, stands twice or anywhere but 72nd, another step stands 72nd,
     it is given anything but the folder, writes a report or is handed
     `--expect-replay`, one of the 71 before it is changed, moved or
     renumbered, `manage.py` has no such command in the app `world`, the
@@ -384,8 +396,8 @@ def test_the_step_is_the_demos_72nd_and_last() -> None:
         (one.command, one.command_line(folder, expect_replay=False), one.report)
         for one in demo.DEMO_STEPS
     ]
-    # The one after the 71, with nothing after it.
-    assert lines[BEFORE:] == [(STEP, ["--dir", str(folder)], None)]
+    # The one after the 71, the 72nd by its place.
+    assert lines[BEFORE : BEFORE + 1] == [(STEP, ["--dir", str(folder)], None)]
     # The 71 before it are as they were, the two of the owners' emails the
     # 70th and the 71st.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
@@ -407,7 +419,7 @@ def test_the_step_is_the_demos_72nd_and_last() -> None:
     # It is given the folder alone, writes no report, and is not handed
     # `--expect-replay`: a load holds it by its entries.
     the_step = demo.DEMO_STEPS[BEFORE]
-    assert the_step == demo.DEMO_STEPS[-1]
+    assert demo.DEMO_STEPS.index(the_step) == BEFORE
     assert the_step.command == STEP
     assert the_step.arguments == ("--dir", demo.FOLDER)
     assert the_step.report is None and not the_step.takes_expect_replay
@@ -850,24 +862,27 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
     or sends anything, because a visitor adopted a budget of 2026 for
     `assoc-002` before the step first ran;
     fails_when=`--steps 71` leaves `assoc-002` with another budget than
-    the one of 2025, or an audit entry of a budget of 2026; the whole
-    load on that database, under `--expect-replay`, exits other than 0,
-    gains other audit entries than 29, the 28 matchings and 1
-    `adopt_budget` carried out as the system actor, does not name the
-    step as the 72nd of 72 in its last line but one, leaves `assoc-002`
+    the one of 2025, or an audit entry of a budget of 2026; the load
+    through the step on that database, under `--expect-replay`, exits
+    other than 0, gains other audit entries than 29, the 28 matchings and
+    1 `adopt_budget` carried out as the system actor, does not name the
+    step as the 72nd of 76 in its last line but one, leaves `assoc-002`
     with other budgets than those of 2025 and 2026, the later one not
     the world's, or `assoc-001` or `assoc-003` with another than the one
     of 2025; the load after that, under `--expect-replay` and
     `--expect-entries 0`, exits other than 0, gains an entry or changes a
     row of the two budget tables; on a copy that holds the 71 and a
-    visitor's budget of 2026 for `assoc-002`, the whole load exits other
-    than 0, gains other entries than the 28 matchings, an entry of a
-    refused call among them, or changes the visitor's budget, or the
-    load after it gains an entry; or, on a copy that holds the 71 and a
-    visitor's budget of 2027 for `assoc-002` and of 2026 for
-    `assoc-001`, the whole load does not gain the 28 matchings and the
-    one adoption, or changes one of the visitor's two;
-    no_claim=seed 1 at the small scale, in one process; the full world, a
+    visitor's budget of 2026 for `assoc-002`, the load through the step
+    exits other than 0, gains other entries than the 28 matchings, an
+    entry of a refused call among them, or changes the visitor's budget,
+    or the load after it gains an entry; or, on a copy that holds the 71
+    and a visitor's budget of 2027 for `assoc-002` and of 2026 for
+    `assoc-001`, that load does not gain the 28 matchings and the one
+    adoption, or changes one of the visitor's two;
+    no_claim=every load here stops at the step, the 72nd, with `--steps
+    72`: the four steps after it are another piece's, and are run by
+    world/tests/test_more_kinds_demo.py;
+    seed 1 at the small scale, in one process; the full world, a
     new process and a new disk for each load are scripts/check_prod.sh's;
     the visitor is the world's admin, and the command is called in
     process, not through a browser; each visit is undone before the next.
@@ -884,7 +899,7 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
     first, second, third = (held.association(key) for key in (FIRST, SECOND, THIRD))
     before = entries_by_command(company_id)
     as_held = budget_rows(company_id)
-    the_step = f"load_demo: step {ALL} ({STEP}) of {ALL}: --dir {folder}"
+    the_step = f"load_demo: step {BEFORE + 1} ({STEP}) of {ALL}: --dir {folder}"
 
     def step_said() -> list[str]:
         """The lines of the seed among what the process wrote out since
@@ -904,7 +919,7 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
         visitors = a_persons_budget(held, SECOND, YEAR)
         rows, visited = budget_rows(company_id), entries_by_command(company_id)
         step_said()
-        ran = load_demo(folder, "--expect-replay")
+        ran = load_demo(folder, *THROUGH, "--expect-replay")
         assert gained(ran) == MATCHINGS
         assert ran.output.splitlines()[-2] == the_step
         assert step_said() == [THERE]
@@ -915,7 +930,7 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
         assert budget_rows(company_id) == rows
         assert budgets(second) == [first_month(2025), first_month(YEAR)]
         assert budget_of(second, YEAR) == visitors
-        later = load_demo(folder, "--expect-replay", "--expect-entries", "0")
+        later = load_demo(folder, *THROUGH, "--expect-replay", "--expect-entries", "0")
         assert gained(later) == 0
         assert step_said() == [THERE]
         assert budget_rows(company_id) == rows
@@ -929,7 +944,7 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
         of_the_first = a_persons_budget(held, FIRST, YEAR)
         visited = entries_by_command(company_id)
         step_said()
-        assert gained(load_demo(folder, "--expect-replay")) == (
+        assert gained(load_demo(folder, *THROUGH, "--expect-replay")) == (
             MATCHINGS + SECOND_BUDGET
         )
         assert step_said() == [ADOPTED]
@@ -947,18 +962,21 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
         assert budget_of(first, YEAR) == of_the_first
     assert budget_rows(company_id) == as_held
 
-    # 3. The next release, on the copy as it was loaded: the whole list.
-    # The 71 are found there, but for the matchings, and the step adopts
-    # one budget: 29 entries. The load is run under `--expect-replay`,
-    # which every step that writes a report and the three adoptions of
-    # 2025 pass, and which is not handed to this step.
+    # 3. The next release, on the copy as it was loaded: the list through
+    # this step. The 71 are found there, but for the matchings, and the
+    # step adopts one budget: 29 entries. The load is run under
+    # `--expect-replay`, which every step that writes a report and the
+    # three adoptions of 2025 pass, and which is not handed to this step.
     step_said()
-    ran = load_demo(folder, "--expect-replay")
+    ran = load_demo(folder, *THROUGH, "--expect-replay")
     assert MATCHINGS + SECOND_BUDGET == 29
     assert gained(ran) == 29
     assert ran.output.splitlines()[-2:] == [
         the_step,
-        f"load_demo: all {ALL} steps ran; the company gained 29 audit entries",
+        (
+            f"load_demo: the first {BEFORE + 1} of {ALL} steps ran; the company "
+            "gained 29 audit entries"
+        ),
     ]
     assert step_said() == [ADOPTED]
     assert entries_by_command(company_id) - before == Counter(
@@ -983,7 +1001,7 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
     # 4. The release after that executes nothing at all: the step finds
     # the budget and sends nothing, and no row of the two tables changes.
     entries = entries_by_command(company_id)
-    again = load_demo(folder, "--expect-replay", "--expect-entries", "0")
+    again = load_demo(folder, *THROUGH, "--expect-replay", "--expect-entries", "0")
     assert gained(again) == 0
     assert again.output.splitlines()[-2] == the_step
     assert step_said() == [THERE]

@@ -10,6 +10,14 @@ seed 1 at the small scale, as server/agents/tests/test_report_demo.py loads
 it: `DEMO_STEPS` of the command's module is put in place with `--scale
 small` in its first step. Nothing is stubbed, and the two endpoints are
 asked over HTTP, signed in as the world's admin. One load.
+
+The load stops at the list's 72nd step, with `--steps 72`. The four steps
+after it, of three more kinds (docs/specs/m4-7-3-three-more-kinds.md),
+have the Inspection agent read one more round: seven more runs and six
+more proposals, of other homes and of other kinds. Every list here is of
+the sixteen runs and the seventeen proposals the demo held before them,
+and is held as it was; what the two endpoints show of that round is held
+by server/world/tests/test_more_kinds_demo.py.
 """
 
 import dataclasses
@@ -45,9 +53,13 @@ LENDER = "Larkmoor Home Loans"
 # inspections after those, which the system actor's commands carry out and
 # no agent runs, the one of the agent that reads the photographs after
 # those: of its 98 readings the ten that did not pass a photograph as
-# clean are runs here; and the two of the owners' emails last, which the
-# system actor's and a person's commands carry out and no agent runs.
-ALL = 72
+# clean are runs here; the two of the owners' emails after it, which the
+# system actor's and a person's commands carry out and no agent runs; and
+# the one of the second budget, which the system actor's command carries
+# out, the last that is loaded here. The list holds four steps more, of
+# three more kinds, which this load stops before.
+LOADED = 72
+ALL = 76
 # The file the 68th step writes beside the world: the id of every row its
 # lines made, by the line's key.
 INSPECTIONS_REPORT = "inspections-report.json"
@@ -115,15 +127,19 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
     December 2025, or a step of the prepared close of `assoc-003` leads
     anywhere but to the close desk of that association (U4-11 of
     docs/specs/u4-what-waits-first.md);
-    no_claim=seed 1 at the small scale, in one process; the full world in
+    no_claim=the demo as its first 72 steps load it: the four steps after
+    them, whose last has the Inspection agent read one more round, are
+    not loaded here, and what the two endpoints show of that round is
+    world/tests/test_more_kinds_demo.py's; seed 1 at the small scale, in
+    one process; the full world in
     the image a host runs is scripts/check_prod.sh's, which does not read
     these two endpoints; the pages are not opened here.
     """
     folder = tmp_path / "world"
-    ran = run("load_demo", folder)
+    ran = run("load_demo", folder, "--steps", str(LOADED))
     assert ran.exit_code == 0, ran.output
     assert ran.output.splitlines()[-1].startswith(
-        f"load_demo: all {ALL} steps ran; the company gained "
+        f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
     )
     assert len(demo.DEMO_STEPS) == ALL
     world, ids = read_world(folder), read_id_map(folder)
