@@ -236,15 +236,61 @@ The builder looked at four pictures: `110-vendor-invoices` and `111-vendor-porta
 - **The vendor's page at 390.** The bar wraps: the company's name and the vendor's on one line and **Sign out** alone under them, at the left. Two figures stand side by side and the third under them. The choice fits on one line. The table scrolls inside its card and the page does not move sideways; the card ends flush after **Invoice day**, so nothing shows that four more columns stand to the right until the card is moved, as the piece before found for its own tables. An association's name stands on three lines.
 - **The card at 390**, for a vendor never invited: the two lines wrap, the address breaks at its hyphens inside the card, the grey pill "No login" and **Invite**, filled. Nothing leaves the card.
 
-Not looked at: the two pages under print media, and the existing photographs `22-vendor` and `49-vendor-records` of the staff's vendor page, whose tests do not wait for the card's reading, so that the card may stand there at its wait.
+Not looked at: the two pages under print media, and the existing photograph `22-vendor` of the staff's vendor page, a window's height of it, whose test does not wait for the card's reading. `49-vendor-records`, the other existing photograph of that page, was looked at after the gates: "The gates".
 
 ## The gates
 
-TO COME.
+Run once, from a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed, on `0084307`, on 2026-12-02. Every step exited 0, at the first try. No part of the builder's ran a container meanwhile, and the kept copy of the development database had been dropped.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 44 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 2,228 |
+| `make check-prod` | 0 | 235 |
+| `make down` | 0 | 4 |
+
+What `make check` printed, beside what `main` has:
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 3711 collected, 3674 passed side by side, 37 passed one after another` | 3,587: 3,551 and 36 |
+| Side by side, as pytest timed it | 1,358.06 seconds, in 4 workers; the 37 after them in 54.57; `test_server: 1433 seconds` | 1,335.05; 51.80; `test_server: 1405 seconds` |
+| ruff, its format check and mypy | clean, 780 files | 753 |
+| Biome | clean, 259 files | 245 |
+| Vitest | 1,432 tests in 90 files, in 15.90 seconds | 1,381 in 87 |
+| The browser tests | 113 passed, in 2.8 minutes | 109 |
+| The close desk's own file | 1 passed, in 3.3 seconds | 1 |
+| The Inspection agent's own file | 9 passed, in 13.6 seconds | 9 |
+| The owners' emails' own file | 7 passed, in 8.3 seconds | 7 |
+| The inbox's own file | 1 passed, in 3.9 seconds | 1 |
+| Photographs in `var/look/` | 111: the hundred and two of `zz-look.spec.ts`, `110-vendor-invoices` and `111-vendor-portal-access` the last of them, the close desk's `28` and `29`, `102` to `105`, and `106` to `108` | 109 |
+
+`main`'s counts of tests and of photographs are the job's own; its seconds and its counts of files are the ones the progress file of the piece before records for its last gate. `main` was not run here.
+
+The 124 server tests more are the vendor portal's own, as the whole run before the gates had them; the 51 tests of the screens more are the card's 24, the vendor's app's 13, the vendor's page's 12 and two of the style sheet; the four browser tests more are the vendor's file, the look's two and the small window's. No test failed in the gate and none was run twice. ruff did not fail on its cache after the clean. The gate's first step, `make types`, wrote both generated files as they are committed.
+
+What `make check-prod` printed: the three loads each said "all 72 steps ran" and gained 27,009, 28 and 0 audit entries, as `main`'s do; the probe passed each of its lines; and the smoke test passed its 2. The script removed its own stack. The piece added nothing to the script and no step to the demo.
+
+After the gates `git status` named nothing, the head was `0084307`, and no container of the project was left. The commit after it holds this section and the seconds below, and changes nothing else. The builder then looked at `49-vendor-records` as the gate wrote it, an existing photograph of the staff's page of another vendor, whole: the card stands there with its reading in, "No login" and **Invite**, between **Licenses** and the year's choice, and nothing else of the page moved. `110-vendor-invoices` as the gate wrote it has the bytes' count of the one looked at before, 179,869; `111-vendor-portal-access` has 329,171 where the one looked at had 330,117: it was written by the same test against the gate's own database, and the builder did not open it again.
 
 ### Seconds gained
 
-TO COME.
+On the founder's laptop, each figure once, so a difference of a minute is within what two runs of one tree differ by. `main`'s figures are the ones the progress file of the piece before records for its last gate; `main` was not run here.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 2,174 | 2,228 | 54 |
+| `make test`, its server's part, by `test_server`'s own line | 1,405 | 1,433 | 28, for 124 tests more |
+| The server's tests side by side, as pytest timed it | 1,335.05 | 1,358.06 | 23 |
+| The tests one after another | 51.80 | 54.57 | about 3, for the one test more that commits |
+| `make test`, Vitest, by its own line | 16.43 | 15.90 | none that one run shows, for 51 tests more |
+| The browser files, the gate's first run, by its own line | 2.7 minutes, 109 tests | 2.8 minutes, 113 tests | about 8: alone, `vendor-portal.spec.ts` took 4.1 seconds, the look's two tests 2.3 and the small window's 1.1 |
+| `make check-prod`, whole | 233 | 235 | 2, which one run does not tell from none |
+
+`make test` was not timed alone: its parts are the lines above. In the whole run before the gates, by hand, `test_server` took 1,444 seconds and its side-by-side part 1,380.39. The vendor portal's eleven test files, run in one process on one copy, took 129 seconds with three files of the gate's and the owner's beside them; side by side they share four workers. The browser files' figures alone were measured by Playwright's own line, each file alone, against the development database put back from the kept copy. `make check-prod` runs nothing of this piece but the migration and the settings with one app and one backend more.
 
 ## Whole runs before the gates
 
