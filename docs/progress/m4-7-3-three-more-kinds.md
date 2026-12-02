@@ -69,6 +69,23 @@ Seen by the readers and left as it is: the boat's motor stands close to the upri
 
 Where the code was not what the spec said, for the drawing: no sign that `check` takes makes a board of three lines of twenty characters, since a sign has 40 characters at most; the tests hold the mailbox and the driveway's weeds clear of that largest rectangle written out, and of the widest and the tallest board a sign can really make.
 
+## The pins, set after the second hand-back
+
+The founder's session read the four redrawn samples and allowed the pins. Before the three scenes were pinned, the 60 files of `var/pictures/` were held by their SHA-256 to the ones handed back, and they were the same.
+
+- **Three scenes of drawing 2** (`8108376`), in `server/world/tests/test_pictures.py`, beside the three of drawing 1, each written out with the digest of its sample as `make picture-samples` wrote it at `4d8a550`. The builder looked at each at full size. `40-weeds`: a one-storey home by day, number 1350, bright green tufts on the cracks of the walk and of the driveway, a kept lawn, a clean wall, the mailbox upright. `43-mildew-dusk`: a home of two storeys at dusk, number 219, dark streaks of uneven length under both eaves, the upper storey's and the wing's, windows lit, paving clear, the mailbox upright. `47-mailbox-sign-three-lines`: a turned home by day, number 3391, the mailbox down, its box tipped with the flag up and its post flat with lawn under it, beside a white board on two posts that reads "TOMATO PLANTS AND HERBS SOLD HERE SUNDAY" on three lines; paving clear and walls clean.
+- **The world's two second files** (`9b1487d`): `documents-2.jsonl` is `93d8b4ef…23f6` and `inspections-2.jsonl` is `5c411fa5…8621` for seed 1 at full scale, each computed in two processes with different hash seeds, from freshly generated worlds, and again by `manage.py build_upkeep` beside the builder's loaded world, which printed "both files are the pinned ones".
+
+## The world's second files (commits `e43cbab`, `9b1487d`)
+
+The builder wrote `server/world/sightings.py`'s three tables, three branches and `unsettled`, `may_also` of a right reading, the three templates, the two offsets and the make targets. A part wrote `server/world/upkeep.py`, `build_upkeep` and the tests: `server/world/tests/test_upkeep.py`, 17 tests, and 215 cases added to `test_sightings.py` after the 41 it had. Every number of the spec's section came out, at full scale and at the small scale; the car stands before 18 of the 38 clean homes in view at full scale.
+
+The draws, as built, from `random.Random(seed + UPKEEP_SEED_OFFSET)`: for every association in key order three draws of `randrange(3)`, for walks, walls and mailboxes, whether or not it gets a document; for each home of the round by label its house and its garden, four draws; the shuffle, one draw for each place from the last down to the second; and one draw of `randrange(2)` for each place of the shuffled order, whatever it shows, used only for a clean home that is not covered. The round's day is no draw.
+
+Where the code was not what the brief or the spec said: `write_golden` cannot write the first golden file for the small world (it stops with "no association can hold one more case of clean", as it did on `main`), so the test that the earlier files do not change holds five files at full scale and four at the small scale.
+
+A break that no assertion caught at first: a mailbox `none` in a clean scene. `pictures.draw`'s own `check` raised as the file was written, so every test of the file ended in an error, but a build that draws no picture took the scene and the tests of `test_sightings.py` passed. Two assertions were added, in `test_draw_order` and in the test of the files' scenes in `test_sightings.py`: every scene built without a picture is `check`ed. The break made again for the build without pictures alone was caught by four tests.
+
 ## The migration, shown on loaded data
 
 On the builder's own development database (`homeagent`, of the Compose project `homeagent-m4-7-3`) and on nothing else. The database stood at the inspections' second migration, as `make up` had left it before the third was written, and the demo's world was loaded into it by `manage.py load_demo` in the `tools` container, with the tree at `e43cbab`: "all 72 steps ran; the company gained 27009 audit entries", the number `main` gains. So the database held 88 tables and 103,705 rows, among them 135 rule lines, 2 rounds, 200 photographs with their 200 pictures, 16 findings, 14 violations, 15 notices, 2 closings, 98 readings with their 294 rule rows and 7 proposal rows, and no row of a new kind.
@@ -131,6 +148,9 @@ No existing test was skipped or deleted and no check was silenced. The builder r
 | `server/world/tests/test_pictures.py` | 2236-2237, and lines added to the same test | `scenes.txt` is read as bytes and decoded as ASCII, so that its first 33 lines are held to a digest; added: that digest, the digest of `sheet.png` as it was before any change, two lines of drawing 2, the thirteen names of each new line and each sheet's first caption | assertions added; the two digests are of drawing 1's files, which do not change |
 | `server/world/tests/inspecting.py` | 165-215 | `scene_from` holds a line to ten names or to thirteen by its drawing; `shown` also names weeds, mildew and a mailbox that leans or is down for a line that holds the three values | a line of drawing 1 is still held to exactly ten names, and `shown` answers for it what it answered |
 | `server/world/tests/test_inspections.py` | 54 | one import | no existing test there changed |
+| `server/world/tests/test_inspection_cases.py` | 90-98, 708-714 | `test_the_module_asks_the_worlds_one_reading_and_has_no_table_of_its_own`: `SIGHTINGS_SHA256` and `SIGHTINGS_TEST_SHA256` are the digests of `world/sightings.py` and of its test as this piece leaves them, with a comment that names the two `main` had; the docstring says "what the piece that last changed it left" | the test still holds both files byte for byte. The founder's session agreed at the first hand-back that both digests are brought and that it is no stop |
+| `server/world/tests/test_inspection_cases.py` | 724-729, 748 | the same test's two exact lists gain `unsettled`: what the module imports from `world.sightings`, and what `right_reading` calls | `right_reading` hands `unsettled` on as `may_also`, as the spec has it; both lists stay exact |
+| `server/world/tests/test_sightings.py` | 16, 22, 30 | `import itertools` and two import lines widened; the module's docstring gained a paragraph | no existing test function, table or assertion changed; the new tests stand after the 41 cases it had |
 
 ### Left as they are, and what they now say
 
@@ -196,6 +216,32 @@ The migration's breaks were made on the part's own copy of the test database alo
 | Five more: a line of drawing 1 with a new value taken; all 57 samples on the first sheet; drawing 1 reading `STRIP_GROWTH_2`; a weed half on the lawn; mildew that begins five rows under the roof | each caught |
 
 No break of the drawing went uncaught. One test was sharpened on the way: the break of the lean first failed on a bare `assert False`, so the checks at half size now stand last, with their values.
+
+### The standards and the world's second files (criteria 7, 8 and 9)
+
+| Break | Caught by |
+|---|---|
+| The three draws taken only for an association that gets a document | `test_the_standards_are_written_where_the_owners_keep_their_lots`, `test_each_place_of_the_shuffled_order_shows_what_the_plan_gives`, `test_every_scene_is_its_homes_and_every_picture_its_scenes`, `test_draw_order` |
+| The section on walls written for every association with the document | those, and `test_rule_lines_cite_the_sections_of_the_standards`, `test_the_round_photographs_the_homes_after_the_first_hundred`, `test_every_condition_drawn_is_one_the_wordings_name`, `test_build_upkeep_holds_each_file_to_its_pin` |
+| A rule line for `mildew` where the document has no section on walls | `test_rule_lines_…`, `test_the_round_photographs_…`, `test_build_upkeep_…`; for `assoc-001` the build itself refuses |
+| The round walked a day later | `test_the_round_is_walked_on_the_first_free_day_from_2025_05_12`, `test_build_upkeep_…`, the test of the files' scenes in `test_sightings.py` |
+| Homes 100 to 149 | nine tests, `test_the_round_photographs_…` first |
+| The plan's place 7 given mildew alone | `test_each_place_…`, `test_draw_order` |
+| The plan's place 8 given weeds too | those, `test_every_condition_…`, the test of the files' scenes |
+| Place 5 not covered | `test_each_place_…`, `test_every_scene_…`, `test_draw_order` |
+| A mailbox `none` in a clean scene | not by an assertion at first, see "The world's second files"; after two added assertions, `test_draw_order`, `test_with_no_picture_asked_for_none_is_drawn`, `test_the_round_is_walked_…` and the test of the files' scenes |
+| A scene of drawing 1 in the round | `test_each_place_…`, `test_every_scene_…`, `test_every_condition_…`, `test_draw_order` |
+| A finding line written | `test_the_second_files_are_deterministic`, `test_the_round_photographs_…`, `test_draw_order` |
+| The writer changing a byte of `inspections.jsonl` | `test_writing_the_second_files_changes_no_earlier_file`, `test_the_second_files_are_deterministic` |
+| `breaches` naming weeds for an overgrown lawn | the case "an overgrown lawn with clear paving, under all six rules", the test of drawing 1's scenes, and the build's own refusal |
+| `breaches` answering for a text that is no key | 108 cases of `test_what_the_standards_do_not_settle_has_no_answer` |
+| `breaches` answering for weeds with a car across the walk | 18 cases of the same |
+| `unsettled` naming the lawn for an overgrown lawn with weeds | two cases of `test_the_lawn_is_not_settled_for_weeds_beside_a_kept_lawn` |
+| A wording of a template changed by one word | `test_every_wording_of_the_three_templates_is_a_key_of_its_table`, and the build's own refusal |
+| The offset set to 9,000,003 | `test_the_new_parameter_is_the_specified_one` and four more |
+| `random.shuffle` in the place of `randrange` | `test_the_module_keeps_the_worlds_rules` and seven more |
+| One character of a pin changed | `test_the_files_for_seed_1_at_full_scale_are_the_pinned_ones`, `test_the_second_files_are_deterministic` |
+| A template of two wordings taken | `test_a_template_that_is_not_three_plain_wordings_is_refused` |
 
 ### The six kinds, on the screens (criteria 3 and 22)
 

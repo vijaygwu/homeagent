@@ -36,3 +36,10 @@ Each is a choice the spec left to the builder. None changes what a kind is, what
 ## The world's second files
 
 20. **The two new streams' offsets are `UPKEEP_SEED_OFFSET = 11_000_003` and `INSPECTION_CASES_2_SEED_OFFSET = 12_000_003`**, the next two free ones of the form, both above the vendors' records' offset in `server/world/params.py`, which stays the file's last line.
+21. **The keys of the second file's lines.** A document is `<association>:upkeep`; a rule line `<association>:rule:<kind>`, as the first file's are; the round `assoc-001:round:3`; a photograph `assoc-001:round:3:<unit key>`. No key of the second file is a key of the first.
+22. **The car's draw is taken for every place of the shuffled order**, whatever the place shows, so that no draw rests on what a place shows, and is used only for a clean home that is not covered. The covered home has no car. A place whose mildew is left out, where the association has no rule on walls, is a clean home and takes its car.
+23. **`upkeep.py` reads the three templates itself**, by `load_wordings`, and refuses one that is not exactly three plain wordings: `world/documents.py` reads only the templates of its own sections, and is not changed.
+24. **The round needs one earlier rule line of each of the lawn, trash containers and vehicles for `assoc-001`**, or the build is refused: the round's pictures are held to all the rules in force, and the pickup weekday is read in the trash line.
+25. **The two reports of an earlier load are removed after both files are written**, inside `write_upkeep`. A refusal writes nothing and leaves files and reports as they were.
+26. **The module walks tuples of its own**, `UPKEEP_KINDS` and `KINDS_SHOWN`, and never `RULE_KINDS`, as rule 4 of the spec's rules has it for a file of the world that is pinned.
+27. **`build_upkeep`'s words follow `build_documents`'s**, which also holds two files: "both files are the pinned ones". The round's day stands in the line of counts.
