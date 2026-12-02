@@ -769,3 +769,9 @@ Each one, however small.
 - **A hosted copy.** Nothing was deployed. What `docs/hosting/railway.md` says a visitor sees after the first release that carries this piece is written from the code, the spec and the two files, and each new line there says that it is to be checked after that release. How long the Inspections pages of the 35 associations fail on the earlier code during that release was not tried.
 - **Other seeds.** The second golden file's `dev-2` does not build under about one stream in sixteen ("The second golden file"); the world's second files were built for seeds 1, 3 and 5 at the small scale.
 - **Chromium alone** was tried.
+
+## Merged
+
+Part one was merged into `main` on 2026-12-02, as `bc8095c`, by the founder's session, on the founder's own word of that day. Before it, the founder's session's checks: its own gate from a clean state on the head `fc83e86`, each step exit 0; deliberate breaks of its own, each caught; a fresh reading of every edit to an existing test and one of the code for what must hold whatever else; the changed files held to the spec's table; the photographs `112` to `115`; the whole list of the demo run by hand on a copy a visitor used; and a rehearsal of the release on a database the code before this piece had loaded.
+
+What the founder's session settled is in the section "Settled at the merge" of the spec: the stop, the two things drawn again, where the code was not what the spec said, the three older tests that stop at the 72nd step, the known limits the readings found, and the text taken into `CLAUDE.md`. Part two waits for the founder's word on the spending.
