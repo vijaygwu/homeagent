@@ -69,7 +69,7 @@ test("the inbox's browser file stands outside the first run, and runs alone, las
   // And the close desk's folder holds nothing of the inbox, nor does the
   // folder of the agent that reads the photographs, whose file runs
   // before the inbox's as well.
-  for (const folder of ["e2e-close", "e2e-inspections"]) {
+  for (const folder of ["e2e-close", "e2e-inspections", "e2e-owner-emails"]) {
     const held = files.readdirSync(`${WEB}/${folder}`);
     expect(held, folder).toHaveLength(1);
     for (const name of held) {

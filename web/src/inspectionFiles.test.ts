@@ -87,7 +87,7 @@ test("the browser file of the readings stands outside the first run, and runs al
   expect(first).toContain(ROWS);
   expect(read(`e2e/${ROWS}`)).toContain(OWN);
   // Neither does a file of the two folders that run alone.
-  for (const folder of ["e2e-close", "e2e-inbox"]) {
+  for (const folder of ["e2e-close", "e2e-inbox", "e2e-owner-emails"]) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       expect(read(`${folder}/${name}`), name).not.toMatch(DECIDES);
       expect(read(`${folder}/${name}`), name).not.toMatch(FOLDER);
