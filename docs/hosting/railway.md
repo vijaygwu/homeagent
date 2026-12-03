@@ -47,7 +47,7 @@ Five long random values, made on the person's own machine and entered only in Ra
 
 ## 4. The three services
 
-One project on Railway, with three services, each from this repository and its `main` branch. Railway's documentation names a service's **Settings** tab and its **Variables** tab; a variable is added there with **New Variable**.
+One project on Railway, with three services, each from this repository and its `main` branch. Railway's documentation names a service's **Settings** tab and its **Variables** tab; a variable is added there with **New Variable**. A hosted copy runs no worker and no Temporal server, and `manage.py work`, the command that runs a worker on the laptop, refuses to start there (`docs/specs/s2-work-on-temporal.md`).
 
 Found on 2026-11-27:
 

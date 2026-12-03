@@ -42,3 +42,16 @@ The order itself is not the builder's: the worker is shut down first, and the sc
 
 20. **The schedule is described again once it is paused, and the passes that description names as running are the ones ended.** The schedule is read once for whose it is. A pass it starts between that reading and the pause is on this worker's own queue, where no worker asks any more, and is named by the paused schedule's description, which lags behind nothing; the reading before the pause could miss it, and the list of step 3 can lag.
 21. **With `--once`, a worker that is told to stop ends its one pass by its id and asks the list nothing.** Its queue never held another pass.
+
+## The company's row
+
+22. **The company's row is read in a thread of its own, and that thread's connection is closed after the reading.** The command catches its signals in an event loop, and Django refuses a reading in the thread of a running event loop (`SynchronousOnlyOperation`). So `read_the_company` is run with `asyncio.to_thread`, and closes the connection it opened, whatever came of the reading: the worker holds no connection of its own between two commands. A rolled-back test cannot be seen from another thread's connection, so the tests of the command hand in a reading of their own, the real reading is asked in a test's own thread, and the tests that commit show the two together.
+
+## The Makefile, the gate's script and the production check
+
+23. **`make work` hands `SEED` and `SCALE` to Compose on the line that starts the worker, beside `WORK_ARGS`.** The Compose file names the world's folder by `${SEED:-1}` and `${SCALE:-full}`, and every other target of the Makefile takes the two on make's command line. Seen on this laptop: `make work SCALE=small` started the worker on `seed-1-full`, since this make (GNU Make 3.81) does not put the variable into the recipe's environment with this Makefile, which sets `SCALE` for single targets. Handed on empty, Compose takes 1 and full.
+24. **The recipes repeat the three lines of `work-stop`, written out**, and do not call a variable or the target: the spec says that each recipe begins with those three lines, and a test reads them as text.
+25. **`reset` names the profile `work` at its `down -v`**, since the volume of a service whose profile is not named is left. The other profiles' services have no volume of their own.
+26. **The gate's script stops at once where the worker's container has ended before it printed its two lines**, with the worker's log, and does not wait out its two minutes.
+27. **The production check's one line is a comparison of the command's whole output and exit** with the refusal's line and `exit 1`, the command itself kept in a variable above it, and the container is run with `-T`, so that a person's terminal adds nothing to the output.
+28. **`.env.example` says what the UI's port is for and that Compose stops without the line**, in three lines of comment above it.

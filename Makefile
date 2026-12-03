@@ -7,18 +7,60 @@ COMPOSE := docker compose
 WEB_RUN := $(COMPOSE) run --rm web sh -c
 
 build:
-	$(COMPOSE) --profile tools build
+	$(COMPOSE) --profile tools --profile work build
+
+# The work that starts by itself (docs/specs/s2-work-on-temporal.md). `make
+# work-server` starts Temporal's server for development alone and waits
+# until it is healthy: it is what `manage.py work --once` run by hand needs.
+# `make work` starts the server and then the worker, `manage.py work` on
+# the loaded world, with the stand-in unless WORK_ARGS says otherwise:
+# `make work WORK_ARGS="--max-usd-a-day 5"` is each agent's own model with
+# five dollars a day, for a checkout whose .env holds a key. WORK_ARGS is
+# handed to Compose as it was given on make's own command line, and empty
+# where it was not, so that a value in .env plays no part. SEED and SCALE,
+# which name the world's folder, are handed on the same line as they were
+# given, and Compose takes 1 and full where they are empty: this make does
+# not put them into a recipe's environment by itself. `make work-stop`
+# stops the worker before its server, so that the worker can end its
+# schedule and its pass, and removes both containers.
+#
+# `make up`, `make down`, `make reset`, `make check` and every target that
+# writes to the development database begin with the three lines of `make
+# work-stop`: no migration, no reset, no gate and no load meets a worker
+# that runs. Only `make work` and `make work-server` start either service.
+.PHONY: work work-server work-stop
+work-server:
+	$(COMPOSE) --profile work up -d --wait temporal
+
+work: build work-server
+	SEED="$(SEED)" SCALE="$(SCALE)" WORK_ARGS="$(if $(filter command line,$(origin WORK_ARGS)),$(WORK_ARGS))" $(COMPOSE) --profile work up -d worker
+
+work-stop:
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 
 up: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) up -d --build --wait db
 	$(COMPOSE) run --rm tools uv run manage.py migrate --database owner
 	$(COMPOSE) up -d --build --wait server web
 
 down:
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) down
 
+# The volumes are discarded, Temporal's among them: `down -v` leaves the
+# volume of a service whose profile is not named, so the profile is named.
 reset:
-	$(COMPOSE) down -v
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
+	$(COMPOSE) --profile work down -v
 
 types: build
 	$(COMPOSE) run --rm server uv run manage.py export_openapi_schema --api homeagent.api.api --sorted --indent 2 --output /repo/web/openapi.json
@@ -40,11 +82,15 @@ test: build
 	$(WEB_RUN) "./ensure-deps.sh && npx biome check . && npx tsc --noEmit && npx vitest run"
 
 check:
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(MAKE) types
 	git ls-files --error-unmatch web/openapi.json web/src/api/schema.d.ts
 	git diff --exit-code -- web/openapi.json web/src/api/schema.d.ts
 	$(MAKE) test
 	scripts/check_full_world.sh
+	scripts/check_work.sh
 	scripts/check_month_close.sh
 	scripts/check_invoice_inbox.sh
 	scripts/check_documents.sh
@@ -78,6 +124,9 @@ check:
 check-years: SCALE ?= full
 check-years: JOBS ?= 4
 check-years:
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	SCALE=$(SCALE) JOBS=$(JOBS) scripts/check_all_months.sh
 
 .PHONY: world
@@ -86,10 +135,16 @@ world: build
 
 .PHONY: load-world
 load-world: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py load_world --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 .PHONY: replay
 replay: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py replay_events --dir /repo/var/world/seed-$(SEED)-$(SCALE) --association $(ASSOC) --through $(THROUGH)
 
 # Calls the model and spends money: it needs ANTHROPIC_API_KEY in .env and a
@@ -97,6 +152,9 @@ replay: build
 # runs it. The golden file is the one for seed 1 at full scale.
 .PHONY: eval-invoice-agent
 eval-invoice-agent: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py eval_invoice_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))
 
 # Calls the model and spends money, as eval-invoice-agent does, from the
@@ -106,6 +164,9 @@ eval-invoice-agent: build
 # check` runs it.
 .PHONY: eval-lender-agent
 eval-lender-agent: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py eval_lender_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))
 
 # Prepares the books for the lender questionnaire agent's eval
@@ -118,6 +179,9 @@ eval-lender-agent: build
 .PHONY: prepare-lender-eval
 prepare-lender-eval: JOBS ?= 4
 prepare-lender-eval:
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	JOBS=$(JOBS) scripts/prepare_lender_eval.sh
 
 # Calls the model and spends money, as the two targets above do, from the
@@ -169,6 +233,9 @@ eval-owner-reply-agent: build
 .PHONY: prepare-report-eval
 prepare-report-eval: JOBS ?= 4
 prepare-report-eval:
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	JOBS=$(JOBS) scripts/prepare_report_eval.sh
 
 # Writes the governing documents of every association of the world, and
@@ -179,6 +246,9 @@ documents: build
 
 .PHONY: load-documents
 load-documents: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py load_documents --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # Writes what is on file for every vendor of the world, a tax form,
@@ -190,6 +260,9 @@ vendor-records: build
 
 .PHONY: load-vendor-records
 load-vendor-records: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py load_vendor_records --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # Writes the names of the world's staff, a made-up name for each staff
@@ -201,6 +274,9 @@ staff-names: build
 
 .PHONY: load-staff-names
 load-staff-names: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py load_staff_names --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # Writes the inspections of the world beside world.json: a rule line of
@@ -214,6 +290,9 @@ inspections: build
 
 .PHONY: load-inspections
 load-inspections: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py load_inspections --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # Writes the world's second files beside world.json
@@ -234,6 +313,9 @@ upkeep: build
 # nothing and draws nothing.
 .PHONY: load-upkeep
 load-upkeep: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py load_documents --dir /repo/var/world/seed-$(SEED)-$(SCALE) --file documents-2.jsonl
 	$(COMPOSE) run --rm server uv run manage.py load_inspections --dir /repo/var/world/seed-$(SEED)-$(SCALE) --file inspections-2.jsonl
 
@@ -287,6 +369,9 @@ owner-emails: build
 
 .PHONY: load-owner-emails
 load-owner-emails: build
+	$(COMPOSE) --profile work stop worker
+	$(COMPOSE) --profile work stop temporal
+	$(COMPOSE) --profile work rm -f worker temporal
 	$(COMPOSE) run --rm server uv run manage.py load_owner_emails --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # The proof of the production image and of the commands a host runs
