@@ -89,8 +89,11 @@ SENT = {
     "the documents": 4,
     "the violations": 2,
     # Two more: the proposals to close it that wait, and the proposed
-    # findings of its kind that wait on its later photographs.
-    "one violation": 15,
+    # findings of its kind that wait on its later photographs. And one
+    # more since a violation is followed
+    # (docs/specs/s3-a-violation-followed.md): the proposals of its next
+    # notice that wait.
+    "one violation": 16,
     "the draft of a notice": 23,
 }
 

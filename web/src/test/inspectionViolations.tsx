@@ -200,8 +200,8 @@ export const CLOSING_WITHDRAWN: Closing = {
 /**
  * One violation as its reading sends it: the lawn of home 0042, seen in
  * February, with no notice and nothing later, no proposal to close it
- * that waits and no proposed finding that waits on a later photograph,
- * but for what a test gives it.
+ * that waits, no proposed finding that waits on a later photograph and
+ * no proposed notice that waits, but for what a test gives it.
  */
 export function violation(given: Partial<Violation> = {}): Violation {
   return {
@@ -217,6 +217,7 @@ export function violation(given: Partial<Violation> = {}): Violation {
     later_photographs: [],
     closing_proposals: [],
     finding_waits_on: null,
+    notice_proposals: [],
     ...given,
   };
 }

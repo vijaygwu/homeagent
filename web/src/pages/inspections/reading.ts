@@ -78,6 +78,8 @@ export type Closing = Schemas["ViolationClosingOut"];
 export type LaterPhotograph = Schemas["LaterPhotographOut"];
 /** A proposal to close a violation that waits. */
 export type ProposedClosing = Schemas["ProposedClosingOut"];
+/** A proposal of a violation's next notice that waits. */
+export type ProposedNotice = Schemas["ProposedNoticeOut"];
 
 // 9. GET /api/violations/{violation_id}/notice-draft.
 export type NoticeDraft = Schemas["NoticeDraftOut"];

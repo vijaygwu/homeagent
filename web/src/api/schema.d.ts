@@ -8937,6 +8937,43 @@ export interface components {
             proposed_by: string;
         };
         /**
+         * ProposedNoticeOut
+         * @description A proposal of the violation's next notice that waits
+         *     (docs/specs/s3-a-violation-followed.md, "What a person sees"): the two
+         *     days it was proposed for, and the notice `make_violation_notice` would
+         *     make for them as things stand, so that a person approves the letter
+         *     they read. Where the command would refuse the approval, `refusal`
+         *     holds its code, and the proposal can only be rejected.
+         */
+        ProposedNoticeOut: {
+            /**
+             * Cure By
+             * Format: date
+             */
+            cure_by: string;
+            /** Letter */
+            letter: string | null;
+            /**
+             * Notice Date
+             * Format: date
+             */
+            notice_date: string;
+            /** Number */
+            number: number | null;
+            photograph: components["schemas"]["InspectionPictureOut"] | null;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Proposed At */
+            proposed_at: string;
+            /** Proposed By */
+            proposed_by: string;
+            /** Refusal */
+            refusal: string | null;
+        };
+        /**
          * QuestionnaireContactOut
          * @description The lender's contact, as it was stored. Each of the three is null
          *     where it did not come with the questionnaire. A page shows each as
@@ -11588,6 +11625,8 @@ export interface components {
             kind: "lawn" | "trash_containers" | "vehicles" | "weeds" | "mildew" | "mailbox";
             /** Later Photographs */
             later_photographs: components["schemas"]["LaterPhotographOut"][];
+            /** Notice Proposals */
+            notice_proposals: components["schemas"]["ProposedNoticeOut"][];
             /** Notices */
             notices: components["schemas"]["ViolationNoticeOut"][];
             rule: components["schemas"]["InspectionRuleOut"] | null;
