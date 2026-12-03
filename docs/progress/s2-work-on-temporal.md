@@ -18,7 +18,7 @@ The first hand-back was made on 2026-12-03 with all six things as the spec says,
 - the words that are no longer so (`97fea38`);
 - what an idle pass sends, what a pass stores, two workers at one moment, and a pass with the real commands on a server (`dc54593`).
 
-What the gates gave is under "The gates".
+**Done.** Every acceptance criterion is shown by a test this file names; a deliberate break was made and seen caught for each criterion that states a refusal, a count, an order or a policy; and from a clean state `make check` and `make check-prod` exited 0 on `9f54bde` on 2026-12-03, at their first start ("The gates"). No model was called, in the build or in a gate.
 
 ## Stops, first
 
@@ -324,6 +324,64 @@ Made by the builder in `var/s2/breaks/c/`, a copy of `server/` with the top fold
 | 33 | The Compose file runs another tag than the image's binary | 20 | The same, and `stack::test_the_versions_are_pinned_and_the_two_tags_are_one` |
 
 **What the breaks found beside what they were made for.** The second, as first made, did not fail: the run hung, since a test that failed while a worker ran beside it never ended ("Where the code … was not what the spec said", 11). Break 18 hung the same way where a test waited for a pass with no limit. Both were made again once the tests ended their workers and waited with a limit: the second failed in 8 seconds, the eighteenth in 91, three tests each at their limit of thirty.
+
+## The gates
+
+**Passed, on `9f54bde`**, started on 2026-12-03 at 03:07 of the laptop's clock, from a clean state, with `ANTHROPIC_API_KEY` exported empty and nothing else exported, the tree committed and no part running, by a script of the builder's under `var/s2/` that runs the seven steps one after another and stops at the first that fails. Each step ended 0, at its first start: no gate was started before this one.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 59 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 2,626 |
+| `make check-prod` | 0 | 231 |
+| `make down` | 0 | 4 |
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 4728 collected, 4678 passed side by side, 50 passed one after another` | 4,570 collected, 4,529 and 41 |
+| Side by side, as pytest timed it | 1,586.13 seconds, in 4 workers; the 50 after them in 67.17; `test_server: 1677 seconds` | 1,714.89; 60.86; `test_server: 1818 seconds` |
+| Vitest | 1,492 tests in 98 files, in 18.30 seconds | 1,492 in 98 |
+| The browser files, the gate's first run | 113 passed, in 2.8 minutes | 113 |
+| The close desk's own file | 1 passed, in 3.1 seconds | 1 |
+| The Inspection agent's own file | 9 passed, in 13.9 seconds | 9 |
+| The owners' emails' own file | 7 passed, in 8.4 seconds | 7 |
+| Three more kinds' own file | 7 passed, in 10.8 seconds | 7 |
+| The Owner reply agent's own file | 11 passed, in 10.0 seconds | 11 |
+| The inbox's own file | 1 passed, in 3.6 seconds | 1 |
+| Photographs in `var/look/` | 118 | 118 |
+| `scripts/check_work.sh` | "the worker carried out 1 passes with nothing to do, stopped with exit 0 and left no schedule, no workflow, no container and no audit entry" | none |
+| `make check-prod`, the three loads | "all 77 steps ran", gaining 27,271, 28 and 0 audit entries; the refusal of `manage.py work` held; the browser's 2 tests passed | 77 steps, 27,271, 28 and 0 |
+
+`main`'s counts are the job's own; its seconds are the ones the progress file of the piece before records for its gate on `59cad40`. `main` was not run here. The 158 tests more are the piece's: 149 side by side and 9 one after another.
+
+No test failed in the gate, so none was run again. After it `git status` named nothing, the head was `9f54bde`, and no container of the project was left, a worker's, a Temporal server's and the `-prod` stack's among them. The three volumes of the project stay, Temporal's among them, until `make reset`. The commit after the gates holds this file and changes nothing else.
+
+**Criterion 23's other half**, the network cut for `make test`'s containers, was shown before the gates, on `dfa80ee`, whose code is the gate's: "Whole runs before the gates".
+
+### Seconds gained, and the images
+
+On the founder's laptop, each figure once. Two runs of one tree differ here by minutes: the same server tests side by side took 1,824 seconds in the builder's whole run by hand, 1,673 with the network cut and 1,586 in the gate, so a whole of this branch cannot be held against a whole of `main` of another day. What the piece adds is told from its own parts.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 2,803 | 2,626 | none that the wholes can tell: the gate was 177 seconds shorter than `main`'s |
+| `make test`, its server's part, by `test_server`'s own line | 1,818 | 1,677 in the gate; 1,749 with the network cut; 1,913 by hand | none that the wholes can tell |
+| The 149 new tests side by side, by the gate's own record of each test | none | 90.8 seconds of tests, in four workers: `test_work_temporal.py` 45.0, `test_work.py` 20.2, the four commands' new tests 17.5, `test_work_command.py` 4.2, `test_work_temporal_commit.py` 3.5, `test_work_stack.py` 0.4 | about 25 to 45 seconds of the wall clock, the first if the files are spread evenly and the second since one file runs in one worker |
+| The tests one after another | 60.86, for 41 | 67.17, for 50 | about 6, of which the 9 new tests are 7.3 |
+| Vitest, by its own line | 19.27 | 18.30 | none: no test of the screens was added |
+| `scripts/check_work.sh` | none | 35 by hand on the full world | about 35 |
+| The three lines that stop a worker, at the head of each recipe the gate runs | none | not timed apart | a few seconds in all: each is a Compose command that finds nothing to stop |
+| `make check-prod`, whole | 232 | 231 | none that can be told: one container more, for the refusal's line |
+
+So `make test` gained under a minute, `make check` about a minute and a quarter with its new script, and `make check-prod` nothing that two runs do not differ by. The two servers the tests start, one for each of two files, each started in about a tenth of a second.
+
+| Image | Before, on `9a19349` | After, on `9f54bde` | Gained |
+|---|---|---|---|
+| `server`, of which `tools` and `worker` are builds of the same file | 914,150,113 bytes (914 MB) | 1,211,216,144 bytes (1.21 GB) | 297 MB: the CLI's binary is 117 MB of it, and the SDK with the three packages it needs the rest |
+| The production image | 606,052,730 bytes (606 MB) | 759,023,834 bytes (759 MB) | 153 MB: the SDK with its three packages, installed and never imported; the binary is not in it |
 
 ## The gate's script, by hand, and the worker on the loaded world
 
