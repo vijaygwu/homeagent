@@ -24,7 +24,7 @@ import json
 import sys
 import threading
 import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -42,7 +42,6 @@ from temporalio.client import (
     WorkflowHistory,
 )
 from temporalio.service import RPCError, RPCStatusCode
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Replayer
 from temporalio.workflow import NondeterminismError
 
@@ -52,6 +51,7 @@ from agents.tests.work_pass_changed import (
     HandsOnAnotherArgumentAndTimeout,
     LeavesAnAgentOut,
 )
+from agents.tests.work_support import LIMIT, a_server, until
 from agents.work import AGENT_NAMES, ENDINGS, Work
 from agents.work_pass import (
     ACTIVITY_TIMEOUT,
@@ -66,35 +66,13 @@ Json = dict[str, Any]
 SERVER = Path(__file__).resolve().parents[2]
 # The recorded histories of the workflow, which a test replays.
 HISTORIES = Path(__file__).resolve().parent / "histories"
-# The CLI's binary, as server/Dockerfile copies it into the image.
-BINARY = "/usr/local/bin/temporal"
-# How long a test waits on its own server for a state it names.
-LIMIT = 30.0
 
 
 @pytest.fixture(scope="module")
 def server() -> Iterator[str]:
     """A Temporal server for this file's tests, started once from the
     image's own binary, with no download: its address."""
-    environment = asyncio.run(
-        WorkflowEnvironment.start_local(
-            dev_server_existing_path=BINARY,
-            dev_server_startup_timeout=timedelta(minutes=1),
-        )
-    )
-    yield environment.client.service_client.config.target_host
-    asyncio.run(environment.shutdown())
-
-
-async def until(
-    check: Callable[[], Awaitable[bool]], what: str, limit: float = LIMIT
-) -> None:
-    """Wait on the test's own server until a state the test names holds,
-    asking every tenth of a second, and fail at the limit."""
-    began = time.monotonic()
-    while not await check():
-        assert time.monotonic() - began < limit, f"not within {limit} seconds: {what}"
-        await asyncio.sleep(0.1)
+    yield from a_server()
 
 
 @dataclass
