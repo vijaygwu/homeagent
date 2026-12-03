@@ -1,0 +1,44 @@
+# 0079: the builder's choices in S2, work that starts by itself on Temporal
+
+Date: 2026-12-03
+Decided by: the builder of `docs/specs/s2-work-on-temporal.md`, for every choice the spec left open. Each is the builder's and can be changed by the founder's session. None changes what a pass calls, what Temporal is handed, what a worker ends as it starts and stops, what a day may cost, or a file outside the spec's list: where a choice would have, it is a stop in the progress file and not an item here.
+
+The list is kept as the build goes. Items are added at the end and never renumbered.
+
+## The four commands
+
+1. **The one function that builds the stand-in from a world takes lines, not a folder.** `stand_in_knowing(*files)` of `seed_photograph_readings.py` is handed the lines of one or more of a world's files of inspections. The seed has read the lines of the file it is named before it builds the model, to find its round, so a function that took a folder would read that file twice. `read_inspection_photographs` reads the folder's files with `lines_of_the_world` and hands them on. Both commands call the one function, and a test holds that they do.
+2. **With `--dir`, the world's files are read only where a photograph is to be read.** The command builds its model only once it has found a photograph, as it did before this piece, so a pass with nothing to read opens no file. A folder with no `inspections.jsonl` is therefore refused when a photograph waits and not before. The other way, reading at every call, would have a worker with nothing to do read two files every fifteen seconds, and would rest the Inspection agent for up to an hour in a checkout whose world was loaded without its inspections.
+3. **An amount that is none is refused whichever model was asked for**, in the three commands that gain `--max-usd`, before anything is looked for, as `read_inspection_photographs` refuses its own. With the stand-in a good amount changes nothing.
+
+## The step
+
+4. **The 300 characters are of the whole line the worker prints**, with `work:` and the agent's name, since the spec says "every line the worker prints is one line of at most 300 characters".
+5. **Every character that is not printable is written as a space**, and not the control characters alone: a line separator and a mark that turns the reading order would break "one line" in a terminal as a control character does. The control characters are among them, so the spec's sentence holds.
+6. **The lines a command printed before it failed are printed, as those of one that stopped are.** The spec says so for a `CommandError` and is silent for another exception. They say what the command did before it failed.
+7. **A worker's own lines, `stopped:`, `failed:`, `rests:` and `lost:`, are printed at every call.** Only a command's lines are held to the lines of its call before.
+8. **The two amounts of the line of a day's limit are rounded down to a cent**, as the `--max-usd` that is handed on is. So the line can read `4.99 of 5.00` where less than a cent is left.
+9. **An attempt counts as reserved after a command was called where its time is at or after the worker's clock at the call.** With a real clock the two are never equal; with a test's clock that stands still they are, for every attempt of the command.
+10. **`Work` refuses to be built where it could not hold what must hold whatever else**: with a real model, an agent that calls one and no limit for the day; with the stand-in and an agent whose command does not take it; with a name the table does not hold, a name twice, or the names out of the table's order. The command refuses each first, with its line; the state refuses again, so that no other caller can build such a worker.
+11. **A blind `except` is not written, and no check is silenced.** ruff refuses `except Exception` where the handler neither raises nor logs, and the tree holds no `noqa` outside tests. The step keeps what a command raised in a small context manager, `_Ending`, and the activity in `_Lost`, as `contextlib.suppress(Exception)` is used in `agents/tracing.py` and `agents/model.py`.
+
+## The workflow
+
+12. **The pass's timeout is typed `Any`.** The SDK's converter refuses the hint `object` and holds a value to a narrower one: a value of another kind then fails the workflow's task, which the server tries again until the pass's own timeout of a day. With `Any` whatever the pass was started with reaches `timeout_of`, which takes a value that is no positive number as `ACTIVITY_TIMEOUT`, as the spec has it.
+
+## The command and the worker
+
+13. **Every "prints X and exits 1" of the spec is a `CommandError` whose one line is X**, as every refusal of an argument is. `manage.py` prints it and exits 1.
+14. **The worker's last line, `work: stopped after <n> passes`, is printed whenever the worker had been started**, also before an ending with exit 1, and where the worker was told to stop before the database or Temporal gave an answer, with 0.
+15. **With `--once` and a database that gives no answer the line is `work: the database gives no answer: run make up`.** The spec says that it is a refusal and gives no line; Temporal's is `work: Temporal gives no answer at <address>: run make work-server`.
+16. **The lines of what is not run with the stand-in are printed before the line the worker starts with**, and both after the company's row is found, so that a start that is refused prints its one line and no other.
+17. **The command imports `agents/work_temporal.py` only once it has refused a hosted copy.** So `manage.py work` on a hosted copy imports nothing of `temporalio` either, and not only the app.
+18. **The words of each argument's refusal.** The spec gives their form, a line that begins `work:`, names the argument and says what is wrong with it, and the builder wrote each: they stand in `agents/management/commands/work.py` and a test holds each.
+19. **`--agents` takes the names in any order and with spaces after its commas**; the pass calls them in the table's order.
+
+## The stop, in the order the founder's session decided on 2026-12-03
+
+The order itself is not the builder's: the worker is shut down first, and the schedule read, paused and deleted after (the progress file, "Stops", 1). Within it:
+
+20. **The schedule is described again once it is paused, and the passes that description names as running are the ones ended.** The schedule is read once for whose it is. A pass it starts between that reading and the pause is on this worker's own queue, where no worker asks any more, and is named by the paused schedule's description, which lags behind nothing; the reading before the pause could miss it, and the list of step 3 can lag.
+21. **With `--once`, a worker that is told to stop ends its one pass by its id and asks the list nothing.** Its queue never held another pass.
