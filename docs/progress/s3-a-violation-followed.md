@@ -4,7 +4,7 @@ Spec: `docs/specs/s3-a-violation-followed.md`. Branch `s3-a-violation-followed`,
 
 ## Where it stands
 
-Built, on 2026-12-03: seven commits of code and tests on `ceb9bf6`, the last `ada904f`, and after them commits that hold this file and the decision log alone. Every acceptance criterion is shown by a test this file names, and the whole of the server's tests and of the screens' passed by hand before the gates. The gates' record is under "The gates". Nothing was pushed and nothing merged.
+**Done**, on 2026-12-03: seven commits of code and tests on `ceb9bf6`, the last `ada904f`, and after them two commits that hold this file and the decision log alone. Every acceptance criterion is shown by a test this file names; a deliberate break was made and seen caught for each criterion that states a refusal, a count, an order or a policy, the spec's own list among them, and two that no test caught at first were met with a stronger test and made again; and from a clean state, on `a3b2ddd`, `make check` and `make check-prod` each ended with 0 ("The gates"). The stack is down, and no worker, no Temporal server and no course is left. Nothing was pushed and nothing merged.
 
 ## Stops, first
 
@@ -223,7 +223,49 @@ In each break of the browser file its second test failed as well, since no photo
 
 ## The gates
 
-The gates are run on the commit that holds this file as it stood before this section was written, and their record is added here by the commit after it, which changes nothing else.
+Run on `a3b2ddd`, the commit that holds this file as it stood before this section was written, on 2026-12-03 from 20:19 to 21:14 UTC, with `ANTHROPIC_API_KEY` exported empty, the tree committed, no part running and no worker, no Temporal server and no course of the project left. Before them the builder's two kept copies of the development database were dropped and the photographs of earlier runs were moved out of `var/look/`. A driver under `var/` ran the steps in the brief's order, wrote each step's exit and seconds, and would have stopped at the first that failed. The commit after it adds this record and changes nothing else.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools --profile work build --no-cache` | 0 | 39 |
+| `make up` | 0 | 22 |
+| `make check` | 0 | 2,853 |
+| `make check-prod` | 0 | 340 |
+| `make down` | 0 | 4 |
+
+Every step passed at its first try; no step was run again, and ruff met no stale cache.
+
+**`make check`.**
+
+- `server tests: 4876 collected, 4825 passed side by side, 51 passed one after another`: side by side in 1,690 seconds as pytest timed it, the 51 after them in 68, `test_server: 1784 seconds`. No test failed, so none was run again.
+- Vitest: 100 files, 1,513 tests, none failed.
+- The eight browser runs, in the gate's order: 113, 1, 9, 7, 7, 11, **2** and 1 passed, the seventh this piece's.
+- `check_violation_follow: the worker followed 12 violations, proposed a notice for 3 of them, the one of the home 0032 among them, stopped with exit 0 after 1 passes and left its courses running; the gate ended them, and no workflow and no container is left`.
+- After the two lines, the inbox's browser file `1 passed` and `scripts/check_return_by.sh` took in its questionnaire: the gate's last two lines, as they are.
+- 119 photographs in `var/look/`, each written by this run, `01` to `119` with no number twice. `119-violation-proposed-notice.png` is, byte for byte, the picture the builder looked at before the gate.
+
+**`make check-prod`**: "all 77 steps ran" three times, gaining 27,271, 28 and 0 audit entries; the refusal of `manage.py work` held; the browser's 2 tests passed; and its `-prod` stack was removed.
+
+**What was read between `make check-prod` and the last `make down`**, with nothing changed: the project's containers were `db`, `server` and `web` alone, with none of a worker, of a Temporal server or of the `-prod` project; and the development database held, of `assoc-001`, 23 findings, 19 violations, 15 of them open and 3 waiting for a notice, 18 notices and 4 closings; of the proposals of `make_violation_notice` 1 approved and 2 waiting; and 19 proposals waiting in all: the figures of item 4 above. After the last `make down` no container of the project was left, `git status` named nothing and the head was `a3b2ddd`. The project's three volumes stay, Temporal's among them, which holds no running workflow.
+
+### Seconds gained
+
+On the founder's laptop, each figure once. `main`'s figures are those the progress file of the piece before this one records for its own gate on 2026-12-03 (`docs/progress/s2-work-on-temporal.md`), since the builder runs nothing in another checkout; that file shows that two runs of one tree differ by minutes, so the wholes tell little and the parts more.
+
+| | `main`, by that record | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 2,626 | 2,853 | 227 by the wholes; by its parts below, about 90 to 110 |
+| `make test`, its server's part, by `test_server`'s own line | 1,677 in its gate; 1,698 by hand | 1,784 in the gate; 2,035 by hand | 107 by the gates' wholes; by the new tests, about 40 to 60 |
+| The 123 new tests side by side, by the gate's own record of each test | none | 151 seconds of tests, in four workers: `test_follow_temporal.py` 53.3, `test_follow_world.py` 46.7, which loads a world, `test_follow_temporal_commit.py` 16.1, `test_proposed_notices.py` 15.6, `test_follow.py` 14.7, the four new tests of `test_work_command.py` about 3.7, `test_proposed_notice_item.py` 1.2 | about 40 to 60 seconds of the wall clock: the first if the files are spread evenly, the second since one file runs in one worker |
+| The tests one after another | 67.17, for 50 | 68.21, for 51 | about 1: the new one took 1.2 |
+| Vitest, by its own line | 18.30 | 17.84 | none that can be told, for 21 tests more |
+| `scripts/check_violation_follow.sh` | none | 35 by hand on the full world; not timed apart in the gate | about 35 |
+| The eighth browser run | none | 3.0 seconds of tests by Playwright's own line, and the start of its container; not timed apart | about 10 to 15, by the builder's guess |
+| `make check-prod`, whole | 231 | 340 in the gate; 301 in a second run right after it | **nothing of the piece's is in it, and the 70 to 110 seconds are not explained** |
+
+**On `make check-prod`.** The piece adds no step of the demo, no check and no line to `scripts/check_prod.sh`, and changes nothing that `load_demo` runs. The builder ran it a second time, right after the gates, with the second of each line beside it: exit 0 in 301 seconds, of which the images, by then built, took 6, the first load of the demo 144, the two loads after it 40 and 34, and the checks and the browser about 50. The gate's own run built the production image first, the screens' build of 10.7 seconds among its steps; the rest of the 39 seconds between the two runs was not followed. Whether `main` takes as long on this laptop today was not measured, so whether the difference from 231 is the laptop's or the branch's is open; the founder's session's own gate will tell.
 
 ## The pane, by eye
 
@@ -354,7 +396,8 @@ Nothing was pushed or merged, no migration and no dependency was added, no test 
 - **No test of its own holds that `server/agents/follow_temporal.py` calls no model and reserves no dollar.** It imports `agents.follow`, `agents.violation_course` and `agents.work` beside `temporalio` and the standard library, which is read and not held; `follow.py` is held by `test_the_module_reads_no_clock_and_imports_nothing_of_temporal`.
 - **No timer of a day was waited out.** The seconds are held in a history (criterion 7) and by the two functions' tests, and the UI showed a timer to 15:00 UTC of the next day; no course was left to its second look at the look of a day.
 - **No worker was run before 10:00 UTC.** The hours' rule is held through the activity, with a moment handed in.
-- **The sentence's "day before"** in the browser file was not met unless the gate's run crossed midnight of UTC: every run by hand was on 2026-12-03 of UTC.
+- **The sentence's "day before"** in the browser file was not met: every run, the gate's among them, was within 2026-12-03 of UTC.
+- **Why `make check-prod` took 340 and 301 seconds where the record of the piece before has 231** ("Seconds gained").
 - **A course carried on by a second worker in a second container, and across `make down` and `make up`**: shown on a test's server with two followers of one company, and with the command itself, and not with two containers. The gate's script reads that the courses still run once the worker's container has stopped.
 - **The breaks of the three parts** stand on their reports but for those the builder made again: one of the look's, none of the pane's, two of the gate's lines and the browser file.
 - **The pane with a refusal at 1440, a closed violation's pane and the pane of a person who may not decide** were not looked at by eye.
