@@ -23,10 +23,12 @@ from uuid import UUID, uuid4
 
 from temporalio.client import Client, WorkflowExecutionStatus
 from temporalio.service import RPCError, RPCStatusCode
+from temporalio.worker import Worker
 
-from agents.follow import Look, Proposing
+from agents.follow import ENDS, Look, Proposing
 from agents.follow_temporal import Follower, course_id_of, courses_queue_of
 from agents.tests.test_work_temporal import play
+from agents.tests.violation_course_first import ViolationCourse as FirstStageCourse
 from agents.tests.work_support import LIMIT, until
 from agents.work import Work
 
@@ -57,6 +59,10 @@ class Looks:
     companies: list[UUID] = field(default_factory=list)
     held: dict[str, threading.Event] = field(default_factory=dict)
     holding: list[str] = field(default_factory=list)
+    # The violations a look has given a code that ends a course: the
+    # test's reading gives them no longer, as the product's tables give
+    # no violation that is closed.
+    ended: set[str] = field(default_factory=set)
 
     def __call__(self, company_id: UUID, handed: object, today: datetime.date) -> Any:
         self.calls.append((handed, today))
@@ -74,6 +80,8 @@ class Looks:
         if isinstance(given, BaseException):
             raise given
         if isinstance(given, str):
+            if given in ENDS:
+                self.ended.add(key)
             return Look(given)
         return given
 
@@ -135,6 +143,15 @@ class Following:
 FOLLOWING: list[Following] = []
 
 
+def first_stage_worker(client: Client, **handed: Any) -> Worker:
+    """What builds the SDK's worker for a follower of the code before the
+    change: the first stage's workflow, under the same type name, with
+    everything else, the two activities among it, as the follower hands
+    it."""
+    handed["workflows"] = [FirstStageCourse]
+    return Worker(client, **handed)
+
+
 def following(
     *,
     company_id: UUID | None = None,
@@ -144,12 +161,14 @@ def following(
     look_every: int | None = 1,
     every: float = 0.2,
     clock: Callable[[], datetime.datetime] | None = None,
+    first_stage: bool = False,
     **handed_in: Any,
 ) -> Following:
     """A follower for a company of the test's own, with scripted
     functions in the place of the product's three, a wait of one second
     after every look and a round of starting every fifth of a second,
-    unless the test says otherwise. It is not begun."""
+    unless the test says otherwise. With `first_stage` its SDK worker
+    runs the workflow of the code before the change. It is not begun."""
     lines: list[str] = []
     looks = looks or Looks()
     proposes = proposes or Proposes()
@@ -161,6 +180,8 @@ def following(
         close_connections=lambda: None,
         utc_now=clock or (lambda: NOON),
     )
+    if first_stage:
+        handed_in.setdefault("new_worker", first_stage_worker)
     built = Following(
         follower=Follower(
             work=work,
@@ -180,7 +201,9 @@ def following(
         built.readings.append(company)
         if built.reading_raises:
             raise built.reading_raises.pop(0)
-        return list(built.violations)
+        # A violation whose look ended its course is followed no longer:
+        # a round after it starts no second course of it.
+        return [one for one in built.violations if str(one) not in looks.ended]
 
     built.follower.to_follow = reads
     FOLLOWING.append(built)
@@ -278,7 +301,14 @@ async def looked(found: Following, violation: object, times: int) -> None:
 
 
 async def ended_with(client: Client, violation: object, limit: float = LIMIT) -> Any:
-    """The result of a violation's course, waited for with the limit."""
+    """The result of a violation's course, waited for with the limit:
+    first for a round of starting to have started it, and then for its
+    end."""
+
+    async def is_there() -> bool:
+        return await status_of(client, violation) is not None
+
+    await until(is_there, f"a course of {violation}")
     handle = client.get_workflow_handle(course_id_of(violation))
     return await asyncio.wait_for(handle.result(), limit)
 

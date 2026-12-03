@@ -57,13 +57,11 @@ from agents.violation_course import (
     LOOK,
     LOOK_TIMEOUT,
     LOST_WAIT,
+    PROPOSE,
     WORKFLOW,
     ViolationCourse,
 )
 from agents.work import Work
-
-# The activity that proposes a notice, as Temporal names it.
-PROPOSE = "propose_violation_notice"
 
 # The seconds between two rounds of starting: ten minutes.
 ROUND_EVERY = 600

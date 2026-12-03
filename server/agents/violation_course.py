@@ -7,10 +7,15 @@ executes one activity, `look_at_violation`, which asks the product's
 tables what holds for the violation on the worker's day and returns a
 code and a number of seconds; a code that says nothing is left to follow
 ends the course, with that code as its result; otherwise the course
-sleeps that number of seconds and looks again. A look that is lost, since
-its activity failed or returned what is no look, is made again after an
-hour, by this loop. The course decides nothing and holds nothing of the
-violation: no day, no home, no word of a letter.
+sleeps that number of seconds and looks again. Where a look says that
+the condition was seen again after the notice's day to put it right, the
+course first executes a second activity, `propose_violation_notice`,
+which proposes the next notice as the Inspection agent, for a person to
+approve or reject: its result decides nothing, and the next look reads
+what became of it. A look that is lost, since its activity failed or
+returned what is no look, is made again after an hour, by this loop. The
+course decides nothing and holds nothing of the violation: no day, no
+home, no word of a letter.
 
 This file imports `temporalio` and the standard library and nothing of
 Django or of this project. The workflow's sandbox imports it anew for
@@ -26,6 +31,18 @@ to being a timer: a step is added only behind `workflow.patched`, with a
 recorded history of the code before it and one after it in
 `agents/tests/histories/courses/`, and the workflow of the code before
 stays as a test's file while a history of it is replayed.
+
+The proposing is such a step. The first stage of this file looked and
+waited and proposed nothing (`violation-course-v1.json`, and
+`agents/tests/violation_course_first.py`); the proposing was added
+behind the patch `proposes-a-notice` (`violation-course-v2.json`). The
+patch is asked only where a look gives `seen_again`, and a run keeps the
+answer of its first call: a run whose first `seen_again` was answered by
+the first stage's code, with the wait after it in its history, meets the
+patch's place first in a replay, is answered false, and keeps the first
+stage's steps to its end. Every other run proposes: one that started
+under this code, and one that began under the first stage and met no
+`seen_again` there.
 """
 
 import math
@@ -36,11 +53,16 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError
 
-# The workflow's type and its activity's, as Temporal names them, and the
-# id every look of a course is executed under.
+# The workflow's type and its two activities', as Temporal names them,
+# and the ids every look and every proposing of a course are executed
+# under.
 WORKFLOW = "ViolationCourse"
 LOOK = "look_at_violation"
 LOOK_ID = "look"
+PROPOSE = "propose_violation_notice"
+PROPOSE_ID = "propose"
+# The patch behind which the proposing was added to a course's steps.
+PATCH = "proposes-a-notice"
 
 # How long a look may take, in seconds, unless the course is handed
 # another number from 1 to `LONGEST_TIMEOUT`.
@@ -57,7 +79,10 @@ NOT_FOUND = "not_found"
 CLOSED = "closed"
 NO_NOTICE = "no_notice"
 ENDS = (NOT_FOUND, CLOSED, NO_NOTICE)
-# A look whose activity failed, or whose result is no look.
+# The code of a look after which a notice is proposed.
+SEEN_AGAIN = "seen_again"
+# A look whose activity failed, or whose result is no look; and a
+# proposing whose activity failed.
 LOST = "lost"
 
 
@@ -102,8 +127,9 @@ def looked(result: object) -> tuple[str, int]:
 
 @workflow.defn(name=WORKFLOW)
 class ViolationCourse:
-    """One violation's course: a look, a wait, and the look again, until
-    a look says that nothing is left to follow."""
+    """One violation's course: a look, the proposing of a notice where
+    the look says that the condition was seen again, a wait, and the look
+    again, until a look says that nothing is left to follow."""
 
     # Each argument is typed `Any` on purpose: the SDK's converter then
     # hands in whatever the course was started with, and the three
@@ -137,4 +163,26 @@ class ViolationCourse:
             code, seconds = looked(result)
             if code in ENDS:
                 return code
+            # The step the change added, behind its patch, which is asked
+            # nowhere else: a run that passed this place under the code
+            # before keeps that code's steps.
+            if code == SEEN_AGAIN and workflow.patched(PATCH):
+                # The result decides nothing: the next look reads what
+                # the proposing left.
+                await self._proposes(violation_id, allowed)
             await workflow.sleep(after_a_lost_look if code == LOST else seconds)
+
+    async def _proposes(self, violation_id: Any, allowed: timedelta) -> object:
+        """Execute the proposing of the violation's next notice, in the
+        same way as a look, and give its code: the activity's own, or
+        `lost` where the activity failed all the same."""
+        try:
+            return await workflow.execute_activity(
+                PROPOSE,
+                violation_id,
+                activity_id=PROPOSE_ID,
+                start_to_close_timeout=allowed,
+                retry_policy=RetryPolicy(maximum_attempts=1),
+            )
+        except ActivityError:
+            return LOST

@@ -31,6 +31,9 @@ import asyncio
 import contextlib
 import dataclasses
 import datetime
+import json
+import re
+import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 from uuid import UUID
@@ -39,6 +42,9 @@ import pytest
 from django.db import connection, connections, transaction
 from temporalio.client import Client
 
+from accounts.bootstrap import create_staff
+from actions.actor import Actor
+from actions.models import Proposal
 from agents.follow_temporal import Follower
 from agents.inspection import AGENT_NAME
 from agents.management.commands.work import asked_for, carry_out
@@ -54,7 +60,9 @@ from agents.tests.test_work_command import options
 from agents.tests.test_work_temporal import payloads_of
 from agents.tests.work_support import LIMIT, a_server, until
 from agents.work import Work
-from conftest import executed
+from conftest import PASSWORD, executed, staff_actor
+from inspections.models import Violation, ViolationNotice
+from inspections.rules import NoticeDraft, notice_draft
 from inspections.tests.support import FINDING, LAWN, NOTICE, ROUND, RULE, added, png
 from inspections.tests.taylor import (
     FIRST_CURE_BY,
@@ -353,6 +361,403 @@ def test_a_course_with_the_real_look_ends_once_its_violation_is_closed(
                     f"work: violation {violation}: not_seen_since",
                 ]
                 assert f"work: violation {violation}: closed" in said
+
+        asyncio.run(scene())
+        assert not connection.in_atomic_block
+        connections.close_all()
+
+
+def _notices_proposed(violation: UUID) -> list[Proposal]:
+    """The proposals of a notice for a violation, whatever became of
+    them, the earliest first. The company must be set."""
+    return list(
+        Proposal.objects.filter(
+            command_name="make_violation_notice",
+            payload__violation_id=str(violation),
+        ).order_by("id")
+    )
+
+
+def _a_manager(followed: Followed) -> Actor:
+    """One more staff member of the company, a manager, committed."""
+    with transaction.atomic():
+        staff_id = create_staff(
+            followed.company_id,
+            f"manager-{secrets.token_hex(8)}@example.com",
+            "manager",
+            PASSWORD,
+        )
+        return staff_actor(staff_id)
+
+
+async def _looks_after_the_proposing(client: Client, violation: UUID) -> list[Any]:
+    """What the looks after a course's one proposing gave, in order, as
+    its history holds them; none while it has not proposed."""
+    history = await history_of(client, violation)
+    results = [
+        payloads_of(done)[0] for done in events_of(history, "ACTIVITY_TASK_COMPLETED")
+    ]
+    if "proposed" not in results:
+        return []
+    return results[results.index("proposed") + 1 :]
+
+
+def test_the_whole_of_a_course_from_a_proposed_notice_to_the_closing(
+    django_db_blocker: Any, server: str
+) -> None:
+    """protects=the whole of a course with the product's own functions:
+    where the condition was recorded again after the notice's day, the
+    worker proposes the next notice once, as the Inspection agent; the
+    course then waits for a person with nothing sent to it and proposes
+    nothing more; after a manager's approval, which makes the letter
+    that was proposed, it waits for the new notice's day; and it ends
+    when the violation is closed (criterion 8; the spec's decisions 5, 8
+    and 9);
+    fails_when=with the real activities, a wait of one second and a
+    clock at noon of UTC on 2025-03-20, the course's first look does not
+    give `seen_again`, or the activity `propose_violation_notice` does
+    not leave exactly one pending proposal of `make_violation_notice` by
+    the Inspection agent, dated 2025-03-20, to put right by 2025-04-03,
+    fourteen days as notice 1 gave, with the digest of the letter as it
+    would be made; a look after it gives another code than
+    `notice_waits` while the proposal waits; the history holds a second
+    proposing after three such looks, or a second proposal is there; a
+    notice is made before a person approves; after a manager's approval
+    notice 2 is not the letter of that draft, or the next looks do not
+    give `before_day`; or the course does not complete with `closed`
+    once the violation is closed;
+    no_claim=one worker, one violation, and a clock that stands still;
+    the approval and the closing are a manager's and the admin's own
+    calls, made in a thread of the test's; no page is drawn here.
+    """
+    with django_db_blocker.unblock():
+        assert not connection.in_atomic_block
+        followed = _a_followed_violation(
+            "The Whole Of A Course", seen_again=True, agent=True
+        )
+        violation = followed.violation_id
+        company_id = followed.company_id
+        manager = _a_manager(followed)
+        moment = datetime.datetime(2025, 3, 20, 12, 0, tzinfo=datetime.UTC)
+        day, cure_by = datetime.date(2025, 3, 20), datetime.date(2025, 4, 3)
+
+        def the_draft() -> NoticeDraft:
+            return notice_draft(Violation.objects.get(pk=violation), day, cure_by)
+
+        def proposed() -> list[tuple[str, dict[str, Any], str]]:
+            return [
+                (one.status, one.payload, one.proposed_by_agent.name)
+                for one in _notices_proposed(violation)
+            ]
+
+        def notices() -> list[tuple[int, str, str, str]]:
+            return [
+                (one.number, str(one.notice_date), str(one.cure_by), one.letter)
+                for one in ViolationNotice.objects.filter(
+                    violation_id=violation
+                ).order_by("number")
+            ]
+
+        def approve() -> None:
+            (waiting,) = _notices_proposed(violation)
+            executed("approve_proposal", {"proposal_id": str(waiting.id)}, manager)
+
+        def close_it() -> None:
+            executed(
+                "close_violation",
+                {
+                    "violation_id": str(violation),
+                    "reason": "withdrawn",
+                    "note": "Recorded by mistake.",
+                },
+                followed.committed.admin,
+            )
+
+        async def scene() -> None:
+            async with _a_follower(followed, server, moment, 1) as (client, _, said):
+                draft = await _in_a_thread(company_id, the_draft)
+                assert draft.number == 2
+
+                # 1. A look `seen_again`, and the proposing leaves one
+                # proposal. Three looks go by while it waits.
+                async def waited_through_three_looks() -> bool:
+                    if not await runs(client, violation):
+                        return False
+                    return len(await _looks_after_the_proposing(client, violation)) >= 3
+
+                await until(
+                    waited_through_three_looks, "three looks after the proposing"
+                )
+                history = await history_of(client, violation)
+                steps = steps_of(history)
+                assert steps[:3] == ["look", "propose", "wait 1s"]
+                assert steps.count("propose") == 1
+                after = await _looks_after_the_proposing(client, violation)
+                assert set(map(tuple, after)) == {("notice_waits", 1)}
+                assert await _in_a_thread(company_id, proposed) == [
+                    (
+                        "pending",
+                        {
+                            "violation_id": str(violation),
+                            "notice_date": "2025-03-20",
+                            "cure_by": "2025-04-03",
+                            "letter_sha256": draft.letter_sha256,
+                        },
+                        AGENT_NAME,
+                    )
+                ]
+                # No notice was made for the agent.
+                assert [
+                    number for number, *_ in await _in_a_thread(company_id, notices)
+                ] == [1]
+
+                # 2. A manager approves: the letter that was proposed is
+                # made, and the next looks wait for its day.
+                await _in_a_thread(company_id, approve)
+                made = await _in_a_thread(company_id, notices)
+                assert made[1] == (2, "2025-03-20", "2025-04-03", draft.letter)
+
+                async def waits_for_the_new_day() -> bool:
+                    looks = await _looks_after_the_proposing(client, violation)
+                    return looks[-2:] == [["before_day", 1], ["before_day", 1]]
+
+                await until(waits_for_the_new_day, "two looks that give before_day")
+
+                # 3. The violation is closed, and the course ends.
+                await _in_a_thread(company_id, close_it)
+                handle = client.get_workflow_handle(f"violation-{violation}")
+                assert await asyncio.wait_for(handle.result(), LIMIT) == "closed"
+                history = await history_of(client, violation)
+                assert steps_of(history).count("propose") == 1
+                looks = await _looks_after_the_proposing(client, violation)
+                codes = [look[0] for look in looks]
+                waited = codes.index("before_day")
+                assert set(codes[:waited]) == {"notice_waits"}
+                assert set(codes[waited:-1]) == {"before_day"}
+                assert codes[-1] == "closed"
+                assert await _in_a_thread(company_id, proposed) == [
+                    (
+                        "approved",
+                        {
+                            "violation_id": str(violation),
+                            "notice_date": "2025-03-20",
+                            "cure_by": "2025-04-03",
+                            "letter_sha256": draft.letter_sha256,
+                        },
+                        AGENT_NAME,
+                    )
+                ]
+                (proposal,) = await _in_a_thread(
+                    company_id, lambda: _notices_proposed(violation)
+                )
+                # A round of starting that comes after the closing says
+                # that nothing is followed, before or after the last
+                # look's line.
+                no_more = "work: violations: following 0"
+                assert [line for line in said if line != no_more] == [
+                    "work: violations: following 1",
+                    f"work: violation {violation}: seen_again",
+                    (
+                        f"work: violation {violation}: notice 2 proposed for "
+                        f"2025-03-20, to put right by 2025-04-03, proposal {proposal.id}"
+                    ),
+                    f"work: violation {violation}: notice_waits",
+                    f"work: violation {violation}: before_day",
+                    f"work: violation {violation}: closed",
+                ]
+
+        asyncio.run(scene())
+        assert not connection.in_atomic_block
+        connections.close_all()
+
+
+def _texts_of(history: Any) -> list[str]:
+    """Every text a history holds, for a search: each name and each
+    value that is a text, with a payload's bytes as the JSON they
+    decode to and not as they are written in the history's own JSON."""
+    found: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            if set(value) == {"metadata", "data"}:
+                found.append(json.dumps(payloads_of(value)))
+                return
+            for name, inner in value.items():
+                found.append(name)
+                walk(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+        elif isinstance(value, str):
+            found.append(value)
+
+    walk(history)
+    return found
+
+
+def _named(history: Any, name: str) -> list[Any]:
+    """Every value a history holds under a name, at any depth."""
+    found: list[Any] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                if key == name:
+                    found.append(inner)
+                walk(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+
+    walk(history)
+    return found
+
+
+# The words of a letter that a course's own codes hold too: `notice`,
+# as in `notice_waits`, and `seen` and `again`, as in `seen_again`.
+THE_CODES_OWN_WORDS = {"notice", "seen", "again"}
+
+
+def test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter(
+    django_db_blocker: Any, server: str
+) -> None:
+    """protects=what Temporal is handed of a violation that is followed:
+    its id, codes and numbers of seconds, with the patch's own id beside
+    them, and nothing of the letter, the home or a day (criterion 9;
+    worker rule 7);
+    fails_when=the history of a course that proposed, read from the
+    test's server, holds a payload that is not the violation's id, 300,
+    3,600, a look's code with its seconds, a code, the patch's marker
+    `{"id": "proposes-a-notice", "deprecated": false}` or the search
+    attribute's list of that id; holds a memo or a header; is described
+    with a memo, or with a search attribute beside `TemporalChangeVersion`
+    and the server's own `BuildIds`; or holds, in any text of it or in
+    the bytes of any payload, a word of the proposed letter, the
+    company's or the association's name, the home's label or street, or
+    one of the days of the two notices, as a date or in words;
+    no_claim=one course, of one violation, with the product's own
+    functions and a clock that stands still; a word of the letter that a
+    course's own codes hold too, `notice`, `seen` and `again`, is not
+    searched for, and no word shorter than four letters is. What a
+    function raises and what it returns that is no code are held by the
+    tests with scripted functions.
+    """
+    with django_db_blocker.unblock():
+        assert not connection.in_atomic_block
+        followed = _a_followed_violation("A Quiet Corner", seen_again=True, agent=True)
+        violation = followed.violation_id
+        company_id = followed.company_id
+        moment = datetime.datetime(2025, 3, 20, 12, 0, tzinfo=datetime.UTC)
+        day, cure_by = datetime.date(2025, 3, 20), datetime.date(2025, 4, 3)
+
+        def the_letter() -> str:
+            return notice_draft(
+                Violation.objects.get(pk=violation), day, cure_by
+            ).letter
+
+        def close_it() -> None:
+            executed(
+                "close_violation",
+                {
+                    "violation_id": str(violation),
+                    "reason": "withdrawn",
+                    "note": "Recorded by mistake.",
+                },
+                followed.committed.admin,
+            )
+
+        async def scene() -> None:
+            async with _a_follower(followed, server, moment, 1) as (client, _, said):
+                letter = await _in_a_thread(company_id, the_letter)
+
+                async def waits() -> bool:
+                    if not await runs(client, violation):
+                        return False
+                    return len(await _looks_after_the_proposing(client, violation)) >= 1
+
+                await until(waits, "a look after the proposing")
+                handle = client.get_workflow_handle(f"violation-{violation}")
+                described = await handle.describe()
+                assert set(described.search_attributes) <= {
+                    "TemporalChangeVersion",
+                    "BuildIds",
+                }
+                assert described.search_attributes["TemporalChangeVersion"] == [
+                    "proposes-a-notice"
+                ]
+                assert await described.memo() == {}
+                await _in_a_thread(company_id, close_it)
+                assert await asyncio.wait_for(handle.result(), LIMIT) == "closed"
+                history = await history_of(client, violation)
+                assert any("notice 2 proposed for 2025-03-20" in line for line in said)
+
+            # Every payload, by what its bytes decode to.
+            allowed: list[Any] = [
+                str(violation),
+                300,
+                3_600,
+                ["seen_again", 1],
+                "proposed",
+                ["notice_waits", 1],
+                ["closed", 1],
+                "closed",
+                {"id": "proposes-a-notice", "deprecated": False},
+                ["proposes-a-notice"],
+            ]
+            held = payloads_of(history)
+            assert all(payload in allowed for payload in held), held
+            for needed in allowed:
+                assert needed in held, needed
+            began = history["events"][0]["workflowExecutionStartedEventAttributes"]
+            assert payloads_of(began["input"]) == [str(violation), 300, 3_600]
+            # No memo and no header, anywhere.
+            assert [memo for memo in _named(history, "memo") if memo] == []
+            assert [header for header in _named(history, "header") if header] == []
+            # One search attribute, the SDK's own for a patch.
+            (upsert,) = events_of(history, "UPSERT_WORKFLOW_SEARCH_ATTRIBUTES")
+            assert set(upsert["searchAttributes"]["indexedFields"]) == {
+                "TemporalChangeVersion"
+            }
+            assert not began.get("searchAttributes")
+            (marker,) = events_of(history, "MARKER_RECORDED")
+            assert marker["markerName"] == "core_patch"
+            assert set(marker["details"]) == {"patch-data"}
+
+            # No word of the letter, of the home or of a day.
+            searched = "\n".join(_texts_of(history)).lower()
+            # A run of the letters a to f alone, as the made-up name of
+            # the association ends in, is left out: an id is written in
+            # them.
+            words = {
+                word.lower()
+                for word in re.findall(r"[A-Za-z][A-Za-z'-]{3,}", letter)
+                if not set(word.lower()) <= set("abcdef")
+            } - THE_CODES_OWN_WORDS
+            assert {"quiet", "corner", "made-up", "weeds", "landscaping"} <= words
+            assert len(words) > 40
+            for word in sorted(words):
+                assert word not in searched, word
+            for of_the_letter in (
+                HOME_LABEL,
+                HOME_STREET,
+                "Springfield",
+                "March 20, 2025",
+                "April 3, 2025",
+            ):
+                assert of_the_letter in letter
+                assert of_the_letter.lower() not in searched, of_the_letter
+            for a_day in (
+                FIRST_NOTICE_DATE,
+                FIRST_CURE_BY,
+                FIRST_ROUND,
+                SECOND_ROUND,
+                "2025-03-20",
+                "2025-04-03",
+                "February 28, 2025",
+            ):
+                assert a_day.lower() not in searched, a_day
+            # The check sees what it looks for.
+            assert str(violation) in searched and "seen_again" in searched
 
         asyncio.run(scene())
         assert not connection.in_atomic_block

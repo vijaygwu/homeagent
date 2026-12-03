@@ -39,6 +39,7 @@ from temporalio.client import (
 )
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Replayer
+from temporalio.workflow import NondeterminismError
 
 from agents import follow, violation_course
 from agents.follow import Look, Proposing
@@ -52,10 +53,12 @@ from agents.follow_temporal import (
     printed_id,
     propose_activity,
 )
+from agents.tests import violation_course_first as first_stage
 from agents.tests.follow_support import (
     NOON,
     Following,
     Looks,
+    Proposes,
     end_course,
     ended_with,
     events_of,
@@ -73,6 +76,7 @@ from agents.tests.test_work_temporal import (
     payloads_of,
     started,
 )
+from agents.tests.violation_course_changed import ProposesWithNoPatch
 from agents.tests.work_support import LIMIT, NEVER_DUE, a_server, until
 from agents.violation_course import (
     LOOK_TIMEOUT,
@@ -116,42 +120,71 @@ async def started_by_the_test(
 # --- The workflow's file (worker rule 9) ---------------------------------------------
 
 
-def test_the_courses_file_imports_temporalio_and_the_standard_library_alone() -> None:
-    """protects=the file a course's sandbox imports anew for every run
-    brings in nothing of Django or of this project (the spec's "The
-    workflow"; worker rule 9);
-    fails_when=`agents/violation_course.py` imports a module that is
-    neither `temporalio` nor of the standard library, by any form of
-    import, at its top or inside a function;
-    no_claim=the file is read by its syntax; a module that is imported by
-    its name as a text is not seen. That `agents/__init__.py` holds a
-    docstring alone is S2's test.
-    """
-    tree = ast.parse((SERVER / "agents" / "violation_course.py").read_text())
+def imported_by(file: str) -> set[str]:
+    """Every module a file of the server imports, by any form of import,
+    at its top or inside a function, by its whole name."""
+    tree = ast.parse((SERVER / file).read_text())
     imported: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            imported.update(alias.name.split(".")[0] for alias in node.names)
+            imported.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             # A relative import would be of this project.
             assert node.level == 0 and node.module is not None
-            imported.add(node.module.split(".")[0])
+            imported.add(node.module)
+    return imported
+
+
+@pytest.mark.parametrize(
+    "file", ["agents/violation_course.py", "agents/tests/violation_course_first.py"]
+)
+def test_the_courses_file_imports_temporalio_and_the_standard_library_alone(
+    file: str,
+) -> None:
+    """protects=the file a course's sandbox imports anew for every run
+    brings in nothing of Django or of this project, and neither does the
+    first stage's workflow, which a test's worker runs (the spec's "The
+    workflow"; worker rule 9);
+    fails_when=`agents/violation_course.py` or
+    `agents/tests/violation_course_first.py` imports a module that is
+    neither `temporalio` nor of the standard library, by any form of
+    import, at its top or inside a function; or the test's changed copy
+    imports anything of this project but the workflow's own file;
+    no_claim=the files are read by their syntax; a module that is
+    imported by its name as a text is not seen. That
+    `agents/__init__.py` holds a docstring alone is S2's test.
+    """
+    imported = {name.split(".")[0] for name in imported_by(file)}
     assert imported == {"math", "datetime", "typing", "temporalio"}
     assert imported - {"temporalio"} <= sys.stdlib_module_names
+    # The changed copy, for the replay that fails: the workflow's own
+    # file and nothing else of the project.
+    changed = imported_by("agents/tests/violation_course_changed.py")
+    of_the_project = {
+        name
+        for name in changed
+        if name.split(".")[0] not in sys.stdlib_module_names
+        and name.split(".")[0] != "temporalio"
+    }
+    assert of_the_project == {"agents.violation_course"}
 
 
 def test_the_course_names_the_looks_own_codes_and_its_longest_wait() -> None:
     """protects=the codes a course acts on and the longest wait, which
     its file names a second time since it may import nothing of the
     project, are those of the look (the spec's "The workflow");
-    fails_when=the three codes that end a course, their order, `lost` or
-    `LONGEST_WAIT` of `agents/violation_course.py` differ from those of
+    fails_when=the three codes that end a course, their order,
+    `seen_again`, `lost` or `LONGEST_WAIT` of
+    `agents/violation_course.py` differ from those of
     `agents/follow.py`, the look's timeout is not 300 seconds, the wait
     after a lost look not an hour, or the longest wait not seven days;
+    the two activities' names and ids or the patch's id are not the
+    spec's; or the first stage's file names one of them otherwise;
     no_claim=the names alone; what a course does with them is held by
     the tests with a server.
     """
     assert violation_course.ENDS == follow.ENDS == ("not_found", "closed", "no_notice")
+    assert violation_course.SEEN_AGAIN == follow.SEEN_AGAIN == "seen_again"
     assert violation_course.LOST == follow.LOST == "lost"
     assert violation_course.LONGEST_WAIT == follow.LONGEST_WAIT == 604_800
     assert (LOOK_TIMEOUT, LOST_WAIT) == (300, 3_600)
@@ -159,6 +192,15 @@ def test_the_course_names_the_looks_own_codes_and_its_longest_wait() -> None:
         "ViolationCourse",
         "look_at_violation",
     )
+    assert (violation_course.LOOK_ID, violation_course.PROPOSE_ID) == (
+        "look",
+        "propose",
+    )
+    assert violation_course.PROPOSE == "propose_violation_notice"
+    assert violation_course.PATCH == "proposes-a-notice"
+    # The first stage's file, which a test's worker runs, names the same.
+    for name in ("WORKFLOW", "LOOK", "LOOK_ID", "ENDS", "LOST", "LONGEST_WAIT"):
+        assert getattr(first_stage, name) == getattr(violation_course, name), name
 
 
 def test_what_is_not_in_range_is_read_as_its_default_and_no_look_as_lost() -> None:
@@ -216,6 +258,39 @@ def recorded_courses() -> list[Path]:
     return sorted(COURSES.glob("*.json"))
 
 
+def results_of(history: Json) -> list[Any]:
+    """What each activity of a course returned, in order, as its history
+    holds it."""
+    return [
+        payloads_of(done)[0] for done in events_of(history, "ACTIVITY_TASK_COMPLETED")
+    ]
+
+
+def patches_of(history: Json) -> list[Any]:
+    """What each marker of a patch holds in a history, as the SDK writes
+    it: the marker `core_patch`, whose one detail, `patch-data`, is one
+    payload."""
+    held: list[Any] = []
+    for marker in events_of(history, "MARKER_RECORDED"):
+        assert marker["markerName"] == "core_patch"
+        assert set(marker["details"]) == {"patch-data"}
+        (payload,) = payloads_of(marker["details"])
+        held.append(payload)
+    return held
+
+
+def change_versions_of(history: Json) -> list[Any]:
+    """Each upsert of a search attribute a history holds, as the names
+    and the values it sets: the SDK writes one for a patch."""
+    return [
+        {
+            name: payloads_of(value)[0]
+            for name, value in upsert["searchAttributes"]["indexedFields"].items()
+        }
+        for upsert in events_of(history, "UPSERT_WORKFLOW_SEARCH_ATTRIBUTES")
+    ]
+
+
 def test_every_recorded_course_replays_against_the_workflow() -> None:
     """protects=a change to a course's steps that a running course could
     not live through is seen before it is merged: the workflow is held
@@ -233,7 +308,10 @@ def test_every_recorded_course_replays_against_the_workflow() -> None:
     `histories/` itself and not of this folder.
     """
     files = recorded_courses()
-    assert [path.name for path in files][:1] == ["violation-course-v1.json"]
+    assert [path.name for path in files][:2] == [
+        "violation-course-v1.json",
+        "violation-course-v2.json",
+    ]
     first = json.loads(files[0].read_text())
     assert steps_of(first) == ["look", "wait 1s", "look"]
     scheduled = events_of(first, "ACTIVITY_TASK_SCHEDULED")
@@ -241,10 +319,34 @@ def test_every_recorded_course_replays_against_the_workflow() -> None:
     assert {step["retryPolicy"]["maximumAttempts"] for step in scheduled} == {1}
     assert {step["startToCloseTimeout"] for step in scheduled} == {"300s"}
     # A look that gave `seen_again`, and then one that gave `closed`.
-    results = [
-        payloads_of(done)[0] for done in events_of(first, "ACTIVITY_TASK_COMPLETED")
+    assert results_of(first) == [["seen_again", 1], ["closed", 1]]
+    assert "MARKER_RECORDED" not in kinds_of(first)
+
+    # The second: a look that gave `seen_again`, the proposing behind its
+    # patch, a look that gave `notice_waits`, and one that gave `closed`.
+    second = json.loads(files[1].read_text())
+    assert steps_of(second) == ["look", "propose", "wait 1s", "look", "wait 1s", "look"]
+    assert results_of(second) == [
+        ["seen_again", 1],
+        "proposed",
+        ["notice_waits", 1],
+        ["closed", 1],
     ]
-    assert results == [["seen_again", 1], ["closed", 1]]
+    assert [
+        step["activityType"]["name"]
+        for step in events_of(second, "ACTIVITY_TASK_SCHEDULED")
+    ] == [
+        "look_at_violation",
+        "propose_violation_notice",
+        "look_at_violation",
+        "look_at_violation",
+    ]
+    assert patches_of(second) == [{"id": "proposes-a-notice", "deprecated": False}]
+    # The marker stands before the proposing it guards.
+    kinds = kinds_of(second)
+    assert kinds.index("MARKER_RECORDED") < kinds.index(
+        "ACTIVITY_TASK_SCHEDULED", kinds.index("ACTIVITY_TASK_COMPLETED")
+    )
 
     async def scene() -> None:
         for path in files:
@@ -252,6 +354,67 @@ def test_every_recorded_course_replays_against_the_workflow() -> None:
             started_as = history.events[0].workflow_execution_started_event_attributes
             assert started_as.workflow_type.name == WORKFLOW, path.name
             await Replayer(workflows=[ViolationCourse]).replay_workflow(history)
+
+    play_following(scene)
+
+
+def test_the_first_stages_workflow_is_the_code_before_the_change() -> None:
+    """protects=the workflow a test's worker runs as "the code before
+    the change" is that code: it asks no patch and proposes nothing, the
+    history recorded of the first stage replays against it, and the
+    history recorded after the change does not (criterion 10; the spec's
+    "The two stages");
+    fails_when=`agents/tests/violation_course_first.py` names
+    `patched` or a second activity, is registered under another type
+    than `ViolationCourse`, does not replay `violation-course-v1.json`,
+    or replays `violation-course-v2.json`, which holds the proposing,
+    without the SDK's error of a workflow that is not what its history
+    holds;
+    no_claim=the file is the builder's copy of the workflow as the first
+    stage's commit had it; that it is that commit's code character by
+    character is read with git and held by no test.
+    """
+    source = (SERVER / "agents" / "tests" / "violation_course_first.py").read_text()
+    code = "\n".join(
+        line for line in source.split('"""', 2)[2].splitlines() if "#" not in line
+    )
+    assert "patched" not in code and "propose" not in code.lower()
+    assert code.count("execute_activity") == 1
+    assert first_stage.WORKFLOW == "ViolationCourse"
+
+    async def scene() -> None:
+        v1, v2 = (
+            WorkflowHistory.from_json(path.stem, path.read_text())
+            for path in recorded_courses()[:2]
+        )
+        await Replayer(workflows=[first_stage.ViolationCourse]).replay_workflow(v1)
+        with pytest.raises(NondeterminismError):
+            await Replayer(workflows=[first_stage.ViolationCourse]).replay_workflow(v2)
+
+    play_following(scene)
+
+
+def test_a_course_that_proposes_with_no_patch_does_not_replay_the_first_history() -> (
+    None
+):
+    """protects=the replay is a check that can fail, and the patch is
+    what lets a running course live through the change: the course with
+    the proposing added and no patch asked is refused by the history of
+    the first stage (criterion 10);
+    fails_when=a workflow registered as `ViolationCourse` that proposes
+    after every look that gives `seen_again`, with no patch, replays
+    `violation-course-v1.json` without the SDK's error of a workflow
+    that is not what its history holds;
+    no_claim=the changed workflow is the tests' own, in
+    `violation_course_changed.py`; the same change was made to the real
+    file in a copy, which the progress file records.
+    """
+    path = COURSES / "violation-course-v1.json"
+
+    async def scene() -> None:
+        history = WorkflowHistory.from_json(path.stem, path.read_text())
+        with pytest.raises(NondeterminismError):
+            await Replayer(workflows=[ProposesWithNoPatch]).replay_workflow(history)
 
     play_following(scene)
 
@@ -519,6 +682,271 @@ def test_an_id_is_printed_only_where_it_is_the_text_of_an_id() -> None:
         " " + str(one),
     ):
         assert printed_id(odd) == "?", odd
+
+
+# --- The proposing, behind its patch (criterion 10) ----------------------------------
+
+
+def test_a_look_that_says_seen_again_is_followed_by_the_proposing(server: str) -> None:
+    """protects=where a look gives `seen_again`, a course started under
+    the code as it is executes the proposing before it waits, once for
+    that look, and the proposing's result decides nothing: whatever it
+    gave, the course waits the look's own seconds and looks again (the
+    spec's "The workflow"; criterion 10's last clause);
+    fails_when=a look `seen_again` is not followed by the activity
+    `propose_violation_notice` under the id `propose`, with the id as
+    the course was handed it, five minutes to end and one attempt; the
+    proposing is executed after a look of another code, or twice for one
+    look; a proposing that gave `stopped`, raised, or returned what is no
+    code ends the course, fails a task, or changes the wait; the history
+    holds another marker than the one of the patch `proposes-a-notice`,
+    or more than one; or what the proposing raised reaches the history;
+    no_claim=the look's and the proposing's functions are the test's
+    own; the product's own are run by the tests that commit.
+    """
+
+    async def scene() -> None:
+        violation = uuid4()
+        looks = Looks(
+            {
+                str(violation): [
+                    "before_day",
+                    "seen_again",
+                    "seen_again",
+                    "notice_waits",
+                    "seen_again",
+                    "seen_again",
+                    "closed",
+                ]
+            }
+        )
+        proposes = Proposes(
+            [
+                Proposing("stopped", "notice not proposed: no_rule"),
+                RuntimeError(f"the letter of {A_NAME} could not be drafted"),
+                f"a text that is no code, of {A_NAME}",
+                Proposing("proposed", f"notice 2 proposed for {A_NAME}"),
+            ]
+        )
+        found = following(violations=[violation], looks=looks, proposes=proposes)
+        client = await Client.connect(server)
+        await found.follower.begin(client)
+        assert await ended_with(client, violation, 2 * LIMIT) == "closed"
+
+        history = await history_of(client, violation)
+        assert steps_of(history) == [
+            *["look", "wait 1s"],
+            *["look", "propose", "wait 1s"] * 2,
+            *["look", "wait 1s"],
+            *["look", "propose", "wait 1s"] * 2,
+            "look",
+        ]
+        assert results_of(history) == [
+            ["before_day", 1],
+            ["seen_again", 1],
+            "stopped",
+            ["seen_again", 1],
+            "lost",
+            ["notice_waits", 1],
+            ["seen_again", 1],
+            "lost",
+            ["seen_again", 1],
+            "proposed",
+            ["closed", 1],
+        ]
+        proposings = [
+            step
+            for step in events_of(history, "ACTIVITY_TASK_SCHEDULED")
+            if step["activityId"] == "propose"
+        ]
+        assert len(proposings) == 4
+        for step in proposings:
+            assert step["activityType"]["name"] == "propose_violation_notice"
+            assert payloads_of(step["input"]) == [str(violation)]
+            assert step["startToCloseTimeout"] == "300s"
+            assert step["retryPolicy"]["maximumAttempts"] == 1
+            assert step["taskQueue"]["name"] == found.queue
+        assert proposes.calls == [(str(violation), NOON.date())] * 4
+        # One marker, written at the first `seen_again`, with the patch's
+        # id; and the search attribute the SDK writes for a patch.
+        assert patches_of(history) == [{"id": "proposes-a-notice", "deprecated": False}]
+        assert change_versions_of(history) == [
+            {"TemporalChangeVersion": ["proposes-a-notice"]}
+        ]
+        for kind in ("ACTIVITY_TASK_FAILED", "WORKFLOW_TASK_FAILED"):
+            assert kind not in kinds_of(history)
+        whole = json.dumps(history)
+        for part in A_NAME.replace("-", " ").split():
+            assert part not in whole
+        # What the proposing said went to the worker's output alone.
+        of_the_proposing = [
+            line
+            for line in found.lines
+            if "notice" in line.split(": ", 2)[-1] or "lost" in line
+        ]
+        assert of_the_proposing == [
+            f"work: violation {violation}: notice not proposed: no_rule",
+            (
+                f"work: violation {violation}: lost: RuntimeError: the letter of "
+                f"{A_NAME} could not be drafted"
+            ),
+            f"work: violation {violation}: notice_waits",
+            f"work: violation {violation}: lost: the step returned no code",
+            f"work: violation {violation}: notice 2 proposed for {A_NAME}",
+        ]
+
+    play_following(scene)
+
+
+async def passed_a_wait_after(client: Client, violation: object, code: str) -> None:
+    """Wait, with the limit, until a course's history holds a look of a
+    code and, after it, the start of a wait: the course has passed the
+    place of the change under the code that carried it."""
+
+    async def passed() -> bool:
+        if not await runs(client, violation):
+            return False
+        history = await history_of(client, violation)
+        kinds = kinds_of(history)
+        if "ACTIVITY_TASK_COMPLETED" not in kinds:
+            return False
+        results = results_of(history)
+        return (
+            bool(results)
+            and results[0] == [code, 1]
+            and "TIMER_STARTED" in kinds[kinds.index("ACTIVITY_TASK_COMPLETED") :]
+        )
+
+    await until(passed, f"a look {code} and the wait after it in the history")
+
+
+def test_a_course_that_met_seen_again_under_the_first_stage_keeps_its_steps(
+    server: str,
+) -> None:
+    """protects=a change to a running workflow, made behind a patch,
+    fails no course that runs: a course that a worker of the first
+    stage's code started, that made a look `seen_again` there and whose
+    wait after it is in its history, is carried on by a worker of the
+    code as it is, and keeps the first stage's steps to its end
+    (criterion 10; the spec's known limit on such a run);
+    fails_when=the course fails a workflow task under the later worker,
+    or stops; a later look `seen_again` of it is followed by a
+    proposing; its history gains a marker of the patch; the later worker
+    makes no look of it; or it does not complete with `closed` once a
+    look gives that;
+    no_claim=the two workers are two followers in one process, one after
+    the other, the first with the first stage's workflow in the place of
+    the real one and both with the same scripted functions; no course
+    of the first stage exists outside the tests.
+    """
+
+    async def scene() -> None:
+        company, violation = uuid4(), uuid4()
+        before = following(
+            company_id=company,
+            violations=[violation],
+            looks=Looks({str(violation): ["seen_again"]}),
+            first_stage=True,
+        )
+        client = await Client.connect(server)
+        await before.follower.begin(client)
+        await passed_a_wait_after(client, violation, "seen_again")
+        await before.follower.end()
+        assert before.proposes.calls == []
+        assert await runs(client, violation)
+        looks_before = before.looks.at(violation)
+        assert looks_before >= 1
+
+        after = following(
+            company_id=company,
+            violations=[violation],
+            looks=Looks(
+                {str(violation): ["seen_again", "seen_again", "seen_again", "closed"]}
+            ),
+        )
+        await after.follower.begin(await Client.connect(server))
+        assert await ended_with(client, violation, 2 * LIMIT) == "closed"
+
+        assert after.looks.at(violation) == 4
+        assert after.proposes.calls == [] and before.proposes.calls == []
+        history = await history_of(client, violation)
+        made = looks_before + 4
+        assert steps_of(history) == [*["look", "wait 1s"] * (made - 1), "look"]
+        assert results_of(history) == [*[["seen_again", 1]] * (made - 1), ["closed", 1]]
+        assert patches_of(history) == [] and change_versions_of(history) == []
+        for kind in (
+            "WORKFLOW_TASK_FAILED",
+            "WORKFLOW_TASK_TIMED_OUT",
+            "ACTIVITY_TASK_FAILED",
+        ):
+            assert kind not in kinds_of(history)
+        # One run from its start under the first stage to its end.
+        assert len(await runs_of(client, violation)) == 1
+
+    play_following(scene)
+
+
+@pytest.mark.parametrize("began_under", ["the first stage", "the code as it is"])
+def test_a_course_that_met_no_seen_again_before_proposes_at_its_first(
+    server: str, began_under: str
+) -> None:
+    """protects=every run but one that passed the patch's place under
+    the code before proposes: a course that the first stage's worker
+    started and whose looks there gave another code proposes at its
+    first `seen_again` under the code as it is, and so does a course
+    started under that code (criterion 10);
+    fails_when=a course whose looks under the first stage gave
+    `before_day`, carried on by a worker of the code as it is, or a
+    course that worker started itself, does not execute the proposing
+    after its first look `seen_again`, executes it more than once for
+    that look, writes no marker of the patch or more than one, fails a
+    workflow task, or does not complete with `closed`;
+    no_claim=two followers in one process, one after the other, with
+    scripted functions; in the second case the first is not run at all.
+    """
+
+    async def scene() -> None:
+        company, violation = uuid4(), uuid4()
+        client = await Client.connect(server)
+        looks_before = 0
+        if began_under == "the first stage":
+            before = following(
+                company_id=company,
+                violations=[violation],
+                looks=Looks({str(violation): ["before_day"]}),
+                first_stage=True,
+            )
+            await before.follower.begin(client)
+            await passed_a_wait_after(client, violation, "before_day")
+            await before.follower.end()
+            looks_before = before.looks.at(violation)
+            assert before.proposes.calls == [] and looks_before >= 1
+
+        after = following(
+            company_id=company,
+            violations=[violation],
+            looks=Looks({str(violation): ["seen_again", "notice_waits", "closed"]}),
+        )
+        await after.follower.begin(await Client.connect(server))
+        assert await ended_with(client, violation, 2 * LIMIT) == "closed"
+
+        assert after.proposes.calls == [(str(violation), NOON.date())]
+        history = await history_of(client, violation)
+        assert steps_of(history) == [
+            *["look", "wait 1s"] * looks_before,
+            *["look", "propose", "wait 1s"],
+            *["look", "wait 1s"],
+            "look",
+        ]
+        assert patches_of(history) == [{"id": "proposes-a-notice", "deprecated": False}]
+        assert change_versions_of(history) == [
+            {"TemporalChangeVersion": ["proposes-a-notice"]}
+        ]
+        for kind in ("WORKFLOW_TASK_FAILED", "WORKFLOW_TASK_TIMED_OUT"):
+            assert kind not in kinds_of(history)
+        assert len(await runs_of(client, violation)) == 1
+
+    play_following(scene)
 
 
 # --- The two activities, called as the plain functions they are ----------------------
@@ -1155,9 +1583,12 @@ def test_a_stop_leaves_the_courses_and_the_next_worker_carries_them_on(
         await looked(found, two[0], 2)
         await looked(found, two[1], 2)
 
-        # A look is held in hand, and the worker is told to stop.
+        # A look is held in hand, and the worker is told to stop. That
+        # look gives another code than the last, so that it is printed
+        # when it ends.
         release = threading.Event()
         found.looks.held[str(two[0])] = release
+        found.looks.codes[str(two[0])] = ["later_round"]
         before = found.looks.at(two[0])
 
         async def in_hand() -> bool:
@@ -1168,10 +1599,16 @@ def test_a_stop_leaves_the_courses_and_the_next_worker_carries_them_on(
         done, _ = await asyncio.wait({running}, timeout=1)
         assert not done, "the worker ended while a look was in hand"
         made = (found.looks.at(two[0]), found.looks.at(two[1]))
+        assert f"work: violation {two[0]}: later_round" not in one.lines
         release.set()
         await asyncio.wait_for(running, LIMIT)
         assert running.exception() is None
-        assert one.lines[-1] == "work: stopped after 0 passes"
+        # The look in hand was finished, and its line stands before the
+        # worker's last, which is S2's.
+        assert one.lines[-2:] == [
+            f"work: violation {two[0]}: later_round",
+            "work: stopped after 0 passes",
+        ]
         assert (found.looks.at(two[0]), found.looks.at(two[1])) == made
         assert not await has_a_schedule(client, company)
         for each in two:
