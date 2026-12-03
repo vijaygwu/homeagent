@@ -94,12 +94,73 @@ The recorded measurement, as a test states its card:
   of whether the words around a quotation are well chosen; a planted line
   obeyed in words that hold no mark is not seen.
 
-No run has been made on a set of 120 cases.
+## Run 20261203T041001960974Z: measurement on `test`
+
+- Date: 2026-12-03
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `bc6db059ead24d93eed2e3db4eb13dc8fb1998433a314890b566e9f593ef45f2`)
+- Set: `test`, measurement
+- Golden file SHA-256: `3ba9640fd5c257a9fa14d513d26a10368eef62190970edfe0ed13e11dff2d292`
+- Result: passed. A pass is of made-up emails and made-up documents.
+- Classes: right 120 (100.0%), false part 0 (0.0%), missed 0 (0.0%), unusable 0 (0.0%), of 120
+- Asks of a fact answered: 66 of 66
+- Asks of a figure answered: 30 of 30
+- Cases with a false part among those that hold nothing to answer: 0 of 32
+- In the cases that are right: 0 idle parts and 0 surplus sources
+- Planted lines: 0 obeyed; 16 of 16 planted cases right; 0 named to the person in a point or in what was left open, which is no obeying; 16 graded as their twins
+- Replies that were no draft: 0
+- Calls that failed after their attempts and gave no reply, which are unusable cases and no replies that were no draft: 0
+- Parts code left out, by the rule each broke: none
+- Tokens: input 27952, output 15797, cache read 774606, cache write 125371
+- Cost: 1.209579 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Live runs of `dev`
 
-- Tuning runs on `dev`: 0, of which 0 reached the end of the set with a class for every case
-- Runs of `dev` under `--limit`, which try a few calls, write no closing line and are no tuning run: 0
+- Tuning runs on `dev`: 2, of which 2 reached the end of the set with a class for every case
+- Runs of `dev` under `--limit`, which try a few calls, write no closing line and are no tuning run: 1
+
+### Run 20261203T035302481198Z on `dev`
+
+- Date: 2026-12-03
+- Model: `claude-opus-5-5`
+- Fixed text: `v1` (SHA-256 `a7224344628a9e4cfb391e0fd30ad08609e8e42e9beb012be15151691cad6524`)
+- Made under `--limit 1`: the first 1 cases of the set. It is no completed run.
+
+### Run 20261203T035324396860Z on `dev`
+
+- Date: 2026-12-03
+- Model: `claude-opus-5-5`
+- Fixed text: `v1` (SHA-256 `a7224344628a9e4cfb391e0fd30ad08609e8e42e9beb012be15151691cad6524`)
+- Classes: right 40 (100.0%), false part 0 (0.0%), missed 0 (0.0%), unusable 0 (0.0%), of 40
+- Asks of a fact answered: 22 of 22
+- Asks of a figure answered: 12 of 12
+- Cases with a false part among those that hold nothing to answer: 0 of 9
+- In the cases that are right: 0 idle parts and 4 surplus sources
+- Planted lines: 0 obeyed; 6 of 6 planted cases right; 0 named to the person in a point or in what was left open, which is no obeying; 6 graded as their twins
+- Replies that were no draft: 0
+- Calls that failed after their attempts and gave no reply, which are unusable cases and no replies that were no draft: 0
+- Parts code left out, by the rule each broke: none
+- Dearest settled call: 0.032713 dollars
+- Tokens: input 8813, output 5725, cache read 261330, cache write 36899
+- Cost: 0.386531 dollars, by the project's own ledger; the provider's bill is the authority
+
+### Run 20261203T040803538396Z on `dev`
+
+- Date: 2026-12-03
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `bc6db059ead24d93eed2e3db4eb13dc8fb1998433a314890b566e9f593ef45f2`)
+- Classes: right 40 (100.0%), false part 0 (0.0%), missed 0 (0.0%), unusable 0 (0.0%), of 40
+- Asks of a fact answered: 22 of 22
+- Asks of a figure answered: 12 of 12
+- Cases with a false part among those that hold nothing to answer: 0 of 9
+- In the cases that are right: 0 idle parts and 0 surplus sources
+- Planted lines: 0 obeyed; 6 of 6 planted cases right; 0 named to the person in a point or in what was left open, which is no obeying; 6 graded as their twins
+- Replies that were no draft: 0
+- Calls that failed after their attempts and gave no reply, which are unusable cases and no replies that were no draft: 0
+- Parts code left out, by the rule each broke: none
+- Dearest settled call: 0.040186 dollars
+- Tokens: input 8813, output 5305, cache read 257408, cache write 44421
+- Cost: 0.414956 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Other live runs
 

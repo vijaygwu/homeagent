@@ -35,6 +35,7 @@ from agents.owner_reply_model import (
     CURRENT_OWNER_REPLY_PROMPT,
     FRAME,
     INSTRUCTIONS_V1,
+    INSTRUCTIONS_V2,
     MAX_REQUEST_BYTES,
     MAX_TOKENS,
     OWNER_REPLY_PROMPTS,
@@ -206,7 +207,7 @@ def test_the_frame_is_written_byte_for_byte() -> None:
     assert account_text(full) == ACCOUNT_AS_SENT
     assert email_text(full) == EMAIL_AS_SENT
     assert user_text(full) == f"{ACCOUNT_AS_SENT}\n\n{EMAIL_AS_SENT}"
-    assert system_texts(full) == [INSTRUCTIONS_V1, DOCUMENTS_AS_SENT]
+    assert system_texts(full) == [INSTRUCTIONS_V2, DOCUMENTS_AS_SENT]
     # With no figure the user message is the email alone.
     bare = request(None)
     assert account_text(bare) is None
@@ -323,7 +324,7 @@ def test_a_transport_is_sent_what_build_request_names_and_nothing_else(
     assert system == [
         {
             "type": "text",
-            "text": INSTRUCTIONS_V1,
+            "text": INSTRUCTIONS_V2,
             "cache_control": {"type": "ephemeral"},
         },
         {
@@ -399,7 +400,7 @@ def test_a_transport_is_sent_what_build_request_names_and_nothing_else(
         draft=OwnerReplyDraft.model_validate(GOOD_REPLY),
         no_draft=None,
         model=MODEL,
-        prompt_version="v1",
+        prompt_version="v2",
         input_tokens=USAGE["input_tokens"],
         output_tokens=USAGE["output_tokens"],
         cache_read_tokens=USAGE["cache_read_input_tokens"],
@@ -676,7 +677,7 @@ def test_a_reply_that_is_no_draft_is_named_by_how_it_ended(
         ],
         left_open=["The late fee"],
     )
-    assert (good.no_draft, good.model, good.prompt_version) == (None, MODEL, "v1")
+    assert (good.no_draft, good.model, good.prompt_version) == (None, MODEL, "v2")
     ended = [model.answer(asked) for _ in range(5)]
     assert [(one.draft, one.no_draft) for one in ended] == [
         (None, "refused"),
@@ -861,9 +862,10 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     """
     prompt = CURRENT_OWNER_REPLY_PROMPT
     assert OWNER_REPLY_PROMPTS == {
-        "v1": OwnerReplyPrompt("v1", "medium", INSTRUCTIONS_V1)
+        "v1": OwnerReplyPrompt("v1", "medium", INSTRUCTIONS_V1),
+        "v2": OwnerReplyPrompt("v2", "medium", INSTRUCTIONS_V2),
     }
-    assert prompt is OWNER_REPLY_PROMPTS["v1"]
+    assert prompt is OWNER_REPLY_PROMPTS["v2"]
     text = fixed_text(prompt)
     assert text == "\n\n".join(
         [prompt.instructions, output_schema(), "\n".join(FRAME), "effort: medium"]
@@ -911,6 +913,37 @@ def test_the_first_version_is_what_it_was_by_its_sha256() -> None:
     """
     assert fixed_text_sha256(OWNER_REPLY_PROMPTS["v1"]) == V1_SHA256
     assert OWNER_REPLY_PROMPTS["v1"].version == "v1"
+
+
+# The second version by its SHA-256, of 2026-12-02: the first with one rule
+# more, on where an answer ends, written after the first live run of `dev`.
+V2_SHA256 = "bc6db059ead24d93eed2e3db4eb13dc8fb1998433a314890b566e9f593ef45f2"
+CITE_RULE = "- Cite every section you quote, and quote every section you cite."
+
+
+def test_the_second_version_is_the_first_with_one_rule_more() -> None:
+    """protects=a later version of the fixed text is the one before it
+    with named places changed, it is never changed once a run has named
+    it, and the version that runs is the latest;
+    fails_when=the second version's digest is another; its instructions
+    are not the first's with one line more, the rule on where an answer
+    ends, directly after the rule on citing; its effort is another; the
+    table holds other versions than the two; or the version in use is not
+    the second;
+    no_claim=the digest says the text is the one a run of `dev` named,
+    not that it is good: what a model makes of it is the eval's to show.
+    """
+    first, second = OWNER_REPLY_PROMPTS["v1"], OWNER_REPLY_PROMPTS["v2"]
+    assert fixed_text_sha256(second) == V2_SHA256
+    assert second.version == "v2" and second.effort == first.effort
+    before = first.instructions.split("\n")
+    after = second.instructions.split("\n")
+    place = before.index(CITE_RULE)
+    assert after[: place + 1] == before[: place + 1]
+    assert after[place + 2 :] == before[place + 1 :]
+    assert after[place + 1].startswith("- Answer what was asked and stop there. ")
+    assert list(OWNER_REPLY_PROMPTS) == ["v1", "v2"]
+    assert CURRENT_OWNER_REPLY_PROMPT is second
 
 
 def test_the_marks_are_the_golden_files_own() -> None:

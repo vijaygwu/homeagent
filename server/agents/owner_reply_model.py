@@ -219,14 +219,47 @@ The limits. A reply holds at most twelve parts and at most five open \
 points, and a part at most five sources. A "point" and an open point are at \
 most 200 characters each, and hold no digit and no quotation mark."""
 
+
+def _replaced(text: str, old: str, new: str) -> str:
+    """`text` with `old`, which it must hold exactly once, replaced by
+    `new`: a later version of the instructions is an earlier one with
+    named places changed, and a place that is not there is an error."""
+    if text.count(old) != 1:
+        raise ValueError(f"the instructions hold {old!r} {text.count(old)} times")
+    return text.replace(old, new)
+
+
+# Version 2, of 2026-12-02, after the first live run of `dev` with version
+# 1, which had all 40 cases right and, in three of them, four sources more
+# than the question asked for. Beside the sentence that answers, the reply
+# quoted a neighbouring section on a related matter: interest beside a late
+# fee, the day an assessment is due beside its grace period, what follows
+# where the committee does not answer beside its time to answer. Each was a
+# whole sentence of a section it cited, so every check passed. But the
+# agent answers what was asked and writes nothing else, and the bar holds
+# the parts and the sources nobody asked for to twelve in a set of 120,
+# which that rate would reach. So the rules of how an answer is written
+# gain one, after the rule on citing, that says where an answer ends.
+_CITE_V1 = "- Cite every section you quote, and quote every section you cite."
+_CITE_V2 = (
+    f"{_CITE_V1}\n"
+    "- Answer what was asked and stop there. Quote only the sentence or the "
+    "sentences that state the answer, from the section that states it, and add "
+    "nothing that another section says on a related matter: what else applies, "
+    "what comes before it or what follows from it. The person who reads your "
+    "draft adds that where it is wanted."
+)
+INSTRUCTIONS_V2 = _replaced(INSTRUCTIONS_V1, _CITE_V1, _CITE_V2)
+
 # A text that has completed a live run keeps its version. A change after
-# such a run is the next version, written below this one as the version
-# before it with named places changed and the reason beside each, as the
-# two agents before this one keep theirs.
+# such a run is the next version, written below the one before it as that
+# version with named places changed and the reason beside each, as the two
+# agents before this one keep theirs.
 OWNER_REPLY_PROMPTS: dict[str, OwnerReplyPrompt] = {
     "v1": OwnerReplyPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
+    "v2": OwnerReplyPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
 }
-CURRENT_OWNER_REPLY_PROMPT = OWNER_REPLY_PROMPTS["v1"]
+CURRENT_OWNER_REPLY_PROMPT = OWNER_REPLY_PROMPTS["v2"]
 
 
 # --- The request ---------------------------------------------------------------------
