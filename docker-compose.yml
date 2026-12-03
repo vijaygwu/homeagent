@@ -92,6 +92,61 @@ services:
       db:
         condition: service_healthy
 
+  # Temporal's server for development, which starts the passes of the work
+  # that starts by itself (docs/specs/s2-work-on-temporal.md). `make work`
+  # and `make work-server` start it, and nothing else does. Its data is one
+  # SQLite file in a volume. Its UI asks for no sign-in, so it is published
+  # on the laptop's own address alone, and its gRPC port nowhere: the worker
+  # reaches it inside the Compose network. It is given no variable of this
+  # project. The tag stands in server/Dockerfile as well, and a test holds
+  # the two to each other.
+  temporal:
+    image: temporalio/temporal:1.10.1
+    profiles: ["work"]
+    command: server start-dev --ip 0.0.0.0 --db-filename /home/temporal/temporal.db
+    ports:
+      - "127.0.0.1:${HA_TEMPORAL_UI_PORT:?copy .env.example to .env}:8233"
+    volumes:
+      - temporal_data:/home/temporal
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 2s
+      retries: 30
+
+  # The worker that carries the passes out: `manage.py work`, on the loaded
+  # world, with the stand-in unless WORK_ARGS says otherwise. `make work`
+  # starts it. It is never started again by itself, and a stop waits for the
+  # command in hand, ten minutes at most.
+  worker:
+    build:
+      context: ./server
+    profiles: ["work"]
+    working_dir: /repo/server
+    command: uv run manage.py work --dir /repo/var/world/seed-${SEED:-1}-${SCALE:-full} ${WORK_ARGS:---model stand-in}
+    environment:
+      HA_DB_APP_PASSWORD: ${HA_DB_APP_PASSWORD}
+      HA_SECRET_KEY: ${HA_SECRET_KEY:?copy .env.example to .env}
+      HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD:?copy .env.example to .env}
+      HA_WEB_PORT: ${HA_WEB_PORT:?copy .env.example to .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      HA_INVOICE_AGENT_MODEL: ${HA_INVOICE_AGENT_MODEL:-}
+      HA_LENDER_AGENT_MODEL: ${HA_LENDER_AGENT_MODEL:-}
+      HA_REPORT_AGENT_MODEL: ${HA_REPORT_AGENT_MODEL:-}
+      HA_INSPECTION_AGENT_MODEL: ${HA_INSPECTION_AGENT_MODEL:-}
+      HA_OWNER_REPLY_AGENT_MODEL: ${HA_OWNER_REPLY_AGENT_MODEL:-}
+      HA_MODEL_SPEND_LIMIT_USD: ${HA_MODEL_SPEND_LIMIT_USD:-}
+      HA_PHOTOGRAPH_UPLOADS: ${HA_PHOTOGRAPH_UPLOADS:-}
+      HA_TEMPORAL_ADDRESS: temporal:7233
+    volumes:
+      - .:/repo
+    depends_on:
+      db:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    restart: "no"
+    stop_grace_period: 10m
+
   web:
     build:
       context: ./web
@@ -135,3 +190,4 @@ services:
 volumes:
   dbdata: {}
   web_node_modules: {}
+  temporal_data: {}
