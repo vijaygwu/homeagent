@@ -6,9 +6,9 @@ Spec: `docs/specs/m4-2-2-owner-reply-agent.md`. Branch `m4-2-2-owner-reply-agent
 
 Part one is being built. The first hand-back was made on 2026-12-02 with nothing pinned; the founder's session read the wording files and the forty cases of `dev`, asked for one change to the drawn figures, compared `dev` as it was written out again with its copies, and gave its word to pin. **Pinned in `ef6df85`**: the golden file at `3ba9640fd5c257a9fa14d513d26a10368eef62190970edfe0ed13e11dff2d292`, its lines of draws at `620b327810c1faded20d5251fedc41cdafc87e60c91b7b7e12a2d4e6b2d41f7f`, and the first version of the fixed text at `a7224344628a9e4cfb391e0fd30ad08609e8e42e9beb012be15151691cad6524`.
 
-**Everything of part one is built and committed, and the two gates are being run from a clean state** as this file was last written, on 2026-12-02 at about 17:10. Until "The gates" below holds their numbers, part one is not done. A first run of the gates failed on one test of `main` by chance ("Stops", 5); that test was changed on the founder's session's decision (`83a809e`), and the gates are run from the first step on the head after it.
+**Part one is done.** Everything of it is built and committed, every criterion of part one is shown by a test, and from a clean state `make check` and `make check-prod` exited 0 on `59cad40` on 2026-12-02 ("The gates"). A first start of the gates had failed on one test of `main` by chance ("Stops", 5); that test was changed at its cause on the founder's session's decision (`83a809e`), and the gates were then run from the first step. Criterion 24, the measured run, waits for part two.
 
-- **Committed**: the table, its command, the states and the two migrations (`63d9680`); the model module (`c28109e`); the golden file's writer and wordings (`152133e`); the checks and the runner (`63eb5f9`); the pins (`ef6df85`); the grading, the bar, the eval, the record and `draft_owner_replies` (`3c7ef9a`); the runner's call under a public name and the calls that failed counted apart (`d59cf4e`); the seed, the demo's 77th step and the demo's tests (`30fd249`); one count of the world's tests brought (`02637b8`); the gate's script, its two lines and the production check's readings (`49c8fc7`); the Agents page on the server with the generated files (`8c381c8`); the page with a draft (`cc4bbf7`); the Agents page on the screens (`2a8806e`); and the browser file with the tests of the gate's end (`a3df41e`).
+- **Committed**: the table, its command, the states and the two migrations (`63d9680`); the model module (`c28109e`); the golden file's writer and wordings (`152133e`); the checks and the runner (`63eb5f9`); the pins (`ef6df85`); the grading, the bar, the eval, the record and `draft_owner_replies` (`3c7ef9a`); the runner's call under a public name and the calls that failed counted apart (`d59cf4e`); the seed, the demo's 77th step and the demo's tests (`30fd249`); one count of the world's tests brought (`02637b8`); the gate's script, its two lines and the production check's readings (`49c8fc7`); the Agents page on the server with the generated files (`8c381c8`); the page with a draft (`cc4bbf7`); the Agents page on the screens (`2a8806e`); and the browser file with the tests of the gate's end (`a3df41e`). And one test of `main`, in a file that is not this piece's, changed on the founder's session's decision (`83a809e`).
 - **Run by hand before the gates**: every line of `make check` and `make check-prod` ("Whole runs before the gates").
 - **The migrations' proof** is whole, under "The migrations, shown on loaded data".
 - **Part two** is not the builder's and is not begun.
@@ -84,7 +84,7 @@ Server tests are under `server/`; `…` stands for the file's folder named once 
 | 20 | The golden file is the pinned one; its counts and rules; the right reply; the bar | `world/tests/test_reply_cases.py`, its 38 tests, `test_the_golden_file_is_the_pinned_one` among them; `agents/tests/test_owner_reply_grading.py`: `test_the_right_reply_for_every_case_is_graded_right_and_each_set_passes`, `test_the_bar_fails_for_each_of_its_numbers_alone`, `test_the_bar_is_the_specs_eight_rows`; `test_owner_reply_model.py::test_the_marks_are_the_golden_files_own` | pass |
 | 21 | The eval with a transport that replies from the cases; the eval sends what the runner sends | `agents/tests/test_owner_reply_eval.py`, its sixteen tests; `test_owner_reply_record.py::test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it`; `test_owner_reply_eval_blocks.py::test_the_eval_sends_the_blocks_the_runner_sends_for_a_loaded_world` | pass |
 | 22 | `draft_owner_replies` | `agents/tests/test_owner_reply_command.py`, its four tests | pass |
-| 23 | `make check` and `make check-prod` exit 0; the browser file passes with its ten parts; three photographs | `web/e2e-owner-replies/owner-reply-drafts.spec.ts`; `web/src/ownerReplyFiles.test.ts`; the gates | under "The gates" |
+| 23 | `make check` and `make check-prod` exit 0; the browser file passes with its ten parts; three photographs | `web/e2e-owner-replies/owner-reply-drafts.spec.ts`, 11 passed in the gate; `web/src/ownerReplyFiles.test.ts`; the gates, both 0 on `59cad40` | pass; "The gates" |
 | 24 | Part two: a measured run recorded with the eight rows of its bar | | waits for part two: no run was made, since part two is made on the founder's session's message, in the checkout that holds the key |
 
 ## What must hold whatever else
@@ -246,7 +246,60 @@ Two, by hand, by a script of the builder's under `var/m4-2-2/` that runs the lin
 
 **The first** stopped twice. `make types` ended 0. `make test` ended in 1,622 seconds with **one test failed side by side**, of 4,569 collected: `server/world/tests/test_staff_names.py::test_every_name_is_stored_as_it_is_written`, `assert 12 == 11`, the count of the words kept from a name, which this piece moves and no part had brought. Side by side 4,527 passed and 1 failed in 1,583 seconds; the 41 after them passed; Vitest passed 1,492 tests in 98 files. The count was brought (`02637b8`, in the first table of "Edits to existing tests"), the file passed alone, and the run went on from the scripts. It was not run again to pass: the test was wrong for the branch, and is brought. The nine scripts ended 0, and **the first browser run ended 111 passed and 2 failed**, for the `.env` of this worktree ("Stops", 4), which is no fault of the branch.
 
-**The second**, from `scripts/check_full_world.sh` on: every line ended 0 at its first try. The nine scripts; the first browser run, 113 passed in 3.0 minutes; the close desk's script and file, 1 passed; the script after it; the photograph readings' script and file, 9 passed; the owners' emails' script and file, 7 passed; three more kinds' script, 79 seconds, and file, 7 passed; `scripts/check_owner_reply_drafts.sh`, 33 seconds; the Owner reply agent's own file, 11 passed, its line 14 seconds; the inbox's file, 1 passed; and `scripts/check_return_by.sh`. Then `make check-prod` by hand, once ("The gates" has its numbers beside the gate's).
+**The second**, from `scripts/check_full_world.sh` on: every line ended 0 at its first try. The nine scripts; the first browser run, 113 passed in 3.0 minutes; the close desk's script and file, 1 passed; the script after it; the photograph readings' script and file, 9 passed; the owners' emails' script and file, 7 passed; three more kinds' script, 79 seconds, and file, 7 passed; `scripts/check_owner_reply_drafts.sh`, 33 seconds; the Owner reply agent's own file, 11 passed, its line 14 seconds; the inbox's file, 1 passed; and `scripts/check_return_by.sh`. Then `make check-prod` by hand, once: exit 0 in 262 seconds, "all 77 steps ran" three times, gaining 27,271, 28 and 0 audit entries, the database holding what it must, and its `-prod` stack removed.
+
+## The gates
+
+**Passed, on `59cad40`**, started on 2026-12-02 at 16:51, from a clean state, with `ANTHROPIC_API_KEY` exported empty and nothing else exported, the tree committed and no part running, by a script of the builder's under `var/m4-2-2/` that runs the seven steps one after another and stops at the first that fails. Each step ended 0. It was the second start of the gates and a first run on a changed tree: the first start, on `be71787`, stopped in the server's tests on one test of `main` that failed by chance, the test was changed at its cause on the founder's session's decision, and no test was run again to pass ("Stops", 5, and "Findings that are not this piece's"). `.env` held the photographs' switch, which the founder's session had added.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 5 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 33 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 2,803 |
+| `make check-prod` | 0 | 232 |
+| `make down` | 0 | 3 |
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 4569 collected, 4528 passed side by side, 41 passed one after another` | 4,185 collected, 4,148 and 37 |
+| Side by side, as pytest timed it | 1,714.89 seconds, in 4 workers; the 41 after them in 60.86; `test_server: 1818 seconds` | 1,466.11; 55.33; `test_server: 1543 seconds` |
+| Vitest | 1,492 tests in 98 files, in 19.27 seconds | 1,447 in 91, in 17.71 |
+| The browser files, the gate's first run | 113 passed, in 3.0 minutes | 113, in 3.0 minutes |
+| The close desk's own file | 1 passed, in 3.2 seconds | 1 |
+| The Inspection agent's own file | 9 passed, in 14.5 seconds | 9 |
+| The owners' emails' own file | 7 passed, in 9.3 seconds | 7 |
+| Three more kinds' own file | 7 passed, in 13.0 seconds | 7 |
+| The Owner reply agent's own file | 11 passed, in 11.1 seconds | none |
+| The inbox's own file | 1 passed, in 3.7 seconds | 1 |
+| Photographs in `var/look/` | 118, the last three `116-owner-emails-drafted`, `117-owner-email-drafted-reply` and `118-agents-owner-reply-card` | 115 |
+| `scripts/check_owner_reply_drafts.sh` | 16 calls, then none; "eight drafts by the stand-in, seven proposed and one that needs a person … 3 emails are new, 7 drafted, 1 needs a person, 5 are replied and 2 set aside" | none |
+| `make check-prod`, the three loads | "all 77 steps ran", gaining 27,271, 28 and 0 audit entries; the database held what it must; the browser's 2 tests passed | "all 76 steps ran", 27,252, 28 and 0 |
+
+`main`'s counts are the job's own; its seconds are the ones the progress file of the piece before records for its last gate. `main` was not run here. The 27,271 are the 27,252 of the 76 steps and the 19 of this piece's step.
+
+No test failed in the gate, so none was run again. After it `git status` named nothing, the head was `59cad40`, and no container of the project was left, the `-prod` stack's among them. The gate's `117` was looked at again and is the one described under "The look", with the moment of its own run. The commit after the gates holds this file and changes nothing else.
+
+### Seconds gained
+
+On the founder's laptop, each figure once. Two runs of one tree differ by more than a minute here: the same server tests side by side took 1,583 seconds in the builder's first whole run, 1,643 in the first start of the gates and 1,715 in the gate, each while nothing else of the builder's ran.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 2,475 | 2,803 | 328 |
+| `make test`, its server's part, by `test_server`'s own line | 1,543 | 1,818 | 275, for 384 tests more; 120 to 275 over the three runs |
+| The server's tests side by side, as pytest timed it | 1,466.11 | 1,714.89 | 249; 117 in the first whole run |
+| The tests one after another | 55.33 | 60.86 | about 6, for 4 tests more that commit |
+| `make test`, Vitest, by its own line | 17.71 | 19.27 | under 2, for 45 tests more in 7 files more |
+| The browser files, the gate's first run | 3.0 minutes | 3.0 minutes | none that can be told, with no test more; 182 seconds as a line of the whole run by hand |
+| The Owner reply agent's own browser file | none | 11.1 | 11.1, and its container's start: 14 seconds as a line |
+| The five browser runs that were there after the first | 43.3 together | 43.7 together | none that can be told |
+| `scripts/check_owner_reply_drafts.sh` | none | 33, in the whole run by hand | 33 |
+| `make check-prod`, whole | 255 | 232 in the gate, 262 by hand | none that can be told: the new step drafts ten replies with a stand-in |
+
+So `make test` gained about two to four and a half minutes, nearly all of it the server's 384 tests; the browser files gained the new file's 11 seconds and its container's start; and `make check-prod` gained nothing that two runs do not differ by. Of the new server tests the slowest files, each alone on one copy: the demo's test of the new step 115 seconds and the seed's 48.
 
 ## Edits to existing tests
 
