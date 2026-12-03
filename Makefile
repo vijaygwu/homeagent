@@ -63,6 +63,8 @@ check:
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-emails.config.ts
 	scripts/check_more_kinds.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.kinds.config.ts
+	scripts/check_owner_reply_drafts.sh
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-replies.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 	scripts/check_return_by.sh
 
