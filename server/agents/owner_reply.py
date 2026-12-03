@@ -5,8 +5,9 @@ and the runner that drafts replies to owners' emails, one model call each
 `draft_replies(company_id, email_ids, model)` is the runner's one entry
 point. It drafts exactly the emails it is given, and passes over, saying
 why, one that code cannot place in one association, one that is finished
-or drafted already, and one for which nothing can be sent. There is no
-job queue: a person or a script runs it, through `manage.py
+or drafted already, and one for which nothing can be sent. Nothing is
+stored about work to do: a person, a script or the worker
+(`server/agents/work.py`) runs it, through `manage.py
 draft_owner_replies` or the seed.
 
 The agent proposes and no more. It calls `finalize_owner_reply`, which no

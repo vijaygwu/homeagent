@@ -4,8 +4,9 @@ three when it is not.
 
 `draft_questionnaires(company_id, questionnaire_ids, model)` is the one
 entry point. It drafts exactly the questionnaires it is given, and passes
-over, saying so, one that has a draft or an answer sheet. There is no job
-queue: a person or a script runs it, through `manage.py
+over, saying so, one that has a draft or an answer sheet. Nothing is stored
+about work to do: a person, a script or the worker
+(`server/agents/work.py`) runs it, through `manage.py
 draft_lender_questionnaires`, the seeding of the merge check, or the eval.
 
 The model is not trusted. Its reply is checked before anything is

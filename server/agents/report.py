@@ -20,7 +20,8 @@ a rejected draft is not drafted again.
 given. `manage.py draft_board_reports` gives it the latest closed month of
 each association that has neither a packet nor a draft; `manage.py
 seed_board_report` gives it one named month, for the merge check and the
-demo. There is no job queue: a person or a script runs them.
+demo. Nothing is stored about work to do: a person, a script or the worker
+(`server/agents/work.py`) runs them.
 
 The company fence is set per transaction, so the runner works in short
 transactions with the company set in each: one to read the month, none

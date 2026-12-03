@@ -32,8 +32,9 @@ Only the fourth and the fifth write anything.
 ledger, by name and then id, and stops before anything is written when one
 of the three commands an agent could carry out is at `auto` anywhere.
 `manage.py prepare_closes` runs it; `manage.py seed_close_desk` prepares
-one named month by the same code, for the merge check and the demo. There
-is no job queue: a person or a script runs them.
+one named month by the same code, for the merge check and the demo.
+Nothing is stored about work to do: a person, a script or the worker
+(`server/agents/work.py`) runs them.
 
 This module joins the files that may build the system actor: the system
 records what the agent did, through `log_close_preparation`, which no
