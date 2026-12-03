@@ -82,6 +82,14 @@ The spec leaves to the builder how the stream is walked beyond its rules; the pr
 36i. **With no hash pinned the eval refuses every run but one on a file a test hands in.**
 36j. **The record's file is tracked empty and the page is written from it**, as the Inspection agent's stood at its part one.
 
+## The seed and the demo's step
+
+36k. **The seed drafts an email of the file only where the company holds it as the world's own**: taken in under the line's key as the system actor, which is how the load takes every line in. An email a person took in under a key of the world's is drafted by nobody: the stand-in knows an email by its text, a draft is for good, and such an email would be recorded as holding no answer.
+36l. **A fact is given the answer key's first source**, as the world's own replies cite it; a fact the answer key gives no source, and files that are not of one world, stop the command with one line. A line whose sender's homes are of several associations is not known to the stand-in; seed 1 has none.
+36m. **The step writes no report and is not handed `--expect-replay`**: it sends nothing a second time by itself, and `--expect-entries` holds a later load to no entry.
+36n. **The seed's lines are the command's own**, `drafted_line` and `totals` of `draft_owner_replies.py`, so that a run with the stand-in and a run with a model read alike; "drafted" in the totals counts the proposals, and the emails that need a person are counted apart.
+36o. **Ten files of the demo's tests stop before the new step with `--steps 76`**, where the spec lets a test count the step or stop before it: each piece's test then keeps its own numbers. The whole list at 77 is held by `test_load_demo.py`, by the test that is renamed for 77 and by this piece's two files.
+
 ## The Agents page on the server
 
 37. **The agent's record is one statement**, where the spec allows three: the drafts by their outcome, by the status of their proposal and by the kind of their email's handling. So the records send ten statements, and not twelve.
