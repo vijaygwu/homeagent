@@ -55,3 +55,11 @@ The order itself is not the builder's: the worker is shut down first, and the sc
 26. **The gate's script stops at once where the worker's container has ended before it printed its two lines**, with the worker's log, and does not wait out its two minutes.
 27. **The production check's one line is a comparison of the command's whole output and exit** with the refusal's line and `exit 1`, the command itself kept in a variable above it, and the container is run with `-T`, so that a person's terminal adds nothing to the output.
 28. **`.env.example` says what the UI's port is for and that Compose stops without the line**, in three lines of comment above it.
+
+## The tests
+
+29. **A test with a server ends every worker it started before its event loop is closed, and waits for nothing without a limit.** `play` of `test_work_temporal.py` runs a test's coroutine and then, however it ended, lets every held step go, gives every worker the sign to stop and waits thirty seconds for it. Found by a deliberate break: a test that failed while a worker ran beside it hung, where it should have failed. `Carrier.run` was given the same care: it shuts the SDK's worker down however its passes ended.
+30. **A worker of a test that is to start no pass by itself is given an interval of a hundred years**, `NEVER_DUE` of `work_support.py`. A schedule's times stand at whole multiples of its interval from 1970, so an interval of an hour is due at the top of every hour, which a test can cross.
+31. **The replay is held three ways**: the recorded history replays against the real workflow; two changed copies of the workflow, in `work_pass_changed.py`, do not; and a third, which changes an activity's argument and its timeout, does, so that what a replay does not hold is shown too. The same two changes were also made to the real file in a copy, as the spec asks.
+32. **The made-up person's name of the history's tests is `Quillon Ashgrove-Tarn`**, written for this project.
+33. **The server's start for the tests is in one support module**, `work_support.py`, and each file that needs a server makes its own fixture of it: the test that every `start_local` names the image's binary then reads one call.

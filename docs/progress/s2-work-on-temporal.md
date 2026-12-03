@@ -204,9 +204,19 @@ work: owner_reply: no email to draft
 |---|---|---|---|
 | `server/agents/tests/test_tracing.py` | 2054 | The list of the Compose file's services, from five names to seven, `temporal` and `worker` after `tools` | The piece adds two services to the development stack |
 
+It is the only one. The whole run of the server's tests on `dc54593` passed with no other existing test brought: no test of `main` counts the management commands, the make targets, the gate's scripts, the dependencies, the settings or the lines of `.env.example` in a way this piece moves. The six tests of the screens that hold the gate's last lines pass as they are, since the new script stands before the lines they hold.
+
 ### 2. Edits that go beyond a count or a list
 
-None.
+None. No assertion of an existing test was taken out or made looser, and no existing test or helper was changed. Tests were added at the end of four existing files, `test_inbox_commands.py`, `test_lender_runner.py`, `test_report_runner.py` and `test_inspection_command.py`, and five of their import lines were widened for them ("Deviations", 5).
+
+## Whole runs before the gates
+
+**The server's part of `make test`, by hand**, on `dc54593`, on 2026-12-03, after `scripts/test_db.sh 4`: ruff, the format check and mypy over the whole server, then `scripts/test_server.sh 4`. Exit 0 at its first try: `server tests: 4728 collected, 4678 passed side by side, 50 passed one after another`; side by side in 1,824 seconds as pytest timed it; `test_server: 1913 seconds`. No test failed, so none was run again.
+
+**`make test`, whole, with its containers' network cut** (criterion 23), on `dfa80ee`, which differs from `dc54593` in the two documents alone. The project's own network was made with no way out, by an override under `var/` that sets `internal: true` for it, handed to Compose by `COMPOSE_FILE`, with nothing of the tree changed. From a `tools` container on it, before the run: 1.1.1.1 "Network is unreachable", `pypi.org` and `github.com` no name resolved, and the database reached. The screens' dependencies had been put into their volume before, with the network on. Then `make test`: exit 0 after 1,806 seconds, at its first try. `server tests: 4728 collected, 4678 passed side by side, 50 passed one after another`, side by side in 1,673 seconds, `test_server: 1749 seconds`; Vitest 1,492 tests in 98 files. So the three files that start a Temporal server started theirs from the image's own binary, with no download, and every other test passed with no network as well. The network was taken down after it.
+
+**`docker compose down -v` and the profile.** With the three volumes of the project there, a plain `docker compose down -v` removed `dbdata` and `web_node_modules` and left `homeagent-s2_temporal_data`; `docker compose --profile work down -v` then removed it. So `make reset` names the profile, as the spec says it must where the volume is left.
 
 ## Deliberate breaks
 
@@ -314,6 +324,39 @@ Made by the builder in `var/s2/breaks/c/`, a copy of `server/` with the top fold
 | 33 | The Compose file runs another tag than the image's binary | 20 | The same, and `stack::test_the_versions_are_pinned_and_the_two_tags_are_one` |
 
 **What the breaks found beside what they were made for.** The second, as first made, did not fail: the run hung, since a test that failed while a worker ran beside it never ended ("Where the code … was not what the spec said", 11). Break 18 hung the same way where a test waited for a pass with no limit. Both were made again once the tests ended their workers and waited with a limit: the second failed in 8 seconds, the eighteenth in 91, three tests each at their limit of thirty.
+
+## The gate's script, by hand, and the worker on the loaded world
+
+On `dfa80ee`, after `scripts/check_full_world.sh` had loaded the full world (exit 0 in 121 seconds):
+
+- **`scripts/check_work.sh`**: exit 0 in 35 seconds, at its first try on the full world. Its last line: "check_work: the worker carried out 1 passes with nothing to do, stopped with exit 0 and left no schedule, no workflow, no container and no audit entry". Before that, on the small world, a first try had failed and shown two things, both put right before the script was committed: `make work SCALE=small` started the worker on the full world's folder ("Where the code … was not what the spec said", 13), and the script waited out its two minutes though the worker had ended at once with its refusal (decision log, 26).
+- **`make work`**, with nothing after it: the stand-in on the loaded world. The worker's lines, whole:
+
+  ```
+  work: owner_reply is not run: its command refuses the stand-in
+  work: company <id>; agents close, invoice, lender, report, inspection; model stand-in; every 15 seconds
+  work: close: 0 associations: 0 months prepared, 0 logged as needing a person, 0 passed over
+  work: invoice: no email to code
+  work: lender: no questionnaire to draft
+  work: report: no month to draft
+  work: inspection: no photograph to read
+  work: inspection: 0 violations not closed: 0 closings proposed, 0 passed over
+  ```
+
+  and nothing more for the two minutes it ran: the world as that script leaves it has no ledger yet. Then the first line of `make work-stop`: the container ended with 0, its last line `work: stopped after 8 passes`, Temporal's CLI listed no schedule and counted no running workflow, and `make work-stop` removed both containers. Temporal's volume stayed, as it should until `make reset`.
+
+No thing was taken in while that worker ran: that a thing which arrives is handled by the next pass is shown by the tests that commit, and was not tried by hand in a browser.
+
+## The look at Temporal's UI
+
+Looked at once, on 2026-12-03, with that worker running on the loaded full world. The UI was photographed from a container of the `e2e` service, with Playwright's own `screenshot` command pointed at `http://temporal:8233` inside the Compose network, into `var/s2/ui/`, which git ignores; the builder read the four pictures. Nothing of the project ran on the host.
+
+- **Schedules**: one schedule, `work-<the company's id>`, marked RUNNING, of the workflow type `AgentsPass`, with its recent runs fifteen seconds apart and its next five times at :45, :00, :15, :30 and :45 of the clock, and "Every 15 second(s)".
+- **The schedule's own page**: its workflow input, the list `"close", "invoice", "lender", "report", "inspection"` and the number 7200, and nothing else; Overlap Policy "Skip"; Catchup Window Policy "1 minute"; Pause on Failure "False"; Notes "None"; "Every 15 second(s) offset by 0 second(s)"; its runs each COMPLETED.
+- **Workflows**: three passes, each COMPLETED, each `work-<the company's id>-pass-<its time>`. The oldest, of 11:04:45, was the pass of the worker the gate's script had run just before, which the server's volume kept; the two after it, of 11:05:15 and 11:05:30, were this worker's.
+- **One pass's page**, that of 11:05:15: COMPLETED in 180 milliseconds, "Workflow Timeout 1 day", "Scheduled By" the schedule, SDK "Python 1.37.0"; its input the five names and 7200, its result the five names each with `returned`; and 35 events: for each agent an activity of the type `call_agent`, scheduled, started with "Attempt 1" and completed with the result `"returned"`. The worker's identity stands there as its process's number and its container's host name. No line of a command stands anywhere on it.
+
+The UI asked for no sign-in, and offers "Start Workflow", "Create Schedule", "Pause" and "Reset" to whoever reaches it, as the spec's known limits say.
 
 ## Proposed text
 
