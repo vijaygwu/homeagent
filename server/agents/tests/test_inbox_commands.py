@@ -294,8 +294,10 @@ def test_seed_invoice_inbox_ends_well_after_a_person_finished_two_of_its_emails(
 
 MODEL = "claude-opus-5-5"
 # What `--max-usd` is refused for: words, an amount below nothing, one finer
-# than a millionth of a dollar, and nothing at all.
-NO_AMOUNTS = ("a lot", "-1", "1.0000001", "")
+# than a millionth of a dollar, nothing at all, and a number too large to
+# reckon with, for which `dollars_to_micro` raises no `ValueError` but an
+# overflow.
+NO_AMOUNTS = ("a lot", "-1", "1.0000001", "", "1e1000000")
 
 
 def code(inbox: Inbox, *arguments: str) -> Ran:
@@ -455,12 +457,14 @@ def test_an_amount_that_is_none_is_refused_before_anything_is_looked_for(
     amount that is none is refused with one line that begins `--max-usd:`,
     with a real model and with the stand-in, whether an email waits or not;
     fails_when=words, an amount below nothing, one finer than a millionth
-    of a dollar or an empty one is taken as a limit or as no limit; the
-    command says "no email to code" for such an amount where none waits;
-    or a refused call sends a request, codes an email, takes the lock or
-    writes a line of the record or of the ledger;
-    no_claim=the words after `--max-usd:` are `dollars_to_micro`'s and are
-    not held here.
+    of a dollar, an empty one or a number too large to reckon with is
+    taken as a limit or as no limit, or ends the command with an exception
+    that is no `CommandError`; the command says "no email to code" for
+    such an amount where none waits; or a refused call sends a request,
+    codes an email, takes the lock or writes a line of the record or of
+    the ledger;
+    no_claim=the words after `--max-usd:` are `dollars_to_micro`'s, and
+    the command's own for the number too large, and are not held here.
     """
     transport = the_api(monkeypatch, inbox)
 

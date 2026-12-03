@@ -64,6 +64,12 @@ class Command(BaseCommand):
                 max_micro = dollars_to_micro(options["max_usd"])
             except ValueError as exc:
                 raise CommandError(f"--max-usd: {exc}") from None
+            except ArithmeticError:
+                # An amount that is read as a number and is too large to
+                # reckon with: refused in the same words.
+                raise CommandError(
+                    f"--max-usd: {options['max_usd']!r} is not an amount in dollars"
+                ) from None
         email_ids = uncoded_email_ids(company_id, limit)
         if not email_ids:
             self.stdout.write("no email to code")

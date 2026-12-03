@@ -904,8 +904,10 @@ def test_the_seed_drafts_nothing_over_a_packet_or_against_a_level(
 # transport in the provider's place: no test calls a model.
 
 # What `--max-usd` is refused for: words, an amount below nothing, one finer
-# than a millionth of a dollar, and nothing at all.
-NO_AMOUNTS = ("a lot", "-1", "1.0000001", "")
+# than a millionth of a dollar, nothing at all, and a number too large to
+# reckon with, for which `dollars_to_micro` raises no `ValueError` but an
+# overflow.
+NO_AMOUNTS = ("a lot", "-1", "1.0000001", "", "1e1000000")
 TREES = ("Aspen", "Birch", "Cedar")
 
 
@@ -1134,12 +1136,14 @@ def test_an_amount_that_is_none_is_refused_before_anything_is_looked_for(
     amount that is none is refused with one line that begins `--max-usd:`,
     with a real model and with the stand-in, whether a month waits or not;
     fails_when=words, an amount below nothing, one finer than a millionth
-    of a dollar or an empty one is taken as a limit or as no limit; the
-    command says which association waits, or "no month to draft", for
-    such an amount; or a refused call sends a request, drafts a month,
-    takes the lock or writes a line of the record or of the ledger;
-    no_claim=the words after `--max-usd:` are `dollars_to_micro`'s and are
-    not held here.
+    of a dollar, an empty one or a number too large to reckon with is
+    taken as a limit or as no limit, or ends the command with an exception
+    that is no `CommandError`; the command says which association waits,
+    or "no month to draft", for such an amount; or a refused call sends a
+    request, drafts a month, takes the lock or writes a line of the record
+    or of the ledger;
+    no_claim=the words after `--max-usd:` are `dollars_to_micro`'s, and
+    the command's own for the number too large, and are not held here.
     """
 
     def each_is_refused() -> None:

@@ -61,6 +61,12 @@ class Command(BaseCommand):
                 max_micro = dollars_to_micro(options["max_usd"])
             except ValueError as exc:
                 raise CommandError(f"--max-usd: {exc}") from None
+            except ArithmeticError:
+                # An amount that is read as a number and is too large to
+                # reckon with: refused in the same words.
+                raise CommandError(
+                    f"--max-usd: {options['max_usd']!r} is not an amount in dollars"
+                ) from None
         try:
             ready, waiting = months_to_draft(company_id, limit)
         except RunStopped as exc:
