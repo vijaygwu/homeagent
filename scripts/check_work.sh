@@ -27,15 +27,21 @@
 # container of either service is left. What `make check` leaves is what
 # it left.
 #
+# Where the check ends otherwise than well once it has started the two
+# services, at any line, it shows the worker's log and stops both with
+# the three lines of `make work-stop`, each tried whatever became of the
+# one before: a gate that failed leaves no worker and no server running.
+#
 # protects=the worker runs in its container as the Compose file and the
 # Makefile start it, carries out a pass the schedule started, is stopped
 # by a stop of its container, ends well and leaves nothing that runs, and
 # a worker with nothing to do changes nothing in the database;
 # fails_when=a container of either service is there before or after, the
-# worker does not print its two lines, the schedule is not made or no pass
-# completes, the stopped container's exit is not 0 or its last line is
-# another, a schedule or a running workflow is left on the server, or the
-# company's audit entries are not as many as before;
+# containers cannot be listed, the worker does not print its two lines,
+# the schedule is not made or no pass completes, the stopped container's
+# exit is not 0 or its last line is another, a schedule or a running
+# workflow is left on the server, or the company's audit entries are not
+# as many as before;
 # no_claim=one agent with nothing to do and the stand-in: that the agents'
 # commands are called with what waits, and what a stop leaves where a
 # command runs, is the server tests'; nothing here calls a model.
@@ -50,7 +56,8 @@ WORK="docker compose --profile work"
 audit_entries() {
   docker compose run --rm -T server uv run manage.py shell -c "$COUNT" | grep '^audit entries:'
 }
-# The containers of the two services, running or not.
+# The containers of the two services, running or not. Its output is taken
+# with its exit: a listing that failed is no listing of none.
 containers() {
   $WORK ps -aq worker temporal
 }
@@ -62,8 +69,7 @@ worker_log() {
   $WORK logs --no-log-prefix worker 2>&1
 }
 # Wait until a condition holds, asking every two seconds, at most so many
-# seconds; where it does not, say what was waited for and show the
-# worker's log.
+# seconds; where it does not, say what was waited for.
 wait_for() {
   limit="$1"
   what="$2"
@@ -72,7 +78,6 @@ wait_for() {
   until "$@"; do
     if [ "$waited" -ge "$limit" ]; then
       echo "check_work: not within $limit seconds: $what" >&2
-      worker_log >&2 || true
       exit 1
     fi
     sleep 2
@@ -80,8 +85,32 @@ wait_for() {
   done
 }
 
+# However the check ends once it has started the two services: where it
+# ends otherwise than well, the worker's log, and then the three lines of
+# `make work-stop`, each tried whatever became of the one before.
+started=0
+stop_what_was_started() {
+  status=$?
+  trap - EXIT
+  if [ "$status" -ne 0 ] && [ "$started" -eq 1 ]; then
+    echo "check_work: failed with exit $status: the worker's log follows, and both services are stopped" >&2
+    worker_log >&2 || true
+    $WORK stop worker || true
+    $WORK stop temporal || true
+    $WORK rm -f worker temporal || true
+  fi
+  exit "$status"
+}
+trap stop_what_was_started EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 # 1. No container of either service, and the audit entries as they are.
-if [ -n "$(containers)" ]; then
+there=$(containers) || {
+  echo "check_work: the containers of worker and of temporal could not be listed" >&2
+  exit 1
+}
+if [ -n "$there" ]; then
   echo "check_work: a container of worker or of temporal is there before the check" >&2
   exit 1
 fi
@@ -92,18 +121,23 @@ if [ -z "$company" ]; then
   exit 1
 fi
 
-# 2. Both services, with a worker that has nothing to do.
+# 2. Both services, with a worker that has nothing to do. From here on a
+# failing exit stops what was started.
+started=1
 make work WORK_ARGS="--model stand-in --agents invoice"
 
 # 3. The line the worker starts with, and the invoice agent's line for
 # nothing to do.
 first="work: company $company; agents invoice; model stand-in; every 15 seconds"
 worker_container=$($WORK ps -aq worker)
+if [ -z "$worker_container" ]; then
+  echo "check_work: make work left no container of worker" >&2
+  exit 1
+fi
 said_both() {
   # A worker that has ended already will say nothing more.
   if [ "$(docker inspect -f '{{.State.Status}}' "$worker_container")" != "running" ]; then
     echo "check_work: the worker's container is not running" >&2
-    worker_log >&2 || true
     exit 1
   fi
   log=$(worker_log) || return 1
@@ -126,7 +160,6 @@ $WORK stop worker
 ended=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$worker_container")
 if [ "$ended" != "exited 0" ]; then
   echo "check_work: the worker's container is '$ended' after the stop, not 'exited 0'" >&2
-  worker_log >&2 || true
   exit 1
 fi
 last=$(worker_log | tail -n 1)
@@ -162,7 +195,11 @@ if [ "$before" != "$after" ]; then
   echo "check_work: the worker wrote to the audit log: $before before it, $after after it" >&2
   exit 1
 fi
-if [ -n "$(containers)" ]; then
+left=$(containers) || {
+  echo "check_work: the containers of worker and of temporal could not be listed" >&2
+  exit 1
+}
+if [ -n "$left" ]; then
   echo "check_work: a container of worker or of temporal is left after the check" >&2
   exit 1
 fi

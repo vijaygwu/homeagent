@@ -45,27 +45,69 @@ WRITE_TO_THE_DATABASE = [
     "eval-invoice-agent",
     "eval-lender-agent",
 ]
-TARGET = re.compile(r"^([a-z][a-z0-9-]*):(?!=)(.*)$")
+# A line, or what stands after a target's colon, that sets a variable: a
+# name and one of make's signs of assignment.
+SETS_A_VARIABLE = re.compile(
+    r"^\s*(?:(?:export|override|private)\s+)*[^\s:#=]+\s*(?:\?|\+|!|::?)?="
+)
+# The two targets that start a service of the profile `work`.
+STARTERS = {"work", "work-server"}
 
 
 def recipes() -> dict[str, tuple[str, list[str]]]:
-    """The Makefile's targets: for each, what stands after its colon and
-    the lines of its recipe, without their tab. A line that sets a
-    variable for a target is no target's line."""
+    """The Makefile's rules, whatever a target's name is made of: for
+    each target, what stands after its colon and the lines of its recipe,
+    without their tab. A rule of several targets gives each of them its
+    lines, and a command that stands on the rule's own line, after a
+    semicolon, is its recipe's first. A blank line and a comment end no
+    recipe, as they end none for make. A line that sets a variable, for
+    the whole file or for one target, is no rule. Every other line must
+    be a rule: the reading fails on a line it does not know, an `include`
+    and a condition among them, behind which a recipe could stand unread."""
     found: dict[str, tuple[str, list[str]]] = {}
-    name: str | None = None
+    names: list[str] = []
     for line in (REPO_ROOT / "Makefile").read_text().split("\n"):
         if line.startswith("\t"):
-            if name is not None:
+            assert names, f"a recipe's line under no rule: {line!r}"
+            for name in names:
                 found[name][1].append(line[1:])
             continue
-        name = None
-        match = TARGET.match(line)
-        if match is None or "=" in match.group(2):
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
-        name = match.group(1)
-        found[name] = (match.group(2).strip(), [])
+        names = []
+        if SETS_A_VARIABLE.match(line):
+            continue
+        head, colon, rest = line.partition(":")
+        assert colon, f"a line of the Makefile that is no rule: {line!r}"
+        # A rule of two colons is a rule.
+        rest = rest.removeprefix(":")
+        if SETS_A_VARIABLE.match(rest):
+            # A variable for one target: `test: JOBS ?= 4`.
+            continue
+        prerequisites, semicolon, first = rest.partition(";")
+        names = head.split()
+        assert names, f"a rule with no target: {line!r}"
+        for name in names:
+            found[name] = (prerequisites.strip(), [first.strip()] if semicolon else [])
     return found
+
+
+def goals_of(line: str) -> set[str]:
+    """The words that stand after a call of make on a recipe's line, to
+    the end of that command, without their quotes: its goals, among its
+    options and the variables it is handed. A call is the word `make`,
+    `gmake`, `$(MAKE)` or `${MAKE}`, with or without the marks make takes
+    before a recipe's command, or a path that ends in `/make`."""
+    calls = {"make", "gmake", "$(MAKE)", "${MAKE}"}
+    words_after: set[str] = set()
+    for command in re.split(r"[;&|]+", line):
+        words = command.split()
+        for at, word in enumerate(words):
+            called = word.lstrip("@+-")
+            if called in calls or called.endswith("/make"):
+                words_after.update(after.strip("\"'") for after in words[at + 1 :])
+                break
+    return words_after
 
 
 def test_every_recipe_that_touches_the_database_stops_a_worker_first() -> None:
@@ -99,14 +141,22 @@ def test_only_work_and_work_server_start_the_two_services() -> None:
     """protects=a worker runs only where a person asked for one: `make
     up` starts none, and the gate starts one through `make work`, in its
     one script (criterion 21);
-    fails_when=a recipe but those of `work` and `work-server` brings up,
-    runs or starts a service under the profile `work`, or names `make
-    work`; `work-server` does not start `temporal` alone and wait until
-    it is healthy; `work` does not run `build` and `work-server` first
-    and then start `worker` alone, handing Compose `WORK_ARGS` on that
-    line as it was given on make's own command line, and empty where it
-    was not; `build` does not name the profile; or `reset` does not
-    discard the volumes with the profile named;
+    fails_when=a recipe but those of `work` and `work-server`, of a
+    target of any name, brings up, runs or starts a service under the
+    profile `work`, names `worker` or `temporal` on a line that is not
+    one of `work-stop`'s three, with or without the profile, names a
+    profile it did not name before, or calls make for `work` or
+    `work-server`, as `make` or as `$(MAKE)`, at a line's start or after
+    another command; a target but `work` has `work` or `work-server`
+    among what it is made after; `work-server` does not start `temporal`
+    alone and wait until it is healthy; `work` does not run `build` and
+    `work-server` first and then start `worker` alone, handing Compose
+    `WORK_ARGS` on that line as it was given on make's own command line,
+    and empty where it was not; `build` does not name the profile;
+    `reset` does not discard the volumes with the profile named; the
+    Makefile's first target, which a bare `make` makes, is not `build`,
+    or the file names another; or the Makefile holds a line that is
+    neither a rule, a recipe's line, a variable nor a comment;
     no_claim=the Makefile is read as text; the scripts a recipe calls
     are not read here, but for the gate's own, whose place the next test
     holds.
@@ -129,17 +179,33 @@ def test_only_work_and_work_server_start_the_two_services() -> None:
     assert found["build"][1] == ["$(COMPOSE) --profile tools --profile work build"]
     assert found["reset"][1][3:] == ["$(COMPOSE) --profile work down -v"]
     assert found["down"][1][3:] == ["$(COMPOSE) down"]
+    # The profiles a recipe may name: `work` only where it builds or
+    # discards, and in the three lines of `work-stop`.
+    may_name = {"build": {"tools", "work"}, "reset": {"work"}}
     starts = re.compile(r"--profile work\b.*\b(up|run|start|restart|create)\b")
-    for name, (_, lines) in found.items():
-        if name in ("work", "work-server"):
+    for name, (made_after, lines) in found.items():
+        if name.startswith("."):
+            # A special target's list names targets and makes none.
+            assert lines == [], name
+            continue
+        if name != "work":
+            assert not STARTERS & set(made_after.replace("|", " ").split()), name
+        if name in STARTERS:
             continue
         for line in lines:
             assert starts.search(line) is None, (name, line)
-            assert re.search(r"\b(make|\$\(MAKE\)) work\b", line) is None, (name, line)
-            assert "worker" not in line or line in WORK_STOP, (name, line)
-    assert ".PHONY: work work-server work-stop" in (
-        (REPO_ROOT / "Makefile").read_text().split("\n")
-    )
+            assert not STARTERS & goals_of(line), (name, line)
+            assert "COMPOSE_PROFILES" not in line, (name, line)
+            if line in WORK_STOP:
+                continue
+            assert "worker" not in line and "temporal" not in line, (name, line)
+            named = set(re.findall(r"--profile[=\s]+(\S+)", line))
+            assert named <= may_name.get(name, {"e2e"}), (name, line)
+    makefile = (REPO_ROOT / "Makefile").read_text()
+    assert ".PHONY: work work-server work-stop" in makefile.split("\n")
+    # A bare `make` makes the first target, which starts nothing.
+    assert next(name for name in found if not name.startswith(".")) == "build"
+    assert ".DEFAULT_GOAL" not in makefile and "MAKEFLAGS" not in makefile
 
 
 def test_the_gates_script_of_the_worker_stands_after_the_worlds_load() -> None:
@@ -178,6 +244,60 @@ def test_the_gates_script_of_the_worker_stands_after_the_worlds_load() -> None:
         script.index('make work WORK_ARGS="--model stand-in --agents invoice"')
         < stops[0]
     )
+
+
+def test_the_gates_script_stops_what_it_started_where_it_fails() -> None:
+    """protects=a gate that fails in the worker's check leaves no worker
+    and no Temporal server running behind it, and a listing of the
+    containers that failed is not read as a listing of none (criterion
+    21; worker rule 6);
+    fails_when=`scripts/check_work.sh` sets no trap for its exit before
+    it starts the two services, or none that leads an interrupt and a
+    termination to that exit; the trap's function does not, on an exit
+    that is not 0 once the services were started, show the worker's log
+    and then try each of the three lines of `work-stop`, in their order,
+    whatever became of the one before, or does not exit with the status
+    the check ended with; the script does not note that it has started
+    the services on the line before `make work`, or notes it elsewhere;
+    or what `containers` lists is read otherwise than in an assignment
+    whose failure ends the check;
+    no_claim=the script is read as text; that the trap does what its
+    lines say where the check fails is a run by hand of a copy of the
+    script that is made to fail, which the progress file records.
+    """
+    script = (REPO_ROOT / "scripts" / "check_work.sh").read_text().split("\n")
+    start = script.index("stop_what_was_started() {")
+    end = script.index("}", start)
+    assert script[start + 1 : end] == [
+        "  status=$?",
+        "  trap - EXIT",
+        '  if [ "$status" -ne 0 ] && [ "$started" -eq 1 ]; then',
+        (
+            "    echo \"check_work: failed with exit $status: the worker's log "
+            'follows, and both services are stopped" >&2'
+        ),
+        "    worker_log >&2 || true",
+        "    $WORK stop worker || true",
+        "    $WORK stop temporal || true",
+        "    $WORK rm -f worker temporal || true",
+        "  fi",
+        '  exit "$status"',
+    ]
+    assert script[start - 1] == "started=0"
+    assert script[end + 1 : end + 4] == [
+        "trap stop_what_was_started EXIT",
+        "trap 'exit 130' INT",
+        "trap 'exit 143' TERM",
+    ]
+    work = script.index('make work WORK_ARGS="--model stand-in --agents invoice"')
+    assert end < work and script[work - 1] == "started=1"
+    notes = [line.strip() for line in script if line.strip().startswith("started=")]
+    assert notes == ["started=0", "started=1"]
+    assert sum(line.startswith("trap ") for line in script) == 3
+    assert [line.strip() for line in script if "$(containers)" in line] == [
+        "there=$(containers) || {",
+        "left=$(containers) || {",
+    ]
 
 
 def test_the_compose_file_holds_the_two_services_under_their_profile() -> None:
