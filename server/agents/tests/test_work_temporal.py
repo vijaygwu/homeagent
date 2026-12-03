@@ -24,7 +24,7 @@ import json
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -51,7 +51,7 @@ from agents.tests.work_pass_changed import (
     HandsOnAnotherArgumentAndTimeout,
     LeavesAnAgentOut,
 )
-from agents.tests.work_support import LIMIT, a_server, until
+from agents.tests.work_support import LIMIT, NEVER_DUE, a_server, until
 from agents.work import AGENT_NAMES, ENDINGS, Work
 from agents.work_pass import (
     ACTIVITY_TIMEOUT,
@@ -109,10 +109,51 @@ class Started:
     steps: Scripted
     lines: list[str]
     stop: asyncio.Event
+    running: "asyncio.Future[None] | None" = None
 
     @property
     def company_id(self) -> UUID:
         return self.carrier.work.company_id
+
+    def run(self) -> "asyncio.Future[None]":
+        """Start the worker beside the test, in the test's event loop."""
+        self.running = asyncio.ensure_future(self.carrier.run())
+        return self.running
+
+
+# Every worker the test in hand built, so that none outlives it.
+BUILT: list[Started] = []
+
+
+def play(scene: Callable[[], Awaitable[None]]) -> None:
+    """Run a test's coroutine in an event loop of its own. However it
+    ends, every worker the test started beside itself is told to stop,
+    its held steps are let go, and it is waited for, before the loop is
+    closed: a test that fails must end as a failure. A worker that is
+    cancelled with its loop, and not stopped, waits for a step nobody
+    lets go and can leave the SDK's shutdown half done, and the run then
+    hangs where it should fail."""
+
+    async def whole() -> None:
+        try:
+            await scene()
+        finally:
+            for one in BUILT:
+                for release in one.steps.held.values():
+                    release.set()
+                one.stop.set()
+            beside = [one.running for one in BUILT if one.running is not None]
+            BUILT.clear()
+            if beside:
+                await asyncio.wait(beside, timeout=LIMIT)
+            for running in beside:
+                if not running.done():
+                    running.cancel()
+                elif not running.cancelled():
+                    # Looked at, so that asyncio does not say it never was.
+                    running.exception()
+
+    asyncio.run(whole())
 
 
 def started(
@@ -151,7 +192,9 @@ def started(
             close_connections=lambda: None,
         )
     carrier = Carrier(work, address, interval, stop, **handed_in)
-    return Started(carrier, steps, lines, stop)
+    built = Started(carrier, steps, lines, stop)
+    BUILT.append(built)
+    return built
 
 
 def decoded(payload: Any) -> Any:
@@ -279,7 +322,7 @@ def test_every_recorded_history_replays_against_the_workflow() -> None:
             assert started_as.workflow_type.name == WORKFLOW, path.name
             await Replayer(workflows=[AgentsPass]).replay_workflow(history)
 
-    asyncio.run(scene())
+    play(scene)
 
 
 @pytest.mark.parametrize("changed", [LeavesAnAgentOut, ExchangesTwoAgents])
@@ -304,7 +347,7 @@ def test_a_pass_that_leaves_an_agent_out_or_exchanges_two_does_not_replay(
         with pytest.raises(NondeterminismError):
             await Replayer(workflows=[changed]).replay_workflow(history)
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_a_changed_argument_or_timeout_still_replays() -> None:
@@ -324,7 +367,7 @@ def test_a_changed_argument_or_timeout_still_replays() -> None:
             history
         )
 
-    asyncio.run(scene())
+    play(scene)
 
 
 # --- One pass (criteria 1 and 7) ----------------------------------------------------
@@ -351,7 +394,7 @@ def test_one_pass_calls_the_steps_of_its_agents_in_order_and_makes_no_schedule(
     async def scene() -> None:
         agents = ("close", "lender", "report")
         one = started(server, agents)
-        await one.carrier.run()
+        await asyncio.wait_for(one.carrier.run(), LIMIT)
         assert one.steps.calls == list(agents)
         assert one.lines == ["work: stopped after 1 passes"]
 
@@ -365,7 +408,8 @@ def test_one_pass_calls_the_steps_of_its_agents_in_order_and_makes_no_schedule(
 
         client = await Client.connect(server)
         handle = client.get_workflow_handle(one.carrier.once_id)
-        assert await handle.result() == [[name, "returned"] for name in agents]
+        result = await asyncio.wait_for(handle.result(), LIMIT)
+        assert result == [[name, "returned"] for name in agents]
         history = await handle.fetch_history()
         first = history.events[0].workflow_execution_started_event_attributes
         assert first.workflow_type.name == WORKFLOW == "AgentsPass"
@@ -379,7 +423,7 @@ def test_one_pass_calls_the_steps_of_its_agents_in_order_and_makes_no_schedule(
         schedules = [found.id async for found in await client.list_schedules()]
         assert f"work-{company}" not in schedules
 
-    asyncio.run(scene())
+    play(scene)
 
 
 @pytest.mark.parametrize(
@@ -414,12 +458,12 @@ def test_one_pass_ends_with_an_error_where_a_step_met_trouble(
     async def scene() -> None:
         one = started(server, ("close", "invoice", "report"), steps=Scripted(codes))
         with pytest.raises(CommandError) as refused:
-            await one.carrier.run()
+            await asyncio.wait_for(one.carrier.run(), LIMIT)
         assert str(refused.value) == line
         assert one.steps.calls == ["close", "invoice", "report"]
         assert one.lines == ["work: stopped after 1 passes"]
 
-    asyncio.run(scene())
+    play(scene)
 
 
 @pytest.mark.parametrize("code", ["returned", "resting", "day_limit", "not_run"])
@@ -436,10 +480,10 @@ def test_one_pass_ends_well_where_no_step_met_trouble(server: str, code: str) ->
 
     async def scene() -> None:
         one = started(server, steps=Scripted({"close": code, "invoice": code}))
-        await one.carrier.run()
+        await asyncio.wait_for(one.carrier.run(), LIMIT)
         assert one.lines == ["work: stopped after 1 passes"]
 
-    asyncio.run(scene())
+    play(scene)
 
 
 # --- The schedule (criterion 16) ----------------------------------------------------
@@ -469,7 +513,7 @@ def test_the_schedule_is_what_the_spec_says_and_starts_no_pass_while_one_runs(
         agents = AGENT_NAMES[:4]
         steps = Scripted(held={"close": threading.Event()})
         one = started(server, agents, interval=1, steps=steps)
-        running = asyncio.ensure_future(one.carrier.run())
+        running = one.run()
         client = await Client.connect(server)
         company = str(one.company_id)
         handle = client.get_schedule_handle(f"work-{company}")
@@ -526,7 +570,7 @@ def test_the_schedule_is_what_the_spec_says_and_starts_no_pass_while_one_runs(
         await asyncio.wait_for(running, LIMIT)
         assert one.lines == ["work: stopped after 1 passes"]
 
-    asyncio.run(scene())
+    play(scene)
 
 
 # --- Stopping (criterion 8) ---------------------------------------------------------
@@ -572,18 +616,18 @@ def test_told_to_stop_between_two_passes_the_worker_ends_at_once(server: str) ->
     """protects=a worker that is told to stop while no command runs ends
     at once and leaves nothing that runs (criterion 8);
     fails_when=a worker that has carried out a pass and waits for the
-    next, an hour on, does not end within the test's limit once it is
-    told to stop, ends with an error, leaves a schedule of its company's
-    id or a workflow running on its task queue, or does not print its
-    last line with the passes it carried out;
+    next does not end within the test's limit once it is told to stop,
+    ends with an error, leaves a schedule of its company's id or a
+    workflow running on its task queue, or does not print its last line
+    with the passes it carried out;
     no_claim=the steps are the test's own; the first pass is one the test
-    starts on the worker's queue, since the schedule's own first time is
-    up to an hour away.
+    starts on the worker's queue, and the schedule's own interval is one
+    that is not due while the test runs.
     """
 
     async def scene() -> None:
-        one = started(server, interval=3_600)
-        running = asyncio.ensure_future(one.carrier.run())
+        one = started(server, interval=NEVER_DUE)
+        running = one.run()
         client = await Client.connect(server)
         company = str(one.company_id)
 
@@ -598,7 +642,8 @@ def test_told_to_stop_between_two_passes_the_worker_ends_at_once(server: str) ->
             task_queue=one.carrier.task_queue,
             execution_timeout=timedelta(seconds=PASS_TIMEOUT),
         )
-        assert await handle.result() == [["close", "returned"], ["invoice", "returned"]]
+        result = await asyncio.wait_for(handle.result(), LIMIT)
+        assert result == [["close", "returned"], ["invoice", "returned"]]
         assert not running.done()
 
         began = time.monotonic()
@@ -609,7 +654,7 @@ def test_told_to_stop_between_two_passes_the_worker_ends_at_once(server: str) ->
         assert one.steps.calls == ["close", "invoice"]
         await nothing_is_left(client, one)
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_told_to_stop_while_a_command_runs_the_worker_finishes_it_and_ends_well(
@@ -634,7 +679,7 @@ def test_told_to_stop_while_a_command_runs_the_worker_finishes_it_and_ends_well(
     async def scene() -> None:
         steps = Scripted(held={"close": threading.Event()})
         one = started(server, ("close", "invoice", "lender"), interval=1, steps=steps)
-        running = asyncio.ensure_future(one.carrier.run())
+        running = one.run()
         client = await Client.connect(server)
         company = str(one.company_id)
         schedule = client.get_schedule_handle(f"work-{company}")
@@ -678,7 +723,7 @@ def test_told_to_stop_while_a_command_runs_the_worker_finishes_it_and_ends_well(
         last = history.events[-1].workflow_execution_terminated_event_attributes
         assert last.reason == "work: ended by a worker"
 
-    asyncio.run(scene())
+    play(scene)
 
 
 # How often the test below tells a worker to stop at the moment its
@@ -711,7 +756,7 @@ def test_a_command_that_ends_at_the_moment_of_the_sign_is_followed_by_no_step(
     async def one_try() -> list[str]:
         steps = Scripted(held={"close": threading.Event()})
         one = started(server, ("close", "invoice", "lender"), interval=1, steps=steps)
-        running = asyncio.ensure_future(one.carrier.run())
+        running = one.run()
 
         async def a_command_runs() -> bool:
             return steps.reached.is_set()
@@ -730,7 +775,7 @@ def test_a_command_that_ends_at_the_moment_of_the_sign_is_followed_by_no_step(
         further = [calls for calls in called if calls != ["close"]]
         assert further == [], f"{len(further)} of {len(called)} tries"
 
-    asyncio.run(scene())
+    play(scene)
 
 
 async def running_on_soon(client: Client, task_queue: str) -> list[str]:
@@ -802,8 +847,8 @@ def test_a_worker_ends_what_an_earlier_worker_of_its_company_left(server: str) -
         await until(all_are_listed, "the server's list names what was left")
 
         steps = Scripted(held={"close": threading.Event()})
-        later = started(server, interval=3_600, company_id=company, steps=steps)
-        running = asyncio.ensure_future(later.carrier.run())
+        later = started(server, interval=NEVER_DUE, company_id=company, steps=steps)
+        running = later.run()
 
         async def the_schedule_is_the_later_ones() -> bool:
             described = await client.get_schedule_handle(f"work-{company}").describe()
@@ -837,7 +882,7 @@ def test_a_worker_ends_what_an_earlier_worker_of_its_company_left(server: str) -
             assert await status_of(kept) == WorkflowExecutionStatus.RUNNING
             await client.get_workflow_handle(kept).terminate(reason="the test's end")
 
-    asyncio.run(scene())
+    play(scene)
 
 
 # --- What Temporal holds, and a step that is lost (criteria 17 and 18) --------------
@@ -916,7 +961,7 @@ def test_a_history_holds_names_and_codes_and_no_word_of_a_command(server: str) -
     async def scene() -> None:
         one = started(server, ("close", "invoice"), call=a_command)
         with pytest.raises(CommandError) as trouble:
-            await one.carrier.run()
+            await asyncio.wait_for(one.carrier.run(), LIMIT)
         assert str(trouble.value) == "work: 1 of the 2 agents met trouble"
         # In the worker's output, both times.
         assert one.lines == [
@@ -937,7 +982,7 @@ def test_a_history_holds_names_and_codes_and_no_word_of_a_command(server: str) -
             [["close", "stopped"], ["invoice", "returned"]],
         ]
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_a_step_that_raises_what_it_should_have_caught_is_lost_and_not_failed(
@@ -969,7 +1014,7 @@ def test_a_step_that_raises_what_it_should_have_caught_is_lost_and_not_failed(
     async def scene() -> None:
         one = started(server, ("close", "invoice", "lender"), step=a_step)
         with pytest.raises(CommandError) as trouble:
-            await one.carrier.run()
+            await asyncio.wait_for(one.carrier.run(), LIMIT)
         assert str(trouble.value) == "work: 2 of the 3 agents met trouble"
         assert calls == ["close", "invoice", "lender"]
         assert one.lines == [
@@ -993,7 +1038,7 @@ def test_a_step_that_raises_what_it_should_have_caught_is_lost_and_not_failed(
             event["activityTaskStartedEventAttributes"]["attempt"] for event in begun
         ] == [1, 1, 1]
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_an_activity_that_times_out_is_lost_tried_once_and_the_pass_goes_on(
@@ -1016,7 +1061,7 @@ def test_an_activity_that_times_out_is_lost_tried_once_and_the_pass_goes_on(
     async def scene() -> None:
         steps = Scripted(held={"close": threading.Event()})
         one = started(server, ("close", "invoice"), steps=steps, activity_timeout=1)
-        running = asyncio.ensure_future(one.carrier.run())
+        running = one.run()
         client = await Client.connect(server)
         handle = client.get_workflow_handle(one.carrier.once_id)
 
@@ -1048,7 +1093,7 @@ def test_an_activity_that_times_out_is_lost_tried_once_and_the_pass_goes_on(
         ] == ["close", "invoice"]
         assert events_of(history, "ACTIVITY_TASK_FAILED") == []
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_a_name_a_worker_does_not_run_calls_no_command_whoever_hands_it(
@@ -1070,8 +1115,8 @@ def test_a_name_a_worker_does_not_run_calls_no_command_whoever_hands_it(
         called.append(command)
 
     async def scene() -> None:
-        one = started(server, ("close", "invoice"), interval=3_600, call=a_command)
-        running = asyncio.ensure_future(one.carrier.run())
+        one = started(server, ("close", "invoice"), interval=NEVER_DUE, call=a_command)
+        running = one.run()
         client = await Client.connect(server)
 
         async def the_schedule_is_there() -> bool:
@@ -1085,7 +1130,7 @@ def test_a_name_a_worker_does_not_run_calls_no_command_whoever_hands_it(
             task_queue=one.carrier.task_queue,
             execution_timeout=timedelta(seconds=PASS_TIMEOUT),
         )
-        assert await handle.result() == [
+        assert await asyncio.wait_for(handle.result(), LIMIT) == [
             ["owner_reply", "not_run"],
             ["draft_owner_replies", "not_run"],
             ["close", "returned"],
@@ -1099,7 +1144,7 @@ def test_a_name_a_worker_does_not_run_calls_no_command_whoever_hands_it(
         await asyncio.wait_for(running, LIMIT)
         await nothing_is_left(client, one)
 
-    asyncio.run(scene())
+    play(scene)
 
 
 # --- A server that gives no answer (criterion 14) -----------------------------------
@@ -1133,7 +1178,7 @@ def test_a_server_that_gives_no_answer_is_asked_again_and_said_once(
             waited.append(seconds)
 
         one = started(server, interval=7, connect=connect, wait=wait)
-        running = asyncio.ensure_future(one.carrier.run())
+        running = one.run()
         client = await Client.connect(server)
 
         async def the_schedule_is_there() -> bool:
@@ -1146,7 +1191,7 @@ def test_a_server_that_gives_no_answer_is_asked_again_and_said_once(
         await asyncio.wait_for(running, LIMIT)
         await nothing_is_left(client, one)
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_a_worker_told_to_stop_while_no_server_answers_ends_at_once() -> None:
@@ -1179,7 +1224,7 @@ def test_a_worker_told_to_stop_while_no_server_answers_ends_at_once() -> None:
         ]
         assert one.steps.calls == []
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_with_once_a_server_that_gives_no_answer_is_a_refusal() -> None:
@@ -1201,13 +1246,13 @@ def test_with_once_a_server_that_gives_no_answer_is_a_refusal() -> None:
 
         one = started("127.0.0.1:1", wait=wait)
         with pytest.raises(CommandError) as refused:
-            await one.carrier.run()
+            await asyncio.wait_for(one.carrier.run(), LIMIT)
         assert str(refused.value) == (
             "work: Temporal gives no answer at 127.0.0.1:1: run make work-server"
         )
         assert waits == [] and one.lines == [] and one.steps.calls == []
 
-    asyncio.run(scene())
+    play(scene)
 
 
 class RaisesAsItRuns:
@@ -1262,7 +1307,7 @@ def test_a_worker_whose_run_raises_calls_no_command_and_ends_with_its_line(
             await one.carrier.end_what_was_left(client)
             assert await schedules_of(client, company) == []
 
-    asyncio.run(scene())
+    play(scene)
 
 
 class AwayAtTheStop:
@@ -1310,7 +1355,7 @@ def test_a_stop_whose_calls_cannot_reach_the_server_ends_with_its_line(
 
         steps = Scripted(held={"close": threading.Event()})
         one = started(server, interval=1, steps=steps, connect=connect)
-        running = asyncio.ensure_future(one.carrier.run())
+        running = one.run()
 
         async def a_command_runs() -> bool:
             return steps.reached.is_set()
@@ -1331,7 +1376,7 @@ def test_a_stop_whose_calls_cannot_reach_the_server_ends_with_its_line(
         await one.carrier.end_what_was_left(real)
         assert await schedules_of(real, str(one.company_id)) == []
 
-    asyncio.run(scene())
+    play(scene)
 
 
 # --- Two workers of one company (criterion 22) --------------------------------------
@@ -1374,7 +1419,7 @@ def test_a_second_worker_takes_the_schedule_and_the_first_ones_stop_leaves_it(
         company = uuid4()
         held = Scripted(held={"close": threading.Event()})
         first = started(server, interval=1, company_id=company, steps=held)
-        first_runs = asyncio.ensure_future(first.carrier.run())
+        first_runs = first.run()
 
         async def the_first_holds_a_pass() -> bool:
             return held.reached.is_set()
@@ -1387,7 +1432,7 @@ def test_a_second_worker_takes_the_schedule_and_the_first_ones_stop_leaves_it(
             first.stop.set()
 
         second = started(server, interval=1, company_id=company)
-        second_runs = asyncio.ensure_future(second.carrier.run())
+        second_runs = second.run()
 
         async def the_second_carries_passes_out() -> bool:
             return len(second.steps.calls) >= 4
@@ -1434,7 +1479,7 @@ def test_a_second_worker_takes_the_schedule_and_the_first_ones_stop_leaves_it(
         await nothing_is_left(client, second)
         await nothing_is_left(client, first)
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_a_second_worker_started_in_the_same_moment_ends_with_its_line(
@@ -1455,7 +1500,7 @@ def test_a_second_worker_started_in_the_same_moment_ends_with_its_line(
     async def scene() -> None:
         client = await Client.connect(server)
         company = uuid4()
-        first = started(server, interval=3_600, company_id=company)
+        first = started(server, interval=NEVER_DUE, company_id=company)
 
         class LooksJustBeforeTheOther(Carrier):
             async def end_what_was_left(self, client: Client) -> None:
@@ -1464,11 +1509,11 @@ def test_a_second_worker_started_in_the_same_moment_ends_with_its_line(
                     first.carrier.schedule_id, first.carrier.schedule()
                 )
 
-        second = started(server, interval=3_600, company_id=company)
+        second = started(server, interval=NEVER_DUE, company_id=company)
         late = LooksJustBeforeTheOther(
             second.carrier.work,
             server,
-            3_600,
+            NEVER_DUE,
             second.stop,
             step=second.steps,
         )
@@ -1487,7 +1532,7 @@ def test_a_second_worker_started_in_the_same_moment_ends_with_its_line(
         await first.carrier.end_what_was_left(client)
         assert await schedules_of(client, str(company)) == []
 
-    asyncio.run(scene())
+    play(scene)
 
 
 def test_one_pass_beside_a_running_worker_leaves_that_workers_schedule_and_pass(
@@ -1511,7 +1556,7 @@ def test_one_pass_beside_a_running_worker_leaves_that_workers_schedule_and_pass(
         company = uuid4()
         held = Scripted(held={"close": threading.Event()})
         worker = started(server, interval=1, company_id=company, steps=held)
-        worker_runs = asyncio.ensure_future(worker.carrier.run())
+        worker_runs = worker.run()
 
         async def the_worker_holds_a_pass() -> bool:
             return held.reached.is_set()
@@ -1529,7 +1574,7 @@ def test_one_pass_beside_a_running_worker_leaves_that_workers_schedule_and_pass(
 
         # One pass, to its end.
         once = started(server, company_id=company)
-        await once.carrier.run()
+        await asyncio.wait_for(once.carrier.run(), LIMIT)
         assert once.steps.calls == ["close", "invoice"]
         assert once.carrier.task_queue != worker.carrier.task_queue
         assert (
@@ -1542,7 +1587,7 @@ def test_one_pass_beside_a_running_worker_leaves_that_workers_schedule_and_pass(
         # its own pass, and well.
         stopped = Scripted(held={"close": threading.Event()})
         second = started(server, company_id=company, steps=stopped)
-        second_runs = asyncio.ensure_future(second.carrier.run())
+        second_runs = second.run()
 
         async def its_command_runs() -> bool:
             return stopped.reached.is_set()
@@ -1569,4 +1614,4 @@ def test_one_pass_beside_a_running_worker_leaves_that_workers_schedule_and_pass(
         await asyncio.wait_for(worker_runs, LIMIT)
         await nothing_is_left(client, worker)
 
-    asyncio.run(scene())
+    play(scene)

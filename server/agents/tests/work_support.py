@@ -20,6 +20,11 @@ from temporalio.testing import WorkflowEnvironment
 BINARY = "/usr/local/bin/temporal"
 # How long a test waits on its own server for a state it names.
 LIMIT = 30.0
+# An interval for a worker whose schedule is to start no pass while a test
+# runs: a hundred years, in seconds. A schedule's times are whole multiples
+# of its interval from 1970, so an interval of an hour is due at the top
+# of every hour, which a test can cross; this one is next due in 2070.
+NEVER_DUE = 3_155_760_000
 
 
 def a_server() -> Iterator[str]:

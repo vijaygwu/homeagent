@@ -240,10 +240,11 @@ def company_is_there(company_id: UUID) -> bool:
 
 def read_the_company(company_id: UUID) -> bool:
     """The reading as the worker makes it, in a thread of its own: Django
-    refuses a reading in the thread of a running event loop. The thread's
-    connection is closed after it, whatever came of it, so that the
-    worker holds no connection of its own between two commands and the
-    next asking opens one."""
+    refuses a reading in the thread of a running event loop. That thread's
+    connection is closed after the reading, whatever came of it, so that
+    the reading leaves no session behind and the next asking opens one.
+    The thread that runs the commands keeps the session of its last
+    command, idle and in no transaction, until its next step closes it."""
     try:
         return company_is_there(company_id)
     finally:

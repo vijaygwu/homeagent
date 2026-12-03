@@ -2,9 +2,9 @@
 docs/specs/s2-work-on-temporal.md: what two runs at one moment leave, and
 what a pass stores.
 
-Here stands the first half of criterion 12: two runs at one moment of each
-of the three runners that had no such test, the invoice agent's, the
-lender questionnaire agent's and the Inspection agent's. Two threads each
+The first half of criterion 12 is two runs at one moment of each of the
+three runners that had no such test, the invoice agent's, the lender
+questionnaire agent's and the Inspection agent's. Two threads each
 call the agent's own management command, with the stand-in, for a company
 in which one thing waits. The first is held inside the transaction that
 writes, where its proposal and its row are written and nothing of them is
@@ -27,40 +27,68 @@ already. The Inspection agent's takes the home's lock and then looks
 again for a reading: the second run finds the first one's, whatever its
 own reply was, and says that the photograph has one.
 
+The second half is two workers at one moment. Two threads, let go
+together, each call the step's function, `call_agent` of agents/work.py,
+for every agent the stand-in runs, as two workers of one company would,
+each with a state and an output of its own, on a company in which five
+things wait at once. Every step of both must end with no trouble, and
+each thing is handled once.
+
+Criterion 13 is what a pass stores, which is nothing of its own. A pass
+here is one call of the step's function for each agent, with the stand-in
+and a world's folder. Every table of the database's schema `public` is
+read before and after, by the role that owns the tables. On a company in
+which nothing waits and which has no Inspection agent the first pass
+writes three rows, the ones `propose_closings` writes for whoever calls
+it: that agent's, its call's stored result and its one audit entry. The
+second pass, on a company that holds the agent's row, writes nothing. And
+the migrations on the disk come to what the models say.
+
 Every test here uses `django_db_blocker.unblock()` and no django_db mark,
 makes a company of its own, and leaves its rows behind, as the tests of
 agents/tests/test_owner_reply_runner_real_commit.py do: an agent's row is
 never deleted, and each is a row of a company no other test is given. This
 file holds no test that is rolled back. It makes the one-second check, so
 homeagent/tests/test_gate.py holds every test of this file to the marker
-that runs it alone, each under its reason.
+that runs it alone, each under its reason. The tests that commit and
+start a Temporal server stand in test_work_temporal_commit.py, which takes
+its companies from here.
 """
 
 import dataclasses
 import hashlib
 import threading
 from collections.abc import Callable
+from io import StringIO
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 from uuid import UUID
 
 import pytest
-from django.db import connection, transaction
+from django.core.management import call_command
+from django.db import connection, connections, transaction
 
-from actions.models import Proposal
+from actions.models import Agent, CommandResult, Proposal
 from agents import inspection, invoice, questionnaire
 from agents.model import StandInInvoiceModel
-from agents.models import InvoiceCoding, QuestionnaireDraft
+from agents.models import (
+    BoardReportDraft,
+    ClosePreparation,
+    InvoiceCoding,
+    QuestionnaireDraft,
+)
 from agents.questionnaire_model import STAND_IN_QUESTIONS, StandInQuestionnaireModel
 from agents.tests.inspection_support import scene
 from agents.tests.support import Ran, manage, plain_body
+from agents.work import RETURNED, Work, call_agent
 from audit.models import AuditEntry
 from conftest import executed
 from inspections.models import PhotographReading, PhotographReadingProposal
 from inspections.tests.support import LAWN, ROUND, RULE, added
 from inspections.tests.taylor import SECTION_BODY, SECTION_HEADING, SECTION_NUMBER
 from ledger.tests.actors import system_actor
+from ledger.tests.banking import open_account
 from ledger.tests.books import CommittedBooks, commit_books
 from ledger.tests.closing import GIVE_UP_AFTER, STILL_BLOCKED_AFTER
 from tenancy.context import set_company
@@ -75,7 +103,14 @@ FIRST, SECOND = "a", "b"
 SAME_REPLY, ANOTHER_REPLY = "the same reply", "another reply"
 CASES = [SAME_REPLY, ANOTHER_REPLY]
 
+# The five agents a worker runs with the stand-in and a world's folder, in
+# the order a pass calls them.
+FIVE = ("close", "invoice", "lender", "report", "inspection")
+
 JANUARY = "2025-01"
+FEBRUARY = "2025-02"
+# What a company's books open with, in cents of operating cash.
+OPENING = 100_000
 VENDOR = "Made-up Lawn Care"
 VENDOR_EMAIL = "billing@made-up-lawn-care.example.com"
 INVOICE_NUMBER = "MU-1001"
@@ -255,6 +290,61 @@ def _a_photograph_of_a_world(
     return photograph_id
 
 
+@dataclasses.dataclass(frozen=True)
+class FiveThings:
+    """A committed company in which five things wait at once, one for
+    each agent a worker runs with the stand-in and a world's folder."""
+
+    committed: CommittedBooks
+    # The folder the stand-in is handed the photograph's picture from.
+    folder: Path
+    email_id: UUID
+    questionnaire_id: UUID
+    photograph_id: UUID
+
+    @property
+    def company_id(self) -> UUID:
+        return self.committed.company_id
+
+    @property
+    def association_id(self) -> UUID:
+        return self.committed.books.association_id
+
+
+def _five_things(label: str, folder: Path) -> FiveThings:
+    """A committed company whose one association has no bank account and
+    whose January 2025 is closed, with one thing for each of the five
+    agents: February, which can be prepared, for the close agent; an
+    email the stand-in codes; a questionnaire that can be drafted;
+    January, closed, with no draft and no packet, for the board report
+    agent; and a photograph of a world that is not read, whose picture
+    `folder` names."""
+    committed = commit_books(label, operating=OPENING)
+    home = _a_home(committed, "W1", HOME_STREET)
+    _close_january(committed)
+    return FiveThings(
+        committed=committed,
+        folder=folder,
+        email_id=_a_new_email(committed),
+        questionnaire_id=_a_new_questionnaire(committed, home),
+        photograph_id=_a_photograph_of_a_world(committed, home, folder),
+    )
+
+
+def _a_quiet_company(label: str) -> CommittedBooks:
+    """A committed company in which nothing waits, though each agent's
+    command finds something to look at: one association with a ledger
+    and a bank account behind its operating cash, whose statement of
+    January is not in, so that the month cannot be prepared; no closed
+    month, so that nothing can be drafted; and no email, no
+    questionnaire and no round. It has no agent."""
+    committed = commit_books(label, operating=OPENING)
+    with transaction.atomic():
+        set_company(committed.company_id)
+        open_account(committed.admin, committed.books, "operating_cash", OPENING)
+    return committed
+
+
 # --- What is committed --------------------------------------------------------------
 
 
@@ -292,6 +382,190 @@ def _audited_since(
         for entry_id, entry in _audited(company_id).items()
         if entry_id not in before
     )
+
+
+# A table's rows as they are counted: how many, and a digest of them all.
+Held = tuple[int, str]
+
+
+def _every_table(company_id: UUID) -> dict[str, Held]:
+    """Every table of the database's schema `public`, by its name: how
+    many rows it holds and a digest of them, as the role that owns the
+    tables reads it in a transaction of its own with the company set. So
+    a row that was added, taken away or changed is seen.
+
+    A table whose fence is forced gives that role the rows of the
+    company that is set and no other: neither role of the database goes
+    around a fence, so no count of such a table holds another company's
+    rows. A pass writes as the app role, which the fence holds to its
+    company. Every other table is read whole, the staff's among them,
+    whose fence is not forced, and the ones that have none."""
+    held: dict[str, Held] = {}
+    try:
+        with transaction.atomic(using="owner"):
+            set_company(company_id, using="owner")
+            with connections["owner"].cursor() as cursor:
+                cursor.execute(
+                    "SELECT c.relname FROM pg_class AS c "
+                    "JOIN pg_namespace AS n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') "
+                    "ORDER BY c.relname"
+                )
+                tables = [str(name) for (name,) in cursor.fetchall()]
+                for table in tables:
+                    cursor.execute(
+                        "SELECT count(*), coalesce(md5(string_agg(md5(held::text), "
+                        f"'' ORDER BY md5(held::text))), '') FROM \"{table}\" AS held"
+                    )
+                    row = cursor.fetchone()
+                    assert row is not None
+                    held[table] = (int(row[0]), str(row[1]))
+    finally:
+        connections["owner"].close()
+    return held
+
+
+def _rows_more(before: dict[str, Held], after: dict[str, Held]) -> dict[str, int]:
+    """The tables whose rows are not what they were, each with how many
+    rows more it holds: nothing for a database nothing was written to,
+    and a table with no row more for one whose rows were only changed."""
+    assert sorted(before) == sorted(after)
+    return {
+        table: after[table][0] - before[table][0]
+        for table in after
+        if after[table] != before[table]
+    }
+
+
+# The audit entries one run of each of the five commands leaves on a
+# company in which five things wait: each agent made, each thing proposed
+# and each run's row logged, by command and by how the call ended.
+ONE_RUN_OF_EACH = sorted(
+    [
+        *[("create_agent", "executed")] * 5,
+        ("close_period", "proposed"),
+        ("log_close_preparation", "executed"),
+        ("record_vendor_invoice", "proposed"),
+        ("log_invoice_coding", "executed"),
+        ("finalize_lender_questionnaire", "proposed"),
+        ("log_questionnaire_draft", "executed"),
+        ("make_board_packet", "proposed"),
+        ("log_board_report_draft", "executed"),
+        ("record_inspection_finding", "proposed"),
+        ("log_photograph_reading", "executed"),
+    ]
+)
+THE_FIVE_AGENTS = [
+    "Board report agent",
+    "Close agent",
+    "Inspection agent",
+    "Invoice agent",
+    "Lender questionnaire agent",
+]
+
+
+def _each_handled_once(things: FiveThings) -> dict[str, UUID]:
+    """Hold that each of the five things of a company is handled once,
+    by the rows the agents' own commands write, as a new transaction
+    sees them: one preparation of February, one coding of the email, one
+    draft of the questionnaire, one drafted report of January and one
+    reading of the photograph, each naming a proposal of its own; five
+    proposals in all, one of each command, each waiting; and five
+    agents. Returns the proposals' ids by their commands."""
+    books = things.committed.books
+    association = str(things.association_id)
+    with transaction.atomic():
+        set_company(things.company_id)
+        proposals = {
+            proposal.command_name: proposal for proposal in Proposal.objects.all()
+        }
+        assert Proposal.objects.count() == 5
+        assert sorted(proposals) == [
+            "close_period",
+            "finalize_lender_questionnaire",
+            "make_board_packet",
+            "record_inspection_finding",
+            "record_vendor_invoice",
+        ]
+        assert {proposal.status for proposal in proposals.values()} == {"pending"}
+        ids = {command: proposal.id for command, proposal in proposals.items()}
+
+        (preparation,) = ClosePreparation.objects.all()
+        assert (
+            preparation.association_id,
+            preparation.period_id,
+            preparation.number,
+            preparation.outcome,
+            preparation.steps,
+        ) == (
+            things.association_id,
+            books.periods[FEBRUARY].id,
+            1,
+            "prepared",
+            [{"command": "close_period", "proposal_id": str(ids["close_period"])}],
+        )
+        assert proposals["close_period"].payload == {
+            "association_id": association,
+            "period": FEBRUARY,
+        }
+
+        (coding,) = InvoiceCoding.objects.all()
+        assert (coding.email_id, coding.outcome, coding.proposal_id) == (
+            things.email_id,
+            "proposed",
+            ids["record_vendor_invoice"],
+        )
+        invoice_payload = proposals["record_vendor_invoice"].payload
+        assert invoice_payload["invoice_number"] == INVOICE_NUMBER
+
+        (draft,) = QuestionnaireDraft.objects.all()
+        assert (draft.questionnaire_id, draft.outcome, draft.proposal_id) == (
+            things.questionnaire_id,
+            "proposed",
+            ids["finalize_lender_questionnaire"],
+        )
+        lender_payload = proposals["finalize_lender_questionnaire"].payload
+        assert (lender_payload["questionnaire_id"], lender_payload["as_of"]) == (
+            str(things.questionnaire_id),
+            JANUARY,
+        )
+
+        (report,) = BoardReportDraft.objects.all()
+        assert (
+            report.association_id,
+            report.period_id,
+            report.outcome,
+            report.proposal_id,
+        ) == (
+            things.association_id,
+            books.periods[JANUARY].id,
+            "drafted",
+            ids["make_board_packet"],
+        )
+        packet_payload = proposals["make_board_packet"].payload
+        assert (packet_payload["association_id"], packet_payload["period"]) == (
+            association,
+            JANUARY,
+        )
+
+        (reading,) = PhotographReading.objects.all()
+        assert (reading.photograph_id, reading.outcome) == (
+            things.photograph_id,
+            "proposed",
+        )
+        assert list(
+            PhotographReadingProposal.objects.values_list(
+                "reading_id", "kind", "proposal_id"
+            )
+        ) == [(reading.id, LAWN, ids["record_inspection_finding"])]
+        finding_payload = proposals["record_inspection_finding"].payload
+        assert (finding_payload["photograph_id"], finding_payload["kind"]) == (
+            str(things.photograph_id),
+            LAWN,
+        )
+
+        assert sorted(Agent.objects.values_list("name", flat=True)) == THE_FIVE_AGENTS
+    return ids
 
 
 # --- Two runs at one moment ---------------------------------------------------------
@@ -807,4 +1081,265 @@ def test_two_runs_at_one_moment_read_a_photograph_once(
         assert rows() == (1, 1)
         assert _audited_since(company_id, before) == kept
         assert not connection.in_atomic_block
+        connection.close()
+
+
+# --- Two workers at one moment ------------------------------------------------------
+
+
+def _a_pass(work: Work, starts: list[threading.Barrier], out: dict[str, Any]) -> None:
+    """Thread body: one pass as a worker makes it, the step's function
+    for each agent the worker runs, in order, on the thread's own
+    connection. Before each step that has a barrier the thread waits
+    until every thread of that barrier is ready for the same step. It
+    keeps the code each step returned, or what was raised, and then lets
+    no other thread wait for it."""
+    try:
+        codes = []
+        for place, name in enumerate(work.agents):
+            if place < len(starts):
+                starts[place].wait(GIVE_UP_AFTER)
+            codes.append(call_agent(work, name))
+        out["codes"] = codes
+    except BaseException as exc:  # reported by the test, not swallowed
+        out["error"] = exc
+        for start in starts:
+            start.abort()
+        raise
+    finally:
+        connection.close()
+
+
+# How two workers' passes are let go: together once, as two passes that
+# fall on one moment are, after which each goes at its own pace; or
+# together again before each agent's step, so that the two calls of every
+# command start at one moment.
+LET_GO_ONCE, LET_GO_AT_EVERY_STEP = "let go once", "let go at every step"
+
+
+# serial: two threads race for the same rows, in a file whose other tests make the one-second check
+@pytest.mark.serial
+@pytest.mark.parametrize("let_go", [LET_GO_ONCE, LET_GO_AT_EVERY_STEP])
+def test_two_workers_at_one_moment_handle_each_thing_once(
+    django_db_blocker: Any, tmp_path: Path, let_go: str
+) -> None:
+    """protects=the second half of criterion 12: two workers of one
+    company whose passes fall on one moment, as a pass made with `--once`
+    beside a running worker does, each end every step with no trouble,
+    and each thing is handled once;
+    fails_when=a step of either thread returns another code than
+    `returned`, a thread raises or does not end; the company then holds
+    anything but one preparation of February, one coding of the email,
+    one draft of the questionnaire, one drafted report of January and one
+    reading of the photograph, each naming a proposal of its own, five
+    proposals that wait and five agents; the audit entries written since
+    the things were made are not those of one run of each of the five
+    commands, so that something of the second worker was kept; or it is
+    not so that one worker says it prepared the month and the other that
+    the month has a preparation;
+    no_claim=two threads of one process, each with a `Work`, an output
+    and a connection of its own, let go together at a barrier. Let go
+    once, the two go apart at the close agent's step, where one waits
+    for the other's lock, and their later steps need not overlap: that
+    case holds that two passes on one moment end well, and would not
+    see a later runner handle its thing twice. Let go again before every
+    step, the two calls of each command start together; how far they
+    then overlap is still the scheduler's. What each worker printed is
+    held for the close agent alone, whose lock settles it: which of the
+    two handles any other thing is not settled. With the stand-in the
+    two replies for a thing are one, so a second run of a runner that
+    rests on its keys is handed what the first stored; two replies that
+    differ are the tests' above.
+    """
+    with django_db_blocker.unblock():
+        assert not connection.in_atomic_block
+        things = _five_things(f"Two Workers, {let_go}", tmp_path / "world")
+        company_id = things.company_id
+        before = _audited(company_id)
+
+        steps = 1 if let_go == LET_GO_ONCE else len(FIVE)
+        starts = [threading.Barrier(2) for _ in range(steps)]
+        outs: dict[str, dict[str, Any]] = {FIRST: {"lines": []}, SECOND: {"lines": []}}
+        threads = {
+            name: threading.Thread(
+                target=_a_pass,
+                args=(
+                    Work(
+                        company_id,
+                        FIVE,
+                        stand_in=True,
+                        folder=things.folder,
+                        write=outs[name]["lines"].append,
+                    ),
+                    starts,
+                    outs[name],
+                ),
+                name=f"thread-{name}",
+            )
+            for name in (FIRST, SECOND)
+        }
+        for thread in threads.values():
+            thread.start()
+        for thread in threads.values():
+            thread.join(GIVE_UP_AFTER)
+        assert not any(thread.is_alive() for thread in threads.values()), outs
+        for name in (FIRST, SECOND):
+            assert "error" not in outs[name], (name, outs[name])
+            # Each of the five steps ended with no trouble.
+            assert outs[name]["codes"] == [RETURNED] * len(FIVE), (name, outs[name])
+
+        _each_handled_once(things)
+        # Nothing of a second run was kept.
+        assert _audited_since(company_id, before) == ONE_RUN_OF_EACH
+        # The association's lock lets one of the two prepare the month,
+        # and the other then finds it prepared.
+        said = sorted(
+            line.split(f" {FEBRUARY}: ")[1]
+            for name in (FIRST, SECOND)
+            for line in outs[name]["lines"]
+            if line.startswith("work: close: ") and f" {FEBRUARY}: " in line
+        )
+        assert said == [
+            "not prepared: it has a preparation whose steps wait for a person",
+            "prepared as number 1, 1 steps proposed",
+        ], outs
+        assert not connection.in_atomic_block
+        connection.close()
+
+
+# --- What a pass stores -------------------------------------------------------------
+
+
+def _name_of(committed: CommittedBooks) -> str:
+    """The name of the committed association."""
+    return _committed(
+        committed.company_id,
+        lambda: str(
+            Association.objects.values_list("name", flat=True).get(
+                pk=committed.books.association_id
+            )
+        ),
+    )
+
+
+def _quiet_lines(name: str) -> list[str]:
+    """What a worker prints for one pass on a quiet company whose
+    association has that name: each of the five commands' own lines for
+    nothing to do, under the agent's name."""
+    no_statement = "not prepared: a bank statement of the month is not in"
+    none_prepared = "0 months prepared, 0 logged as needing a person, 1 passed over"
+    return [
+        f"work: close: {name} {JANUARY}: {no_statement}",
+        f"work: close: 1 associations: {none_prepared}",
+        "work: invoice: no email to code",
+        "work: lender: no questionnaire to draft",
+        f"work: report: {name}: not drafted: it has no closed month yet",
+        "work: report: no month to draft",
+        "work: inspection: no photograph to read",
+        "work: inspection: 0 violations not closed: 0 closings proposed, 0 passed over",
+    ]
+
+
+# serial: stands in a file whose other tests make the one-second check, and makes none itself
+@pytest.mark.serial
+def test_a_pass_stores_nothing_but_the_inspection_agents_three_rows_once(
+    django_db_blocker: Any, tmp_path: Path
+) -> None:
+    """protects=criterion 13: a pass stores nothing of its own. On a
+    company with nothing waiting and no Inspection agent the first pass
+    writes three rows, that agent's, its call's stored result and its one
+    audit entry, as the command does for a person; and a pass on a
+    company that holds the agent's row writes no row and no audit entry;
+    fails_when=a step of either pass returns another code than
+    `returned`; the first pass adds a row to any table but `agent`,
+    `command_result` and `audit_entry`, adds more than one to one of
+    them, changes a row that was there, or the three are not the
+    Inspection agent, the stored call of `create_agent` under the
+    runner's key and that call's entry, by the system actor; the second
+    pass adds, takes away or changes a row of any table; the first pass
+    does not print each command's lines for nothing to do, or the second
+    prints a line;
+    no_claim=a pass is one call of `call_agent` for each of the five
+    agents, in this thread, with the stand-in and an empty folder; no
+    worker and no server. The tables are all of the schema `public`,
+    read by the role that owns them with the company set: a table whose
+    fence is forced gives the rows of this company alone, since no role
+    of the database goes around a fence, and every other table is read
+    whole. A write that left a row as it was is not seen.
+    """
+    with django_db_blocker.unblock():
+        assert not connection.in_atomic_block
+        committed = _a_quiet_company("Nothing Waits")
+        company_id = committed.company_id
+        lines: list[str] = []
+        work = Work(
+            company_id, FIVE, stand_in=True, folder=tmp_path, write=lines.append
+        )
+
+        before = _every_table(company_id)
+        # The tables read are the tables Django itself lists.
+        assert sorted(before) == sorted(connection.introspection.table_names())
+        assert {"agent", "audit_entry", "command_result", "django_migrations"} <= set(
+            before
+        )
+        assert before["agent"][0] == 0
+
+        assert [call_agent(work, name) for name in FIVE] == [RETURNED] * len(FIVE)
+        first = _every_table(company_id)
+        assert _rows_more(before, first) == {
+            "agent": 1,
+            "audit_entry": 1,
+            "command_result": 1,
+        }
+        with transaction.atomic():
+            set_company(company_id)
+            (agent,) = Agent.objects.all()
+            assert agent.name == "Inspection agent"
+            stored = CommandResult.objects.get(
+                idempotency_key="inspection-agent:create_agent"
+            )
+            assert (stored.command_name, stored.outcome, stored.result) == (
+                "create_agent",
+                "executed",
+                {"agent_id": str(agent.id)},
+            )
+            assert stored.audit_id is not None
+            entry = AuditEntry.objects.get(pk=stored.audit_id)
+            assert (entry.command_name, entry.outcome, entry.actor_type) == (
+                "create_agent",
+                "executed",
+                "system",
+            )
+        assert lines == _quiet_lines(_name_of(committed))
+
+        # The company now holds the agent's row: a pass writes nothing.
+        lines.clear()
+        assert [call_agent(work, name) for name in FIVE] == [RETURNED] * len(FIVE)
+        assert _rows_more(first, _every_table(company_id)) == {}
+        assert lines == []
+        assert not connection.in_atomic_block
+        connection.close()
+
+
+# serial: stands in a file whose other tests make the one-second check, and makes none itself
+@pytest.mark.serial
+def test_no_migration_is_left_to_make(django_db_blocker: Any) -> None:
+    """protects=criterion 13: the piece adds no table and no column, so
+    the migrations on the disk come to what the models say;
+    fails_when=`makemigrations --check --dry-run` exits with a status
+    that is not 0, or says anything but that it detected no change;
+    no_claim=the command as Django has it, for every app, which also
+    holds the applied migrations of this database to the files; that no
+    migration's file was added or changed is held by git and not here.
+    It writes nothing, and asks for the database only to read which
+    migrations are applied.
+    """
+    with django_db_blocker.unblock():
+        said = StringIO()
+        status: Any = 0
+        try:
+            call_command("makemigrations", "--check", "--dry-run", stdout=said)
+        except SystemExit as stopped:
+            status = stopped.code
+        assert (status, said.getvalue()) == (0, "No changes detected\n")
         connection.close()

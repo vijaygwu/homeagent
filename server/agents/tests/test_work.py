@@ -17,6 +17,7 @@ this one.
 import dataclasses
 import datetime
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -27,13 +28,15 @@ import pytest
 from django.conf import settings
 from django.core.management import get_commands, load_command_class
 from django.core.management.base import CommandError
-from django.db import OperationalError
+from django.db import OperationalError, connection
+from django.test.utils import CaptureQueriesContext
 
-from actions.tests.world import World
+from actions.tests.world import World, table_rows
 from agents import inspection as inspection_runner
 from agents import invoice as invoice_runner
 from agents import model as model_module
 from agents import spend as spend_module
+from agents.close import prepare_closes, prepared_line
 from agents.files import AgentFiles
 from agents.models import InvoiceCoding
 from agents.spend import append_line
@@ -66,8 +69,18 @@ from agents.work import (
     one_line,
 )
 from conftest import executed
+from correspondence.tests.support import receive
 from inspections.tests.reading import home
-from inspections.tests.support import added, png, start_round, system
+from inspections.tests.support import (
+    LAWN,
+    added,
+    png,
+    record_finding,
+    record_rule,
+    start_round,
+    system,
+)
+from ledger.tests.books import new_association, set_up_payload
 
 Json = dict[str, Any]
 MODEL = "claude-opus-5-5"
@@ -538,8 +551,10 @@ def test_a_command_that_stops_rests_its_agent_longer_each_time(world: World) -> 
     line, the invoice agent is not called in the same pass, or the rest
     after a call that ended well is longer than 60 seconds;
     no_claim=the real commands with the stand-in on the tests' company,
-    which holds nothing to prepare and no email; the clocks are the
-    test's.
+    which holds no email; the call of the close agent's command that ends
+    well prepares the fixture's first association's January, which holds
+    nothing that stops it, and the test holds only that it ended well; the
+    clocks are the test's.
     """
     set_level(world, "close_period", "auto")
     running = with_the_stand_in(world.company.id, ("close", "invoice"))
@@ -1166,3 +1181,559 @@ def test_where_two_endings_hold_the_first_gives_the_code_and_the_agent_rests_onc
     assert [entry["kind"] for entry in jsonl(files.runs_record)] == ["inbox"]
     assert jsonl(files.spend_ledger) == [] and api.requests == []
     assert running.work.rests["invoice"].seconds == 60
+
+
+# --- What an idle pass sends (criterion 15) -----------------------------------------
+#
+# An idle pass is one step for each agent a worker runs, in the table's
+# order, on a company where nothing waits: each command prints its lines
+# for nothing to do and writes no row. Its statements are counted on the
+# test's connection, as `statements` of `inspections/tests/reading.py`
+# counts a reading's, with the real commands and nothing in their place. A
+# rolled-back test is one transaction, so each transaction a command opens
+# is counted here as a savepoint and its release, where a run outside a
+# test begins and commits one.
+#
+# The company is left idle in a way that does not depend on the day a test
+# is run. `prepare_closes` reads the database's date and is handed none: a
+# month is passed over as not ended while its last day is not before that
+# date, and after it where a bank account has no statement of it. Every
+# association here has a ledger whose earliest open month is of 2025, which
+# has ended for good, and a bank account with no statement of that month.
+# With no bank account such a month is ready, and the first pass would
+# prepare its close. The sheet reads all it reads before it says which of
+# the two holds, so the day could move the line and never the number.
+
+STAND_IN = "the stand-in"
+REAL = "a real model"
+KINDS = (STAND_IN, REAL)
+# With the stand-in and a world's folder: the five agents that are run so.
+WITH_A_FOLDER = ("close", "invoice", "lender", "report", "inspection")
+# What the step of each agent sends on an idle pass of the tests' company
+# as `nothing_waits` leaves it: two associations with a ledger, no round
+# and no violation. 147 for the five, and 151 for the six.
+IDLE_OF_TWO = {
+    "close": 122,
+    "invoice": 4,
+    "lender": 4,
+    "report": 8,
+    "inspection": 9,
+    "owner_reply": 4,
+}
+
+
+def a_bank_account(world: World, association_id: UUID, opening_cents: int = 0) -> None:
+    """A bank account behind an association's operating cash, opened on
+    the first day of its ledger with what the ledger opened with, and no
+    statement of it."""
+    executed(
+        "open_bank_account",
+        {
+            "association_id": str(association_id),
+            "account_role": "operating_cash",
+            "name": "Operating account",
+            "opened_on": "2025-01-01",
+            "opening_balance_cents": opening_cents,
+        },
+        world.admin,
+    )
+
+
+def nothing_waits(world: World) -> None:
+    """Leave the tests' company with nothing for the close agent to
+    prepare, whatever the day: its first association, whose January 2025 is
+    open and which has no bank account, is given one, so that the month
+    lacks a statement. Its second lacks February's already."""
+    a_bank_account(world, world.association_id, 100_000)
+
+
+def more_associations(world: World, numbers: range) -> list[UUID]:
+    """One more association for each number: a ledger for 2025 with
+    nothing in it and a bank account with no statement, under a name that
+    stands after the fixture's two, in the order of the numbers."""
+    made = []
+    for number in numbers:
+        association_id = new_association(world.admin, f"Birch Association {number:02d}")
+        executed("set_up_ledger", set_up_payload(association_id), world.admin)
+        a_bank_account(world, association_id)
+        made.append(association_id)
+    return made
+
+
+def a_violation(world: World, round_id: UUID, place: int) -> None:
+    """One more home of the fixture's first association with a violation
+    of the lawn's rule that is not closed: a photograph of the home in the
+    round, and a finding that a person recorded on it."""
+    unit_id = home(world, f"{place:04d}", f"{600 + place} Ashlee Grove")
+    photograph_id = added(
+        system(world), round_id, unit_id, png(tail=str(place).encode())
+    )
+    record_finding(world, photograph_id)
+
+
+@dataclasses.dataclass(frozen=True)
+class Pass:
+    """One pass of a worker: the code of each step, what the worker
+    printed, and the statements each step sent, by its agent."""
+
+    codes: list[str]
+    lines: list[str]
+    sent: dict[str, int]
+
+    @property
+    def statements(self) -> int:
+        return sum(self.sent.values())
+
+
+def a_worker(kind: str, world: World, folder: Path) -> Running:
+    """A worker of one of the two kinds, which remembers nothing yet and
+    so prints every command's lines: with the stand-in and a world's
+    folder, the five agents that are run so; with a real model all six,
+    under a limit for the day, and no folder."""
+    if kind == STAND_IN:
+        return with_the_stand_in(world.company.id, WITH_A_FOLDER, folder=folder)
+    return worker(world.company.id, day_limit_micro=FIVE_DOLLARS)
+
+
+def one_pass(running: Running) -> Pass:
+    """A step for each agent the worker runs, in the table's order, with
+    the statements each step sends on the test's connection."""
+    codes: list[str] = []
+    sent: dict[str, int] = {}
+    for name in running.work.agents:
+        with CaptureQueriesContext(connection) as captured:
+            codes.append(running.step(name))
+        sent[name] = len(captured.captured_queries)
+    return Pass(codes, running.said(), sent)
+
+
+def a_quiet_pass(kind: str, world: World, files: AgentFiles, folder: Path) -> Pass:
+    """One pass of a new worker of a kind, held to have written nothing:
+    every step returned, no row of a fenced table was written or changed,
+    no lock was taken, and no ledger and no record of runs is there. Its
+    lines are the test's to hold."""
+    rows = table_rows()
+    done = one_pass(a_worker(kind, world, folder))
+    assert done.codes == [RETURNED] * len(done.codes), done.lines
+    assert table_rows() == rows
+    assert not files.spend_lock.exists() and not files.spend_ledger.exists()
+    assert not any(record.exists() for record in files.spend.runs_records)
+    return done
+
+
+def idle_lines(kind: str, associations: int = 2, violations: int = 0) -> list[str]:
+    """What an idle pass of a new worker prints for the tests' company
+    with so many associations that have a ledger and so many violations
+    that are not closed: each command's lines for nothing to do."""
+    more = [f"Birch Association {number:02d}" for number in range(3, associations + 1)]
+    lacks = "not prepared: a bank statement of the month is not in"
+    waits = "not drafted: it has no closed month yet"
+    passed = f" (no_later_photograph {violations})" if violations else ""
+    lines = [
+        f"work: close: Alder Association 1 2025-01: {lacks}",
+        f"work: close: Alder Association 2 2025-02: {lacks}",
+        *(f"work: close: {name} 2025-01: {lacks}" for name in more),
+        (
+            f"work: close: {associations} associations: 0 months prepared, 0 "
+            f"logged as needing a person, {associations} passed over"
+        ),
+        "work: invoice: no email to code",
+        "work: lender: no questionnaire to draft",
+        # The second association's one closed month has its packet.
+        f"work: report: Alder Association 1: {waits}",
+        *(f"work: report: {name}: {waits}" for name in more),
+        "work: report: no month to draft",
+        "work: inspection: no photograph to read",
+        (
+            f"work: inspection: {violations} violations not closed: 0 closings "
+            f"proposed, {violations} passed over{passed}"
+        ),
+    ]
+    if kind == REAL:
+        lines.append("work: owner_reply: no email to draft")
+    return lines
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", KINDS)
+def test_an_idle_pass_sends_54_statements_more_for_each_association_with_a_ledger(
+    kind: str, world: World, files: AgentFiles, tmp_path: Path
+) -> None:
+    """protects=what a worker with nothing to do asks of the database at
+    every pass is a number that is written out, and it grows by the same
+    number for each association with a ledger: 53 statements of the close
+    agent's command, which reads the month's sheet under the association's
+    row lock, and one of the board report agent's (criterion 15; the known
+    limit "An idle pass looks at every association that has a ledger");
+    fails_when=an idle pass of a worker with the stand-in and a world's
+    folder, or of one with a real model, sends another number of
+    statements than is written here for 2, 6 and 10 associations with a
+    ledger; a command's step sends another number than its own; the step
+    from 2 to 6 is not the step from 6 to 10; a step ends with another
+    code than `returned`; a line is printed that is not a command's line
+    for nothing to do; a row is written or changed; or a lock, a ledger or
+    a record of runs is made;
+    no_claim=no bound. The numbers are of this company, each of whose
+    associations holds a ledger of 2025 with one bank account and no
+    statement, and are counted inside a test's one transaction. An
+    association of another shape sends another number: one more bank
+    account without a statement was four statements more when this was
+    written, and a month whose prepared close waits is read with its
+    statements' lines. The world's folder is an empty one: with no
+    photograph to read its files are not opened. With a real model neither
+    a key nor a transport is there, so a command that built a model would
+    stop its step.
+    """
+    agents = WITH_A_FOLDER if kind == STAND_IN else AGENT_NAMES
+    folder = tmp_path / "world"
+    folder.mkdir()
+    assert "ANTHROPIC_API_KEY" not in os.environ
+    assert model_module.testing_transport is None
+    nothing_waits(world)
+    # The first pass makes the Inspection agent's row, and is not counted.
+    assert set(one_pass(a_worker(kind, world, folder)).codes) == {RETURNED}
+
+    by_command = {
+        2: {
+            "close": 122,
+            "invoice": 4,
+            "lender": 4,
+            "report": 8,
+            "inspection": 9,
+            "owner_reply": 4,
+        },
+        6: {
+            "close": 334,
+            "invoice": 4,
+            "lender": 4,
+            "report": 12,
+            "inspection": 9,
+            "owner_reply": 4,
+        },
+        10: {
+            "close": 546,
+            "invoice": 4,
+            "lender": 4,
+            "report": 16,
+            "inspection": 9,
+            "owner_reply": 4,
+        },
+    }
+    assert by_command[2] == IDLE_OF_TWO
+    in_all = {
+        STAND_IN: {2: 147, 6: 363, 10: 579},
+        REAL: {2: 151, 6: 367, 10: 583},
+    }[kind]
+    # Each association more: 53 of the close agent's command and one of
+    # the board report agent's, from 2 to 6 as from 6 to 10.
+    assert in_all[6] - in_all[2] == in_all[10] - in_all[6] == 4 * 54
+
+    for associations, more in ((2, range(0)), (6, range(3, 7)), (10, range(7, 11))):
+        more_associations(world, more)
+        done = a_quiet_pass(kind, world, files, folder)
+        assert done.lines == idle_lines(kind, associations)
+        assert done.sent == {name: by_command[associations][name] for name in agents}
+        assert done.statements == in_all[associations]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("later_round", [True, False])
+def test_an_idle_pass_sends_the_same_number_more_for_each_violation_not_closed(
+    later_round: bool, kind: str, world: World, files: AgentFiles, tmp_path: Path
+) -> None:
+    """protects=an idle pass grows by the same number for each violation
+    that is not closed, which the Inspection agent's command looks at
+    under its home's lock to say whether a closing can be proposed: ten
+    statements where the violation's photograph stands in a round before
+    the association's latest, and twelve where it stands in the latest,
+    since the command then also finds that the photograph holds a finding
+    and is not to be read (criterion 15; the known limit "and at every
+    violation that is not closed, under its home's");
+    fails_when=an idle pass of either kind of worker sends another number
+    than is written here with 0, 6 and 12 such violations, in either
+    place; the Inspection agent's step sends another number than its own,
+    or another step's number moves; the step from 0 to 6 is not the step
+    from 6 to 12; a closing is proposed, or a violation is passed over
+    for another reason than that its home has no later photograph; a step
+    ends with another code than `returned`; or anything is written;
+    no_claim=no bound. Twelve homes of one association, each with one
+    violation of the lawn's rule, opened by a finding a person recorded.
+    A violation whose home has a later photograph is asked more of, and
+    one whose later photographs were read may be proposed for closing,
+    which is no idle pass.
+    """
+    agents = WITH_A_FOLDER if kind == STAND_IN else AGENT_NAMES
+    folder = tmp_path / "world"
+    folder.mkdir()
+    nothing_waits(world)
+    record_rule(world, LAWN)
+    february = start_round(world, "2025-02-12")
+    if later_round:
+        start_round(world, "2025-03-12")
+    # The first pass makes the Inspection agent's row, and is not counted.
+    assert set(one_pass(a_worker(kind, world, folder)).codes) == {RETURNED}
+
+    # With a round the Inspection agent's step sends one statement more
+    # than with none: the photographs of the latest round that are not read.
+    inspection = {
+        True: {0: 10, 6: 70, 12: 130},
+        False: {0: 10, 6: 82, 12: 154},
+    }[later_round]
+    in_all = {
+        (STAND_IN, True): {0: 148, 6: 208, 12: 268},
+        (STAND_IN, False): {0: 148, 6: 220, 12: 292},
+        (REAL, True): {0: 152, 6: 212, 12: 272},
+        (REAL, False): {0: 152, 6: 224, 12: 296},
+    }[kind, later_round]
+    each = 10 if later_round else 12
+    assert in_all[6] - in_all[0] == in_all[12] - in_all[6] == 6 * each
+
+    for violations in (0, 6, 12):
+        for place in range(max(violations - 5, 1), violations + 1):
+            a_violation(world, february, place)
+        done = a_quiet_pass(kind, world, files, folder)
+        assert done.lines == idle_lines(kind, violations=violations)
+        expected = {**IDLE_OF_TWO, "inspection": inspection[violations]}
+        assert done.sent == {name: expected[name] for name in agents}
+        assert done.statements == in_all[violations]
+
+
+@pytest.mark.django_db
+def test_a_photograph_that_is_passed_over_adds_eleven_statements_to_a_pass(
+    world: World, files: AgentFiles, tmp_path: Path
+) -> None:
+    """protects=what else a pass with nothing to work on grows with is
+    written out for the photographs that are not read: one that is passed
+    over, since no rule is in force for its association, is asked about
+    at every pass, with 11 statements, and writes no row (criterion 15's
+    "what else an idle pass grows with"; the known limit "A thing a
+    runner passes over with no row");
+    fails_when=a pass of a worker with the stand-in sends another number
+    than 148 with a round and no such photograph, 170 with two and 192
+    with four; another step's number moves; the Inspection agent's
+    command takes up fewer photographs than wait, as it would if its step
+    were handed a limit; it prints anything but a line for each
+    photograph passed over and its totals; a step ends with another code
+    than `returned`; or anything is written;
+    no_claim=no bound, and the stand-in alone: with a real model the
+    command adds a line to its record for such a photograph and its agent
+    rests, which the test of a command that made ready and called nothing
+    holds. The world's folder holds an empty inspections.jsonl here: where
+    a photograph waits the command reads the folder's files before its
+    runner passes the photograph over, and a folder without the file
+    stops the command.
+    """
+    folder = tmp_path / "world"
+    folder.mkdir()
+    (folder / "inspections.jsonl").write_bytes(b"")
+    nothing_waits(world)
+    walked = start_round(world, "2025-02-12")
+    assert set(one_pass(a_worker(STAND_IN, world, folder)).codes) == {RETURNED}
+
+    photographs: list[UUID] = []
+    for count, inspection, in_all in ((0, 10, 148), (2, 32, 170), (4, 54, 192)):
+        while len(photographs) < count:
+            place = len(photographs) + 1
+            unit_id = home(world, f"{place:04d}", f"{600 + place} Ashlee Grove")
+            photographs.append(
+                added(system(world), walked, unit_id, png(tail=str(place).encode()))
+            )
+        done = a_quiet_pass(STAND_IN, world, files, folder)
+        expected = {**IDLE_OF_TWO, "inspection": inspection}
+        assert done.sent == {name: expected[name] for name in WITH_A_FOLDER}
+        assert done.statements == in_all
+        said = [line for line in done.lines if line.startswith("work: inspection: ")]
+        if count == 0:
+            assert done.lines == idle_lines(STAND_IN)
+            continue
+        assert said == [
+            *(
+                f"work: inspection: {photograph_id}: passed over: no rule is in "
+                "force for its association"
+                for photograph_id in photographs
+            ),
+            (
+                f"work: inspection: {count} photographs: 0 read with nothing "
+                "found, 0 read with 0 findings proposed in all, 0 handed to a "
+                f"person, {count} passed over (no_rule {count}), 0 left with no "
+                "reading"
+            ),
+            idle_lines(STAND_IN)[-1],
+        ]
+        # The other commands' lines are those of an idle pass.
+        others = [line for line in done.lines if line not in said]
+        assert others == idle_lines(STAND_IN)[:-2]
+
+
+@pytest.mark.django_db
+def test_a_questionnaire_that_waits_adds_one_statement_for_its_association(
+    world: World, files: AgentFiles, tmp_path: Path
+) -> None:
+    """protects=what else an idle pass grows with is written out for the
+    questionnaires that wait: one that cannot be drafted, since its
+    association has no closed month, adds one statement to an idle pass
+    for its association, which is asked once however many such
+    questionnaires it has (criterion 15's "what else an idle pass grows
+    with");
+    fails_when=an idle pass of a worker with the stand-in sends another
+    number than 201 for three associations with a ledger and no
+    questionnaire, 202 with one or two questionnaires of one association
+    that has no closed month, and 203 with one or two more of a second
+    such association; another step's number moves; a questionnaire is
+    drafted; the lender's command prints anything but its line for
+    nothing to do; or anything is written;
+    no_claim=no bound, and the stand-in's worker: the lender's step is
+    called the same way with a real model, and builds no model where
+    nothing can be drafted. An association with a closed month is asked
+    more, and its questionnaire is then drafted, which is no idle pass.
+    """
+    folder = tmp_path / "world"
+    folder.mkdir()
+    nothing_waits(world)
+    (birch,) = more_associations(world, range(3, 4))
+    homes = {
+        world.association_id: world.company.unit_ids[0],
+        birch: world.fresh_unit(birch),
+    }
+    assert set(one_pass(a_worker(STAND_IN, world, folder)).codes) == {RETURNED}
+
+    # With the third association: 53 more of the close agent's command and
+    # one more of the board report agent's.
+    three = {**IDLE_OF_TWO, "close": 175, "report": 9}
+    for association_id, lender, in_all in (
+        (None, 4, 201),
+        (world.association_id, 5, 202),
+        (world.association_id, 5, 202),
+        (birch, 6, 203),
+        (birch, 6, 203),
+    ):
+        if association_id is not None:
+            executed(
+                "receive_lender_questionnaire",
+                {
+                    "association_id": str(association_id),
+                    "unit_id": str(homes[association_id]),
+                    "lender_name": "Larkmoor Home Loans",
+                    "received_date": "2025-02-10",
+                    "questions": ["How many units are in the project?"],
+                },
+                world.admin,
+            )
+        done = a_quiet_pass(STAND_IN, world, files, folder)
+        assert done.lines == idle_lines(STAND_IN, 3)
+        expected = {**three, "lender": lender}
+        assert done.sent == {name: expected[name] for name in WITH_A_FOLDER}
+        assert done.statements == in_all
+
+
+@pytest.mark.django_db
+def test_an_owners_email_that_is_passed_over_is_taken_up_at_each_call(
+    world: World, files: AgentFiles, api: CannedTransport, tmp_path: Path
+) -> None:
+    """protects=what a new email of an owner that is passed over costs a
+    worker with a real model is written out, and it is no idle pass: the
+    Owner reply agent's command takes the email up at each call, with 8
+    statements, adds a line to its tracked record, reserves nothing and
+    writes no row, and its agent rests (criterion 15's "what else an idle
+    pass grows with"; the known limit on the Owner reply agent with a
+    real model);
+    fails_when=the step of the Owner reply agent ends with another code
+    than `nothing_called` while such an email is new; it sends another
+    number than 21 at its first call, which makes the agent's row, and
+    then 12, 20 and 28 with one, two and three such emails; another
+    step's number moves; a row is written after that first call; a call
+    adds no line to the record, or more than one; a line of the ledger is
+    written; or a request is sent;
+    no_claim=no bound. Each email is from an address on no owner's
+    record. A key and a transport that is sent nothing are there, since
+    the command builds its guard and its model before its runner looks at
+    an email: the guard takes the lock and makes an empty ledger. Each
+    pass is a new worker's, so that no rest stands in its way: a worker
+    that goes on calls the command again only once its rest is over, a
+    minute at first and up to an hour.
+    """
+    folder = tmp_path / "world"
+    nothing_waits(world)
+    assert set(one_pass(a_worker(REAL, world, folder)).codes) == {RETURNED}
+
+    emails: list[UUID] = []
+    calls = ((1, 21), (1, 12), (2, 20), (3, 28))
+    for call, (count, owner_reply) in enumerate(calls, start=1):
+        while len(emails) < count:
+            emails.append(
+                receive(world.admin, f"stranger-{len(emails) + 1}@example.com")
+            )
+        rows = table_rows()
+        done = one_pass(a_worker(REAL, world, folder))
+        assert done.codes == [RETURNED] * 5 + [NOTHING_CALLED]
+        assert done.sent == {**IDLE_OF_TWO, "owner_reply": owner_reply}
+        # The first call made the Owner reply agent's row; no later one
+        # writes a row.
+        assert call == 1 or table_rows() == rows
+        noun = "email" if count == 1 else "emails"
+        assert done.lines == [
+            *idle_lines(REAL)[:-1],
+            *(
+                f"work: owner_reply: {email_id}: passed over: its sender's "
+                "address is on no record of someone who owns a home today"
+                for email_id in emails
+            ),
+            (
+                f"work: owner_reply: {count} {noun}: 0 drafted, 0 need a person, "
+                f"{count} passed over (no_association {count}), 0 left with no "
+                "draft, 0 with nothing kept, 0 skipped"
+            ),
+            "work: owner_reply: rests: nothing it found could be called for",
+        ]
+        record = jsonl(files.owner_reply_runs_record)
+        assert [line["kind"] for line in record] == ["replies"] * call
+        assert jsonl(files.spend_ledger) == [] and api.requests == []
+
+
+@pytest.mark.django_db
+def test_the_day_can_move_the_close_agents_line_and_never_its_statements(
+    world: World,
+) -> None:
+    """protects=the numbers of an idle pass do not depend on the day a
+    test is run: the close agent's runner, which its command hands no day
+    and which then reads the database's date, sends the same statements
+    for a month that has not ended as for one that lacks a statement, and
+    from the day after the month's last on it says the same of the month
+    on every day;
+    fails_when=the runner, handed the last day of January 2025, the first
+    of March 2025 and the last of 2099, sends another number of
+    statements on one day than on another; that number is not the
+    command's 122 less the one statement by which the date is read for
+    each of the two associations; something is written on one of the
+    days; a month is said to lack a statement before it has ended; or
+    the line of a day after both months' ends is another than "a bank
+    statement of the month is not in";
+    no_claim=the runner is called here with the day it takes, which no
+    command hands it: the commands of the tests above read the database's
+    date, which is after February 2025 for good.
+    """
+    nothing_waits(world)
+    sent: dict[str, int] = {}
+    said: dict[str, list[str]] = {}
+    for day in ("2025-01-31", "2025-03-01", "2099-12-31"):
+        rows = table_rows()
+        with CaptureQueriesContext(connection) as captured:
+            done = prepare_closes(
+                world.company.id, 1, today=datetime.date.fromisoformat(day)
+            )
+        assert table_rows() == rows
+        sent[day] = len(captured.captured_queries)
+        said[day] = [prepared_line(one) for one in done]
+    assert sent == {"2025-01-31": 120, "2025-03-01": 120, "2099-12-31": 120}
+    assert sent["2025-03-01"] == IDLE_OF_TWO["close"] - 2
+    assert said["2025-01-31"] == [
+        "Alder Association 1 2025-01: not prepared: the month has not ended",
+        "Alder Association 2 2025-02: not prepared: the month has not ended",
+    ]
+    assert said["2025-03-01"] == said["2099-12-31"]
+    lacks = "not prepared: a bank statement of the month is not in"
+    assert said["2099-12-31"] == [
+        f"Alder Association 1 2025-01: {lacks}",
+        f"Alder Association 2 2025-02: {lacks}",
+    ]

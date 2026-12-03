@@ -310,10 +310,17 @@ class Carrier:
                 max_concurrent_activities=1,
             )
             running = asyncio.ensure_future(worker.run())
-            if self.interval is None:
-                await self._one_pass(client, worker, running)
-            else:
-                await self._scheduled_passes(client, worker, running)
+            try:
+                if self.interval is None:
+                    await self._one_pass(client, worker, running)
+                else:
+                    await self._scheduled_passes(client, worker, running)
+            finally:
+                # However the passes ended, by a fault of this code among
+                # it, the SDK's worker is shut down and not left to be
+                # cancelled with the event loop: a second shutdown of a
+                # worker that has ended is nothing.
+                await self._shut_down(worker, running)
         finally:
             # The command in hand is finished, whatever else went wrong.
             executor.shutdown(wait=True)
