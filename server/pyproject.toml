@@ -12,6 +12,7 @@ dependencies = [
     "gunicorn",
     "faker",
     "anthropic>=2,<3",
+    "temporalio==1.37.0",
 ]
 
 [dependency-groups]

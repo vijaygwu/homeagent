@@ -303,6 +303,12 @@ $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e 
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=healthcheck.railway.app -e HA_PUBLIC_ORIGINS= prod-app python manage.py shell -c "$UPLOADS_OFF"
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_DB_OWNER_PASSWORD=check-prod-owner -e HA_STAFF_PASSWORD=check-prod-staff -e HA_DEMO_DATA=1 prod-release python manage.py check
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_DB_OWNER_PASSWORD=check-prod-owner -e HA_STAFF_PASSWORD=check-prod-staff -e HA_DEMO_DATA=1 prod-release python manage.py shell -c "$UPLOADS_OFF"
+# A hosted copy runs no work by itself (docs/specs/s2-work-on-temporal.md):
+# under the image's own HA_HTTPS=1 `manage.py work` exits 1 with the line of
+# its refusal, in a container that has no database and no Temporal server
+# to ask.
+WORK_REFUSED='python manage.py work --company 00000000-0000-4000-8000-000000000000 --once 2>&1; echo "exit $?"'
+[ "$($C run --rm --no-deps -T -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=demo.example.com,healthcheck.railway.app -e HA_PUBLIC_ORIGINS=https://demo.example.com prod-app sh -c "$WORK_REFUSED" | tr '\n' '|')" = "CommandError: work: a hosted copy runs no work by itself|exit 1|" ]
 
 # The app is started before anything is migrated, and must wait.
 $C up -d --wait prod-db

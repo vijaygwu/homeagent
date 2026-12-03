@@ -8,8 +8,9 @@ the association's rules in force, the day and the picture, checks the
 answer, proposes a finding for each thing found, and records what it made
 of the photograph. `propose_closings(company_id)` calls no model: it
 proposes closing a violation where every later photograph of the home was
-read and none shows that kind. There is no job queue: a person or a script
-runs both, through `manage.py read_inspection_photographs` or the seed.
+read and none shows that kind. Nothing is stored about work to do: a
+person, a script or the worker (`server/agents/work.py`) runs both, through
+`manage.py read_inspection_photographs` or the seed.
 
 The agent reads and proposes. `record_inspection_finding` and
 `close_violation` are never carried out for an agent, whatever level is

@@ -155,8 +155,8 @@ EmailListStatus = Literal[
     "waiting",
 ]
 # The statuses of an email that is not finished. An approved or a rejected
-# one is finished. Nothing codes a new email by itself, so a new one waits
-# for someone too.
+# one is finished. Nothing codes a new email by itself where no worker
+# runs, and the server cannot tell, so a new one waits for someone too.
 EMAILS_NOT_FINISHED = ("new", "proposed", "needs_person")
 
 # A proposal's status as an email's: a pending proposal reads `proposed`.
@@ -820,8 +820,8 @@ QuestionnaireListStatus = Literal[
     "new", "drafted", "needs_person", "finalized", "waiting"
 ]
 # The statuses of a questionnaire that is not finished. A finalized one is
-# finished. Nothing drafts a new questionnaire by itself, so a new one
-# waits for someone too.
+# finished. Nothing drafts a new questionnaire by itself where no worker
+# runs, and the server cannot tell, so a new one waits for someone too.
 QUESTIONNAIRES_NOT_FINISHED = ("new", "drafted", "needs_person")
 AnswerLabelOut = Literal["supported", "needs_confirmation", "not_found"]
 

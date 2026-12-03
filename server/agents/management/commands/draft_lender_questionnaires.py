@@ -12,7 +12,7 @@ from agents.files import agent_files
 from agents.invoice import RunStopped
 from agents.lender_record import write_lender_document
 from agents.model import ModelError, is_live
-from agents.prices import UnknownPrice
+from agents.prices import UnknownPrice, dollars_to_micro
 from agents.questionnaire import (
     Drafted,
     draft_questionnaires,
@@ -65,6 +65,9 @@ class Command(BaseCommand):
         "names another; `stand-in` calls nothing. With a real model the "
         "command takes the spend guard's lock, and before its first request "
         "appends an `inbox` line to docs/evals/lender-agent-runs.jsonl. "
+        "--max-usd is the most this one run may reserve with a real model: "
+        "the run stops at the reservation that would pass it, and without "
+        "it the run has no limit of its own. The stand-in reserves nothing. "
         "Exits 1 when the run stops before its end."
     )
 
@@ -72,6 +75,7 @@ class Command(BaseCommand):
         parser.add_argument("--company", type=UUID, required=True)
         parser.add_argument("--limit", type=int)
         parser.add_argument("--model", default=settings.LENDER_AGENT_MODEL)
+        parser.add_argument("--max-usd")
 
     def handle(self, *args: Any, **options: Any) -> None:
         company_id: UUID = options["company"]
@@ -79,6 +83,20 @@ class Command(BaseCommand):
         limit = options["limit"]
         if limit is not None and limit < 1:
             raise CommandError("--limit must be at least 1")
+        # The run's own limit, before anything is looked for: an amount
+        # that is none is refused whichever model was asked for.
+        max_micro: int | None = None
+        if options["max_usd"] is not None:
+            try:
+                max_micro = dollars_to_micro(options["max_usd"])
+            except ValueError as exc:
+                raise CommandError(f"--max-usd: {exc}") from None
+            except ArithmeticError:
+                # An amount that is read as a number and is too large to
+                # reckon with: refused in the same words.
+                raise CommandError(
+                    f"--max-usd: {options['max_usd']!r} is not an amount in dollars"
+                ) from None
         questionnaire_ids = questionnaires_to_draft(company_id, limit)
         if not questionnaire_ids:
             self.stdout.write("no questionnaire to draft")
@@ -87,7 +105,9 @@ class Command(BaseCommand):
         try:
             if is_live(model_id):
                 files = agent_files()
-                guard = SpendGuard(files.spend)
+                # With no --max-usd the run has no limit of its own, as
+                # before there was one.
+                guard = SpendGuard(files.spend, run_max_micro=max_micro)
                 # The lock, then the ledger, then the model; and only then
                 # the line that says money is about to be spent.
                 guard.lock()

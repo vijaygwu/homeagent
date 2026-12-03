@@ -2,6 +2,7 @@
 company's photographs that nobody has read, and then propose closings."""
 
 from argparse import ArgumentParser
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -25,11 +26,16 @@ from agents.inspection_model import (
 )
 from agents.inspection_record import append_rounds, write_inspection_document
 from agents.invoice import RunStopped
+from agents.management.commands.seed_photograph_readings import stand_in_knowing
 from agents.model import ModelError, is_live
 from agents.prices import UnknownPrice, dollars_to_micro
 from agents.record import RecordError
 from agents.spend import SpendError, SpendGuard
 from inspections.models import NEEDS_PERSON, NOTHING_FOUND, PROPOSED
+from world.inspections import INSPECTIONS_FILE, InspectionsError, read_lines
+from world.upkeep import INSPECTIONS_2_FILE
+
+Json = dict[str, Any]
 
 
 def read_line(read: Read) -> str:
@@ -67,6 +73,19 @@ def closing_line(closing: ClosingProposed) -> str:
 
 def _counted(count: int, noun: str) -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def lines_of_the_world(folder: Path) -> list[list[Json]]:
+    """The lines of each file of inspections a world's folder holds:
+    those of inspections.jsonl, which must be there, and those of
+    inspections-2.jsonl where the folder holds one. Raises
+    InspectionsError where the first is missing or either does not
+    parse."""
+    files = [read_lines(folder / INSPECTIONS_FILE, "build_inspections")]
+    second = folder / INSPECTIONS_2_FILE
+    if second.exists():
+        files.append(read_lines(second, "build_upkeep"))
+    return files
 
 
 def _by(names: list[str]) -> str:
@@ -126,7 +145,13 @@ class Command(BaseCommand):
         "names another. `stand-in` calls nothing and is handed no picture "
         "here, so with it every photograph goes to a person as one the "
         "stand-in does not know: the stand-in knows only the world's own "
-        "pictures, which `seed_photograph_readings` hands it. With a real "
+        "pictures, which `seed_photograph_readings` hands it. --dir names "
+        "the folder of a loaded world and is taken with `stand-in` alone: "
+        "the stand-in is then handed the pictures that inspections.jsonl "
+        "in that folder names, and those of inspections-2.jsonl where the "
+        "folder holds one, and reads a photograph of the world as "
+        "`seed_photograph_readings` does. The files are read only where a "
+        "photograph is to be read. With a real "
         "model the command needs --max-usd, the most this one run may "
         "reserve: a call that failed keeps its reservation as spent, so "
         "without it a provider's outage could use up what is left under "
@@ -145,6 +170,7 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int)
         parser.add_argument("--model", default=settings.INSPECTION_AGENT_MODEL)
         parser.add_argument("--max-usd")
+        parser.add_argument("--dir", type=Path)
 
     def handle(self, *args: Any, **options: Any) -> None:
         company_id: UUID = options["company"]
@@ -152,6 +178,15 @@ class Command(BaseCommand):
         limit = options["limit"]
         if limit is not None and limit < 1:
             raise CommandError("--limit must be at least 1")
+        # A world's folder is for the stand-in, which is handed its
+        # pictures: a model that is called reads a picture itself.
+        folder: Path | None = options["dir"]
+        if folder is not None and is_live(model_id):
+            raise CommandError(
+                f"--dir is taken with --model stand-in alone, and not with the "
+                f"model {model_id}: it names the folder of a world whose "
+                "pictures the stand-in is handed"
+            )
         # The run's own limit, before anything is looked for: a model that
         # is called is given one, and an amount that is none is refused
         # whichever model was asked for.
@@ -200,6 +235,8 @@ class Command(BaseCommand):
                     write_inspection_document(
                         files.inspection_runs_record, files.inspection_runs_document
                     )
+                elif folder is not None:
+                    model = stand_in_knowing(*lines_of_the_world(folder))
                 else:
                     model = build_inspection_model(model_id, None)
                 done = read_photographs(
@@ -212,7 +249,13 @@ class Command(BaseCommand):
             closings = propose_closings(company_id)
         except UnknownPrice as exc:
             raise CommandError(f"{exc.model} cannot be called: {exc.reason}") from None
-        except (RunStopped, SpendError, ModelError, RecordError) as exc:
+        except (
+            RunStopped,
+            SpendError,
+            ModelError,
+            RecordError,
+            InspectionsError,
+        ) as exc:
             raise CommandError(exc.reason) from None
         finally:
             if guard is not None:

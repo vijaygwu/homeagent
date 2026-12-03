@@ -1,9 +1,9 @@
 """The invoice agent's runner: codes emails, one model call each.
 
 `code_emails(company_id, email_ids, model)` is the one entry point. It
-codes exactly the emails it is given and no others. There is no job queue:
-a person or a script runs it, through `manage.py code_invoice_emails` or
-the eval.
+codes exactly the emails it is given and no others. Nothing is stored about
+work to do: a person, a script or the worker (`server/agents/work.py`) runs
+it, through `manage.py code_invoice_emails` or the eval.
 
 The model is not trusted. Its answer is checked against the lists that
 were sent before anything is proposed, and nothing in an email can reach a

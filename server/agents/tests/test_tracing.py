@@ -2051,7 +2051,15 @@ def test_compose_hands_the_two_variables_to_the_server_alone() -> None:
     """
     compose = (REPO_ROOT / "docker-compose.yml").read_text()
     services = services_of(compose)
-    assert list(services) == ["db", "server", "tools", "web", "e2e"]
+    assert list(services) == [
+        "db",
+        "server",
+        "tools",
+        "temporal",
+        "worker",
+        "web",
+        "e2e",
+    ]
     server = services["server"].split("\n")
     # Written as the model key is.
     assert "      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}" in server

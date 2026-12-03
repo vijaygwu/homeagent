@@ -3,15 +3,19 @@
 `make check` runs for the browser test. Neither calls a model."""
 
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import pytest
 
 from actions.models import Proposal
 from actions.tests.world import table_counts, table_rows
+from agents import model as model_module
 from agents.files import AgentFiles
+from agents.model import CURRENT_PROMPT
 from agents.models import InboundEmail, InvoiceCoding
-from agents.tests.support import Inbox, manage
+from agents.prices import micro_to_dollars
+from agents.tests.support import CannedTransport, Inbox, Ran, jsonl, manage, message
 from agents.tests.test_inbox_by_hand import record_by_hand, set_email_aside
 from conftest import executed
 from tenancy.context import set_company
@@ -280,4 +284,279 @@ def test_seed_invoice_inbox_ends_well_after_a_person_finished_two_of_its_emails(
     # a person, whatever a person did with the emails since.
     assert list(InvoiceCoding.objects.order_by("id").values()) == codings
     assert proposal_of(first.id).status == "pending"
+    assert nothing_was_spent(files)
+
+
+# --- S2: --max-usd of code_invoice_emails (docs/specs/s2-work-on-temporal.md) ---------
+#
+# Criterion 6 of that spec. Where a model is named, every request goes to a
+# transport in the provider's place: no test calls a model.
+
+MODEL = "claude-opus-5-5"
+# What `--max-usd` is refused for: words, an amount below nothing, one finer
+# than a millionth of a dollar, nothing at all, and a number too large to
+# reckon with, for which `dollars_to_micro` raises no `ValueError` but an
+# overflow.
+NO_AMOUNTS = ("a lot", "-1", "1.0000001", "", "1e1000000")
+
+
+def code(inbox: Inbox, *arguments: str) -> Ran:
+    """`code_invoice_emails` for the inbox's company, as manage.py runs it."""
+    return manage("code_invoice_emails", "--company", str(inbox.company_id), *arguments)
+
+
+def the_api(monkeypatch: pytest.MonkeyPatch, inbox: Inbox) -> CannedTransport:
+    """A transport in the provider's place, handed to the real model: it
+    answers every request with a coding that is right for an email of the
+    inbox, and keeps what it was sent. Nothing leaves the process."""
+    transport = CannedTransport(message(inbox.coded().model_dump()))
+    monkeypatch.setattr(model_module, "testing_transport", transport)
+    return transport
+
+
+def ledger_lines(files: AgentFiles, kind: str) -> list[dict[str, Any]]:
+    """The lines of one kind that the spend ledger holds, in order."""
+    return [line for line in jsonl(files.spend_ledger) if line["type"] == kind]
+
+
+def past_the_limit(amount: int, run: int, limit: int) -> str:
+    """The guard's own line for an attempt that would take a run past its
+    limit: what the attempt can cost, what the run counts as spent and the
+    limit, each in millionths of a dollar."""
+    return (
+        f"an attempt that can cost {micro_to_dollars(amount)} dollars would take "
+        f"this run, at {micro_to_dollars(run)}, past its limit of "
+        f"{micro_to_dollars(limit)}"
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_max_usd_stops_the_run_at_the_reservation_that_would_pass_it(
+    inbox: Inbox, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`code_invoice_emails --max-usd` with a real model hands the
+    guard the run's own limit: the run stops at the reservation that would
+    pass it, exits 1 with the guard's one line, and the emails before it
+    are coded (criterion 6 of docs/specs/s2-work-on-temporal.md);
+    fails_when=the run goes on past its limit, by one request or to the
+    last email; a `reserved` line is written for the refused attempt, or
+    its request is sent; the email before it has no coding; the command
+    exits 0 or says anything but the guard's line; a limit with room to
+    spare stops a run; or the lock is kept;
+    no_claim=a transport that answers from canned replies; nothing is
+    sent. What an attempt reserves and what a reply cost are read from the
+    ledger and not worked out here. The limit is one attempt's
+    reservation, which admits one call and no second, since a settled
+    call counts at its cost.
+    """
+    first, second, third = inbox.take_in(), inbox.take_in(), inbox.take_in()
+    transport = the_api(monkeypatch, inbox)
+
+    # A limit with room to spare lets a run through.
+    ran = code(inbox, "--model", MODEL, "--limit", "1", "--max-usd", "5")
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [
+        f"{first}: proposed, proposal {proposal_of(first).id}",
+        "1 emails: 1 proposed, 0 need a person, 0 left uncoded, 0 already coded",
+    ]
+    (one,) = ledger_lines(files, "reserved")
+    amount = one["amount_microusd"]
+
+    # The run's limit is now what one attempt reserves, to the millionth:
+    # the second email's attempt fits under it, and what its reply cost and
+    # the third email's attempt come to pass it.
+    stopped = code(inbox, "--model", MODEL, "--max-usd", micro_to_dollars(amount))
+
+    assert stopped.exit_code == 1, stopped.output
+    lines = jsonl(files.spend_ledger)
+    assert [line["type"] for line in lines] == ["reserved", "settled"] * 2
+    reserved, settled = lines[2:]
+    # The run's one reservation is no more than its limit.
+    assert reserved["for"] == {"email": str(second)}
+    assert reserved["amount_microusd"] == amount
+    cost = settled["cost_microusd"]
+    assert 0 < cost < amount
+    assert stopped.output == (
+        f"{second}: proposed, proposal {proposal_of(second).id}\n"
+        + past_the_limit(amount, cost, amount)
+    )
+    # No request was sent for the attempt that was refused, and the email
+    # it was for has no coding.
+    assert len(transport.requests) == 2
+    assert not InvoiceCoding.objects.filter(email_id=third).exists()
+    assert [line["kind"] for line in jsonl(files.runs_record)] == ["inbox"] * 2
+
+    # The lock was given back, and a later run takes the third email up.
+    later = code(inbox, "--model", MODEL, "--max-usd", "5")
+    assert later.exit_code == 0, later.output
+    assert later.output.splitlines() == [
+        f"{third}: proposed, proposal {proposal_of(third).id}",
+        "1 emails: 1 proposed, 0 need a person, 0 left uncoded, 0 already coded",
+    ]
+    assert len(transport.requests) == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_without_max_usd_a_run_has_no_limit_of_its_own(
+    inbox: Inbox, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=without `--max-usd` the command is as it was before it took
+    the argument: it prints and reserves the same, and a run of two emails
+    calls for both, though their reservations pass an amount that
+    `--max-usd` would have stopped the run at;
+    fails_when=a run with no `--max-usd` is refused, or stopped by a limit
+    of its own; an email of it is not coded; a line it prints, a line of
+    the ledger or the line of the record is another; or what the first
+    reply cost and the second attempt's reservation do not pass the first
+    attempt's reservation;
+    no_claim=that `--max-usd` at that amount stops such a run at its second
+    email is shown by the test before this one, which runs it. The limit
+    of HA_MODEL_SPEND_LIMIT_USD stands over the run as it did.
+    """
+    first, second = inbox.take_in(), inbox.take_in()
+    transport = the_api(monkeypatch, inbox)
+
+    ran = code(inbox, "--model", MODEL)
+
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [
+        f"{first}: proposed, proposal {proposal_of(first).id}",
+        f"{second}: proposed, proposal {proposal_of(second).id}",
+        "2 emails: 2 proposed, 0 need a person, 0 left uncoded, 0 already coded",
+    ]
+    assert len(transport.requests) == 2
+    lines = jsonl(files.spend_ledger)
+    assert [line["type"] for line in lines] == ["reserved", "settled"] * 2
+    assert [line["for"] for line in ledger_lines(files, "reserved")] == [
+        {"email": str(first)},
+        {"email": str(second)},
+    ]
+    # With the first attempt's reservation as its limit the run would have
+    # stopped at the second email: what the first reply cost and the second
+    # attempt's reservation pass it, which is what the guard refuses by.
+    limit = lines[0]["amount_microusd"]
+    assert lines[1]["cost_microusd"] + lines[2]["amount_microusd"] > limit
+    # The record's one line is as it was.
+    (line,) = jsonl(files.runs_record)
+    assert line == {
+        "kind": "inbox",
+        "at": line["at"],
+        "model": MODEL,
+        "prompt_version": CURRENT_PROMPT.version,
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_an_amount_that_is_none_is_refused_before_anything_is_looked_for(
+    inbox: Inbox, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`--max-usd` is read before anything is looked for: an
+    amount that is none is refused with one line that begins `--max-usd:`,
+    with a real model and with the stand-in, whether an email waits or not;
+    fails_when=words, an amount below nothing, one finer than a millionth
+    of a dollar, an empty one or a number too large to reckon with is
+    taken as a limit or as no limit, or ends the command with an exception
+    that is no `CommandError`; the command says "no email to code" for
+    such an amount where none waits; or a refused call sends a request,
+    codes an email, takes the lock or writes a line of the record or of
+    the ledger;
+    no_claim=the words after `--max-usd:` are `dollars_to_micro`'s, and
+    the command's own for the number too large, and are not held here.
+    """
+    transport = the_api(monkeypatch, inbox)
+
+    def each_is_refused() -> None:
+        for model in (MODEL, "stand-in"):
+            for amount in NO_AMOUNTS:
+                ran = code(inbox, "--model", model, "--max-usd", amount)
+                said = (model, amount, ran.output)
+                assert ran.exit_code == 1, said
+                assert ran.output.startswith("--max-usd: "), said
+                assert "\n" not in ran.output, said
+
+    # With no email to code: the amount is read before the emails are
+    # looked for.
+    each_is_refused()
+    # And with one that waits, which stays as it is.
+    email_id = inbox.take_in()
+    each_is_refused()
+    assert transport.requests == []
+    assert not InvoiceCoding.objects.filter(email_id=email_id).exists()
+    assert nothing_was_spent(files)
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_max_usd_0_reserves_nothing_and_makes_no_call(
+    inbox: Inbox, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`--max-usd 0` is a limit of nothing and not the lack of
+    one: with a real model the guard refuses the first attempt, so nothing
+    is reserved and no request is sent, and the command exits 1 with the
+    guard's line;
+    fails_when=a limit of 0 is taken as no limit, a `reserved` line is
+    written, a request is sent, the email is coded, the command exits 0
+    or says anything but the guard's line, or the lock is kept;
+    no_claim=the run made ready before the guard refused: it took the
+    lock, made the ledger and added its line to the record, as a run that
+    stops before its first call does. What the refused attempt could cost
+    is read from the next run's reservation.
+    """
+    email_id = inbox.take_in()
+    transport = the_api(monkeypatch, inbox)
+
+    ran = code(inbox, "--model", MODEL, "--max-usd", "0")
+
+    assert ran.exit_code == 1, ran.output
+    assert transport.requests == []
+    assert jsonl(files.spend_ledger) == []
+    assert not InvoiceCoding.objects.filter(email_id=email_id).exists()
+    assert [line["kind"] for line in jsonl(files.runs_record)] == ["inbox"]
+
+    # The lock was given back: a run with room for the call makes it, and
+    # what it reserves is what the refused attempt could cost.
+    again = code(inbox, "--model", MODEL, "--max-usd", "5")
+    assert again.exit_code == 0, again.output
+    (reserved,) = ledger_lines(files, "reserved")
+    assert ran.output == past_the_limit(reserved["amount_microusd"], 0, 0)
+    assert len(transport.requests) == 1
+
+
+@pytest.mark.django_db
+def test_max_usd_changes_nothing_with_the_stand_in(
+    inbox: Inbox, files: AgentFiles
+) -> None:
+    """protects=with the stand-in `--max-usd` changes nothing: the command
+    codes and prints the same with it and without it, also at a limit of
+    nothing, and takes no lock, keeps no ledger and adds no line to the
+    record;
+    fails_when=the stand-in's run is refused or stopped by `--max-usd`, an
+    email of it is coded another way, a line it prints differs but for the
+    ids, or a lock, a ledger or a line of the record is written;
+    no_claim=two pairs of emails that differ in their invoice numbers
+    alone, one pair for each run.
+    """
+
+    def pair() -> tuple[UUID, UUID]:
+        return inbox.take_in(), inbox.take_in(bill_to="Property Manager")
+
+    def said(plain: UUID, nobody: UUID) -> list[str]:
+        return [
+            f"{plain}: proposed, proposal {proposal_of(plain).id}",
+            f"{nobody}: needs a person (declined): {NO_ASSOCIATION}",
+            "2 emails: 1 proposed, 1 need a person, 0 left uncoded, 0 already coded",
+        ]
+
+    emails = pair()
+    without = code(inbox, "--model", "stand-in")
+    assert without.exit_code == 0, without.output
+    assert without.output.splitlines() == said(*emails)
+
+    twins = pair()
+    with_it = code(inbox, "--model", "stand-in", "--max-usd", "0")
+    assert with_it.exit_code == 0, with_it.output
+    assert with_it.output.splitlines() == said(*twins)
     assert nothing_was_spent(files)

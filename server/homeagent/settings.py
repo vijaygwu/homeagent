@@ -279,6 +279,11 @@ INSPECTION_AGENT_MODEL = (
 OWNER_REPLY_AGENT_MODEL = (
     os.environ.get("HA_OWNER_REPLY_AGENT_MODEL") or "claude-opus-5-5"
 )
+# Where the worker of the work that starts by itself finds Temporal's
+# server (docs/specs/s2-work-on-temporal.md): the development stack's own
+# service unless set. Only `manage.py work` reads it. The app never does,
+# and a hosted copy runs no worker: the command refuses to start there.
+TEMPORAL_ADDRESS = os.environ.get("HA_TEMPORAL_ADDRESS") or "temporal:7233"
 # The Braintrust project an eval's run on `dev` is traced to, when a
 # Braintrust key is set as well (agents/tracing.py). It has no default: with
 # no name here nothing is traced.

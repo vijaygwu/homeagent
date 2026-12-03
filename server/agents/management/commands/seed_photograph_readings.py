@@ -60,7 +60,7 @@ from agents.inspection import (
     propose_closings,
     read_photographs,
 )
-from agents.inspection_model import build_inspection_model
+from agents.inspection_model import InspectionModel, build_inspection_model
 from agents.invoice import RunStopped
 from agents.lender_eval import Company, EvalError, company_of
 from agents.model import STAND_IN_MODEL
@@ -89,6 +89,18 @@ def known_pictures(lines: list[Json]) -> dict[str, pictures.Scene]:
         for line in lines
         if line["type"] == PHOTOGRAPH
     }
+
+
+def stand_in_knowing(*files: list[Json]) -> InspectionModel:
+    """The stand-in for the model, knowing the pictures that the lines of
+    one or more of a world's files of inspections name. The one place
+    that builds it from a world: this seed hands it the lines of the file
+    it is named, and `read_inspection_photographs --dir` the lines of each
+    file of inspections its folder holds."""
+    known: dict[str, pictures.Scene] = {}
+    for lines in files:
+        known.update(known_pictures(lines))
+    return build_inspection_model(STAND_IN_MODEL, None, known=known)
 
 
 def latest_round_day(lines: list[Json], association: str) -> str | None:
@@ -262,9 +274,7 @@ class Command(BaseCommand):
             # The load of the second file passed the round over, and the
             # line that says so is printed: nothing is read.
             return
-        model = build_inspection_model(
-            STAND_IN_MODEL, None, known=known_pictures(lines)
-        )
+        model = stand_in_knowing(lines)
         try:
             read = read_photographs(
                 company.id,
