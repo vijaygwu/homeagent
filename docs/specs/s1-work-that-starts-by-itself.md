@@ -1,5 +1,7 @@
 # S1: work that starts by itself
 
+**Not built.** On 2026-12-02 the founder chose Temporal for what starts the work (`docs/decision-logs/0078`), and `docs/specs/s2-work-on-temporal.md` takes this spec's place. This text is kept as it passed its review: S2 takes its pass, its rest after trouble and its limit for a day from it.
+
 One command, `manage.py work`, that starts the agents' runs with no person at a keyboard. In passes, a few seconds apart, it calls each agent's own command, which asks its own rule for what waits and works on it: an invoice email is coded, a lender's questionnaire drafted, a closed month's report drafted, a month's close prepared and a photograph read soon after each arrives. Nothing is stored about work to do, no runner, no agent and no page changes, and every agent still proposes and no more. The development stack gains a service that runs the command, started by `make work`. A hosted copy runs none: the command refuses to start there.
 
 ## For the builder, before anything else
