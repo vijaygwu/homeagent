@@ -584,3 +584,9 @@ The builder wrote the four modules, the commands' arguments, the Makefile, the t
 - The numbers of an idle pass outside a test's one transaction, and for any shape of association but those named.
 - The step whose task the worker had been handed at the sign: seen in a scratch run, held by no test.
 - Of the four things that must hold whatever else, each has its test: nothing carried out that was not before (every agent's own command and runner, unchanged, and the pass's tests read proposals alone); no model without a key and no reservation past what was left (`command` and `work`); a hosted copy (`command`, `scripts/check_prod.sh`); the product's tables (`commit`); and what Temporal is handed (`temporal`). None is without a test.
+
+## Merged
+
+The piece was merged into `main` on 2026-12-03, as `8dbb9d8`, by the founder's session, on the founder's own word of that day. Before it, the founder's session's checks: its own gate from a clean state on the head `ec3b2f8`, each step exit 0; deliberate breaks of its own, 30 on `e747872` and 47 on the head, the second every one caught; two fresh readings, one of the code for what must hold whatever else and one of the tests against the criteria; its own reading of the four modules, of every edit to an existing test and of the round's whole diff; the changed files held to the spec's table; and a look at a live worker on the loaded world with Temporal's own CLI.
+
+What the founder's session settled is in the section "Settled at the merge" of the spec: the order of a stop, the two known limits that read otherwise with it, where the spec was not what could be built, how criterion 6 reads, where "Current State" was not so, the known limits the build, the readings and the runs found, the round before the merge, and the text taken into `CLAUDE.md`.
