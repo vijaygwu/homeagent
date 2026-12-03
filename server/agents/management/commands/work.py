@@ -54,6 +54,8 @@ DEFAULT_INTERVAL = 15
 LONGEST_INTERVAL = 3_600
 DEFAULT_BATCH = 1
 LARGEST_BATCH = 50
+# The most seconds of `--look-every`: a day.
+LONGEST_LOOK_EVERY = 86_400
 # An amount of `--max-usd-a-day` as it is written: ASCII digits, at most
 # seven of them, and then, where there are cents, a point and one or two
 # ASCII digits. Nothing else is taken.
@@ -99,6 +101,10 @@ class Asked:
     batch: int
     stand_in: bool
     day_limit_micro: int | None
+    # `--look-every`: the seconds between two looks at a violation the
+    # worker follows, for a demonstration and for the gate; None where it
+    # was not given, and a look is then made once a day.
+    look_every: int | None = None
 
     def first_line(self) -> str:
         """The line the worker starts with."""
@@ -189,6 +195,18 @@ def asked_for(options: dict[str, Any]) -> Asked:
         interval = DEFAULT_INTERVAL
     else:
         interval = whole_number("--interval", options["interval"], LONGEST_INTERVAL)
+    # Asked for by its name where it is there: a caller that hands the
+    # options over as they were before the argument existed hands none.
+    look_every: int | None = None
+    if options.get("look_every") is not None:
+        if once:
+            raise refused(
+                "--look-every",
+                "it is not taken with --once, which follows no violation",
+            )
+        look_every = whole_number(
+            "--look-every", options["look_every"], LONGEST_LOOK_EVERY
+        )
     agents = agents_named(options["agents"])
     batch = (
         DEFAULT_BATCH
@@ -248,6 +266,7 @@ def asked_for(options: dict[str, Any]) -> Asked:
         batch=batch,
         stand_in=stand_in,
         day_limit_micro=limit,
+        look_every=look_every,
     )
 
 
@@ -344,12 +363,23 @@ async def carry_out(
     # Imported only here: a hosted copy, which was refused before, and the
     # app import nothing of `temporalio`.
     carrier = import_module("agents.work_temporal").Carrier
+    # A worker that runs on a schedule follows its company's violations,
+    # whatever agents it runs; one that makes one pass follows none
+    # (docs/specs/s3-a-violation-followed.md, "The worker").
+    follower = (
+        None
+        if asked.interval is None
+        else import_module("agents.follow_temporal").Follower(
+            work=work, look_every=asked.look_every
+        )
+    )
     await carrier(
         work=work,
         address=settings.TEMPORAL_ADDRESS,
         interval=asked.interval,
         stop=stop,
         wait=wait,
+        follower=follower,
         **handed_in,
     ).run()
 
@@ -376,7 +406,15 @@ class Command(BaseCommand):
         "the calls made from this checkout may reserve in a day of UTC, "
         "by the spend ledger, and what is left of it is each command's own "
         "--max-usd. An agent whose command met trouble rests, a minute and "
-        "then twice as long each time, up to an hour. The worker reaches "
+        "then twice as long each time, up to an hour. A worker that runs "
+        "on a schedule also follows its company's violations that have a "
+        "notice and are not closed: it looks at each once a day, at 15:00 "
+        "UTC, and where the condition was recorded again after the "
+        "notice's day to put it right it proposes the next notice, as the "
+        "Inspection agent, for a person to approve or reject. "
+        "--look-every, 1 to 86,400 seconds, makes every wait between two "
+        "looks that number and proposes at any hour, for a demonstration; "
+        "it is not taken with --once. The worker reaches "
         "Temporal at the setting TEMPORAL_ADDRESS (`make work-server` "
         "starts the development stack's server). On SIGTERM and SIGINT it "
         "finishes the command in hand, ends its schedule and its pass and "
@@ -394,6 +432,7 @@ class Command(BaseCommand):
         parser.add_argument("--batch")
         parser.add_argument("--model")
         parser.add_argument("--max-usd-a-day")
+        parser.add_argument("--look-every")
 
     def handle(self, *args: Any, **options: Any) -> None:
         # Before an argument is looked at, and before the database or

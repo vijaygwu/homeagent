@@ -26,10 +26,11 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import InterfaceError, OperationalError, ProgrammingError
+from temporalio.worker import Worker
 
 from accounts.models import Company
 from actions.tests.world import World
-from agents import work_temporal
+from agents import follow, follow_temporal, work_temporal
 from agents.management.commands import work as command
 from agents.management.commands.work import Asked, asked_for, carry_out, company_found
 from agents.tests.support import Ran, manage
@@ -813,7 +814,14 @@ def test_a_company_that_is_not_there_is_refused_and_one_that_is_starts_the_worke
     ]
     (built,) = kept
     assert built.ran
-    assert set(built.handed) == {"work", "address", "interval", "stop", "wait"}
+    assert set(built.handed) == {
+        "work",
+        "address",
+        "interval",
+        "stop",
+        "wait",
+        "follower",
+    }
     assert built.handed["address"] == "temporal:7233"
     assert built.handed["interval"] == 15
     handed: Work = built.handed["work"]
@@ -942,3 +950,238 @@ def test_the_command_takes_every_value_as_text() -> None:
         assert action.default is (False if name == "once" else None), name
     with pytest.raises(CommandError):
         call_command("work", "--no-such-argument")
+
+
+# --- A worker that follows (docs/specs/s3-a-violation-followed.md) ------------------
+
+LOOK_EVERY_NOT_WITH_ONCE = (
+    "work: --look-every: it is not taken with --once, which follows no violation"
+)
+
+
+@pytest.mark.usefixtures("no_temporal")
+def test_look_every_is_a_whole_number_of_seconds_and_is_not_taken_with_once() -> None:
+    """protects=`--look-every`, for a demonstration and for the gate, is
+    a whole number of seconds from 1 to 86,400, checked by the command
+    itself, and a worker that makes one pass, which follows no
+    violation, refuses it (S3's criterion 13; the spec's "The worker");
+    fails_when=a value that is no whole number from 1 to 86,400, written
+    in ASCII digits and no more of them than five, is taken, or is
+    refused with another line than the one that begins
+    `work: --look-every:`; the argument is taken with `--once`; a good
+    value is not what the command asks for; the argument left out is
+    anything but none; or the options as they were before the argument
+    existed, which hold no such name, are refused;
+    no_claim=`asked_for` alone, and the command's exit for two of the
+    refusals; nothing is asked of the database or of Temporal.
+    """
+    for text in ("0", "86401", "-1", "1.5", "soon", "", " 5", "+5", "5" * 4_301):
+        assert refusal(company=A_COMPANY, look_every=text) == (
+            f"work: --look-every: {text!r} is not a whole number from 1 to 86,400"
+        )
+    assert (
+        refusal(company=A_COMPANY, once=True, look_every="5")
+        == LOOK_EVERY_NOT_WITH_ONCE
+    )
+    # With `--once` it is refused whatever it holds.
+    assert (
+        refusal(company=A_COMPANY, once=True, look_every="soon")
+        == LOOK_EVERY_NOT_WITH_ONCE
+    )
+    ran = manage("work", "--company", A_COMPANY, "--once", "--look-every", "5")
+    assert (ran.exit_code, ran.output) == (1, LOOK_EVERY_NOT_WITH_ONCE)
+    ran = manage("work", "--company", A_COMPANY, "--look-every", "0")
+    assert (ran.exit_code, ran.output) == (
+        1,
+        "work: --look-every: '0' is not a whole number from 1 to 86,400",
+    )
+
+    for text, seconds in (("1", 1), ("5", 5), ("86400", 86_400)):
+        asked = asked_for(options(company=A_COMPANY, model="stand-in", look_every=text))
+        assert asked.look_every == seconds
+        # The line the worker starts with is not changed by it.
+        assert asked.first_line() == (
+            f"work: company {A_COMPANY}; agents close, invoice, lender, report; "
+            "model stand-in; every 15 seconds"
+        )
+    assert asked_for(options(company=A_COMPANY, model="stand-in")).look_every is None
+    assert (
+        asked_for(
+            options(company=A_COMPANY, model="stand-in", look_every=None)
+        ).look_every
+        is None
+    )
+    # The options as S2's callers hand them hold no such name.
+    assert "look_every" not in options()
+    # And `Asked` built without it, as before the piece, has none.
+    assert (
+        Asked(
+            company_id=UUID(A_COMPANY),
+            folder=None,
+            interval=15,
+            agents=("close",),
+            left_out=(),
+            batch=1,
+            stand_in=True,
+            day_limit_micro=None,
+        ).look_every
+        is None
+    )
+
+
+def test_a_worker_on_a_schedule_is_handed_a_follower_and_one_pass_is_handed_none(
+    companies: Companies, kept: list[Kept]
+) -> None:
+    """protects=every worker that runs on a schedule follows its
+    company's violations, whatever agents it runs, with the product's
+    own functions, and a worker with `--once` follows none (S3's
+    criterion 13; the spec's decision 3);
+    fails_when=the command hands the worker's dealings with Temporal no
+    follower where it has an interval, or one where it has none; the
+    follower's worker is not the worker's own, its `--look-every` not
+    the argument's, its rounds of starting not ten minutes apart, or its
+    three functions and what builds its SDK worker are not
+    `agents/follow.py`'s and the SDK's; or the line the worker starts
+    with changed;
+    no_claim=the worker's dealings with Temporal are a class of the
+    test's that keeps what it is handed: no follower is begun here.
+    """
+    company = uuid4()
+    companies.there.add(company)
+    ran = manage(
+        "work",
+        "--company",
+        str(company),
+        "--model",
+        "stand-in",
+        "--agents",
+        "invoice",
+        "--look-every",
+        "5",
+    )
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [
+        f"work: company {company}; agents invoice; model stand-in; every 15 seconds"
+    ]
+    (built,) = kept
+    follower = built.handed["follower"]
+    assert type(follower) is follow_temporal.Follower
+    assert follower.work is built.handed["work"]
+    assert follower.look_every == 5
+    assert follower.every == follow_temporal.ROUND_EVERY == 600
+    assert follower.to_follow is follow.to_follow
+    assert follower.look is follow.look
+    assert follower.propose is follow.propose_notice
+    assert follower.new_worker is Worker
+    assert follower.task_queue == f"work-{company}-violations"
+
+    # Without the argument a look is made once a day.
+    kept.clear()
+    ran = manage("work", "--company", str(company), "--model", "stand-in")
+    assert ran.exit_code == 0, ran.output
+    (built,) = kept
+    assert type(built.handed["follower"]) is follow_temporal.Follower
+    assert built.handed["follower"].look_every is None
+
+    # One pass: no follower at all.
+    kept.clear()
+    ran = manage("work", "--company", str(company), "--model", "stand-in", "--once")
+    assert ran.exit_code == 0, ran.output
+    (built,) = kept
+    assert built.handed["interval"] is None
+    assert "follower" in built.handed and built.handed["follower"] is None
+
+
+def test_the_command_takes_look_every_as_text() -> None:
+    """protects=the refusal of `--look-every` is the command's own, with
+    its line: argparse is handed nothing to check (the spec's "The
+    worker");
+    fails_when=the command has no argument `--look-every`, or it has a
+    type, a list of choices or a default of its own, or is required;
+    no_claim=the parser is read as it is built. S2's test of the eight
+    arguments before it stands as it was.
+    """
+    parser = command.Command().create_parser("manage.py", "work")
+    (action,) = [found for found in parser._actions if found.dest == "look_every"]
+    assert action.option_strings == ["--look-every"]
+    assert action.type is None and action.choices is None
+    assert not action.required and action.default is None
+
+
+def test_a_hosted_copy_and_the_app_import_nothing_of_a_violations_course() -> None:
+    """protects=a hosted copy runs no workflow: neither the app nor the
+    command that refuses there brings in the module that speaks to
+    Temporal for a violation that is followed, or the workflow's file
+    (S3's criterion 14; worker rule 5);
+    fails_when=an interpreter of its own that imports `homeagent.urls`
+    and `homeagent.wsgi` holds `agents.follow_temporal`,
+    `agents.violation_course` or a module of `temporalio`; or one that
+    runs `manage.py work --look-every 5` under HA_HTTPS=1, with a
+    database host and a Temporal address that do not resolve, does not
+    exit 1 with the line of the refusal, or holds one of them
+    afterwards;
+    no_claim=two child processes with an environment of the test's own,
+    as S2's test of the same has them; no database and no server is
+    there to be reached. A child that has not ended after two minutes
+    fails the test.
+    """
+    held = (
+        "print(sorted(name for name in sys.modules "
+        "if name.split('.')[0] == 'temporalio' or name in "
+        "('agents.follow_temporal', 'agents.violation_course', "
+        "'agents.work_temporal', 'agents.work_pass')))"
+    )
+    app = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, django; django.setup(); "
+                f"import homeagent.urls, homeagent.wsgi; {held}"
+            ),
+        ],
+        cwd=SERVER,
+        env={**os.environ, "DJANGO_SETTINGS_MODULE": "homeagent.settings"},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=CHILD_LIMIT,
+    )
+    assert app.stdout == "[]\n", app.stdout
+
+    hosted = {
+        "PATH": os.environ["PATH"],
+        "DJANGO_SETTINGS_MODULE": "homeagent.settings",
+        "HA_HTTPS": "1",
+        "HA_SECRET_KEY": "a-hosted-copy's-own-secret-for-this-test-alone",
+        "HA_DB_APP_PASSWORD": "a-hosted-copy's-own-password",
+        "HA_DB_HOST": "no-database.invalid",
+        "HA_PUBLIC_HOSTS": "demo.example.com",
+        "HA_PUBLIC_ORIGINS": "https://demo.example.com",
+        "HA_TEMPORAL_ADDRESS": "no-temporal.invalid:7233",
+    }
+    script = (
+        "import sys\n"
+        "from django.core.management import execute_from_command_line\n"
+        "try:\n"
+        "    execute_from_command_line(\n"
+        f"        ['manage.py', 'work', '--company', '{A_COMPANY}',\n"
+        "         '--look-every', '5'])\n"
+        "except SystemExit as ended:\n"
+        "    print(ended.code)\n"
+        f"{held}\n"
+    )
+    refused = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=SERVER,
+        env=hosted,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=CHILD_LIMIT,
+    )
+    assert refused.returncode == 0, refused.stderr
+    assert refused.stdout == "1\n[]\n", refused.stdout
+    assert refused.stderr.strip().endswith(
+        "CommandError: work: a hosted copy runs no work by itself"
+    )
