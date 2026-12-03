@@ -28,11 +28,13 @@ from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
 import pytest
 from django.core.management.base import CommandError
+from google.protobuf.json_format import MessageToDict
+from temporalio import activity
 from temporalio.client import (
     Client,
     ScheduleActionExecutionStartWorkflow,
@@ -88,13 +90,22 @@ class Scripted:
     # Each step's beginning and end, and each line its worker printed, in
     # the order they came.
     order: list[str] = field(default_factory=list)
+    # The workflow id of the pass each call was a step of, as the activity
+    # itself was told it.
+    passes: list[str] = field(default_factory=list)
+    # The names of the steps that waited for the test to let them go, each
+    # added as it began to wait.
+    holding: list[str] = field(default_factory=list)
 
     def __call__(self, work: Work, name: str) -> str:
         self.calls.append(name)
+        told = activity.info().workflow_id if activity.in_activity() else None
+        self.passes.append(told or "")
         self.order.append(f"{name} begins")
         self.reached.set()
         release = self.held.get(name)
         if release is not None:
+            self.holding.append(name)
             assert release.wait(LIMIT), f"{name} was never released"
         self.order.append(f"{name} ends")
         return self.codes.get(name, "returned")
@@ -419,9 +430,9 @@ def test_one_pass_calls_the_steps_of_its_agents_in_order_and_makes_no_schedule(
             list(agents),
             7_200,
         ]
-        # No schedule of the company's id, and none at all of this worker.
-        schedules = [found.id async for found in await client.list_schedules()]
-        assert f"work-{company}" not in schedules
+        # No schedule of the company's id, by the server's own description:
+        # its list of the schedules can lag behind one that was just made.
+        assert not await has_a_schedule(client, company)
 
     play(scene)
 
@@ -550,16 +561,17 @@ def test_the_schedule_is_what_the_spec_says_and_starts_no_pass_while_one_runs(
 
         await until(two_times_passed, "two times of the schedule were skipped")
         info = (await handle.describe()).info
-        assert info.num_actions == 1 and len(info.running_actions) == 1
-        passes = [
-            found
-            async for found in client.list_workflows(
-                f"TaskQueue = '{one.carrier.task_queue}'"
-            )
+        assert info.num_actions == 1
+        # The one pass, by the schedule's own description, which lags
+        # behind nothing; the server's list is waited for.
+        (pass_id,) = [
+            found.workflow_id
+            for found in info.running_actions
+            if isinstance(found, ScheduleActionExecutionStartWorkflow)
         ]
-        assert len(passes) == 1
-        assert passes[0].id.startswith(f"work-{company}-pass-")
-        assert passes[0].status == WorkflowExecutionStatus.RUNNING
+        assert pass_id.startswith(f"work-{company}-pass-")
+        assert await status_of(client, pass_id) == WorkflowExecutionStatus.RUNNING
+        assert await running_on_soon(client, one.carrier.task_queue) == [pass_id]
         assert steps.calls == ["close"]
 
         # The end of the test and no part of what it holds: the worker is
@@ -581,13 +593,17 @@ def test_the_schedule_is_what_the_spec_says_and_starts_no_pass_while_one_runs(
 # and the schedule is read, paused and deleted after.
 
 
-async def schedules_of(client: Client, company: str) -> list[str]:
-    """The ids of the schedules the server holds for a company."""
-    return [
-        found.id
-        async for found in await client.list_schedules()
-        if found.id == f"work-{company}"
-    ]
+async def has_a_schedule(client: Client, company: object) -> bool:
+    """Whether the server holds a schedule of a company's id, by its own
+    description of that schedule and not by its list of the schedules,
+    which can lag behind one that was just made or just deleted."""
+    try:
+        await client.get_schedule_handle(f"work-{company}").describe()
+    except RPCError as error:
+        if error.status == RPCStatusCode.NOT_FOUND:
+            return False
+        raise
+    return True
 
 
 async def running_on(client: Client, task_queue: str) -> list[str]:
@@ -602,14 +618,33 @@ async def running_on(client: Client, task_queue: str) -> list[str]:
 
 
 async def nothing_is_left(client: Client, one: Started) -> None:
-    """No schedule of the worker's company, and no workflow running on
-    its task queue once the server's list has caught up."""
-    assert await schedules_of(client, str(one.company_id)) == []
+    """No schedule of the worker's company, by the server's description
+    of it, and no workflow running on its task queue once the server's
+    list has caught up: each is waited for with the limit, and neither is
+    asked of a list at once."""
+
+    async def no_schedule_is_there() -> bool:
+        return not await has_a_schedule(client, one.company_id)
+
+    await until(no_schedule_is_there, "no schedule of the worker's company is left")
 
     async def the_list_is_empty() -> bool:
         return await running_on(client, one.carrier.task_queue) == []
 
     await until(the_list_is_empty, "no workflow runs on the worker's queue")
+
+
+async def ended_by_a_worker(client: Client, workflow_id: str) -> None:
+    """Hold that a pass was terminated by a worker, with the one reason
+    and with nothing else of the worker's: a terminate's details would be
+    a payload in the pass's history."""
+    handle = client.get_workflow_handle(workflow_id)
+    assert (await handle.describe()).status == WorkflowExecutionStatus.TERMINATED
+    last = (await handle.fetch_history()).events[-1]
+    assert last.HasField("workflow_execution_terminated_event_attributes")
+    ended = last.workflow_execution_terminated_event_attributes
+    assert ended.reason == "work: ended by a worker"
+    assert list(ended.details.payloads) == []
 
 
 def test_told_to_stop_between_two_passes_the_worker_ends_at_once(server: str) -> None:
@@ -632,7 +667,7 @@ def test_told_to_stop_between_two_passes_the_worker_ends_at_once(server: str) ->
         company = str(one.company_id)
 
         async def the_schedule_is_there() -> bool:
-            return await schedules_of(client, company) != []
+            return await has_a_schedule(client, company)
 
         await until(the_schedule_is_there, "the worker made its schedule")
         handle = await client.start_workflow(
@@ -669,7 +704,7 @@ def test_told_to_stop_while_a_command_runs_the_worker_finishes_it_and_ends_well(
     its queue, ends with an error, calls the pass's next step once the
     command has ended, leaves a schedule of its company's id or a workflow
     running on its task queue, leaves its pass otherwise than terminated
-    with the one reason, or does not print its last line;
+    with the one reason and no details, or does not print its last line;
     no_claim=the command is held past the sign for as long as three
     readings of the schedule take, and then let go; a command that ends
     at the very moment of the sign is the next test's. The steps are the
@@ -717,11 +752,7 @@ def test_told_to_stop_while_a_command_runs_the_worker_finishes_it_and_ends_well(
         ]
         assert one.lines == ["work: stopped after 1 passes"]
         await nothing_is_left(client, one)
-        ended = await client.get_workflow_handle(pass_id).describe()
-        assert ended.status == WorkflowExecutionStatus.TERMINATED
-        history = await client.get_workflow_handle(pass_id).fetch_history()
-        last = history.events[-1].workflow_execution_terminated_event_attributes
-        assert last.reason == "work: ended by a worker"
+        await ended_by_a_worker(client, pass_id)
 
     play(scene)
 
@@ -791,20 +822,39 @@ async def running_on_soon(client: Client, task_queue: str) -> list[str]:
     return found
 
 
+class ReturnsLate(Client):
+    """A client of the test's server whose `create_schedule` makes the
+    schedule and then does not return until the test lets it, or the
+    limit is reached: whatever a worker does once it has made its
+    schedule is held back, while the schedule starts its first pass."""
+
+    go: asyncio.Event
+
+    async def create_schedule(self, *arguments: Any, **options: Any) -> Any:
+        made = await super().create_schedule(*arguments, **options)
+        await asyncio.wait_for(self.go.wait(), LIMIT)
+        return made
+
+
 def test_a_worker_ends_what_an_earlier_worker_of_its_company_left(server: str) -> None:
     """protects=a worker that was killed leaves nothing a later worker
     has to live beside: the next worker of the company ends the schedule
-    and the open pass before its own first pass, and touches nothing of
-    another company or of a pass made with `--once` (criterion 8);
-    fails_when=a worker that starts where a schedule of its company's id
-    and an open pass of that schedule are left does not terminate that
-    pass with the one reason and make the schedule anew for its own queue
-    before it carries out a step, leaves running a scheduled pass of its
-    company that a schedule deleted earlier left, or terminates a pass of
-    another company or a `--once` pass of its own company;
+    and every open pass before its own first pass, and touches nothing
+    of another company or of a pass made with `--once` (criterion 8);
+    fails_when=at the call of the first step of a later worker whose
+    schedule is due every second, the open pass of the schedule an
+    earlier worker left, or a scheduled pass of the company that a
+    schedule deleted earlier left, is not terminated with the one reason
+    and no details, as it would not be where the worker ended either
+    only once it had made its own schedule; the schedule the server then
+    holds is not one for the later worker's own queue whose one running
+    pass is the pass that step is of; or the later worker terminates a
+    pass of another company or a `--once` pass of its own company;
     no_claim=the earlier worker is stood in for by a schedule and by
     passes the test starts on queues nobody asks; the steps are the
-    test's own.
+    test's own. The later worker's `create_schedule` is the test's, which
+    makes the schedule and returns only once the test has looked, so that
+    what the worker would do after it is not done while the test looks.
     """
 
     async def scene() -> None:
@@ -846,40 +896,60 @@ def test_a_worker_ends_what_an_earlier_worker_of_its_company_left(server: str) -
 
         await until(all_are_listed, "the server's list names what was left")
 
+        # The later worker's schedule is due every second, and its first
+        # step is held. What the worker does once it has made the
+        # schedule waits until the test has looked.
+        late = ReturnsLate(client.service_client, namespace=client.namespace)
+        late.go = asyncio.Event()
+
+        async def connect(address: str) -> Client:
+            return late
+
         steps = Scripted(held={"close": threading.Event()})
-        later = started(server, interval=NEVER_DUE, company_id=company, steps=steps)
+        later = started(
+            server, interval=1, company_id=company, steps=steps, connect=connect
+        )
         running = later.run()
 
-        async def the_schedule_is_the_later_ones() -> bool:
+        async def its_first_step_waits() -> bool:
+            return steps.holding != []
+
+        try:
+            await until(its_first_step_waits, "the later worker's first step is held")
+            # At the call of its first step, what was left is ended: the
+            # open pass of the earlier schedule and the pass a schedule
+            # deleted earlier left.
+            for ended in (*left_open, orphan):
+                await ended_by_a_worker(client, ended)
+            # And the pass that step is of was started by the schedule the
+            # later worker made anew, for its own queue: it is that
+            # schedule's one running pass.
+            (own_pass,) = steps.passes
+            assert own_pass not in (*left_open, orphan, once, another)
             described = await client.get_schedule_handle(f"work-{company}").describe()
             action = described.schedule.action
             assert isinstance(action, ScheduleActionStartWorkflow)
-            return action.task_queue == later.carrier.task_queue
-
-        await until(
-            the_schedule_is_the_later_ones, "the later worker took the schedule"
-        )
-        # Before its own first pass: it has carried out no step.
-        assert steps.calls == []
-
-        async def status_of(workflow_id: str) -> WorkflowExecutionStatus | None:
-            return (await client.get_workflow_handle(workflow_id).describe()).status
-
-        for ended in (*left_open, orphan):
-            assert await status_of(ended) == WorkflowExecutionStatus.TERMINATED
-            history = await client.get_workflow_handle(ended).fetch_history()
-            last = history.events[-1].workflow_execution_terminated_event_attributes
-            assert last.reason == "work: ended by a worker"
-        for kept in (once, another):
-            assert await status_of(kept) == WorkflowExecutionStatus.RUNNING
+            assert action.task_queue == later.carrier.task_queue != dead_queue
+            assert [
+                found.workflow_id
+                for found in described.info.running_actions
+                if isinstance(found, ScheduleActionExecutionStartWorkflow)
+            ] == [own_pass]
+            assert await status_of(client, own_pass) == WorkflowExecutionStatus.RUNNING
+            for kept in (once, another):
+                assert await status_of(client, kept) == WorkflowExecutionStatus.RUNNING
+        finally:
+            late.go.set()
 
         later.stop.set()
+        steps.held["close"].set()
         await asyncio.wait_for(running, LIMIT)
-        assert later.lines == ["work: stopped after 0 passes"]
+        assert steps.calls == ["close"]
+        assert later.lines == ["work: stopped after 1 passes"]
         await nothing_is_left(client, later)
         # Still as they were, after the later worker's own stop.
         for kept in (once, another):
-            assert await status_of(kept) == WorkflowExecutionStatus.RUNNING
+            assert await status_of(client, kept) == WorkflowExecutionStatus.RUNNING
             await client.get_workflow_handle(kept).terminate(reason="the test's end")
 
     play(scene)
@@ -890,9 +960,16 @@ def test_a_worker_ends_what_an_earlier_worker_of_its_company_left(server: str) -
 # A made-up person's name, which a command prints and raises. It stands in
 # the worker's output and in no history.
 A_NAME = "Quillon Ashgrove-Tarn"
+# The name and its two words, as a test hands them to the search of what
+# Temporal holds, where a command or a step of that test printed, raised
+# or returned the name.
+THE_NAME = (A_NAME, *A_NAME.split())
 # What a payload may hold: a name of the table, a code of the ten, or the
 # number of the activities' timeout.
 MAY_BE_HANDED = {*AGENT_NAMES, *ENDINGS, LOST, ACTIVITY_TIMEOUT}
+# The two search attributes the server itself gives a pass a schedule
+# started: the schedule's id and the time the pass was due.
+OF_THE_SERVER = {"TemporalScheduledById", "TemporalScheduledStartTime"}
 
 
 def scalars_of(value: Any) -> list[Any]:
@@ -903,15 +980,38 @@ def scalars_of(value: Any) -> list[Any]:
 
 
 async def holds_names_and_codes_alone(
-    client: Client, workflow_id: str, timeout: float = ACTIVITY_TIMEOUT
+    client: Client,
+    workflow_id: str,
+    timeout: float = ACTIVITY_TIMEOUT,
+    *,
+    said: tuple[str, ...] = (),
+    scheduled_by: str | None = None,
 ) -> Json:
-    """Hold a finished pass's history to what Temporal may be handed, and
-    return it in the JSON form the SDK gives it: every payload a name of
-    the table, a code of the ten or the timeout's number, and the made-up
-    name nowhere in it, as text or as bytes."""
+    """Hold a pass's history, read from the server, to what Temporal may
+    be handed, and return it in the JSON form the SDK gives it. The pass
+    was started with no memo and no header. Every payload is a name of
+    the table, a code of the ten or the timeout's number. No traceback
+    and no class of an error a command or a step raises is in it; and
+    none of the words in `said`, which a test hands in where its command
+    or its step printed, raised or returned them, as text or as bytes.
+
+    A pass a schedule started holds two search attributes of the
+    server's own, and no other: they are held by their names, the first
+    to the schedule's id, and are taken out of what is returned. A pass
+    the test or `--once` started holds none."""
     history = await client.get_workflow_handle(workflow_id).fetch_history()
     text = history.to_json()
     as_json: Json = json.loads(text)
+    first: Json = as_json["events"][0]["workflowExecutionStartedEventAttributes"]
+    assert not first.get("memo", {}).get("fields"), first["memo"]
+    assert not first.get("header", {}).get("fields"), first["header"]
+    attributes: Json = first.get("searchAttributes", {}).pop("indexedFields", {})
+    if scheduled_by is None:
+        assert attributes == {}, attributes
+    else:
+        assert set(attributes) == OF_THE_SERVER, attributes
+        by = attributes["TemporalScheduledById"]
+        assert json.loads(base64.b64decode(by["data"])) == scheduled_by
     payloads = payloads_of(as_json)
     assert payloads, "the history holds no payload at all"
     for payload in payloads:
@@ -919,7 +1019,7 @@ async def holds_names_and_codes_alone(
             assert not isinstance(scalar, (dict, bool)), payload
             assert scalar in {*MAY_BE_HANDED, timeout}, payload
     raw = b"".join(event.SerializeToString() for event in history.events)
-    for word in (A_NAME, *A_NAME.split(), "Traceback", "CommandError", "SystemExit"):
+    for word in (*said, "Traceback", "CommandError", "SystemExit"):
         assert word not in text, word
         assert word.encode() not in raw, word
     return as_json
@@ -948,8 +1048,8 @@ def test_a_history_holds_names_and_codes_and_no_word_of_a_command(server: str) -
     worker's output;
     no_claim=the pass is one the test starts itself, with `--once`: a
     pass a schedule starts holds two payloads more, the server's own, the
-    time and the schedule's id. The step is the real one, and the command
-    a recorder's that prints and raises.
+    time and the schedule's id, and is the next test's. The step is the
+    real one, and the command a recorder's that prints and raises.
     """
 
     def a_command(command: str, **options: Any) -> None:
@@ -971,7 +1071,9 @@ def test_a_history_holds_names_and_codes_and_no_word_of_a_command(server: str) -
             "work: stopped after 1 passes",
         ]
         client = await Client.connect(server)
-        history = await holds_names_and_codes_alone(client, one.carrier.once_id)
+        history = await holds_names_and_codes_alone(
+            client, one.carrier.once_id, said=THE_NAME
+        )
         assert payloads_of(history) == [
             ["close", "invoice"],
             7_200,
@@ -981,6 +1083,89 @@ def test_a_history_holds_names_and_codes_and_no_word_of_a_command(server: str) -
             "returned",
             [["close", "stopped"], ["invoice", "returned"]],
         ]
+
+    play(scene)
+
+
+def test_a_schedule_and_a_pass_it_started_hold_names_codes_and_the_number_alone(
+    server: str,
+) -> None:
+    """protects=no argument of the worker and no word of a command is
+    handed to Temporal with the schedule either: the schedule as the
+    server describes it, and the history of a pass that schedule started,
+    hold the agents' names, the codes and the timeout's number, and of
+    the server's own the schedule's id and the time a pass was due
+    (criterion 17; worker rule 7);
+    fails_when=the schedule a worker made, as the server describes it,
+    holds a payload that is not one of its action's two arguments, a memo
+    or a search attribute of the schedule's or of its action's and a
+    summary among them, or a note; the history of a pass that schedule
+    started and the worker carried out holds a memo, a header, a search
+    attribute but the server's own two, by their names, or a payload that
+    is no name, code or number of the timeout; or either holds the
+    made-up name a command printed, which must stand in the worker's
+    output;
+    no_claim=the worker's batch and its interval are not searched for,
+    being small numbers the server's own fields hold too; the step is the
+    real one, and the command a recorder's that prints the name.
+    """
+
+    def a_command(command: str, **options: Any) -> None:
+        options["stdout"].write(f"the owner {A_NAME} wrote in\n")
+
+    async def scene() -> None:
+        one = started(server, ("close", "invoice"), interval=1, call=a_command)
+        running = one.run()
+        client = await Client.connect(server)
+        company = str(one.company_id)
+        completed: list[str] = []
+
+        async def a_pass_completed() -> bool:
+            completed[:] = [
+                found.id
+                async for found in client.list_workflows(
+                    f"TaskQueue = '{one.carrier.task_queue}' "
+                    "AND ExecutionStatus = 'Completed'"
+                )
+            ]
+            return completed != []
+
+        await until(a_pass_completed, "a pass the schedule started has completed")
+        assert one.lines[:2] == [
+            f"work: close: the owner {A_NAME} wrote in",
+            f"work: invoice: the owner {A_NAME} wrote in",
+        ]
+
+        # The schedule, as the server describes it.
+        described = await client.get_schedule_handle(f"work-{company}").describe()
+        told: Json = MessageToDict(described.raw_description)
+        assert payloads_of(told) == [["close", "invoice"], 7_200]
+        assert not told["schedule"].get("state", {}).get("notes")
+        assert not told.get("memo", {}).get("fields"), told["memo"]
+        of_the_schedule = told.get("searchAttributes", {}).get("indexedFields")
+        assert not of_the_schedule, of_the_schedule
+        wire = described.raw_description.SerializeToString()
+        for word in THE_NAME:
+            assert word not in json.dumps(told), word
+            assert word.encode() not in wire, word
+
+        # A pass that schedule started, and this worker carried out.
+        history = await holds_names_and_codes_alone(
+            client, completed[0], said=THE_NAME, scheduled_by=f"work-{company}"
+        )
+        assert payloads_of(history) == [
+            ["close", "invoice"],
+            7_200,
+            "close",
+            "returned",
+            "invoice",
+            "returned",
+            [["close", "returned"], ["invoice", "returned"]],
+        ]
+
+        one.stop.set()
+        await asyncio.wait_for(running, LIMIT)
+        await nothing_is_left(client, one)
 
     play(scene)
 
@@ -1023,7 +1208,9 @@ def test_a_step_that_raises_what_it_should_have_caught_is_lost_and_not_failed(
             "work: stopped after 1 passes",
         ]
         client = await Client.connect(server)
-        history = await holds_names_and_codes_alone(client, one.carrier.once_id)
+        history = await holds_names_and_codes_alone(
+            client, one.carrier.once_id, said=THE_NAME
+        )
         assert payloads_of(history)[-1] == [
             ["close", "lost"],
             ["invoice", "lost"],
@@ -1041,6 +1228,86 @@ def test_a_step_that_raises_what_it_should_have_caught_is_lost_and_not_failed(
     play(scene)
 
 
+def test_a_step_that_returns_no_code_is_lost_and_what_it_returned_goes_nowhere(
+    server: str,
+) -> None:
+    """protects=worker rule 7 by the activity itself, and not by what the
+    step's function happens to return today: whatever it returns, an
+    activity returns a code of the ten and nothing else, so that nothing
+    a later change makes a step return is written into a pass's history
+    (criterion 17; worker rule 7);
+    fails_when=a step's function, in the real one's place, that returns a
+    text holding the made-up name, a value that is no text, or nothing,
+    does not end its activity with `lost`; the pass does not go on to the
+    next agent; the history holds the name, or a payload that is no name,
+    code or number of the timeout; the worker's output does not hold
+    `work: <name>: lost: the step returned no code` for each, or holds
+    what was returned; an activity fails; or a step that returns a code
+    of the ten is lost;
+    no_claim=the step's function is the test's, in the real one's place.
+    The text is returned in a pass of its own, whose history is read
+    before anything else is held, so that an activity that hands the text
+    on fails the test by the history; a value that is no text, handed on,
+    would fail the workflow's task, and the test by its limit.
+    """
+    returns: dict[str, Any] = {
+        "close": f"a line of the owner {A_NAME}",
+        "invoice": {"owner": A_NAME},
+        "lender": None,
+        "report": "returned",
+    }
+    calls: list[str] = []
+
+    def a_step(work: Work, name: str) -> Any:
+        calls.append(name)
+        return returns[name]
+
+    async def one_pass(agents: tuple[str, ...]) -> tuple[Started, str | None, Json]:
+        """One pass of these agents: its worker, the line of the error it
+        ended with, and its history, held before it is returned."""
+        one = started(server, agents, step=a_step)
+        trouble: str | None = None
+        try:
+            await asyncio.wait_for(one.carrier.run(), LIMIT)
+        except CommandError as ended:
+            trouble = str(ended)
+        client = await Client.connect(server)
+        history = await holds_names_and_codes_alone(
+            client, one.carrier.once_id, said=THE_NAME
+        )
+        assert events_of(history, "ACTIVITY_TASK_FAILED") == []
+        completed = events_of(history, "ACTIVITY_TASK_COMPLETED")
+        assert len(completed) == len(agents)
+        return one, trouble, history
+
+    async def scene() -> None:
+        # A text that is no code.
+        one, trouble, history = await one_pass(("close", "report"))
+        assert payloads_of(history)[-1] == [["close", "lost"], ["report", "returned"]]
+        assert one.lines == [
+            "work: close: lost: the step returned no code",
+            "work: stopped after 1 passes",
+        ]
+        assert trouble == "work: 1 of the 2 agents met trouble"
+
+        # A value that is no text, and nothing.
+        one, trouble, history = await one_pass(("invoice", "lender", "report"))
+        assert payloads_of(history)[-1] == [
+            ["invoice", "lost"],
+            ["lender", "lost"],
+            ["report", "returned"],
+        ]
+        assert one.lines == [
+            "work: invoice: lost: the step returned no code",
+            "work: lender: lost: the step returned no code",
+            "work: stopped after 1 passes",
+        ]
+        assert trouble == "work: 2 of the 3 agents met trouble"
+        assert calls == ["close", "report", "invoice", "lender", "report"]
+
+    play(scene)
+
+
 def test_an_activity_that_times_out_is_lost_tried_once_and_the_pass_goes_on(
     server: str,
 ) -> None:
@@ -1052,10 +1319,12 @@ def test_an_activity_that_times_out_is_lost_tried_once_and_the_pass_goes_on(
     workflow, a step that is held for longer does not give its agent
     `lost`, is scheduled or started a second time, the pass does not call
     the next agent once the thread is free, the next step is started
-    while the first still runs, or the history holds more of the timeout
-    than the server's own words;
-    no_claim=the steps are the test's own; the first is held until the
-    server's history says that its activity timed out.
+    while the first still runs, or a payload of the history is anything
+    but a name, a code or the number of the timeout the test handed in;
+    no_claim=the steps are the test's own, and print and raise nothing:
+    the history is searched for no word here but a traceback's and an
+    error's class. The first step is held until the server's history says
+    that its activity timed out.
     """
 
     async def scene() -> None:
@@ -1120,7 +1389,7 @@ def test_a_name_a_worker_does_not_run_calls_no_command_whoever_hands_it(
         client = await Client.connect(server)
 
         async def the_schedule_is_there() -> bool:
-            return await schedules_of(client, str(one.company_id)) != []
+            return await has_a_schedule(client, one.company_id)
 
         await until(the_schedule_is_there, "the worker made its schedule")
         handle = await client.start_workflow(
@@ -1182,7 +1451,7 @@ def test_a_server_that_gives_no_answer_is_asked_again_and_said_once(
         client = await Client.connect(server)
 
         async def the_schedule_is_there() -> bool:
-            return await schedules_of(client, str(one.company_id)) != []
+            return await has_a_schedule(client, one.company_id)
 
         await until(the_schedule_is_there, "the worker made its schedule")
         assert asked == [server] * 3 and waited == [7, 7]
@@ -1257,10 +1526,14 @@ def test_with_once_a_server_that_gives_no_answer_is_a_refusal() -> None:
 
 class RaisesAsItRuns:
     """Stands in for the SDK's worker: its `run()` raises, as the real
-    one's does on an error it cannot go on from."""
+    one's does on an error it cannot go on from. It counts how often it
+    was shut down."""
+
+    built: ClassVar[list["RaisesAsItRuns"]] = []
 
     def __init__(self, *arguments: Any, **options: Any) -> None:
         self.shut_down = 0
+        RaisesAsItRuns.built.append(self)
 
     async def run(self) -> None:
         raise RuntimeError("the poll of the worker failed for good")
@@ -1279,23 +1552,27 @@ def test_a_worker_whose_run_raises_calls_no_command_and_ends_with_its_line(
     fails_when=a worker whose SDK worker's `run()` raises, with a schedule
     and with `--once`, calls a command, ends otherwise than with the
     `CommandError` `work: Temporal gives no answer: stopping`, does not
-    print its last line before it, or deletes the schedule it made, which
-    is the next worker's to end;
+    print its last line before it, builds more than one SDK worker or
+    never shuts that one down, or deletes the schedule it made, which is
+    the next worker's to end;
     no_claim=the SDK's worker is the test's own, whose `run()` raises at
     once; the real one's errors are the SDK's.
     """
 
     async def scene() -> None:
+        RaisesAsItRuns.built.clear()
         one = started(server, interval=interval, new_worker=RaisesAsItRuns)
         with pytest.raises(CommandError) as stopping:
             await asyncio.wait_for(one.carrier.run(), LIMIT)
         assert str(stopping.value) == "work: Temporal gives no answer: stopping"
         assert one.lines == ["work: stopped after 0 passes"]
         assert one.steps.calls == []
+        (of_the_sdk,) = RaisesAsItRuns.built
+        assert of_the_sdk.shut_down >= 1
         client = await Client.connect(server)
         company = str(one.company_id)
         if interval is None:
-            assert await schedules_of(client, company) == []
+            assert not await has_a_schedule(client, company)
             # The one pass it started is nobody's now: the test ends it.
             await client.get_workflow_handle(one.carrier.once_id).terminate(
                 reason="the test's end"
@@ -1303,17 +1580,21 @@ def test_a_worker_whose_run_raises_calls_no_command_and_ends_with_its_line(
         else:
             # Its schedule is left for the next worker of the company,
             # which ends it: here the test's own, by the same function.
-            assert await schedules_of(client, company) == [f"work-{company}"]
+            assert await has_a_schedule(client, company)
             await one.carrier.end_what_was_left(client)
-            assert await schedules_of(client, company) == []
+            assert not await has_a_schedule(client, company)
 
     play(scene)
 
 
-class AwayAtTheStop:
-    """A schedule's handle whose server has gone away."""
+class Away:
+    """A schedule's handle whose server has gone away: each call of it
+    raises what the SDK raises where nothing answers."""
 
     async def describe(self) -> Any:
+        raise RPCError("the server is away", RPCStatusCode.UNAVAILABLE, b"")
+
+    async def pause(self) -> None:
         raise RPCError("the server is away", RPCStatusCode.UNAVAILABLE, b"")
 
 
@@ -1326,8 +1607,46 @@ class GoesAway(Client):
 
     def get_schedule_handle(self, id: str) -> Any:
         if self.away:
-            return AwayAtTheStop()
+            return Away()
         return super().get_schedule_handle(id)
+
+
+def test_a_look_for_what_was_left_that_reaches_no_server_ends_with_the_last_line(
+    server: str,
+) -> None:
+    """protects=a worker that cannot ask Temporal what an earlier worker
+    left says that it stops after its last line, as at every other end,
+    and exits 1 (criterion 14);
+    fails_when=a worker that is connected and whose first call for its
+    company's schedule then reaches no server ends otherwise than with
+    the `CommandError` `work: Temporal gives no answer: stopping`, does
+    not print `work: stopped after 0 passes` before it, builds the SDK's
+    worker, makes a schedule or calls a step;
+    no_claim=the server is the test's own and does not go away: the
+    schedule's handle the worker is given is the test's, and raises what
+    the SDK raises where nothing answers.
+    """
+
+    def no_worker(*arguments: Any, **options: Any) -> Any:
+        raise AssertionError("the worker went on to build the SDK's worker")
+
+    async def scene() -> None:
+        real = await Client.connect(server)
+        gone = GoesAway(real.service_client, namespace=real.namespace)
+        gone.away = True
+
+        async def connect(address: str) -> Client:
+            return gone
+
+        one = started(server, interval=1, connect=connect, new_worker=no_worker)
+        with pytest.raises(CommandError) as stopping:
+            await asyncio.wait_for(one.carrier.run(), LIMIT)
+        assert str(stopping.value) == "work: Temporal gives no answer: stopping"
+        assert one.lines == ["work: stopped after 0 passes"]
+        assert one.steps.calls == []
+        assert not await has_a_schedule(real, one.company_id)
+
+    play(scene)
 
 
 def test_a_stop_whose_calls_cannot_reach_the_server_ends_with_its_line(
@@ -1374,7 +1693,7 @@ def test_a_stop_whose_calls_cannot_reach_the_server_ends_with_its_line(
         ]
         # What it could not end is the next worker's: here the test's.
         await one.carrier.end_what_was_left(real)
-        assert await schedules_of(real, str(one.company_id)) == []
+        assert not await has_a_schedule(real, one.company_id)
 
     play(scene)
 
@@ -1395,6 +1714,25 @@ async def status_of(client: Client, workflow_id: str) -> Any:
     return (await client.get_workflow_handle(workflow_id).describe()).status
 
 
+async def holds_a_step(worker: Started, name: str = "close") -> str:
+    """Hold the next step of a worker for one agent open, wait until that
+    step waits to be let go, and return the workflow id of its pass, as
+    the step's own activity was told it."""
+    already = len(worker.steps.holding)
+    worker.steps.held[name] = threading.Event()
+
+    async def the_step_waits() -> bool:
+        return len(worker.steps.holding) > already
+
+    await until(the_step_waits, f"a step for {name} waits to be let go")
+    return worker.steps.passes[-1]
+
+
+def lets_go(worker: Started, name: str = "close") -> None:
+    """Let a step that `holds_a_step` holds go, and hold no later one."""
+    worker.steps.held.pop(name).set()
+
+
 @pytest.mark.parametrize("told_first", [False, True])
 def test_a_second_worker_takes_the_schedule_and_the_first_ones_stop_leaves_it(
     server: str, told_first: bool
@@ -1407,8 +1745,11 @@ def test_a_second_worker_takes_the_schedule_and_the_first_ones_stop_leaves_it(
     terminate the first one's pass with the one reason; the first is
     handed a step after that; or the first one's stop, whether it was
     told before the second was started and still waited for its command
-    or after, pauses or deletes the schedule, ends a pass of the second,
-    or ends with an error;
+    or after, pauses or deletes the schedule, ends with an error, or ends
+    a pass of the second: one the test holds open across that stop, and
+    which the server must then say still runs, with no event that ends
+    it in its history, and which the second carries out to its end once
+    it is let go;
     no_claim=the two workers are two of the test's in one process, each
     with steps of its own; the passes are the schedule's own, a second
     apart.
@@ -1442,15 +1783,17 @@ def test_a_second_worker_takes_the_schedule_and_the_first_ones_stop_leaves_it(
             second.carrier.task_queue,
             False,
         )
-        assert await status_of(client, first_pass) == WorkflowExecutionStatus.TERMINATED
-        history = await client.get_workflow_handle(first_pass).fetch_history()
-        last = history.events[-1].workflow_execution_terminated_event_attributes
-        assert last.reason == "work: ended by a worker"
+        await ended_by_a_worker(client, first_pass)
         assert not first_runs.done()
 
-        # The first one's command ends: it is handed no step after it.
-        held.held["close"].set()
-        if not told_first:
+        if told_first:
+            # A pass of the second is held open, and then the first one's
+            # command ends: its stop runs beside that pass.
+            open_pass = await holds_a_step(second)
+            held.held["close"].set()
+        else:
+            # The first one's command ends: it is handed no step after it.
+            held.held["close"].set()
             before = len(second.steps.calls)
 
             async def two_passes_more() -> bool:
@@ -1458,16 +1801,39 @@ def test_a_second_worker_takes_the_schedule_and_the_first_ones_stop_leaves_it(
 
             await until(two_passes_more, "the second worker made two passes more")
             assert held.calls == ["close"]
+            # A pass of the second is held open, and then the first is
+            # told to stop.
+            open_pass = await holds_a_step(second)
             first.stop.set()
         await asyncio.wait_for(first_runs, LIMIT)
         assert held.calls == ["close"]
         assert first.lines == ["work: stopped after 1 passes"]
 
-        # The first one's stop left the schedule and the second's passes.
+        # The first one's stop left the schedule and the second one's open
+        # pass, by what the server says of each: the pass still runs, no
+        # event of its history ends it, and its step still waits.
+        assert open_pass.startswith(f"work-{company}-pass-") and open_pass != first_pass
         assert await queue_of_the_schedule(client, str(company)) == (
             second.carrier.task_queue,
             False,
         )
+        assert await status_of(client, open_pass) == WorkflowExecutionStatus.RUNNING
+        history = await client.get_workflow_handle(open_pass).fetch_history()
+        assert not [
+            event
+            for event in history.events
+            if event.HasField("workflow_execution_terminated_event_attributes")
+        ]
+        assert second.steps.order[-1] == "close begins"
+
+        # Let go, that pass is carried out to its end, and the second
+        # goes on.
+        lets_go(second)
+        carried_out = client.get_workflow_handle(open_pass).result()
+        assert await asyncio.wait_for(carried_out, LIMIT) == [
+            ["close", "returned"],
+            ["invoice", "returned"],
+        ]
         after = len(second.steps.calls)
 
         async def the_second_goes_on() -> bool:
@@ -1530,7 +1896,7 @@ def test_a_second_worker_started_in_the_same_moment_ends_with_its_line(
             False,
         )
         await first.carrier.end_what_was_left(client)
-        assert await schedules_of(client, str(company)) == []
+        assert not await has_a_schedule(client, company)
 
     play(scene)
 
@@ -1598,15 +1964,7 @@ def test_one_pass_beside_a_running_worker_leaves_that_workers_schedule_and_pass(
         await asyncio.wait_for(second_runs, LIMIT)
         assert stopped.calls == ["close"]
         assert second.lines == ["work: stopped after 1 passes"]
-        assert (
-            await status_of(client, second.carrier.once_id)
-            == WorkflowExecutionStatus.TERMINATED
-        )
-        history = await client.get_workflow_handle(
-            second.carrier.once_id
-        ).fetch_history()
-        last = history.events[-1].workflow_execution_terminated_event_attributes
-        assert last.reason == "work: ended by a worker"
+        await ended_by_a_worker(client, second.carrier.once_id)
         await as_it_was()
 
         worker.stop.set()

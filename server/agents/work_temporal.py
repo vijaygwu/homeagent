@@ -50,7 +50,7 @@ from temporalio.client import (
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
 
-from agents.work import TROUBLE, Work, call_agent
+from agents.work import ENDINGS, TROUBLE, Work, call_agent
 from agents.work_pass import (
     ACTIVITY,
     ACTIVITY_TIMEOUT,
@@ -60,6 +60,8 @@ from agents.work_pass import (
     AgentsPass,
 )
 
+# The ten codes an activity can return: the nine of a step, and `lost`.
+CODES: frozenset[str] = frozenset({*ENDINGS, LOST})
 # The one reason every terminate of this piece gives.
 ENDED_BY_A_WORKER = "work: ended by a worker"
 # A time of the schedule that was missed by more than this is not made up.
@@ -124,18 +126,20 @@ def step_activity(
     """The activity `call_agent` of one worker: a plain function and no
     coroutine, which the worker runs in the one thread of its executor,
     and into which nothing is thrown while it runs. It calls the step's
-    function with the worker's own state and returns the code. It counts
-    the pass it was told the run of."""
+    function with the worker's own state and returns a code of `ENDINGS`
+    or `lost`, and nothing else, whatever the function returned or
+    raised: what an activity returns is written into the pass's history.
+    It counts the pass it was told the run of."""
 
     @activity.defn(name=ACTIVITY, no_thread_cancel_exception=True)
     def call_agent_activity(name: str) -> str:
-        code = LOST
+        returned: object = None
         lost = _Lost()
         with lost:
             run_id = activity.info().workflow_run_id
             if run_id is not None:
                 passes.add(run_id)
-            code = step(work, name)
+            returned = step(work, name)
         if lost.raised is not None:
             # The line goes to the worker's output. Should that fail too,
             # the activity still raises nothing.
@@ -144,7 +148,13 @@ def step_activity(
                     f"work: {name}: lost: {type(lost.raised).__name__}: {lost.raised}"
                 )
             return LOST
-        return code
+        if isinstance(returned, str) and returned in CODES:
+            return returned
+        # Not a code: what the function returned goes no further, and is
+        # not printed either.
+        with contextlib.suppress(Exception):
+            work.say(f"work: {name}: lost: the step returned no code")
+        return LOST
 
     return call_agent_activity
 
@@ -297,6 +307,8 @@ class Carrier:
             try:
                 await self.end_what_was_left(client)
             except RPCError:
+                # The worker's last line, as at every other end.
+                self._says_it_stopped()
                 raise CommandError(STOPPING) from None
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="work-step")
         try:
