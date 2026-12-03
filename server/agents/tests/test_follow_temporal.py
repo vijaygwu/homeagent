@@ -805,7 +805,10 @@ def test_a_look_that_says_seen_again_is_followed_by_the_proposing(server: str) -
         for part in A_NAME.replace("-", " ").split():
             assert part not in whole
         assert str(violation) in whole and "seen_again" in whole
-        # What the proposing said went to the worker's output alone.
+        # What the proposing said went to the worker's output alone. The
+        # lines are chosen by `notice` after the violation's id and by
+        # `lost`: words with letters after `f`, which the id in a line,
+        # the one thing in it that changes from run to run, cannot hold.
         of_the_proposing = [
             line
             for line in found.lines
@@ -1513,6 +1516,9 @@ def test_a_follower_starts_a_course_for_each_violation_to_follow(server: str) ->
             assert began.get("workflowExecutionTimeout", "0s") == "0s"
             assert began.get("workflowRunTimeout", "0s") == "0s"
             assert "cronSchedule" not in began
+        # The lines of the following are chosen by how they begin, here
+        # and in the tests below: words of the worker's own, before
+        # anything in a line that changes from run to run.
         following_lines = [
             line for line in found.lines if line.startswith("work: violations:")
         ]
@@ -1724,6 +1730,9 @@ def test_a_look_is_printed_where_its_code_is_another_than_the_last(
         await looked(found, one, 5)
         await looked(found, two, 3)
         await found.follower.end()
+        # Each violation's lines are chosen by its whole id, thirty-six
+        # characters drawn for it: the other's id, drawn apart, is not
+        # that text, and a line holds no time and no other number.
         assert [line for line in found.lines if str(one) in line] == [
             f"work: violation {one}: before_day",
             f"work: violation {one}: later_round",

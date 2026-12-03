@@ -673,6 +673,9 @@ def test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter(
                 await _in_a_thread(company_id, close_it)
                 assert await asyncio.wait_for(handle.result(), LIMIT) == "closed"
                 history = await history_of(client, violation)
+                # A sentence of the worker's own words with the test's
+                # day: the ids in a line, which alone change from run to
+                # run, hold no word of it.
                 assert any("notice 2 proposed for 2025-03-20" in line for line in said)
 
             # Every payload, by what its bytes decode to.
@@ -854,6 +857,12 @@ def test_the_command_follows_and_its_stop_leaves_the_course_for_the_next_worker(
             )
             assert first[-1].startswith("work: stopped after ")
             assert first[-1].endswith(" passes")
+            # The piece's lines are chosen by the word `violation`, here
+            # and for the second worker below. What changes in a
+            # worker's line from run to run is an id of the company or
+            # of the violation and a count of passes: hexadecimal digits,
+            # hyphens and digits, which hold no `v`, `i`, `o`, `l`, `t`
+            # or `n`.
             of_the_piece = [line for line in first if "violation" in line]
             assert of_the_piece == [
                 "work: violations: following 1",
