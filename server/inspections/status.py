@@ -79,6 +79,9 @@ UNFINISHED_STATES = (NEEDS_PERSON, FINDING_PROPOSED, NOT_READ)
 # The two commands whose proposals wait on a photograph or a violation.
 FINDING_COMMAND = "record_inspection_finding"
 CLOSING_COMMAND = "close_violation"
+# And the command whose proposal waits on a violation alone, since a
+# violation is followed from its notice (docs/specs/s3-a-violation-followed.md).
+NOTICE_COMMAND = "make_violation_notice"
 
 
 def violation_status(closed_as: str | None, notices: int) -> str:
@@ -274,9 +277,10 @@ def waiting_proposals(
 ) -> list[WaitingProposal]:
     """The proposals that wait, whoever made them, the earliest first: of
     `record_inspection_finding` whose stored payload names the photograph,
-    of a kind where one is named; and of `close_violation` whose stored
-    payload names the violation, or the photograph. The one place that
-    asks whether a proposal waits."""
+    of a kind where one is named; of `close_violation` whose stored
+    payload names the violation, or the photograph; and of
+    `make_violation_notice` whose stored payload names the violation. The
+    one place that asks whether a proposal waits."""
     return _asked(
         command,
         {"photograph_id": photograph_id, "violation_id": violation_id, "kind": kind},
