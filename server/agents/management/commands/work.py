@@ -7,6 +7,15 @@ agent's own command. Nothing is stored about work to do: what waits is
 what each agent's rule says when its command asks it. Every agent still
 proposes and no more.
 
+A worker that runs on a schedule also follows its company's violations
+that have a notice and are not closed (docs/specs/s3-a-violation-followed.md):
+a Temporal workflow for each, which is handed the violation's id alone
+and has the worker look at the violation once a day, by plain functions
+of the product that ask its tables anew at every look. Where the
+condition was recorded again after the notice's day to put it right, the
+worker proposes the next notice as the Inspection agent, and a person
+approves or rejects it. A worker with `--once` follows none.
+
 Every value is taken as text and checked here, so that each refusal is a
 `CommandError` with one line. A hosted copy runs no work by itself: under
 HA_HTTPS=1 the command refuses before an argument is looked at, before

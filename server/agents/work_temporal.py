@@ -11,11 +11,20 @@ of its company left, and makes the schedule anew for its own queue; a
 worker that is told to stop ends its own pass and, where the schedule
 still names its queue, the schedule.
 
-Temporal is handed the names of the agents, a code for each step and the
-number of a timeout, and nothing else. A command's lines and an error's
-text go to the worker's output alone, and the activity raises nothing: an
-exception that left it would be written into the history with its text
-and its traceback.
+For a pass Temporal is handed the names of the agents, a code for each
+step and the number of a timeout, and nothing else. A command's lines and
+an error's text go to the worker's output alone, and the activity raises
+nothing: an exception that left it would be written into the history with
+its text and its traceback.
+
+A worker that runs on a schedule also follows its company's violations
+(docs/specs/s3-a-violation-followed.md): its follower, of
+`agents/follow_temporal.py`, begins once the schedule is made and is
+ended where the passes' worker has been shut down, before the worker's
+last line. A violation's course stands on a queue of the company's and
+not of this process, is handed the violation's id alone, and is ended by
+no worker: what a worker ends as it starts and as it stops are passes,
+and never a course.
 
 `manage.py work` imports this module only once it has refused a hosted
 copy: the app, and a hosted copy, import nothing of `temporalio`.
@@ -227,8 +236,9 @@ def _queue_of(description: ScheduleDescription) -> str | None:
 class Carrier:
     """One worker process's dealings with Temporal: it connects, ends
     what an earlier worker of its company left, starts its worker, makes
-    the schedule or one pass, and at the sign to stop ends what is its
-    own.
+    the schedule or one pass, has its follower begin where it has one,
+    and at the sign to stop ends what is its own, which no course of a
+    violation is.
 
     The sign to stop, the wait between two askings of Temporal, what
     connects, what builds the SDK's worker, the activities' timeout and
