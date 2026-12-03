@@ -24,6 +24,7 @@ from actions.models import Agent, CommandResult, Proposal
 from actions.tests.world import World
 from agents.owner_reply import AGENT_NAME, Drafted, draft_replies
 from agents.owner_reply_model import (
+    CURRENT_OWNER_REPLY_PROMPT,
     DraftPart,
     OwnerReply,
     OwnerReplyDraft,
@@ -87,7 +88,12 @@ def drafted(*parts: DraftPart, left_open: Any = ()) -> OwnerReplyDraft:
 def no_draft(kind: Any) -> OwnerReply:
     """A reply that holds no draft: refused, truncated, unparsed or too
     large."""
-    return OwnerReply(draft=None, no_draft=kind, model="scripted", prompt_version="v1")
+    return OwnerReply(
+        draft=None,
+        no_draft=kind,
+        model="scripted",
+        prompt_version=CURRENT_OWNER_REPLY_PROMPT.version,
+    )
 
 
 # --- A scripted model ----------------------------------------------------------------
