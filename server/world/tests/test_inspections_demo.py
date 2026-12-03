@@ -75,7 +75,13 @@ from world.tests.test_load_demo import expected_steps
 # more kinds (docs/specs/m4-7-3-three-more-kinds.md). Written out here,
 # not taken from the code.
 BEFORE = 66
-ALL = 76
+ALL = 77
+# What a load of the first two tests here is handed so that it stops at
+# the list's 76th step: the step after it, the drafted replies of the
+# Owner reply agent (docs/specs/m4-2-2-owner-reply-agent.md), is another
+# piece's, and server/world/tests/test_owner_reply_demo.py runs the whole
+# list, also on a copy a visitor has used. The last test here runs all 77.
+THROUGH = ("--steps", "76")
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -159,7 +165,7 @@ UPKEEP_BUILDER = "world.upkeep"
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 # A step as `load_demo` announces it: its number, its command and what it
 # hands the command.
-STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 76: (.*)$")
+STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 77: (.*)$")
 # The file each step that says how many commands it executed says it in.
 # The loader's and the replays' hold one run for each time the step ran
 # since the generator's step last removed them; the five others hold the
@@ -254,9 +260,10 @@ def drawn_anew_from_here(monkeypatch: pytest.MonkeyPatch) -> list[pictures.Scene
     return drawn
 
 
-def executed_by_step(folder: Path, said: list[str]) -> dict[str, int]:
+def executed_by_step(folder: Path, said: list[str], ran: int = ALL) -> dict[str, int]:
     """How many commands each step that writes a report executed, in the
-    load that said `said`: for each such step, under its number and its
+    load that said `said`, which ran the list's first `ran` steps, all of
+    them unless told: for each such step, under its number and its
     command as the load's own line names them, the `commands_executed` of
     the run the step wrote in its report. The loader's report holds this
     load's one run. The replays' holds one run for each replay of this
@@ -264,7 +271,7 @@ def executed_by_step(folder: Path, said: list[str]) -> dict[str, int]:
     the day its step's line names. A load that its step's line hands
     `--file` wrote the report of its second file."""
     steps = [found.groups() for line in said if (found := STEP.match(line))]
-    assert [int(number) for number, _, _ in steps] == list(range(1, ALL + 1))
+    assert [int(number) for number, _, _ in steps] == list(range(1, ran + 1))
     replays = read_json(folder / REPORTS["replay_events"])
     read = 0
     executed = {}
@@ -311,9 +318,9 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     """protects=a copy that holds what the first 66 steps loaded gains the
     inspections at its next load, after its documents are recorded, since
     the two steps come after;
-    fails_when=the list holds another number of steps than 76, the two
+    fails_when=the list holds another number of steps than 77, the two
     steps are missing, stand anywhere but directly after the 66, as the
-    67th and the 68th, with another number of steps than eight after them,
+    67th and the 68th, with another number of steps than nine after them,
     the loader's command stands in the list another number of times than
     twice, here and for the world's second file,
     are given anything but the folder, the second writes another report
@@ -344,7 +351,7 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
         ("build_inspections", ["--dir", str(folder)], None),
         ("load_inspections", ["--dir", str(folder)], "inspections-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 8
+    assert len(lines[BEFORE + 2 :]) == 9
     assert REPORT_FILE == "inspections-report.json"
     # The 66 before them are as they were, the two of who checked and what
     # was sent the 65th and the 66th.
@@ -449,7 +456,7 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     # write a report executed a command: the second of the two, the
     # second of the owners' emails and the two loads of the world's
     # second files, and no other.
-    ran = load_demo(folder, "--expect-replay")
+    ran = load_demo(folder, *THROUGH, "--expect-replay")
     assert INSPECTIONS == 243 and MATCHINGS + INSPECTIONS == 271
     assert READINGS == 118 and MATCHINGS + INSPECTIONS + READINGS == 389
     assert OWNER_EMAILS == 21 and MORE_KINDS == 34
@@ -479,17 +486,20 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
             "--file inspections-2.jsonl"
         ),
         (
-            f"load_demo: step {ALL} (seed_photograph_readings) of {ALL}: "
+            f"load_demo: step 76 (seed_photograph_readings) of {ALL}: "
             f"--dir {folder} --association {WALKED} --file inspections-2.jsonl"
         ),
-        f"load_demo: all {ALL} steps ran; the company gained 445 audit entries",
+        (
+            f"load_demo: the first 76 of {ALL} steps ran; the company gained 445 "
+            "audit entries"
+        ),
         (
             "load_demo: --expect-replay: load_inspections executed 243 commands, "
             "load_owner_emails executed 21 commands, load_documents executed 2 "
             "commands, load_inspections executed 16 commands"
         ),
     ]
-    assert executed_by_step(folder, said) == {
+    assert executed_by_step(folder, said, ran=76) == {
         **EXECUTED_NOTHING,
         "step 68 (load_inspections)": 243,
         "step 71 (load_owner_emails)": 21,
@@ -549,7 +559,10 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     # anew.
     draws.clear()
     drawn_anew.clear()
-    assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
+    assert (
+        gained(load_demo(folder, *THROUGH, "--expect-replay", "--expect-entries", "0"))
+        == 0
+    )
     assert draws.by(LOADER) == 0
     assert draws.callers == [BUILDER] * 200 + [UPKEEP_BUILDER] * 10
     assert drawn_anew == []
@@ -654,7 +667,10 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     # loader asks for no picture, and every row of the ten tables, the
     # visitor's among them, is as it was.
     draws.clear()
-    assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
+    assert (
+        gained(load_demo(folder, *THROUGH, "--expect-replay", "--expect-entries", "0"))
+        == 0
+    )
     assert draws.by(LOADER) == 0 and drawn_anew == []
     set_company(company_id)
     assert table_rows() == as_visited
@@ -687,13 +703,13 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
 
 
 @pytest.mark.django_db
-def test_all_76_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
+def test_all_77_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     tmp_path: Path, small_demo: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """protects=a release on a hosted copy that holds the whole demo, all
-    76 steps, changes nothing there: every step finds its work done, and
+    77 steps, changes nothing there: every step finds its work done, and
     the pictures the copy holds are not drawn again;
-    fails_when=on a database that holds all 76 steps the whole list, run
+    fails_when=on a database that holds all 77 steps the whole list, run
     under `--expect-replay`, exits other than 0; one of the twenty-three
     steps that write a report, the loader, the fifteen replays, the
     documents, the vendors' records, the staff's names, the inspections,
@@ -738,7 +754,7 @@ def test_all_76_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     assert by_step["step 74 (load_documents)"] == 2
     assert by_step["step 75 (load_inspections)"] == 16
 
-    # 2. The load after it finds all 76 steps there. Under the flag it
+    # 2. The load after it finds all 77 steps there. Under the flag it
     # exits 0, and every report says that nothing was executed. It gains
     # the 28 matchings, which no report counts, and nothing else.
     before = entries_by_command(company_id)

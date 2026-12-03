@@ -26,10 +26,12 @@ FILES = (
     "rules.py",
     "status.py",
     "api.py",
+    "drafting.py",
     "commands/__init__.py",
     "commands/receive_owner_email.py",
     "commands/finalize_owner_reply.py",
     "commands/set_owner_email_aside.py",
+    "commands/log_owner_reply_draft.py",
 )
 # What a file would name to read a clock of the server's own, or to ask
 # the database the time by itself.

@@ -31,7 +31,13 @@ keep their lots, with a rule line for weeds, for mildew and for
 mailboxes, and one more round of drawn photographs of assoc-001, of fifty
 homes after its first hundred, and then have the Inspection agent read
 that round with a stand-in for the model, each finding it proposes
-waiting for a person).
+waiting for a person, and the one of
+docs/specs/m4-2-2-owner-reply-agent.md, which has the Owner reply agent
+draft a reply to the world's own owners' emails that are not finished,
+with a stand-in for the model that knows what each email asks: eight
+drafts wait as a proposal for a person to finalize, two emails need a
+person, and two are passed over, since code can place their sender in no
+association).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -52,8 +58,10 @@ held before it gained its records of who checked and what was sent,
 `--steps 66` what it held before it gained its inspections,
 `--steps 68` what it held before the Inspection agent read a round of
 them, `--steps 69` what it held before it gained its owners' emails,
-`--steps 71` what it held before it gained its second budget, and
-`--steps 72` what it held before it gained its three more kinds.
+`--steps 71` what it held before it gained its second budget,
+`--steps 72` what it held before it gained its three more kinds, and
+`--steps 76` what it held before the Owner reply agent drafted replies to
+its owners' emails.
 """
 
 from argparse import ArgumentParser
@@ -135,13 +143,21 @@ class Command(BaseCommand):
         "of its homes after the first hundred; and what the Inspection "
         "agent makes of that round, read with a stand-in for the model: "
         "twelve findings proposed and one photograph handed to a person, "
-        "each waiting, with nothing carried out for the agent. On a database "
+        "each waiting, with nothing carried out for the agent. Then what "
+        "the Owner reply agent makes of the world's own owners' emails "
+        "that are not finished, drafted with a stand-in for the model that "
+        "knows what each email of the world's file asks: eight drafts that "
+        "wait as a proposal for a person to finalize, two emails that need "
+        "a person and two that are passed over, with nothing carried out "
+        "for the agent. On a database "
         "that holds the demo it loads nothing, and leaves a name a visitor "
         "has changed and a record a visitor has made as they are, and "
         "reads no photograph a second time, and sends nothing for an "
         "owner's email a visitor has replied to or set aside, nor for a "
         "budget of 2026 that assoc-002 holds, the demo's own or one a "
-        "visitor adopted. Where a visitor recorded a document under the "
+        "visitor adopted, and drafts no reply a second time, nor one to "
+        "an email a visitor finished or took in. Where a visitor recorded a "
+        "document under the "
         "title of an association's standards, or started a round of "
         "assoc-001 for 2025-05-12, before the second files were first "
         "loaded, that line is passed over with what rests on it, its call "
@@ -161,8 +177,9 @@ class Command(BaseCommand):
         "--steps 68 what it held before the Inspection agent read a round "
         "of them, --steps 69 what it held before it gained its owners' "
         "emails, --steps 71 what it held before it gained its second "
-        "budget, and --steps 72 what it held before it gained its three "
-        "more kinds. "
+        "budget, --steps 72 what it held before it gained its three "
+        "more kinds, and --steps 76 what it held before the Owner reply "
+        "agent drafted replies to its owners' emails. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets for "
         "2025, the documents, the vendors' records, the staff's names, the "

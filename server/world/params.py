@@ -356,6 +356,15 @@ UPKEEP_SEED_OFFSET = 11_000_003
 # above the eighth stream's offset too.
 INSPECTION_CASES_2_SEED_OFFSET = 12_000_003
 
+# The golden file of the agent that drafts replies to owners' emails
+# (world/reply_cases.py, docs/specs/m4-2-2-owner-reply-agent.md). Every
+# draw there comes from a fourteenth stream, random.Random(seed +
+# OWNER_REPLY_CASES_SEED_OFFSET), so that no draw of the first thirteen
+# streams moves, and the golden files before it, the world's files and
+# everything else stay what they were. It stands above the eighth stream's
+# offset too.
+OWNER_REPLY_CASES_SEED_OFFSET = 13_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw

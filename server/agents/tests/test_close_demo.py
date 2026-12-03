@@ -70,7 +70,14 @@ from world.tests.upkeeping import the_four_steps_said
 # (docs/specs/m4-7-3-three-more-kinds.md) last. Written out here, not
 # taken from the code.
 BEFORE = 55
-ALL = 76
+ALL = 77
+# Every load here stops at the list's 76th step, with `--steps 76`: the
+# step after it, the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
+# server/world/tests/test_owner_reply_demo.py runs the whole list, also on
+# a copy a visitor has used. A load that names `--steps` itself stops
+# where it says.
+LOADED = 76
 # The four steps, in order: their commands, and what follows `--dir`.
 STEPS = [
     ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
@@ -142,8 +149,9 @@ def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def load_demo(folder: Path, *flags: str) -> Ran:
-    """Run `load_demo` on `folder`, as `manage.py` does."""
-    return run("load_demo", folder, *flags)
+    """Run `load_demo` on `folder`, as `manage.py` does, through the
+    list's 76th step: a `--steps` among the flags stands in its place."""
+    return run("load_demo", folder, "--steps", str(LOADED), *flags)
 
 
 def gained(ran: Ran) -> int:
@@ -274,7 +282,8 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
         *the_four_steps_said(folder, ALL),
     ]
     assert lines[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
+        f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
+        f"{whole} audit entries"
     )
     # The month waits: one preparation, its seven steps proposed in order
     # by the close agent, and nothing of the close carried out.

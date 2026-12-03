@@ -100,9 +100,11 @@ ORM_DELETE: dict[str, type[Exception]] = {
 # For each table that another of the three references: every table that
 # must be named with it for a `TRUNCATE` with no `CASCADE` to get as far as
 # a trigger, which is every table that references it and every table that
-# references one of those.
+# references one of those. The fourth table of the app, what the Owner
+# reply agent made of an email, references an email
+# (docs/specs/m4-2-2-owner-reply-agent.md, "Fixture"; sign-off rule 10).
 TRUNCATED_WITH: dict[str, tuple[str, ...]] = {
-    "owner_email": ("owner_reply", "owner_email_handling"),
+    "owner_email": ("owner_reply", "owner_email_handling", "owner_reply_draft"),
     "owner_reply": ("owner_email_handling",),
 }
 # The one that nothing references.
@@ -637,11 +639,15 @@ def test_owner_role_cannot_truncate_the_tables() -> None:
                 transaction.atomic(using="owner"),
             ):
                 run_sql(f"TRUNCATE {', '.join([table, *kept])}", using="owner")
-    # All three together, in either order: the trigger of the table named
-    # first.
-    refused_by_the_trigger_of("owner_email", f"TRUNCATE {', '.join(TABLES)}")
+    # All three together, in either order, with the drafts' table, which
+    # references an email, named after them: the trigger of the table
+    # named first.
     refused_by_the_trigger_of(
-        "owner_email_handling", f"TRUNCATE {', '.join(reversed(TABLES))}"
+        "owner_email", f"TRUNCATE {', '.join(TABLES)}, owner_reply_draft"
+    )
+    refused_by_the_trigger_of(
+        "owner_email_handling",
+        f"TRUNCATE {', '.join(reversed(TABLES))}, owner_reply_draft",
     )
 
 

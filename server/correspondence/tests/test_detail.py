@@ -51,11 +51,15 @@ def test_an_email_is_read_with_its_text_and_nothing_that_finished_it(
     its body as it was stored, with no reply and no handling while nobody
     has finished it;
     fails_when=the answer holds another name than the row's six, `body`,
-    `reply` and `handling`; a value of the row is not the list's for the
-    same email; the body is not the text as it came, line ends and all;
-    or `reply` or `handling` is not null for a new email;
+    `reply`, `handling`, `draft` and `agent_drafts`; a value of the row is
+    not the list's for the same email; the body is not the text as it
+    came, line ends and all; or `reply`, `handling`, `draft` or
+    `agent_drafts` is not null for a new email of an owner of one home,
+    which nothing has drafted and nothing stands in the way of;
     no_claim=one email of the fixture's owner, written with a name; every
-    staff role's reading is the test of who reads.
+    staff role's reading is the test of who reads. What `draft` and
+    `agent_drafts` hold where they hold something is
+    test_draft_reading.py's.
     """
     company = world.company
     line = f"A Made-up Sender <{company.owner_email}>"
@@ -90,7 +94,14 @@ def test_an_email_is_read_with_its_text_and_nothing_that_finished_it(
             ],
         },
     }
-    assert shown == {**row, "body": BODY, "reply": None, "handling": None}
+    assert shown == {
+        **row,
+        "body": BODY,
+        "reply": None,
+        "handling": None,
+        "draft": None,
+        "agent_drafts": None,
+    }
     # The row is the list's own.
     listed = client.get(LIST).json()["items"]
     assert listed == [row]
@@ -171,7 +182,12 @@ def test_a_reply_is_read_with_every_field(
         "body",
         "reply",
         "handling",
+        "draft",
+        "agent_drafts",
     }
+    # A person wrote this reply: the agent made nothing of the email, and
+    # what stands in the way of a draft is said of a new email alone.
+    assert (shown["draft"], shown["agent_drafts"]) == (None, None)
     assert shown["status"] == "replied"
     # No name is set: the label is the address the manager signs in with.
     address = world.emails["manager"]

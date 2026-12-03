@@ -422,12 +422,20 @@ def test_work_asks_the_one_rule_of_an_emails_status(
 ) -> None:
     """protects=work rule 2: which owners' emails wait on Work is the one
     rule of `correspondence/status.py`, read by its name, and Work has
-    no condition of its own;
+    no condition of its own: the kind `owner_email` reads the emails a
+    person writes the reply to, `owner_emails_to_answer`, and the shell's
+    count the emails that are not finished, `owner_emails_not_finished`
+    (docs/specs/m4-2-2-owner-reply-agent.md, "Work's kind and the
+    status's names");
     fails_when=the queue's items, its count or the board's total of the
     kind do not follow when the name `work/items.py` reads for the rule
-    is replaced, as when the condition is written out again there;
+    is replaced, as when the condition is written out again there; the
+    kind reads the name the shell's count reads, or the shell's count the
+    kind's; or the shell's `owner_emails` does not follow when the name
+    `work/api.py` reads is replaced;
     no_claim=the rule is replaced by the condition of the emails set
-    aside; what the real one selects is the test of the list's.
+    aside, and for the shell's count by that of the replied; what the
+    real ones select is the test of the list's and test_draft_work.py's.
     """
     emails = one_of_each(world, clients["manager"])
     client = clients["accountant"]
@@ -435,10 +443,15 @@ def test_work_asks_the_one_rule_of_an_emails_status(
     assert [item["target"]["email_id"] for item in kind["items"]] == [
         str(emails["new"])
     ]
+    assert waiting_of(client)["owner_emails"] == 1
+    # Each file of the work reads one name of the rule and not the
+    # other's.
+    assert not hasattr(work_items, "owner_emails_not_finished")
+    assert not hasattr(work_api, "owner_emails_to_answer")
 
     monkeypatch.setattr(
         work_items,
-        "owner_emails_not_finished",
+        "owner_emails_to_answer",
         lambda: owner_emails_with_status("set_aside"),
     )
 
@@ -448,6 +461,20 @@ def test_work_asks_the_one_rule_of_an_emails_status(
         [str(emails["set_aside"])],
     )
     assert board_of(client, scope="all")["totals"]["owner_email"] == 1
+    # The shell's count reads its own name: it has not moved with the
+    # kind's, and follows when its own is replaced, by the condition of
+    # the two finished emails.
+    assert waiting_of(client)["owner_emails"] == 1
+    monkeypatch.setattr(
+        work_api,
+        "owner_emails_not_finished",
+        lambda: (
+            owner_emails_with_status("replied") | owner_emails_with_status("set_aside")
+        ),
+    )
+    assert waiting_of(client)["owner_emails"] == 2
+    # And the kind has not moved with the shell's.
+    assert kind_of(queue_of(client, scope="all"))["count"] == 1
 
 
 # How many statements each of the three readings sends for the owners'

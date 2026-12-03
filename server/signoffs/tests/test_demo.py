@@ -63,7 +63,14 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m4-7-3-three-more-kinds.md) last. Written out here, not
 # taken from the code.
 BEFORE = 64
-ALL = 76
+ALL = 77
+# Every load here stops at the list's 76th step, with `--steps 76`: the
+# step after it, the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
+# server/world/tests/test_owner_reply_demo.py runs the whole list, also on
+# a copy a visitor has used. A load that names `--steps` itself stops
+# where it says.
+LOADED = 76
 # The association whose packet and whose reconciliation the two steps
 # record for, the month, and the two steps with what follows `--dir`.
 FIRST = "assoc-001"
@@ -135,8 +142,9 @@ def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def load_demo(folder: Path, *flags: str) -> Ran:
-    """Run `load_demo` on `folder`, as `manage.py` does."""
-    return run("load_demo", folder, *flags)
+    """Run `load_demo` on `folder`, as `manage.py` does, through the
+    list's 76th step: a `--steps` among the flags stands in its place."""
+    return run("load_demo", folder, "--steps", str(LOADED), *flags)
 
 
 def gained(ran: Ran) -> int:
@@ -306,10 +314,10 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
     """protects=R1-21: a copy that holds what the first 64 steps loaded
     gains the records of who checked and what was sent at its next load,
     after its staff are named, since the two steps come after;
-    fails_when=the list holds another number of steps than 76, the two
+    fails_when=the list holds another number of steps than 77, the two
     steps are missing, stand before the two of the staff's names or
     anywhere but directly after the 64, as the 65th and the 66th, with
-    another number of steps than ten after them, are given another
+    another number of steps than eleven after them, are given another
     association or another month than February 2025 of `assoc-001`, write
     a report or take `--expect-replay`, one of the 64 before them is
     changed, moved or renumbered, or `manage.py` has no such command in
@@ -338,12 +346,12 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
         for one in demo.DEMO_STEPS
     ]
     month = ["--dir", str(folder), "--association", FIRST, "--period", MONTH]
-    # The two after the 64, and before the ten steps that follow them.
+    # The two after the 64, and before the eleven steps that follow them.
     assert lines[BEFORE : BEFORE + 2] == [
         (PACKET_STEP, month, None),
         (REVIEW_STEP, month, None),
     ]
-    assert len(lines[BEFORE + 2 :]) == 10
+    assert len(lines[BEFORE + 2 :]) == 11
     # The 64 before them are as they were, the two of the staff's names
     # the 63rd and the 64th.
     assert len(expected_steps(folder)) == ALL
@@ -447,7 +455,7 @@ def test_the_demo_gains_the_three_records_once(
         f"load_demo: step 66 ({REVIEW_STEP}) of {ALL}: {month}",
     ]
     assert said[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained "
+        f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
         f"{MATCHINGS + 3 + INSPECTIONS + READINGS + OWNER_EMAILS + SECOND_BUDGET + MORE_KINDS} "
         "audit entries"
     )

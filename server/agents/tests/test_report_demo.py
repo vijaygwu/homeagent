@@ -60,7 +60,14 @@ MAKE = "make_board_packet"
 # (docs/specs/m4-7-3-three-more-kinds.md) last.
 BEFORE = 53
 PLACES = (54, 55)
-ALL = 76
+ALL = 77
+# Every load here stops at the list's 76th step, with `--steps 76`: the
+# step after it, the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
+# server/world/tests/test_owner_reply_demo.py runs the whole list, also on
+# a copy a visitor has used. A load that names `--steps` itself stops
+# where it says.
+LOADED = 76
 STEP = "seed_board_report"
 # What the two steps execute on a database that does not hold them: the
 # agent created, and for each month the packet proposed as the agent and
@@ -117,8 +124,9 @@ def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def load_demo(folder: Path, *flags: str) -> Ran:
-    """Run `load_demo` on `folder`, as `manage.py` does."""
-    return run("load_demo", folder, *flags)
+    """Run `load_demo` on `folder`, as `manage.py` does, through the
+    list's 76th step: a `--steps` among the flags stands in its place."""
+    return run("load_demo", folder, "--steps", str(LOADED), *flags)
 
 
 def step(folder: Path, month: tuple[str, str]) -> Ran:
@@ -356,10 +364,11 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
         "load_demo: step 73 (build_upkeep)",
         "load_demo: step 74 (load_documents)",
         "load_demo: step 75 (load_inspections)",
-        f"load_demo: step {ALL} (seed_photograph_readings)",
+        f"load_demo: step {LOADED} (seed_photograph_readings)",
     ]
     assert lines[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
+        f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
+        f"{whole} audit entries"
     )
     first, second = assert_seeded(folder)
     assert sorted(

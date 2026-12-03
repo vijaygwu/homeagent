@@ -69,7 +69,14 @@ FINALIZE = "finalize_lender_questionnaire"
 # of three more kinds (docs/specs/m4-7-3-three-more-kinds.md).
 BEFORE = 52
 PLACE = 53
-ALL = 76
+ALL = 77
+# Every load here stops at the list's 76th step, with `--steps 76`: the
+# step after it, the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
+# server/world/tests/test_owner_reply_demo.py runs the whole list, also on
+# a copy a visitor has used. A load that names `--steps` itself stops
+# where it says.
+LOADED = 76
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -137,8 +144,9 @@ def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def load_demo(folder: Path, *flags: str) -> Ran:
-    """Run `load_demo` on `folder`, as `manage.py` does."""
-    return run("load_demo", folder, *flags)
+    """Run `load_demo` on `folder`, as `manage.py` does, through the
+    list's 76th step: a `--steps` among the flags stands in its place."""
+    return run("load_demo", folder, "--steps", str(LOADED), *flags)
 
 
 def gained(ran: Ran) -> int:
@@ -435,10 +443,11 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         f"load_demo: step {PLACE + 20} (build_upkeep)",
         f"load_demo: step {PLACE + 21} (load_documents)",
         f"load_demo: step {PLACE + 22} (load_inspections)",
-        f"load_demo: step {ALL} (seed_photograph_readings)",
+        f"load_demo: step {LOADED} (seed_photograph_readings)",
     ]
     assert ran.output.splitlines()[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
+        f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
+        f"{whole} audit entries"
     )
     first, second, third = assert_seeded(folder)
     assert sorted(

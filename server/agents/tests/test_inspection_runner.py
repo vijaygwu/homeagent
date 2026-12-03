@@ -1947,7 +1947,12 @@ def test_the_request_the_runner_builds_holds_nothing_of_the_home() -> None:
     # The day is the round's own.
     assert second.walked_on == datetime.date.fromisoformat(FIRST_ROUND)
     assert second.rules == first.rules
-    held_text = repr(dataclasses.replace(first, picture=Picture("image/png", b"")))
+    # The purpose is this test's own, and the equality above holds it whole.
+    # It is left out here: it holds a photograph's random id, which can
+    # hold the three digits of the home's number by chance.
+    held_text = repr(
+        dataclasses.replace(first, picture=Picture("image/png", b""), purpose={})
+    )
     for held_back in (
         STREET,
         "Ashlee",

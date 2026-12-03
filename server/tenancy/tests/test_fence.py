@@ -219,6 +219,12 @@ FENCED_TABLES = {
     "owner_email": ("company_id", 0),
     "owner_reply": ("company_id", 0),
     "owner_email_handling": ("company_id", 0),
+    # The agent that drafts replies to owners' emails. The fixture gains
+    # nothing: `log_owner_reply_draft` is not among its 57, so a company
+    # holds no row of the table. correspondence/tests/test_draft_tables.py
+    # holds a row for each of two companies and shows that neither reads
+    # the other's.
+    "owner_reply_draft": ("company_id", 0),
     # A vendor's own view. The fixture gains nothing: neither command of
     # the two is among its 57, so a company holds no row of the two tables.
     # vendorportal/tests/test_tables.py holds rows of each for each of two
@@ -418,6 +424,16 @@ SAME_COMPANY_REFERENCES = {
     ("owner_email_handling", "email_id", "owner_email"),
     ("owner_email_handling", "reply_id", "owner_reply"),
     ("owner_email_handling", "staff_user_id", "staff_user"),
+    # The agent that drafts replies to owners' emails: every reference its
+    # one table makes, each of one column. A draft names its email, the
+    # agent, the association whose sections were sent, the home whose sheet
+    # was sent where one was, and the proposal it waits as where it is
+    # proposed.
+    ("owner_reply_draft", "email_id", "owner_email"),
+    ("owner_reply_draft", "agent_id", "agent"),
+    ("owner_reply_draft", "association_id", "association"),
+    ("owner_reply_draft", "unit_id", "unit"),
+    ("owner_reply_draft", "proposal_id", "proposal"),
     # A vendor's own view: every reference the two tables of the vendor's
     # portal make, as the owner's portal's two make them, with a vendor in
     # a person's place.

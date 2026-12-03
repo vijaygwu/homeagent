@@ -17,7 +17,7 @@
 // (docs/specs/u3-one-set-of-words.md).
 //
 // Above the runs, on the list and not on a run's page, a card for each of
-// the five agents says what became of its proposals in this company
+// the six agents says what became of its proposals in this company
 // (docs/specs/n1-names-and-records.md): counts of what people decided, as
 // `GET /api/agent-records` sends them, under the words `web/src/states.ts`
 // has for them. A card holds no rate, no percentage and no score, and says
@@ -29,8 +29,17 @@
 // photograph's reading: what it has come to is its photograph's state, its
 // trigger is the photograph, as a link to the photograph open in its round,
 // and it has a step for the reading and one for each finding it proposed.
-// Its card stands last and counts photographs, findings and closings, each
+// Its card stands fifth and counts photographs, findings and closings, each
 // under words of its own.
+//
+// The sixth agent drafts replies to owners' emails
+// (docs/specs/m4-2-2-owner-reply-agent.md). A run of it is one email's
+// draft: what it has come to is its email's status, its trigger is the
+// email, as a link to the email on its own page, and its steps say what
+// the draft's row and its proposal show: the sections and the figures that
+// were sent, the answers that were drafted, what became of the proposal
+// and what a person then did. Its card stands last and counts by the seven
+// names every card has, one of them under a word of its own.
 import {
   type InfiniteData,
   type UseInfiniteQueryResult,
@@ -51,8 +60,11 @@ import {
   INSPECTION_RECORD,
   NUMBER_READ,
   OUTCOME,
+  OWNER_EMAIL,
+  OWNER_REPLY_RECORD,
   pillClass,
   READING_TASK,
+  REPLY_TASK,
   RULE_KIND,
   RUN_STEP,
   type RunStepState,
@@ -62,6 +74,7 @@ import { Time } from "../times";
 import { KIND_TEXT } from "./BoardReports";
 import { accountLine } from "./InvoiceInbox";
 import { roundAddress } from "./inspections/reading";
+import { DISPOSITION } from "./owner-emails/words";
 
 type RunPage = components["schemas"]["AgentRunPage"];
 type RunItem = components["schemas"]["AgentRunOut"];
@@ -110,6 +123,15 @@ export const TASKS: Record<Task, { text: string; proposes: boolean }> = {
   // table's.
   read_photograph: { text: READING_TASK.read_photograph, proposes: false },
   propose_finding: { text: READING_TASK.propose_finding, proposes: true },
+  // A drafted reply to an owner's email
+  // (docs/specs/m4-2-2-owner-reply-agent.md): what was sent, what was
+  // drafted, the proposal, and what a person then did with the email. The
+  // fourth is the one that proposes. Their words are the one table's.
+  read_documents: { text: REPLY_TASK.read_documents, proposes: false },
+  read_account: { text: REPLY_TASK.read_account, proposes: false },
+  draft_reply: { text: REPLY_TASK.draft_reply, proposes: false },
+  propose_reply: { text: REPLY_TASK.propose_reply, proposes: true },
+  finalize_reply: { text: REPLY_TASK.finalize_reply, proposes: false },
 };
 
 /** The state a step reads and looks as: the one the server sent, but for a
@@ -122,9 +144,12 @@ function stateOf(step: Step): RunStepState {
 
 /** What a run worked on, as the list shows it: an email's subject, or a
  * questionnaire's lender and association, or a report's association and
- * month, or a photograph's association, home and round's day. The month
- * is written in words, for a report's run, and the day for a photograph's
- * reading, and for no other: a lender may be named as a month is written. */
+ * month, or a photograph's association, home and round's day, or an
+ * owner's email's subject and the day it was received. The month is
+ * written in words, for a report's run, and the day for a photograph's
+ * reading and for a drafted reply, and for no other: a lender may be named
+ * as a month is written. An owner's email with no subject is sent with an
+ * empty one, and reads as every email with none. */
 function subjectText(kind: Kind, subject: RunItem["subject"]): string {
   if (subject === null) {
     return NO_SUBJECT;
@@ -135,7 +160,7 @@ function subjectText(kind: Kind, subject: RunItem["subject"]): string {
   const inWords =
     kind === "board_report_draft"
       ? monthInWords
-      : kind === "photograph_reading"
+      : kind === "photograph_reading" || kind === "owner_reply_draft"
         ? dayInWords
         : null;
   const values =
@@ -144,6 +169,9 @@ function subjectText(kind: Kind, subject: RunItem["subject"]): string {
       : subject.map((value, place) =>
           place === subject.length - 1 ? inWords(value) : value,
         );
+  if (kind === "owner_reply_draft" && values[0] === "") {
+    values[0] = NO_SUBJECT;
+  }
   return values.join(" · ");
 }
 
@@ -206,6 +234,12 @@ function kindName(kind: unknown): string {
     : name;
 }
 
+/** A count with its noun: the first where the count is one, the second for
+ * every other count, a zero among them. */
+function counted(count: unknown, one: string, many: string): string {
+  return Number(count) === 1 ? `1 ${one}` : `${count} ${many}`;
+}
+
 /** What a step established, in words. A result is null, one value, or
  * values in the order fixed for the step's task. */
 function resultText(step: Step): string {
@@ -226,10 +260,55 @@ function resultText(step: Step): string {
     }
     case "propose_bill":
     case "propose_answers":
-    case "propose_packet": {
+    case "propose_packet":
+    case "propose_reply": {
       // Who decided, and the day.
       const [label, day] = values;
       return decisionText(step, label, day);
+    }
+    case "read_documents": {
+      // How many sections in force the request held, and the name of the
+      // association they are of.
+      const [sections, association] = values;
+      return `${counted(sections, "section", "sections")} · ${association}`;
+    }
+    case "read_account":
+      // The label of the home whose six figures were sent, or nothing
+      // where no figure was.
+      return typeof result === "string"
+        ? `The six figures of home ${result}`
+        : "No figures were sent";
+    case "draft_reply": {
+      // A draft that needs a person holds how it ended, by a name the
+      // owners' emails' own table words; a name that table does not hold
+      // is shown as it came. One that was proposed holds three counts: the
+      // answers of the proposal, the parts of the reply that code left
+      // out, and the points the reply left for a person.
+      if (!Array.isArray(result)) {
+        const name = typeof result === "string" ? result : "";
+        return Object.hasOwn(DISPOSITION, name)
+          ? DISPOSITION[name as keyof typeof DISPOSITION]
+          : name;
+      }
+      const [answers, leftOut, open] = values;
+      return [
+        counted(answers, "answer drafted", "answers drafted"),
+        counted(leftOut, "answer not usable", "answers not usable"),
+        counted(open, "point left open", "points left open"),
+      ].join(" · ");
+    }
+    case "finalize_reply": {
+      // What a person did with the email, replied to it or set it aside,
+      // who did it and the day: the UTC day the server sends. The first
+      // words are the email's state's own, from the one table: this page
+      // writes no state's words. A way to finish an email that the table
+      // does not hold is shown as it came.
+      const [how, by, day] = values;
+      const name = String(how);
+      const done = Object.hasOwn(OWNER_EMAIL, name)
+        ? OWNER_EMAIL[name as keyof typeof OWNER_EMAIL].text
+        : name;
+      return `${done} by ${by} on ${dayInWords(String(day))}`;
     }
     case "read_photograph": {
       // A reading that handed its photograph to a person holds the stored
@@ -369,6 +448,27 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
               {trigger.unit.label}
               {" · "}
               {dayInWords(trigger.walked_on)}
+            </Link>
+          </p>
+        </div>
+      );
+    case "owner_email":
+      // The email is the link, named by its subject, and opens on its own
+      // page, at the address Work gives its proposal. The association,
+      // whose sections were sent or would have been, and the day the email
+      // was received are text. Nothing of the email's text or of its
+      // sender's line is sent for a run.
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">An owner's email was added</p>
+          <p>
+            {trigger.association.name}
+            {" · "}
+            {dayInWords(trigger.received_date)}
+          </p>
+          <p className="run-trigger-subject">
+            <Link to={`/owner-emails/${trigger.email_id}`}>
+              {trigger.subject ?? NO_SUBJECT}
             </Link>
           </p>
         </div>
@@ -527,8 +627,8 @@ const PART_OF_STOPPED: readonly CountName[] = [
 
 /**
  * What each agent's card says under its name: one line on what the agent
- * does and that a person decides, and for two of them one line more, under
- * the counts, on what a count of theirs holds. The record is keyed by the
+ * does and that a person decides, and for three of them one line more,
+ * under the counts, on what a count of theirs holds. The record is keyed by the
  * schema's kinds, so that a kind with nothing said of it does not compile.
  * A count's own word is taken from the table, so that it is written once.
  */
@@ -551,7 +651,23 @@ export const RECORD_WORDS: Record<RecordKind, { line: string; note?: string }> =
     photograph_reading: {
       line: "Reads the photographs of a round and proposes a finding where it sees one, or hands the photograph to a person. Code proposes closing a violation where its later readings found nothing of that kind. A person approves or rejects each proposal.",
     },
+    owner_reply_draft: {
+      line: "Drafts a reply to an owner's email from the association's documents and the home's account, and proposes it. A person finalizes it, as drafted or with changes.",
+      note: `A draft that cites a figure of an account can be finalized as drafted only on the day it was drafted. Later the figures are read again, and the draft is counted under ${AGENT_RECORD.changed}. So is a reply a person wrote after the draft was rejected: the record does not compare a reply with its draft.`,
+    },
   };
+
+/**
+ * The labels a card has of its own for one of the seven counts, by the
+ * record's kind: the Owner reply agent's sixth count is of the emails a
+ * person then replied to, where every other card's is of bills. A count
+ * with no label here reads by the words every card has.
+ */
+const OWN_LABELS: Partial<
+  Record<RecordKind, Partial<Record<CountName, string>>>
+> = {
+  owner_reply_draft: OWNER_REPLY_RECORD,
+};
 
 /** One row of a card: its label, its count, and whether it counts a part
  * of what a row above it counts, and so stands set in. */
@@ -669,14 +785,17 @@ function inspectionRows(record: AgentRecord): CountRow[] {
 }
 
 /** The rows of a card, in the order the card shows them: the Inspection
- * agent's own, and for every other agent the seven counts of a card. */
+ * agent's own, and for every other agent the seven counts of a card, each
+ * under the label every card has for it, or under the card's own where it
+ * has one. */
 function rowsOf(record: AgentRecord): CountRow[] {
   if (record.kind === "photograph_reading") {
     return inspectionRows(record);
   }
+  const own = OWN_LABELS[record.kind] ?? {};
   return COUNTS.map((name) => ({
     key: name,
-    label: AGENT_RECORD[name],
+    label: own[name] ?? AGENT_RECORD[name],
     count: record[name],
     part: PART_OF_STOPPED.includes(name),
   }));

@@ -884,8 +884,9 @@ def _receive_owner_email(call: Call, rows: _Rows) -> Thing:
 
 def _an_owner_email(call: Call, rows: _Rows) -> Thing:
     """The owner's email the payload names as `email_id`, read: its subject
-    and its received day. A finalized reply's call and a setting aside's
-    name their email, and nothing of an answer, a letter or a note."""
+    and its received day. A finalized reply's call, a setting aside's and
+    the record of the Owner reply agent's draft name their email, and
+    nothing of an answer, a letter, a note, a point or a reason."""
     email_id = _id(call.payload, "email_id")
     email = rows.row("owner_email", email_id)
     if email is None:
@@ -1256,6 +1257,7 @@ RULES: dict[str, Rule] = {
     "receive_owner_email": _receive_owner_email,
     "finalize_owner_reply": _an_owner_email,
     "set_owner_email_aside": _an_owner_email,
+    "log_owner_reply_draft": _an_owner_email,
 }
 
 # The commands whose call names nothing: a row of such a call shows its

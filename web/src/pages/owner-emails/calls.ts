@@ -3,8 +3,19 @@
 // commands, or the letter's reading, which is sent as a POST. A form hands
 // `sent` the request it made through `web/src/api/client.ts`, and words
 // what came back with `words.ts`.
-import { api } from "../../api/client";
-import type { Letter, LetterBody } from "./reading";
+//
+// And the two calls that decide the proposal a draft of the Owner reply
+// agent waits as (docs/specs/m4-2-2-owner-reply-agent.md, "The page"):
+// `approve_proposal`, which finalizes the reply as it was drafted, and
+// `reject_proposal`, with the reason a person's own act gives it.
+import { api, type StaffUser } from "../../api/client";
+import { keyFor } from "../../idempotency";
+import type {
+  ApprovePayload,
+  Letter,
+  LetterBody,
+  RejectPayload,
+} from "./reading";
 import type { Refused } from "./words";
 
 /** How a request ended. */
@@ -63,6 +74,53 @@ export async function sent<Result>(
   } catch {
     return { kind: "unknown" };
   }
+}
+
+/**
+ * Approves the proposal a draft waits as: one call of `approve_proposal`,
+ * which carries `finalize_owner_reply` out as the person, with the parts
+ * and the digest the proposal stored. The scope of its key is the person,
+ * the command and the email, so the same call sent again goes out under
+ * the key it had.
+ */
+export function approveDraft(
+  user: StaffUser,
+  emailId: string,
+  proposalId: string,
+): Promise<Sent<unknown>> {
+  const payload: ApprovePayload = { proposal_id: proposalId };
+  const key = keyFor(
+    { userId: user.id, command: "approve_proposal", rowId: emailId },
+    payload,
+  );
+  return sent(
+    api.POST("/api/commands/approve_proposal", {
+      body: { idempotency_key: key, payload },
+    }),
+  );
+}
+
+/**
+ * Rejects the proposal a draft waits as, with the reason a person's own
+ * act gives it: one call of `reject_proposal`, under a key by the person,
+ * the command and the email.
+ */
+export function rejectDraft(
+  user: StaffUser,
+  emailId: string,
+  proposalId: string,
+  reason: string,
+): Promise<Sent<unknown>> {
+  const payload: RejectPayload = { proposal_id: proposalId, reason };
+  const key = keyFor(
+    { userId: user.id, command: "reject_proposal", rowId: emailId },
+    payload,
+  );
+  return sent(
+    api.POST("/api/commands/reject_proposal", {
+      body: { idempotency_key: key, payload },
+    }),
+  );
 }
 
 /**

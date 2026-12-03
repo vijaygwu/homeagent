@@ -216,7 +216,10 @@ def test_a_person_with_no_name_signs_in_and_sets_another(world: World) -> None:
     no_claim=the person is one of the fixture's with no name, which is what
     the migration leaves; the taking away itself is the test above.
     """
-    assert RUNNER_AGENT_NAMES[-1] == inspection.AGENT_NAME == NAME
+    # The fifth of the runners' names: the sixth, the Owner reply agent's,
+    # stands after it, with a migration and a test file of its own.
+    assert RUNNER_AGENT_NAMES[4] == inspection.AGENT_NAME == NAME
+    assert RUNNER_AGENT_NAMES.index(NAME) == 4
     manager = world.staff_ids["manager"]
     set_company(world.company.id)
     assert stored(manager) == (None, None)

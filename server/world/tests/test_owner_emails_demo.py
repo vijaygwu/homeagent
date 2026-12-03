@@ -88,7 +88,14 @@ from world.tests.upkeeping import SMALL_ENTRIES_2, the_four_steps_said
 # kinds (docs/specs/m4-7-3-three-more-kinds.md). Written out here, not
 # taken from the code.
 BEFORE = 69
-ALL = 76
+ALL = 77
+# Every load here stops at the list's 76th step, with `--steps 76`: the
+# step after it, the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
+# server/world/tests/test_owner_reply_demo.py runs the whole list, also on
+# a copy a visitor has used. A load that names `--steps` itself stops
+# where it says.
+LOADED = 76
 BUILD = "build_owner_emails"
 LOAD = "load_owner_emails"
 # What a whole load executes after the first, apart from the steps: the two
@@ -147,8 +154,9 @@ def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def load_demo(folder: Path, *flags: str) -> Ran:
-    """Run `load_demo` on `folder`, as `manage.py` does."""
-    return run("load_demo", folder, *flags)
+    """Run `load_demo` on `folder`, as `manage.py` does, through the
+    list's 76th step: a `--steps` among the flags stands in its place."""
+    return run("load_demo", folder, "--steps", str(LOADED), *flags)
 
 
 def gained(ran: Ran) -> int:
@@ -231,7 +239,7 @@ def test_the_two_steps_are_the_demos_70th_and_71st() -> None:
     """protects=a copy that holds what the first 69 steps loaded gains the
     owners' emails at its next load, after its documents are recorded,
     since the two steps come after every step it holds;
-    fails_when=the list holds another number of steps than 76, one of the
+    fails_when=the list holds another number of steps than 77, one of the
     two steps is missing or stands twice, the two stand anywhere but as
     the 70th and the 71st, in that order, are given anything but the
     folder, the second writes another report than the one `load_demo`
@@ -348,7 +356,10 @@ def test_the_demo_gains_the_owners_emails_and_leaves_them_to_its_visitors(
         f"load_demo: step 71 ({LOAD}) of {ALL}: --dir {folder}",
         f"load_demo: step 72 (seed_second_budget) of {ALL}: --dir {folder}",
         *the_four_steps_said(folder, ALL),
-        f"load_demo: all {ALL} steps ran; the company gained 84 audit entries",
+        (
+            f"load_demo: the first {LOADED} of {ALL} steps ran; the company gained "
+            "84 audit entries"
+        ),
         (
             f"load_demo: --expect-replay: {LOAD} executed 21 commands, "
             "load_documents executed 2 commands, load_inspections executed 16 "

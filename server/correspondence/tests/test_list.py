@@ -10,6 +10,7 @@ back.
 
 import json
 from typing import Any
+from uuid import UUID
 
 import pytest
 
@@ -18,13 +19,18 @@ from audit.models import AuditEntry
 from conftest import ApiClient
 from correspondence import api as correspondence_api
 from correspondence import status
-from correspondence.models import OwnerEmail, OwnerEmailHandling
+from correspondence.models import OwnerEmail, OwnerEmailHandling, OwnerReplyDraft
 from correspondence.status import (
     OWNER_EMAIL_STATUSES,
     OWNER_EMAILS_NOT_FINISHED,
     owner_email_status,
     owner_emails_not_finished,
     owner_emails_with_status,
+)
+from correspondence.tests.drafts_support import (
+    a_draft_that_needs_a_person,
+    a_draft_that_waits,
+    quoting_body,
 )
 from correspondence.tests.readings_support import (
     LIST,
@@ -276,16 +282,18 @@ def test_the_rows_under_a_status_are_those_whose_own_status_names_it(
     """protects=criterion 11: the list's status filter and the status of
     each row are one rule, and `waiting` gives the emails that are not
     finished;
-    fails_when=on a company with emails of each of the three statuses the
-    rows under a status are not exactly those the list with no status
-    gives that status; a row under a status reads another; `waiting` does
-    not give exactly the emails whose status is one of
-    `OWNER_EMAILS_NOT_FINISHED`, as when a replied one is let through or a
-    new one left out; a row reads `waiting`; no status does not give every
-    email; an email is under none or under two of the three statuses; or a
-    status outside the list answers anything but 422;
+    fails_when=on a company with emails of each of the three statuses a
+    person's work gives an email the rows under a status are not exactly
+    those the list with no status gives that status; a row under a status
+    reads another; `waiting` does not give exactly the emails whose status
+    is one of `OWNER_EMAILS_NOT_FINISHED`, as when a replied one is let
+    through or a new one left out; a row reads `waiting`; no status does
+    not give every email; an email is under none or under two of the five
+    statuses; or a status outside the list answers anything but 422;
     no_claim=five emails: two new, two replied and one set aside, made in
-    an order that sets the statuses apart from the order of the list.
+    an order that sets the statuses apart from the order of the list. No
+    email here has a draft: the two statuses a draft gives an email are
+    held with an email of each in test_draft_status.py.
     """
     company = world.company
     manager = world.actors["manager"]
@@ -310,8 +318,18 @@ def test_the_rows_under_a_status_are_those_whose_own_status_names_it(
         (str(emails["replied"]), "replied"),
         (str(emails["new"]), "new"),
     ]
-    assert OWNER_EMAIL_STATUSES == ("new", "replied", "set_aside")
-    assert OWNER_EMAILS_NOT_FINISHED == ("new",)
+    # The five there are since the Owner reply agent
+    # (docs/specs/m4-2-2-owner-reply-agent.md). This company holds no
+    # draft, so no email here is under either of the two new ones: an
+    # email of each of the five is test_draft_status.py's.
+    assert OWNER_EMAIL_STATUSES == (
+        "new",
+        "drafted",
+        "needs_person",
+        "replied",
+        "set_aside",
+    )
+    assert OWNER_EMAILS_NOT_FINISHED == ("new", "drafted", "needs_person")
     for name in OWNER_EMAIL_STATUSES:
         # The rows under a status: those whose own status names it.
         assert _under(client, status=name) == [
@@ -340,7 +358,7 @@ def test_the_rows_under_a_status_are_those_whose_own_status_names_it(
     ]
     assert waiting == [(str(second_new), "new"), (str(emails["new"]), "new")]
     assert "waiting" not in {own_status for _, own_status in everything + waiting}
-    # Every email is under exactly one of the three.
+    # Every email is under exactly one of the five.
     under = {name: _under(client, status=name) for name in OWNER_EMAIL_STATUSES}
     for email_id, _ in everything:
         assert (
@@ -354,7 +372,8 @@ def test_the_rows_under_a_status_are_those_whose_own_status_names_it(
             == 1
         ), email_id
     # A status outside the list, and another spelling of one in it.
-    for name in ("finished", "Waiting", "open", "all", "proposed", "needs_person"):
+    # `needs_person` stood here until it became a status of an email.
+    for name in ("finished", "Waiting", "open", "all", "proposed", "needs_a_person"):
         assert client.get(LIST, {"status": name}).status_code == 422, name
 
 
@@ -366,7 +385,7 @@ def test_an_emails_status_has_one_rule_for_a_row_and_for_a_statement(
     `owner_email_status` for a row, and `owner_emails_with_status` and
     `owner_emails_not_finished` for a statement, are one rule, and the
     list asks it;
-    fails_when=for an email in any of the three states the condition of a
+    fails_when=for an email in any of the five states the condition of a
     status selects it where the function gives it another status, or does
     not select it where the function gives it that one; the emails that
     are not finished are not those the function gives a status of
@@ -375,18 +394,54 @@ def test_an_emails_status_has_one_rule_for_a_row_and_for_a_statement(
     list under `waiting` or under a status does not follow when the name
     it reads for its rule is replaced, as when a condition is written out
     again in the reading;
-    no_claim=three emails, one in each state; the rule is replaced by one
-    that gives the condition of `replied` whatever it is asked.
+    no_claim=five emails, one in each state, the two the Owner reply
+    agent gives an email among them (docs/specs/m4-2-2-owner-reply-agent.md):
+    a draft that waits as its proposal, and one that needs a person; the
+    rule is replaced by one that gives the condition of `replied` whatever
+    it is asked. Every combination of the function's three arguments, and
+    a draft whose proposal was rejected, are test_draft_status.py's.
     """
+    company = world.company
+    manager = world.actors["manager"]
     emails = one_of_each(world, clients["manager"])
-    set_company(world.company.id)
+    set_company(company.id)
+    # One the agent drafted, whose proposal waits, and one whose draft
+    # needs a person.
+    drafted = receive(manager, company.owner_email, subject="A made-up drafted one")
+    a_draft_that_waits(
+        company.id,
+        drafted,
+        quoting_body(company.association_ids[0], company.document_id),
+    )
+    for_a_person = receive(manager, company.owner_email, subject="One for a person")
+    a_draft_that_needs_a_person(company.id, for_a_person, company.association_ids[0])
+    emails = {**emails, "drafted": drafted, "needs_person": for_a_person}
     kinds = dict(OwnerEmailHandling.objects.values_list("email_id", "kind"))
     assert kinds == {emails["replied"]: "replied", emails["set_aside"]: "set_aside"}
+    # The outcome of each email's draft, and the state of that draft's
+    # proposal.
+    drafts = {
+        email_id: (outcome, proposal_status)
+        for email_id, outcome, proposal_status in OwnerReplyDraft.objects.values_list(
+            "email_id", "outcome", "proposal__status"
+        )
+    }
+    assert drafts == {
+        emails["drafted"]: ("proposed", "pending"),
+        emails["needs_person"]: ("needs_person", None),
+    }
 
-    # The function, written out for the three it may be asked.
-    assert owner_email_status(None) == "new"
-    assert owner_email_status("replied") == "replied"
-    assert owner_email_status("set_aside") == "set_aside"
+    def status_of(email_id: UUID) -> str:
+        """The function's answer for an email of this company."""
+        return owner_email_status(
+            kinds.get(email_id), *drafts.get(email_id, (None, None))
+        )
+
+    # The function, written out for the three it may be asked with no
+    # draft.
+    assert owner_email_status(None, None, None) == "new"
+    assert owner_email_status("replied", None, None) == "replied"
+    assert owner_email_status("set_aside", None, None) == "set_aside"
 
     selected = {
         name: set(
@@ -398,7 +453,7 @@ def test_an_emails_status_has_one_rule_for_a_row_and_for_a_statement(
     }
     named_states = set()
     for email_id in OwnerEmail.objects.values_list("id", flat=True):
-        named = owner_email_status(kinds.get(email_id))
+        named = status_of(email_id)
         named_states.add(named)
         assert [
             name for name in OWNER_EMAIL_STATUSES if email_id in selected[name]
@@ -413,9 +468,13 @@ def test_an_emails_status_has_one_rule_for_a_row_and_for_a_statement(
     assert not_finished == {
         email_id
         for email_id in OwnerEmail.objects.values_list("id", flat=True)
-        if owner_email_status(kinds.get(email_id)) in OWNER_EMAILS_NOT_FINISHED
+        if status_of(email_id) in OWNER_EMAILS_NOT_FINISHED
     }
-    assert not_finished == {emails["new"]}
+    assert not_finished == {
+        emails["new"],
+        emails["drafted"],
+        emails["needs_person"],
+    }
     # A name that is no status has no condition.
     for name in ("waiting", "finished", "", "New", "proposed"):
         with pytest.raises(ValueError):
@@ -423,7 +482,11 @@ def test_an_emails_status_has_one_rule_for_a_row_and_for_a_statement(
 
     # The list reads the rule by its names when it is asked.
     client = clients["read_only"]
-    assert _under(client, status="waiting") == [(str(emails["new"]), "new")]
+    assert _under(client, status="waiting") == [
+        (str(emails["needs_person"]), "needs_person"),
+        (str(emails["drafted"]), "drafted"),
+        (str(emails["new"]), "new"),
+    ]
     monkeypatch.setattr(
         correspondence_api,
         "owner_emails_not_finished",
@@ -436,8 +499,14 @@ def test_an_emails_status_has_one_rule_for_a_row_and_for_a_statement(
         lambda name: status.owner_emails_with_status("replied"),
     )
     assert _under(client, status="set_aside") == [(str(emails["replied"]), "replied")]
-    monkeypatch.setattr(correspondence_api, "owner_email_status", lambda kind: "new")
+    monkeypatch.setattr(
+        correspondence_api,
+        "owner_email_status",
+        lambda kind, outcome, proposal_status: "new",
+    )
     assert _under(client) == [
+        (str(emails["needs_person"]), "new"),
+        (str(emails["drafted"]), "new"),
         (str(emails["set_aside"]), "new"),
         (str(emails["replied"]), "new"),
         (str(emails["new"]), "new"),
@@ -445,10 +514,13 @@ def test_an_emails_status_has_one_rule_for_a_row_and_for_a_statement(
 
 
 # How many statements one page of the list sends, written out: the five
-# every signed-in request sends, and the reading's own four, nine in all.
+# every signed-in request sends, and the reading's own five, ten in all.
+# The reading sent four, nine in all, before the Owner reply agent: the
+# fifth reads the page's drafts with the state of each draft's proposal
+# (docs/specs/m4-2-2-owner-reply-agent.md: "one more than before at most").
 OF_A_REQUEST = 5
-OF_THE_LIST = 4
-IN_ALL = 9
+OF_THE_LIST = 5
+IN_ALL = 10
 
 
 @pytest.mark.django_db
@@ -457,13 +529,14 @@ def test_a_page_of_fifty_sends_as_many_statements_as_a_page_of_two(
 ) -> None:
     """protects=criterion 12 and work rule 6: the list sends the same
     number of statements for a page of two as for a page of fifty, the
-    sender's rule among them: the page, its handlings, the people of all
-    its addresses and their homes of today, four of its own; and it reads;
+    sender's rule among them: the page, its handlings, its drafts, the
+    people of all its addresses and their homes of today, five of its own;
+    and it reads;
     fails_when=a page of fifty sends a statement more than a page of two,
     with no status or under `waiting`, as when the sender is asked once
-    for each row; a page sends another number of its own than four, or
-    another number in all than nine; the emails, the handlings, the
-    people or the ownerships are read with more than one statement; a
+    for each row; a page sends another number of its own than five, or
+    another number in all than ten; the emails, the handlings, the drafts,
+    the people or the ownerships are read with more than one statement; a
     request changes a row other than the session's or takes a lock; or a
     fenced table holds another row afterwards;
     no_claim=fifty-four emails of two owners in turn, each owner of one
@@ -519,16 +592,22 @@ def test_a_page_of_fifty_sends_as_many_statements_as_a_page_of_two(
         for sent in (of_two, of_fifty):
             reading = own(sent)
             assert len(reading) == OF_THE_LIST, (query, reading)
-            # The page, its handlings, the people and their homes of
-            # today, each read once and in that order.
+            # The page, its handlings, its drafts, the people and their
+            # homes of today, each read once and in that order.
             assert 'FROM "owner_email"' in reading[0], reading[0]
             assert 'FROM "owner_email_handling"' in reading[1], reading[1]
-            assert 'FROM "person"' in reading[2], reading[2]
-            assert "FROM ownership o" in reading[3], reading[3]
-            for table in ("owner_email", "owner_email_handling", "person"):
+            assert 'FROM "owner_reply_draft"' in reading[2], reading[2]
+            assert 'FROM "person"' in reading[3], reading[3]
+            assert "FROM ownership o" in reading[4], reading[4]
+            for table in (
+                "owner_email",
+                "owner_email_handling",
+                "owner_reply_draft",
+                "person",
+            ):
                 assert len(naming(sent, table)) == 1, (query, table)
         every_statement += [*of_two, *of_fifty]
-    # The whole list sends the same four for its last page, which is not
+    # The whole list sends the same five for its last page, which is not
     # full, and for the finished ones.
     assert len(own(statements(client, LIST, limit=200))) == OF_THE_LIST
     assert len(own(statements(client, LIST, status="replied"))) == OF_THE_LIST
@@ -579,7 +658,7 @@ def test_the_list_reads_no_text_of_an_email(
         (page,) = naming(sent, "owner_email")
         assert '"owner_email"."subject"' in page, page
         assert '"owner_email"."body"' not in page, (query, page)
-        assert len(own(sent)) == 4, query
+        assert len(own(sent)) == 5, query
     answer = client.get(LIST)
     assert answer.status_code == 200
     assert len(answer.json()["items"]) == 3

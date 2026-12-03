@@ -11,8 +11,9 @@ the emails of its owners with four of them replied to and one set aside,
 then the budget of a second year for the association whose year is
 closed, then the standards of upkeep with a rule line for weeds, for
 mildew and for mailboxes and one more round of the first association,
-which the Inspection agent reads, and how a load on a new disk finds its
-company again.
+which the Inspection agent reads, then what the Owner reply agent made of
+the owners' emails that are not finished, and how a load on a new disk
+finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -117,6 +118,20 @@ to a person; thirty-eight are read with nothing found; and no closing is
 proposed, since no home of the round has a violation. Nothing is carried
 out for the agent, and the two loads and the reading are given the second
 file by name: the steps of the first files load what they loaded.
+And after them the command of scripts/check_owner_reply_drafts.sh
+(docs/specs/m4-2-2-owner-reply-agent.md): the Owner reply agent drafts a
+reply to the world's own owners' emails that are not finished, with a
+stand-in for the model, which calls nothing: it knows what each email of
+the world's file asks and what the world's answer key gives it. Of the
+twelve emails the steps before it leave for a person, ten are drafted:
+eight wait as a proposal for a person to finalize, the five questions on
+a fact that the world did not reply to, the question on what is owed, the
+question on a payment, and the email of the owner of two homes, whose
+draft answers its fact and leaves what is owed open; and two need a
+person, the broken light and the complaint, to which the agent drafts no
+answer. The two emails from an address on no owner's record of a home are
+passed over and stay new. Nothing is carried out for the agent, nothing is
+sent to anyone, and the step writes no report.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -161,11 +176,17 @@ day. A refused call frees its key, so every later load sends that one
 call again, is refused again and leaves one more refused entry in the
 audit log: `load_demo` says in its last line how many lines were passed
 over and how many calls were refused, and such a copy gains the part
-that was passed over only when it is started afresh.
+that was passed over only when it is started afresh. And an owner's email
+that has a draft is not drafted again, whatever a visitor has done with
+its proposal, and neither is one a visitor has replied to or set aside;
+an email a visitor took in, under a key of the world's or through the
+form, is drafted by nobody; and where a visitor's amendment has replaced
+the section a question's answer stood in, that question is left open for
+a person.
 No step calls a model: the invoice emails are coded by a stand-in, the
 questionnaire and the two reports are drafted by one, the photographs are
-read by one, and the close is prepared and the closings are proposed by
-code alone.
+read by one, the replies to the owners' emails are drafted by one, and
+the close is prepared and the closings are proposed by code alone.
 
 A host's disk is new on every deploy, and the first step removes the
 loader's files in any case. The loader continues a load only from
@@ -475,6 +496,17 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
             INSPECTIONS_2_FILE,
         ),
     ),
+    # The agent that drafts replies to owners' emails: the world's own
+    # emails that are not finished are drafted with a stand-in for the
+    # model, which knows what each email of the world's file asks and what
+    # the world's answer key gives it. Eight drafts wait as a proposal for
+    # a person to finalize, two emails need a person, and the two from an
+    # address on no owner's record of a home are passed over and stay
+    # new; nothing is carried out for the agent. An email that is
+    # finished or has a draft is not drafted again, whatever a visitor
+    # has done since, and an email a visitor took in is drafted by
+    # nobody. It takes the folder alone and writes no report.
+    DemoStep("seed_owner_reply_drafts"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

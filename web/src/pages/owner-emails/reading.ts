@@ -19,11 +19,21 @@ export type Sender = Schemas["SenderOut"];
 export type SenderHome = Schemas["SenderHomeOut"];
 
 // 2. GET /api/owner-emails/{email_id}: one email, with its reply and what
-// finished it.
+// finished it, and with what the Owner reply agent made of it
+// (docs/specs/m4-2-2-owner-reply-agent.md, "Status, readings, Work and what
+// the log names"): its draft, the proposal that draft waits as, and for a
+// new email what stands in the way of a draft today.
 export type Detail = Schemas["OwnerEmailDetailOut"];
 export type Reply = Schemas["OwnerReplyOut"];
 export type ReplyPart = Schemas["ReplyPartOut"];
 export type Handling = Schemas["OwnerEmailHandlingOut"];
+export type Draft = Schemas["OwnerReplyDraftOut"];
+export type DraftProposal = Schemas["OwnerDraftProposalOut"];
+export type UnusablePart = Schemas["OwnerDraftUnusablePartOut"];
+export type UnusableRule = UnusablePart["rule"];
+export type Disposition = Draft["disposition"];
+/** Why the agent's runner would pass a new email over today. */
+export type NoDraftReason = NonNullable<Detail["agent_drafts"]>;
 
 // 3. GET /api/owner-emails/{email_id}/home-sheet: a home's six figures.
 export type HomeSheet = Schemas["HomeSheetOut"];
@@ -42,9 +52,19 @@ export type SetAsidePayload = Schemas["SetOwnerEmailAsidePayload"];
 export type PartPayload = Schemas["ReplyPartPayload"];
 export type SourcePayload = PartPayload["sources"][number];
 export type Reason = SetAsidePayload["reason"];
+// The two commands a draft's proposal is decided by.
+export type ApprovePayload = Schemas["ApproveProposalPayload"];
+export type RejectPayload = Schemas["RejectProposalPayload"];
 
 /** A section the documents' own search found. */
 export type Hit = Schemas["DocumentHitOut"];
+
+/** Whether an email of a status is not finished: one that is new, one whose
+ * draft waits, and one that needs a person. The two others are a finished
+ * email's. */
+export function notFinished(status: Status): boolean {
+  return status !== "replied" && status !== "set_aside";
+}
 
 type Role = StaffUser["role"];
 

@@ -54,6 +54,28 @@ NAMED = {
     "correspondence/commands/receive_owner_email.py",
     "correspondence/commands/finalize_owner_reply.py",
     "correspondence/commands/set_owner_email_aside.py",
+    # What the Owner reply agent made of an email
+    # (docs/specs/m4-2-2-owner-reply-agent.md): what stands in the way of
+    # a draft, which is handed an email and reads its id, and the command
+    # that records a draft, which names the email as a reference. Neither
+    # reads an email's text.
+    "correspondence/drafting.py",
+    "correspondence/commands/log_owner_reply_draft.py",
+    # The Owner reply agent's runner: it reads an email's row to build the
+    # request, and is the one place that sends an email's day, subject
+    # and text to the model the agent is set to. It reads the text for
+    # nothing else but to look, through `holds_a_tag`, for the ten tags of
+    # the request's frame.
+    "agents/owner_reply.py",
+    # A run of the Owner reply agent on the Agents page: the email's
+    # subject and its received day, for the run's subject and its trigger.
+    # It reads no text of an email and no sender's line.
+    "agents/api.py",
+    # The seed of the Owner reply agent's drafts: it finds the emails of
+    # the world's file that the company holds, each by its source key,
+    # and hands their ids to the runner. It reads no text of an email:
+    # what the stand-in knows is worked out from the world's file.
+    "agents/management/commands/seed_owner_reply_drafts.py",
     # The shell's count.
     "work/api.py",
     # The subject and the received day, for Work and for the Audit log.

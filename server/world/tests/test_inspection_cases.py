@@ -1468,7 +1468,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     assert ninth < tenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
     offsets = [line for line in lines if "_SEED_OFFSET = " in line]
-    assert len(offsets) == 12
+    assert len(offsets) == 13
 
 
 def imports_of(tree: ast.AST) -> list[str]:

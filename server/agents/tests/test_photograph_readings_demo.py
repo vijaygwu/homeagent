@@ -92,10 +92,12 @@ from world.tests.test_load_demo import expected_steps
 # four of three more kinds (docs/specs/m4-7-3-three-more-kinds.md).
 # Written out here, not taken from the code.
 BEFORE = 68
-ALL = 76
+ALL = 77
 # What a load here is handed so that it stops at the 72nd step, the one
 # of the second budget: the four after it read and load the world's
-# second files, which are another piece's.
+# second files, which are another piece's, and so is the one after those,
+# the drafted replies of the Owner reply agent
+# (docs/specs/m4-2-2-owner-reply-agent.md).
 THROUGH = ("--steps", "72")
 SEED = "seed_photograph_readings"
 # What a whole load executes after the first, apart from the steps: the two
@@ -567,12 +569,12 @@ def test_the_step_is_the_demos_69th() -> None:
     """protects=a copy that holds what the first 68 steps loaded gains the
     agent's readings at its next load, after its inspections are loaded,
     since the step comes after them;
-    fails_when=the list holds another number of steps than 76, the step is
+    fails_when=the list holds another number of steps than 77, the step is
     missing, its command stands in the list another number of times than
-    twice, here and last, or the step anywhere but 69th, with anything
-    after it but the two steps of the owners' emails, the one of the
-    second budget and the four of three more kinds, the last of them
-    this command with `--file`, is given anything but the
+    twice, here and 76th, or the step anywhere but 69th, with anything
+    in the seven places after it but the two steps of the owners' emails,
+    the one of the second budget and the four of three more kinds, the
+    last of them this command with `--file`, is given anything but the
     folder and `--association assoc-001`, writes a report or takes
     `--expect-replay`, one of the 68 before it is changed, moved or
     renumbered, `manage.py` has no such command in the app `agents`, or
@@ -594,9 +596,9 @@ def test_the_step_is_the_demos_69th() -> None:
         for one in demo.DEMO_STEPS
     ]
     # The one after the 68, with the two of the owners' emails, the one of
-    # the second budget and the four of three more kinds after it and
-    # nothing else.
-    assert lines[BEFORE:] == [
+    # the second budget and the four of three more kinds after it: the
+    # 69th to the 76th by their places.
+    assert lines[BEFORE : BEFORE + 8] == [
         (SEED, ["--dir", str(folder), "--association", "assoc-001"], None),
         ("build_owner_emails", ["--dir", str(folder)], None),
         ("load_owner_emails", ["--dir", str(folder)], "owner-emails-report.json"),

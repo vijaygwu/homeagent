@@ -107,6 +107,10 @@ SYSTEM_ACTOR_FILES = {
     # system records what the agent read and which closings its runner
     # proposed. The seeding command gets the actor from it.
     "agents/inspection.py",
+    # M4 agent 2, second piece: the Owner reply agent's runner, where the
+    # system records what the agent made of an owner's email. The seeding
+    # command gets the actor from it.
+    "agents/owner_reply.py",
 }
 
 
@@ -115,7 +119,8 @@ def test_system_actor_is_built_only_by_the_loader_and_tests() -> None:
     world/loader.py, world/replay.py, agents/invoice.py, world/documents_load.py,
     agents/questionnaire.py, agents/report.py, agents/close.py,
     world/vendor_records_load.py, world/staff_names_load.py,
-    world/inspections_load.py, agents/inspection.py and tests/ folders."""
+    world/inspections_load.py, agents/inspection.py, agents/owner_reply.py
+    and tests/ folders."""
     call = re.compile(r"Actor\s*\.\s*system\s*\(")
     offenders = []
     scanned = 0

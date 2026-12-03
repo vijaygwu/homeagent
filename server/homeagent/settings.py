@@ -273,6 +273,12 @@ REPORT_AGENT_MODEL = os.environ.get("HA_REPORT_AGENT_MODEL") or "claude-opus-5-5
 INSPECTION_AGENT_MODEL = (
     os.environ.get("HA_INSPECTION_AGENT_MODEL") or "claude-opus-5-5"
 )
+# The model the Owner reply agent calls to draft a reply to an owner's
+# email, with the same default, read and passed to the containers as the
+# other agents' are.
+OWNER_REPLY_AGENT_MODEL = (
+    os.environ.get("HA_OWNER_REPLY_AGENT_MODEL") or "claude-opus-5-5"
+)
 # The Braintrust project an eval's run on `dev` is traced to, when a
 # Braintrust key is set as well (agents/tracing.py). It has no default: with
 # no name here nothing is traced.

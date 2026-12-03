@@ -198,9 +198,12 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     not_read: ["Not read", "grey"],
   },
   // An owner's email, in one of the three states owners' emails gave it
-  // (docs/specs/m4-2-1-owner-emails.md).
+  // (docs/specs/m4-2-1-owner-emails.md) or of the two the Owner reply
+  // agent gives it (docs/specs/m4-2-2-owner-reply-agent.md).
   ownerEmail: {
     new: ["To answer", "amber"],
+    drafted: ["To decide", "amber"],
+    needs_person: ["Needs a person", "amber"],
     replied: ["Replied", "green"],
     set_aside: ["Set aside", "grey"],
   },
@@ -245,7 +248,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(77);
+  expect(all).toHaveLength(79);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -281,6 +284,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "preparation.waiting",
     "closeStep.pending",
     "runStep.waiting",
+    "ownerEmail.drafted",
   ]);
   expect(placesOf("Needs a person")).toEqual([
     "email.needs_person",
@@ -289,6 +293,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "preparation.needs_person",
     "runStep.flagged",
     "photograph.needs_person",
+    "ownerEmail.needs_person",
   ]);
   expect(placesOf("Rejected")).toEqual([
     "email.rejected",
@@ -809,7 +814,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(77);
+  expect(ofTheTable).toHaveLength(79);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),
@@ -1327,4 +1332,94 @@ test("the six kinds of rule are the server's and the schema's, in their order, w
   // ask this table for it.
   expect(code("src/things.tsx")).toMatch(/\bRULE_KIND\b/);
   expect(code("src/pages/AgentRuns.tsx")).toMatch(/\bRULE_KIND\b/);
+});
+
+// --- The Owner reply agent (docs/specs/m4-2-2-owner-reply-agent.md) ---------
+
+// protects=M4-2-2, "The Agents page", and look rule 5: what a run of a drafted reply has come to is its email's status, by the one table of an owner's email's states and no table of a run's own: for each of the four statuses a run can have the very state the owners' emails' page shows; the five tasks of a drafted reply and the one label the agent's card has of its own, "Then replied to by hand", stand in this file and nowhere else, none a state of one thing, so the table of states holds what it held and the seven labels every card has are as they were;
+// fails_when=the table of runs holds a copy of an owner's email's states, or other words or another colour for one of them, a run of a drafted reply reads another kind's words, a state the table does not hold is printed in a colour or fails the page, one of the five tasks' words or the card's label differs by a letter, one is missing or one more is there, the card's label is put among the seven of every card or the bill's word is changed for it, one of the two is put into `STATES` and so gets a pill, or a page, a file of the owners' emails' page or the shell writes one of them as a text of its own;
+// no_claim=the sources are read as text, without their comments: a word put together from parts would not be seen. That the Agents page draws these words is its own tests'.
+test("a drafted reply's run has come to its email's status, and its tasks' words and its card's own label are this file's", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { AGENT_RECORD, OWNER_EMAIL, OWNER_REPLY_RECORD, REPLY_TASK } =
+    await import("./states");
+
+  // The four statuses a drafted reply's run can have, with the words and
+  // the colour the spec's table gives an owner's email.
+  const states: [keyof typeof OWNER_EMAIL, string, Colour][] = [
+    ["drafted", "To decide", "amber"],
+    ["needs_person", "Needs a person", "amber"],
+    ["replied", "Replied", "green"],
+    ["set_aside", "Set aside", "grey"],
+  ];
+  expect(states.map(([state]) => state)).toEqual(
+    Object.keys(OWNER_EMAIL).filter((state) => state !== "new"),
+  );
+  for (const [state, text, colour] of states) {
+    const shown = runState("owner_reply_draft", state);
+    expect(shown, state).toEqual({ text, colour });
+    // The very state of the email's table, and no copy of it.
+    expect(shown, state).toBe(OWNER_EMAIL[state]);
+  }
+  // A state the table does not hold is shown as it came, quietly, and
+  // another kind's word for a run that waits is none of a drafted reply's.
+  expect(runState("owner_reply_draft", "proposed")).toEqual({
+    text: "proposed",
+    colour: "grey",
+  });
+  expect(runState("owner_reply_draft", "toString")).toEqual({
+    text: "toString",
+    colour: "grey",
+  });
+  expect(code("src/states.ts").match(/"Replied"/g)).toHaveLength(1);
+
+  // The five tasks, by their names, in a run's order.
+  expect(Object.entries(REPLY_TASK)).toEqual([
+    ["read_documents", "Read the documents"],
+    ["read_account", "Read the home's account"],
+    ["draft_reply", "Draft the reply"],
+    ["propose_reply", "Propose the reply"],
+    ["finalize_reply", "Finish the email"],
+  ]);
+  // The card's one label of its own. The seven every card has are as they
+  // were, the bill's word among them.
+  expect(Object.entries(OWNER_REPLY_RECORD)).toEqual([
+    ["then_by_hand", "Then replied to by hand"],
+  ]);
+  expect(Object.keys(AGENT_RECORD)).toHaveLength(7);
+  expect(AGENT_RECORD.then_by_hand).toBe("Then recorded by hand");
+  expect(Object.values(AGENT_RECORD)).not.toContain(
+    OWNER_REPLY_RECORD.then_by_hand,
+  );
+  // Plain words, and no table of `STATES`.
+  const tables: unknown[] = Object.values(STATES);
+  for (const words of [OWNER_REPLY_RECORD, REPLY_TASK]) {
+    expect(tables).not.toContain(words);
+    for (const text of Object.values(words)) {
+      expect(typeof text).toBe("string");
+    }
+  }
+
+  // No page, no file of the owners' emails' page and nothing of the shell
+  // writes one of the words itself: the Agents page asks this file.
+  const sources = [
+    ...pagesAndShell(),
+    ...files
+      .readdirSync(`${WEB}/src/pages/owner-emails`)
+      .filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
+      .map((name) => `src/pages/owner-emails/${name}`),
+  ];
+  expect(sources).toContain("src/pages/AgentRuns.tsx");
+  expect(sources).toContain("src/pages/owner-emails/words.ts");
+  const written =
+    /Then replied to by hand|Read the documents|Read the home's account|Draft the reply|Propose the reply|Finish the email/;
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  const agents = code("src/pages/AgentRuns.tsx");
+  expect(agents).toMatch(/\bOWNER_REPLY_RECORD\b/);
+  for (const task of Object.keys(REPLY_TASK)) {
+    expect(agents, task).toMatch(new RegExp(`\\bREPLY_TASK\\.${task}\\b`));
+  }
+  // The scan sees what it looks for.
+  expect(written.test("<dt>Then replied to by hand</dt>")).toBe(true);
+  expect(written.test('text: "Finish the email"')).toBe(true);
 });

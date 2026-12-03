@@ -32,7 +32,7 @@
 # staff's names by `verify_staff_names`, which must find the same; the
 # demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
-# its open March, the 36 proposals that wait, the three lender
+# its open March, the 44 proposals that wait, the three lender
 # questionnaires, one of them with a return-by day and a lender's contact,
 # the two drafted board reports, the open January 2025
 # of assoc-003 with its one preparation at the close desk, and as many rows
@@ -101,6 +101,15 @@
 # that the company holds 148 readings of the two rounds, 126 with nothing
 # found, 18 with a finding proposed and 4 that need a person, and 19
 # proposals of a finding and 6 to close, each waiting, and still nothing
+# carried out for the agent; and the drafted replies, which the demo's
+# 77th step leaves (docs/specs/m4-2-2-owner-reply-agent.md): the Owner
+# reply agent has drafted, with a stand-in for the model, the world's
+# owners' emails that nobody has finished, so that the company holds one
+# agent of that name and its ten drafts by the stand-in, eight proposed
+# and two that need a person, each with nothing to cite, eight proposals
+# of `finalize_owner_reply` by that agent, each waiting, and the emails
+# by the one rule of their status: 2 new, 8 drafted, 2 that need a
+# person, 4 replied and 1 set aside, with no reply and no setting aside
 # carried out for the agent;
 # the settings a host's services load take in no photograph
 # from a person; the probe asks the
@@ -174,8 +183,17 @@
 # many, another number of rounds than 3 or of photographs than 250, a
 # reading of another round than the two or by anything but the stand-in,
 # another number of readings by outcome, of findings proposed than 19 or
-# of closings proposed than 6, or one that does not wait, or another
-# number of proposals that wait than 36;
+# of closings proposed than 6, or one that does not wait, or the drafted
+# replies are not what its 77th leaves, once: another number of agents
+# named Owner reply agent than one, another number of drafts than ten,
+# of drafts proposed than eight or of drafts that need a person than
+# two, a draft by anything but the stand-in or with another disposition,
+# a proposal of a draft that is not of `finalize_owner_reply`, not by
+# that agent or does not wait, a call of the agent's that ended other
+# than `proposed`, an email's status other than 2 new, 8 drafted, 2 that
+# need a person, 4 replied and 1 set aside, or a reply or a setting
+# aside carried out for an agent or the system, or another number of
+# proposals that wait than 44;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -219,8 +237,14 @@
 # rejected a proposal of the new round, is
 # server/world/tests/test_more_kinds_demo.py's, at the small scale; the
 # stand-in is no model, and what a model makes of a picture is `make
-# eval-inspection-agent`'s;
-# the 36 proposals that wait are not decided here, since that would use up
+# eval-inspection-agent`'s; that of one that holds the first 76, of one
+# where a visitor replied to a drafted email, rejected a drafted reply's
+# proposal or recorded an amendment before the last step first ran, and
+# which email holds which answer, is
+# server/agents/tests/test_owner_reply_seed.py's and
+# server/world/tests/test_owner_reply_demo.py's, at the small scale, and
+# what a model makes of an email is `make eval-owner-reply-agent`'s;
+# the 44 proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
 # for the laptop's processor; gunicorn takes the body off a `HEAD` answer
@@ -345,10 +369,11 @@ $C up -d --wait prod-app
 # with the company set, which must hold exactly one packet, that of
 # assoc-001 for 2025-02, version 1, with no note, made by the staff member
 # the world assigns that association, an open March 2025 of assoc-001, and
-# exactly 36 proposals that wait: the invoice's, the draft of a lender
+# exactly 44 proposals that wait: the invoice's, the draft of a lender
 # questionnaire, the packets of the two drafted board reports, the
-# seven steps of the close of January 2025 of assoc-003, and the nineteen
-# findings and the six closings the Inspection agent proposed. None is
+# seven steps of the close of January 2025 of assoc-003, the nineteen
+# findings and the six closings the Inspection agent proposed, and the
+# eight replies the Owner reply agent drafted. None is
 # decided here: they are what a visitor is to find. And the two lender
 # questionnaires of the demo's fifty-third step, each
 # from the same lender, received on 2025-03-10, with five questions, taken
@@ -442,10 +467,30 @@ $C up -d --wait prod-app
 # readings are of the two rounds, 126 with nothing found, 18 with a
 # finding proposed and 4 that need a person, the agent's proposals are 19
 # of a finding and 6 to close, its own calls 19 and 6, each ended
-# `proposed`, and 36 proposals wait. Those four steps execute 243 commands
-# at the first load, 181 of the two loads and 62 of the seed, and none
-# after it, and a replay writes no entry, so the 28 and the 0 are what
-# they were.
+# `proposed`, and 36 proposals waited with them. Those four steps execute
+# 243 commands at the first load, 181 of the two loads and 62 of the seed,
+# and none after it, and a replay writes no entry, so the 28 and the 0 are
+# what they were.
+# And what the demo's 77th step leaves
+# (docs/specs/m4-2-2-owner-reply-agent.md): the Owner reply agent's drafts
+# of the world's owners' emails that nobody has finished, by the stand-in,
+# which is handed what the world's own file says each email asks. Of the
+# twelve, the two from an address on no owner's record of a home are
+# passed over and stay new; ten are drafted: eight wait as a proposal of
+# `finalize_owner_reply`, the five questions on a fact that the world did
+# not reply to, the question on what is owed, the question on a payment
+# and the email of the owner of two homes, and two need a person, the
+# broken light and the complaint, each with nothing to cite. So the
+# company holds one agent named Owner reply agent, those ten drafts, each
+# by the stand-in, eight proposals by that agent, each pending, eight
+# calls of the agent's, each ended `proposed`, and the emails by the one
+# rule of their status: 2 new, 8 drafted, 2 that need a person, 4 replied
+# and 1 set aside, twelve of them still not finished, as
+# `verify_owner_emails` and the count above have it; and no reply and no
+# setting aside was carried out for an agent or the system. With the
+# eight, 44 proposals wait. The step executes 19 commands at the first
+# load, one that makes the agent, eight that propose and ten that record
+# a draft, and none after it, so the 28 and the 0 are what they were.
 # And the
 # inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
@@ -491,8 +536,8 @@ from agents import duplicates
 from agents.api import email_status
 from agents.models import BoardReportDraft, ClosePreparation, DifferentInvoices, EmailHandling, InboundEmail, InvoiceCoding, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
 from audit.models import AuditEntry
-from correspondence.models import OwnerEmail
-from correspondence.status import owner_emails_not_finished, owner_emails_with_status
+from correspondence.models import OwnerEmail, OwnerReplyDraft
+from correspondence.status import OWNER_EMAIL_STATUSES, owner_emails_not_finished, owner_emails_with_status
 from inspections.models import InspectionFinding, InspectionPhotograph, InspectionPhotographImage, InspectionPhotographWithdrawal, InspectionRound, InspectionRule, PhotographLook, PhotographReading, PhotographReadingProposal, Violation, ViolationClosing, ViolationClosingProposal, ViolationNotice
 from inspections.status import VIOLATION_STATUS_JOINS, VIOLATION_WAITING_SQL
 from ledger.models import BankMatch, BankReconciliation, Budget, JournalEntry, Period
@@ -581,10 +626,17 @@ with transaction.atomic():
     looked_at = PhotographLook.objects.count()
     by_an_agent = (InspectionFinding.objects.filter(recorded_by_type='agent').count(), ViolationClosing.objects.filter(closed_by_type='agent').count())
     owner_emails = (OwnerEmail.objects.count(), OwnerEmail.objects.filter(owner_emails_with_status('replied')).count(), OwnerEmail.objects.filter(owner_emails_with_status('set_aside')).count(), OwnerEmail.objects.filter(owner_emails_not_finished()).count())
+    reply_agents = list(Agent.objects.filter(name='Owner reply agent').values_list('id', flat=True))
+    reply_drafts = sorted(Counter(OwnerReplyDraft.objects.values_list('outcome', 'disposition', 'model')).items())
+    drafted_replies = sorted(Counter((command, status, by in reply_agents) for command, status, by in OwnerReplyDraft.objects.filter(proposal__isnull=False).values_list('proposal__command_name', 'proposal__status', 'proposal__proposed_by_agent_id')).items())
+    of_the_reply_agent = Proposal.objects.filter(proposed_by_agent_id__in=reply_agents).count()
+    reply_agent_calls = sorted(Counter(AuditEntry.objects.filter(actor_type='agent', actor_id__in=reply_agents).values_list('command_name', 'outcome')).items())
+    owner_email_statuses = [(status, OwnerEmail.objects.filter(owner_emails_with_status(status)).count()) for status in OWNER_EMAIL_STATUSES]
+    replies_not_a_persons = AuditEntry.objects.filter(actor_type__in=['agent', 'system'], command_name__in=['finalize_owner_reply', 'set_owner_email_aside'], outcome='executed').count()
     budgets = sorted((str(of), str(first_month), str(adopted_on), by) for of, first_month, adopted_on, by in Budget.objects.values_list('association_id', 'first_month', 'adopted_on', 'adopted_by_type'))
 made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets}
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'agents named Owner reply agent': len(reply_agents), 'its drafts by outcome, disposition and model': reply_drafts, 'the replies it proposed, each with its state and whether it is that agent own': drafted_replies, 'the proposals of the Owner reply agent': of_the_reply_agent, 'the calls of the Owner reply agent': reply_agent_calls, 'emails of owners by status': owner_email_statuses, 'replies and settings aside carried out for an agent or the system': replies_not_a_persons, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -595,7 +647,7 @@ wanted = {
     'the read-only member': [('readonly@example.com', None)],
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
-    'pending proposals': 36,
+    'pending proposals': 44,
     'lender questionnaires': [
         (association, homes[0], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
         (second, homes[1], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
@@ -626,6 +678,13 @@ wanted = {
     'photographs a person marked as looked at': 0,
     'findings and closings recorded as of an agent': (0, 0),
     'emails of owners, and those of them replied to, set aside and not finished': (17, 4, 1, 12),
+    'agents named Owner reply agent': 1,
+    'its drafts by outcome, disposition and model': [(('needs_person', 'nothing_to_cite', 'stand-in'), 2), (('proposed', 'drafted', 'stand-in'), 8)],
+    'the replies it proposed, each with its state and whether it is that agent own': [(('finalize_owner_reply', 'pending', True), 8)],
+    'the proposals of the Owner reply agent': 8,
+    'the calls of the Owner reply agent': [(('finalize_owner_reply', 'proposed'), 8)],
+    'emails of owners by status': [('new', 2), ('drafted', 8), ('needs_person', 2), ('replied', 4), ('set_aside', 1)],
+    'replies and settings aside carried out for an agent or the system': 0,
     'budgets, each with its association, its first month, the day it was adopted and who adopted it': sorted([
         (association, '2025-01-01', '2025-01-01', 'system'),
         (second, '2025-01-01', '2025-01-01', 'system'),

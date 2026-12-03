@@ -5074,10 +5074,12 @@ h1 + .list-note {
   margin-bottom: 8px;
 }
 
-/* Whose record the address is on today, and what follows from it for a
-   figure of an account: quiet lines under the subject. */
+/* Whose record the address is on today, what follows from it for a
+   figure of an account, and why the agent drafts no reply to a new
+   email: quiet lines under the subject. */
 .owner-emails-page .owner-email-pane .owner-email-record,
-.owner-emails-page .owner-email-record-more {
+.owner-emails-page .owner-email-record-more,
+.owner-emails-page .owner-email-agent-drafts {
   margin: 0 0 4px;
   font-size: 13px;
   color: var(--muted);
@@ -5275,6 +5277,118 @@ h1 + .list-note {
   margin: 0;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* A draft of the Owner reply agent, in an open email
+   (docs/specs/m4-2-2-owner-reply-agent.md, "The page"). Its element is the
+   one of the screens with the class `owner-reply-draft`. What stands in it
+   is named by the page's own classes, and every rule begins with the class
+   of the page's section, as the page's others do. */
+
+/* Under the email's text and above what a person does with it: a column
+   that stands off from the text as every part of the pane does. */
+.owner-emails-page .owner-reply-draft {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+/* The headings of the points a draft left and of the parts that were not
+   used: quiet, as the heading of an answer's sources is. */
+.owner-emails-page .owner-reply-draft h3 {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* The plain lines of a draft: who drafted it and when, why it needs a
+   person, an answer and what a finished email says of a draft that still
+   waits. */
+.owner-emails-page .owner-email-draft-by,
+.owner-emails-page .owner-email-draft-reason,
+.owner-emails-page .owner-email-draft-answer,
+.owner-emails-page .owner-email-draft-waits p {
+  margin: 0;
+}
+
+/* The model's name under that line, small, as the reading of a
+   photograph shows its own. */
+.owner-emails-page .owner-email-draft-model {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* What a person looks at before finalizing: that a document was recorded
+   since the draft, that the home the draft was made for is gone, and that
+   the letter is of another day. Each stands on the ground of what waits
+   for a person. */
+.owner-emails-page .owner-email-draft-recorded,
+.owner-emails-page .owner-email-draft-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-tint);
+  font-size: 14px;
+  color: var(--amber-ink);
+}
+
+/* The points a draft left, the parts that were not used and, for a
+   reader who is offered no form, the draft's answers. */
+.owner-emails-page .owner-email-draft-open,
+.owner-emails-page .owner-email-draft-unused,
+.owner-emails-page .owner-email-draft-parts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.owner-emails-page .owner-email-draft-unused {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* What a part was about and, under it, why it was not used or what it
+   rests on: each a block of its own. */
+.owner-emails-page .owner-email-draft-point,
+.owner-emails-page .owner-email-draft-rule,
+.owner-emails-page .owner-email-draft-source {
+  display: block;
+  margin: 0;
+}
+
+.owner-emails-page .owner-email-draft-point {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.owner-emails-page .owner-email-draft-rule,
+.owner-emails-page .owner-email-draft-source {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The box a person ticks before a draft that left something out is
+   finalized as it was drafted stands beside its words, which read as a
+   sentence of the page and not as the name of a field. */
+.owner-emails-page .owner-email-draft-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* What a finished email offers while its draft's proposal still waits:
+   the sentence, and under it the button that rejects the proposal. */
+.owner-emails-page .owner-email-draft-waits {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
 }
 
 /* --- Where the assessments go, for an owner -------------------------------
@@ -6081,18 +6195,20 @@ h1 + .list-note {
 
   /* Of the owners' emails (docs/specs/m4-2-1-owner-emails.md) the row of
      the choice with the button that opens the form, a form that is open,
-     the two buttons of an email that waits and the link "Close" are not
-     printed: each is named as closely as the rule that lays it out on a
-     screen. The pane does not scroll, so it is named here: on paper it is
-     no card, as no card is, and its words stand at the edge of the
-     paper. */
+     the two buttons of an email that waits, the link "Close" and what a
+     finished email offers while its draft's proposal still waits
+     (docs/specs/m4-2-2-owner-reply-agent.md) are not printed: each is
+     named as closely as the rule that lays it out on a screen. The pane
+     does not scroll, so it is named here: on paper it is no card, as no
+     card is, and its words stand at the edge of the paper. */
   .owner-emails-page > .filters,
   .owner-emails-page .owner-email-form,
   .owner-emails-page .owner-email-reply-form,
   .owner-emails-page .owner-email-review,
   .owner-emails-page .owner-email-aside-form,
   .owner-emails-page .owner-email-next,
-  .owner-emails-page .owner-email-close {
+  .owner-emails-page .owner-email-close,
+  .owner-emails-page .owner-email-draft-waits {
     display: none;
   }
 

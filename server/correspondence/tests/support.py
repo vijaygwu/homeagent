@@ -24,9 +24,14 @@ from actions.actor import Actor
 from conftest import ApiClient, CompanyData, executed, run_command
 
 CORRESPONDENCE_TABLES = ("owner_email", "owner_reply", "owner_email_handling")
+# The fourth table of the app, what the Owner reply agent made of an email
+# (docs/specs/m4-2-2-owner-reply-agent.md). It stands apart from the three
+# a person's work is made of: the tests of the first piece hold those
+# three, and `test_draft_tables.py` this one.
+DRAFT_TABLE = "owner_reply_draft"
 # The tables a reading of this piece must leave as they were, beside the
-# three: the log and the stored results of the action layer.
-LEFT_ALONE = (*CORRESPONDENCE_TABLES, "audit_entry", "command_result")
+# four: the log and the stored results of the action layer.
+LEFT_ALONE = (*CORRESPONDENCE_TABLES, DRAFT_TABLE, "audit_entry", "command_result")
 
 _numbers = itertools.count(1)
 
@@ -45,6 +50,11 @@ def correspondence_rows(using: str = "default") -> dict[str, list[tuple[Any, ...
         table: run_sql(f"SELECT * FROM {table} ORDER BY id", using=using)
         for table in CORRESPONDENCE_TABLES
     }
+
+
+def draft_rows(using: str = "default") -> list[tuple[Any, ...]]:
+    """Every row of the drafts' table the connection can see."""
+    return run_sql(f"SELECT * FROM {DRAFT_TABLE} ORDER BY id", using=using)
 
 
 def counts(using: str = "default") -> dict[str, int]:

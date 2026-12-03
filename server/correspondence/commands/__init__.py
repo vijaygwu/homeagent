@@ -1,5 +1,6 @@
 """The commands of owners' emails. Importing this package registers the
-three there are."""
+four there are: the three a person's work is made of, and the one by
+which the system records what the Owner reply agent made of an email."""
 
 from importlib import import_module
 from uuid import UUID
@@ -23,6 +24,7 @@ def person(ctx: CommandContext) -> UUID:
 # here.
 for _module in (
     "finalize_owner_reply",
+    "log_owner_reply_draft",
     "receive_owner_email",
     "set_owner_email_aside",
 ):
