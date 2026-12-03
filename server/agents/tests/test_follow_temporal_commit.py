@@ -31,10 +31,10 @@ import asyncio
 import contextlib
 import dataclasses
 import datetime
-import json
 import re
 import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from uuid import UUID
 
@@ -45,7 +45,8 @@ from temporalio.client import Client
 from accounts.bootstrap import create_staff
 from actions.actor import Actor
 from actions.models import Proposal
-from agents.follow_temporal import Follower
+from agents import follow
+from agents.follow_temporal import Follower, Said, look_activity, propose_activity
 from agents.inspection import AGENT_NAME
 from agents.management.commands.work import asked_for, carry_out
 from agents.tests.follow_support import (
@@ -55,6 +56,7 @@ from agents.tests.follow_support import (
     kinds_of,
     runs,
     steps_of,
+    texts_of,
 )
 from agents.tests.test_work_command import options
 from agents.tests.test_work_temporal import payloads_of
@@ -79,8 +81,12 @@ from ledger.tests.actors import system_actor
 from ledger.tests.books import CommittedBooks, commit_books
 from tenancy.context import set_company
 
-# A home of a test's company, made up.
-HOME_LABEL = "0711"
+# A home of a test's company, made up. Its label holds a letter that no
+# hexadecimal digit is and no time holds: a label of digits alone, as the
+# world's homes have, stands by chance in the fraction of a second of an
+# event's time or in an id, some runs in a hundred, and the search of a
+# history for it would then fail with nothing wrong.
+HOME_LABEL = "K711"
 HOME_STREET = "12 Made-up Way"
 
 
@@ -94,7 +100,7 @@ def server() -> Iterator[str]:
 @dataclasses.dataclass(frozen=True)
 class Followed:
     """A committed company with one violation that has a notice and is
-    not closed: the home 0711, a rule line for the lawn, the round of
+    not closed: the home K711, a rule line for the lawn, the round of
     2025-02-12 with the finding that opened the violation, and notice 1
     of 2025-02-14, to put right by 2025-02-28."""
 
@@ -571,30 +577,6 @@ def test_the_whole_of_a_course_from_a_proposed_notice_to_the_closing(
         connections.close_all()
 
 
-def _texts_of(history: Any) -> list[str]:
-    """Every text a history holds, for a search: each name and each
-    value that is a text, with a payload's bytes as the JSON they
-    decode to and not as they are written in the history's own JSON."""
-    found: list[str] = []
-
-    def walk(value: Any) -> None:
-        if isinstance(value, dict):
-            if set(value) == {"metadata", "data"}:
-                found.append(json.dumps(payloads_of(value)))
-                return
-            for name, inner in value.items():
-                found.append(name)
-                walk(inner)
-        elif isinstance(value, list):
-            for inner in value:
-                walk(inner)
-        elif isinstance(value, str):
-            found.append(value)
-
-    walk(history)
-    return found
-
-
 def _named(history: Any, name: str) -> list[Any]:
     """Every value a history holds under a name, at any depth."""
     found: list[Any] = []
@@ -616,6 +598,8 @@ def _named(history: Any, name: str) -> list[Any]:
 # The words of a letter that a course's own codes hold too: `notice`,
 # as in `notice_waits`, and `seen` and `again`, as in `seen_again`.
 THE_CODES_OWN_WORDS = {"notice", "seen", "again"}
+# The letters no hexadecimal digit is: an id is written without them.
+PAST_F = set("ghijklmnopqrstuvwxyz")
 
 
 def test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter(
@@ -723,11 +707,24 @@ def test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter(
             assert marker["markerName"] == "core_patch"
             assert set(marker["details"]) == {"patch-data"}
 
-            # No word of the letter, of the home or of a day.
-            searched = "\n".join(_texts_of(history)).lower()
-            # A run of the letters a to f alone, as the made-up name of
-            # the association ends in, is left out: an id is written in
-            # them.
+            # No word of the letter, of the home or of a day. The whole
+            # history is searched as text, in small letters, each text of
+            # it on a line of its own. What changes in it from run to run
+            # is a time, a number or an id (`texts_of`): digits, the
+            # letters `a` to `f`, hyphens, colons and a point, and in a
+            # time `t` and `z`, each between digits or at its end. Three
+            # lists of needles follow, and beside each why none of its
+            # needles can stand in such a text by chance.
+            searched = "\n".join(texts_of(history)).lower()
+
+            # 1. The words of the letter: four characters or more, of
+            # letters, apostrophes and hyphens. A run of the letters `a`
+            # to `f` alone, as the made-up name of the association ends
+            # in, is left out, since an id is written in them. Every
+            # other word holds a letter after `f`, which is held below:
+            # an id has none, and a time has `t` and `z` alone, with no
+            # letter beside either. So none stands in a time, a number
+            # or an id.
             words = {
                 word.lower()
                 for word in re.findall(r"[A-Za-z][A-Za-z'-]{3,}", letter)
@@ -736,7 +733,15 @@ def test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter(
             assert {"quiet", "corner", "made-up", "weeds", "landscaping"} <= words
             assert len(words) > 40
             for word in sorted(words):
+                assert set(word) & PAST_F, word
                 assert word not in searched, word
+
+            # 2. What the letter says of the home and of its two days in
+            # words. Each holds a letter that neither an id nor a time
+            # holds, one after `f` that is not `t` or `z`, which is held
+            # below: the `k` of the home's label, which the label was
+            # given for this, and `m`, `p` or `r` in each of the others.
+            # So none stands in a time, a number or an id.
             for of_the_letter in (
                 HOME_LABEL,
                 HOME_STREET,
@@ -745,7 +750,17 @@ def test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter(
                 "April 3, 2025",
             ):
                 assert of_the_letter in letter
+                assert set(of_the_letter.lower()) & (PAST_F - set("tz")), of_the_letter
                 assert of_the_letter.lower() not in searched, of_the_letter
+
+            # 3. The days of the rounds and of the two notices, as dates,
+            # and one in words. A date is four digits, a hyphen, two
+            # digits, a hyphen and two digits. An id has no group of two
+            # between two hyphens: its groups are of eight, four, four,
+            # four and twelve. A number has no hyphen. A time holds one
+            # date, the day the test runs, which is none of these days
+            # of 2025; so a date of these stands in a history only where
+            # it was written there. The day in words holds `february`.
             for a_day in (
                 FIRST_NOTICE_DATE,
                 FIRST_CURE_BY,
@@ -753,9 +768,10 @@ def test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter(
                 SECOND_ROUND,
                 "2025-03-20",
                 "2025-04-03",
-                "February 28, 2025",
             ):
-                assert a_day.lower() not in searched, a_day
+                assert re.fullmatch(r"2025-\d\d-\d\d", a_day), a_day
+                assert a_day not in searched, a_day
+            assert "february 28, 2025" not in searched
             # The check sees what it looks for.
             assert str(violation) in searched and "seen_again" in searched
 
@@ -867,5 +883,137 @@ def test_the_command_follows_and_its_stop_leaves_the_course_for_the_next_worker(
             await end_course(client, violation)
 
         asyncio.run(scene())
+        assert not connection.in_atomic_block
+        connections.close_all()
+
+
+# --- The round of repairs: no session of the database is held ------------------------
+
+
+def _in_one_thread[T](asked: Callable[[], T]) -> T:
+    """What `asked` gives in a new thread, which has no connection of
+    its own until it asks the database, as the one thread of the courses'
+    executor and the thread of a reading have none."""
+    with ThreadPoolExecutor(max_workers=1) as one_thread:
+        return one_thread.submit(asked).result(LIMIT)
+
+
+def test_the_courses_thread_holds_no_session_between_two_looks(
+    django_db_blocker: Any,
+) -> None:
+    """protects=the one thread of the courses holds no session of the
+    database from one look to the next, for up to a day: with the
+    product's own look, proposing and closing of the old connections,
+    the thread's connection is closed when each activity returns (the
+    round of repairs of S3, C2);
+    fails_when=in one thread, with the real functions and a committed
+    company, the thread still holds an open connection after
+    `look_at_violation` has returned `seen_again`, after
+    `propose_violation_notice` has proposed, after a look that then gave
+    `notice_waits`, or after a look whose function raised once it had
+    asked the database and so was lost; or one of the four returns
+    anything else;
+    no_claim=the activities are called as the plain functions they are,
+    in a thread of the test's own, with no server; the clock stands
+    still at noon of UTC on 2025-03-20, and every wait is one second, as
+    with `--look-every 1`.
+    """
+    with django_db_blocker.unblock():
+        assert not connection.in_atomic_block
+        followed = _a_followed_violation(
+            "No Session Is Held", seen_again=True, agent=True
+        )
+        violation = str(followed.violation_id)
+        moment = datetime.datetime(2025, 3, 20, 12, 0, tzinfo=datetime.UTC)
+        lines: list[str] = []
+        work = Work(
+            followed.company_id,
+            ("close",),
+            stand_in=True,
+            write=lines.append,
+            utc_now=lambda: moment,
+        )
+
+        def looks_and_fails(company_id: UUID, handed: object, today: Any) -> Any:
+            assert follow.look(company_id, handed, today).code == "notice_waits"
+            raise RuntimeError("the look failed once it had asked")
+
+        said = Said()
+        look = look_activity(work, said, look_every=1)
+        propose = propose_activity(work, said, look_every=1)
+        fails = look_activity(work, said, looks_and_fails, 1)
+
+        def in_the_thread() -> list[tuple[Any, bool]]:
+            assert connection.connection is None
+            seen: list[tuple[Any, bool]] = []
+            for call in (look, propose, look, fails):
+                answer = call(violation)
+                seen.append((answer, connection.connection is None))
+            return seen
+
+        assert _in_one_thread(in_the_thread) == [
+            (["seen_again", 1], True),
+            ("proposed", True),
+            (["notice_waits", 1], True),
+            (["lost", 1], True),
+        ]
+        assert lines[0] == f"work: violation {violation}: seen_again"
+        assert lines[-1] == (
+            f"work: violation {violation}: lost: RuntimeError: the look failed "
+            "once it had asked"
+        )
+        assert not connection.in_atomic_block
+        connections.close_all()
+
+
+def test_the_reading_of_the_violations_to_follow_leaves_its_thread_no_session(
+    django_db_blocker: Any,
+) -> None:
+    """protects=the violations to follow are read in a thread whose
+    connection is closed after the reading, whatever came of it: a
+    worker that reads every ten minutes holds no session of the database
+    between two rounds of starting (the round of repairs of S3, B7; the
+    spec's "The worker");
+    fails_when=after the follower's reading in a thread, with the
+    product's own `to_follow` and a committed company, that thread still
+    holds an open connection: where the reading gave the company's one
+    violation, or where the function that reads raised once it had asked
+    the database; or the reading gives anything but that violation, or
+    keeps what was raised;
+    no_claim=the thread is the test's own, where the follower's is one
+    the event loop hands it; no server is started and no follower begun.
+    """
+    with django_db_blocker.unblock():
+        assert not connection.in_atomic_block
+        followed = _a_followed_violation(
+            "A Reading Leaves Nothing", seen_again=False, agent=False
+        )
+        lines: list[str] = []
+        work = Work(followed.company_id, ("close",), stand_in=True, write=lines.append)
+
+        def asks_and_fails(company_id: UUID) -> list[UUID]:
+            assert follow.to_follow(company_id) == [followed.violation_id]
+            raise RuntimeError("the reading failed once it had asked")
+
+        reads = Follower(work=work)
+        fails = Follower(work=work, to_follow=asks_and_fails)
+
+        def in_the_thread() -> tuple[list[UUID], bool, str, bool]:
+            assert connection.connection is None
+            given = reads._read()
+            closed = connection.connection is None
+            raised = ""
+            try:
+                fails._read()
+            except RuntimeError as error:
+                raised = str(error)
+            return given, closed, raised, connection.connection is None
+
+        assert _in_one_thread(in_the_thread) == (
+            [followed.violation_id],
+            True,
+            "the reading failed once it had asked",
+            True,
+        )
         assert not connection.in_atomic_block
         connections.close_all()
