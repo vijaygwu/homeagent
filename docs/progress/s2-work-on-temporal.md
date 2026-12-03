@@ -470,6 +470,34 @@ The round adds 24 tests to the server's: 18 in `test_work_command.py` (15 cases 
 
 On `35fbb24`, by hand, after `scripts/test_db.sh 4`: ruff, the format check and mypy over the whole server, then `scripts/test_server.sh 4`. Exit 0 at its first try: `server tests: 4752 collected, 4702 passed side by side, 50 passed one after another`, side by side in 1,622 seconds as pytest timed it, the 50 after them in 66, `test_server: 1698 seconds`. No test failed, so none was run again. Before it, `test_work_temporal.py` was run three times in a row by itself, to see the new tests' timing hold: 36 passed each time, in 49.5 to 49.8 seconds.
 
+### The gates, again
+
+**Passed, on `2e6b80b`**, started on 2026-12-03 at 05:54 of the laptop's clock, from a clean state, exactly as the brief has them and by the same script as the first time, with `ANTHROPIC_API_KEY` exported empty, the tree committed and the stack as the founder's session left it. Each step ended 0, at its first start.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 31 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 2,617 |
+| `make check-prod` | 0 | 230 |
+| `make down` | 0 | 4 |
+
+| | This gate | The first gate, on `9f54bde` |
+|---|---|---|
+| The server's tests | `server tests: 4752 collected, 4702 passed side by side, 50 passed one after another` | 4,728, 4,678 and 50 |
+| Side by side, as pytest timed it | 1,571.08 seconds, in 4 workers; the 50 after them in 66.50; `test_server: 1661 seconds` | 1,586.13; 67.17; 1,677 |
+| Vitest | 1,492 tests in 98 files | the same |
+| The seven browser runs | 113, 1, 9, 7, 7, 11 and 1 passed | the same |
+| Photographs in `var/look/` | 118 | 118 |
+| `scripts/check_work.sh` | "the worker carried out 1 passes with nothing to do, stopped with exit 0 and left no schedule, no workflow, no container and no audit entry" | the same |
+| `make check-prod`, the three loads | "all 77 steps ran", gaining 27,271, 28 and 0 audit entries; the refusal of `manage.py work` held; the browser's 2 tests passed | the same |
+
+No test failed in the gate, so none was run again. **One warning stood in the side-by-side run, and is no failure**: in `test_a_command_that_ends_at_the_moment_of_the_sign_is_followed_by_no_step`, which this round did not change, the SDK's own `UserWarning: Cannot find activity to cancel for token …`, from `temporalio/worker/_activity.py`. A pass was terminated at the moment its activity ended, and the server's word that the activity is cancelled reached a worker that no longer held it. It was in neither the first gate nor the whole run by hand: it comes by the moment. It is of a kind with the line the SDK's core writes where an activity ends after its pass was terminated ("The first hand-back").
+
+After the gate `git status` named nothing, the head was `2e6b80b`, and no container of the project or of its `-prod` one was left, a worker's and a Temporal server's among them. The three volumes stay. The commit after this gate holds this file and changes nothing else.
+
 ## Proposed text
 
 The builder changes neither `CLAUDE.md` nor a spec. What follows is for the founder's session, fitted to `CLAUDE.md` as this branch has it.
