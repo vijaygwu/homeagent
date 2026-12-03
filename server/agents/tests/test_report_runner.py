@@ -16,6 +16,7 @@ from agents.files import AgentFiles
 from agents.invoice import RETRY_PAUSES, RunStopped
 from agents.model import ModelNoAnswer, ModelRetryable
 from agents.models import BoardReportDraft
+from agents.prices import micro_to_dollars
 from agents.report import (
     AGENT_NAME,
     DRAFTED,
@@ -58,7 +59,7 @@ from agents.tests.report_support import (
     record_bill,
     statements,
 )
-from agents.tests.support import CannedTransport, jsonl, manage, message
+from agents.tests.support import CannedTransport, Ran, jsonl, manage, message
 from conftest import agent_actor, executed, run_command
 from ledger.tests.closing import close
 from packets.content import PacketContentError
@@ -895,3 +896,350 @@ def test_the_seed_drafts_nothing_over_a_packet_or_against_a_level(
         office.set_level("suggest")
         assert _seed(_world_folder(tmp_path, office)).exit_code == 0
         assert office.draft_of() is not None
+
+
+# --- S2: --max-usd of draft_board_reports (docs/specs/s2-work-on-temporal.md) --------
+#
+# Criterion 6 of that spec. Where a model is named, every request goes to a
+# transport in the provider's place: no test calls a model.
+
+# What `--max-usd` is refused for: words, an amount below nothing, one finer
+# than a millionth of a dollar, and nothing at all.
+NO_AMOUNTS = ("a lot", "-1", "1.0000001", "")
+TREES = ("Aspen", "Birch", "Cedar")
+
+
+def offices_of(world: World, count: int) -> list[Office]:
+    """So many offices, at most three, each with its January closed, under
+    names of one length that stand in this order after the fixture's own
+    associations: a run takes them up in this order, and the request for
+    each is of one size."""
+    return [build_office(world, name=f"{tree} Office") for tree in TREES[:count]]
+
+
+def draft_months(world: World, *arguments: str) -> Ran:
+    """`draft_board_reports` for the world's company, as manage.py runs
+    it."""
+    return manage("draft_board_reports", "--company", str(world.company.id), *arguments)
+
+
+def the_api(monkeypatch: pytest.MonkeyPatch, *offices: Office) -> CannedTransport:
+    """A transport in the provider's place, handed to the real model: for
+    a request that names one of these offices it writes what the stand-in
+    would write of that office's January, and it keeps what it was sent.
+    Nothing leaves the process."""
+    written = {
+        _name(office): [stand_in_text(item) for item in office.plan()]
+        for office in offices
+    }
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        body = request.read().decode()
+        (texts,) = [texts for name, texts in written.items() if name in body]
+        return message(
+            {
+                "statements": [
+                    {"item": number, "text": text}
+                    for number, text in enumerate(texts, start=1)
+                ]
+            }
+        )
+
+    transport = CannedTransport(reply)
+    monkeypatch.setattr(model_module, "testing_transport", transport)
+    return transport
+
+
+def waits(world: World) -> str:
+    """The command's line for the fixture's first association, which has a
+    ledger and no closed month. It stands before every line of a month."""
+    name: str = Association.objects.values_list("name", flat=True).get(
+        pk=world.company.association_ids[0]
+    )
+    return f"{name}: not drafted: {NO_CLOSED_MONTH}"
+
+
+def drafted_as(office: Office) -> str:
+    """The command's line for an office whose January was drafted."""
+    (proposal,) = office.proposals()
+    return f"{_name(office)} {JANUARY}: drafted, proposal {proposal.id}"
+
+
+def all_drafted(count: int) -> str:
+    """The command's totals for a run that drafted every month it took
+    up."""
+    return (
+        f"{count} months: {count} drafted, 0 need a person, 0 left with no "
+        "draft, 0 passed over"
+    )
+
+
+def ledger_lines(files: AgentFiles, kind: str) -> list[dict[str, Any]]:
+    """The lines of one kind that the spend ledger holds, in order."""
+    return [line for line in jsonl(files.spend_ledger) if line["type"] == kind]
+
+
+def past_the_limit(amount: int, run: int, limit: int) -> str:
+    """The guard's own line for an attempt that would take a run past its
+    limit: what the attempt can cost, what the run counts as spent and the
+    limit, each in millionths of a dollar."""
+    return (
+        f"an attempt that can cost {micro_to_dollars(amount)} dollars would take "
+        f"this run, at {micro_to_dollars(run)}, past its limit of "
+        f"{micro_to_dollars(limit)}"
+    )
+
+
+def nothing_was_spent(files: AgentFiles) -> bool:
+    """No lock was taken, no ledger kept and no line added to this agent's
+    record of runs."""
+    return not (
+        files.spend_lock.exists()
+        or files.spend_ledger.exists()
+        or files.report_runs_record.exists()
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_max_usd_stops_the_run_at_the_reservation_that_would_pass_it(
+    world: World, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`draft_board_reports --max-usd` with a real model hands the
+    guard the run's own limit: the run stops at the reservation that would
+    pass it, exits 1 with the guard's one line, and the months before it
+    are drafted (criterion 6 of docs/specs/s2-work-on-temporal.md);
+    fails_when=the run goes on past its limit, by one request or to the
+    last month; a `reserved` line is written for the refused attempt, or
+    its request is sent; the month before it has no draft; the command
+    exits 0 or ends with anything but the guard's line; a limit with room
+    to spare stops a run; or the lock is kept;
+    no_claim=a transport that answers from canned replies; nothing is
+    sent. What an attempt reserves and what a reply cost are read from the
+    ledger and not worked out here. The limit is one attempt's
+    reservation, which admits one call and no second, since a settled
+    call counts at its cost.
+    """
+    aspen, birch, cedar = offices_of(world, 3)
+    transport = the_api(monkeypatch, aspen, birch, cedar)
+
+    # A limit with room to spare lets a run through.
+    ran = draft_months(world, "--model", MODEL, "--limit", "1", "--max-usd", "5")
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [
+        waits(world),
+        drafted_as(aspen),
+        all_drafted(1),
+    ]
+    (one,) = ledger_lines(files, "reserved")
+    amount = one["amount_microusd"]
+
+    # The run's limit is now what one attempt reserves, to the millionth:
+    # the second office's attempt fits under it, and what its reply cost
+    # and the third's attempt come to pass it.
+    stopped = draft_months(
+        world, "--model", MODEL, "--max-usd", micro_to_dollars(amount)
+    )
+
+    assert stopped.exit_code == 1, stopped.output
+    lines = jsonl(files.spend_ledger)
+    assert [line["type"] for line in lines] == ["reserved", "settled"] * 2
+    reserved, settled = lines[2:]
+    # The run's one reservation is no more than its limit.
+    assert reserved["for"] == {
+        "association": str(birch.association_id),
+        "month": JANUARY,
+    }
+    assert reserved["amount_microusd"] == amount
+    cost = settled["cost_microusd"]
+    assert 0 < cost < amount
+    assert stopped.output == (
+        f"{waits(world)}\n{drafted_as(birch)}\n{past_the_limit(amount, cost, amount)}"
+    )
+    # No request was sent for the attempt that was refused, and the month
+    # it was for has no draft.
+    assert len(transport.requests) == 2
+    assert _stored(cedar) == NOTHING
+    assert [line["kind"] for line in jsonl(files.report_runs_record)] == ["inbox"] * 2
+
+    # The lock was given back, and a later run takes the third office up.
+    later = draft_months(world, "--model", MODEL, "--max-usd", "5")
+    assert later.exit_code == 0, later.output
+    assert later.output.splitlines() == [
+        waits(world),
+        drafted_as(cedar),
+        all_drafted(1),
+    ]
+    assert len(transport.requests) == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_without_max_usd_a_run_has_no_limit_of_its_own(
+    world: World, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=without `--max-usd` the command is as it was before it took
+    the argument: it prints and reserves the same, and a run of two months
+    calls for both, though their reservations pass an amount that
+    `--max-usd` would have stopped the run at;
+    fails_when=a run with no `--max-usd` is refused, or stopped by a limit
+    of its own; a month of it is not drafted; a line it prints, a line of
+    the ledger or the line of the record is another; or what the first
+    reply cost and the second attempt's reservation do not pass the first
+    attempt's reservation;
+    no_claim=that `--max-usd` at that amount stops such a run at its second
+    month is shown by the test before this one, which runs it. The limit
+    of HA_MODEL_SPEND_LIMIT_USD stands over the run as it did.
+    """
+    aspen, birch = offices_of(world, 2)
+    transport = the_api(monkeypatch, aspen, birch)
+
+    ran = draft_months(world, "--model", MODEL)
+
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [
+        waits(world),
+        drafted_as(aspen),
+        drafted_as(birch),
+        all_drafted(2),
+    ]
+    assert len(transport.requests) == 2
+    lines = jsonl(files.spend_ledger)
+    assert [line["type"] for line in lines] == ["reserved", "settled"] * 2
+    assert [line["for"] for line in ledger_lines(files, "reserved")] == [
+        {"association": str(office.association_id), "month": JANUARY}
+        for office in (aspen, birch)
+    ]
+    # With the first attempt's reservation as its limit the run would have
+    # stopped at the second month: what the first reply cost and the second
+    # attempt's reservation pass it, which is what the guard refuses by.
+    limit = lines[0]["amount_microusd"]
+    assert lines[1]["cost_microusd"] + lines[2]["amount_microusd"] > limit
+    # The record's one line is as it was.
+    (line,) = jsonl(files.report_runs_record)
+    assert line == {
+        "kind": "inbox",
+        "at": line["at"],
+        "model": MODEL,
+        "prompt_version": CURRENT_REPORT_PROMPT.version,
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_an_amount_that_is_none_is_refused_before_anything_is_looked_for(
+    world: World, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`--max-usd` is read before anything is looked for: an
+    amount that is none is refused with one line that begins `--max-usd:`,
+    with a real model and with the stand-in, whether a month waits or not;
+    fails_when=words, an amount below nothing, one finer than a millionth
+    of a dollar or an empty one is taken as a limit or as no limit; the
+    command says which association waits, or "no month to draft", for
+    such an amount; or a refused call sends a request, drafts a month,
+    takes the lock or writes a line of the record or of the ledger;
+    no_claim=the words after `--max-usd:` are `dollars_to_micro`'s and are
+    not held here.
+    """
+
+    def each_is_refused() -> None:
+        for model in (MODEL, "stand-in"):
+            for amount in NO_AMOUNTS:
+                ran = draft_months(world, "--model", model, "--max-usd", amount)
+                said = (model, amount, ran.output)
+                assert ran.exit_code == 1, said
+                assert ran.output.startswith("--max-usd: "), said
+                assert "\n" not in ran.output, said
+
+    # With no month to draft: the amount is read before the associations
+    # are looked at, so no line says which of them waits.
+    each_is_refused()
+    # And with a month that waits, which stays as it is.
+    (office,) = offices_of(world, 1)
+    transport = the_api(monkeypatch, office)
+    each_is_refused()
+    assert transport.requests == []
+    assert _stored(office) == NOTHING
+    assert nothing_was_spent(files)
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_max_usd_0_reserves_nothing_and_makes_no_call(
+    world: World, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`--max-usd 0` is a limit of nothing and not the lack of
+    one: with a real model the guard refuses the first attempt, so nothing
+    is reserved and no request is sent, and the command exits 1 with the
+    guard's line;
+    fails_when=a limit of 0 is taken as no limit, a `reserved` line is
+    written, a request is sent, the month is drafted, the command exits 0
+    or ends with anything but the guard's line, or the lock is kept;
+    no_claim=the run made ready before the guard refused: it took the
+    lock, made the ledger and added its line to the record, as a run that
+    stops before its first call does. What the refused attempt could cost
+    is read from the next run's reservation.
+    """
+    (office,) = offices_of(world, 1)
+    transport = the_api(monkeypatch, office)
+
+    ran = draft_months(world, "--model", MODEL, "--max-usd", "0")
+
+    assert ran.exit_code == 1, ran.output
+    assert transport.requests == []
+    assert jsonl(files.spend_ledger) == []
+    assert _stored(office) == NOTHING
+    assert [line["kind"] for line in jsonl(files.report_runs_record)] == ["inbox"]
+
+    # The lock was given back: a run with room for the call makes it, and
+    # what it reserves is what the refused attempt could cost.
+    again = draft_months(world, "--model", MODEL, "--max-usd", "5")
+    assert again.exit_code == 0, again.output
+    (reserved,) = ledger_lines(files, "reserved")
+    assert ran.output == (
+        f"{waits(world)}\n{past_the_limit(reserved['amount_microusd'], 0, 0)}"
+    )
+    assert len(transport.requests) == 1
+
+
+@pytest.mark.django_db
+def test_max_usd_changes_nothing_with_the_stand_in(
+    world: World, files: AgentFiles
+) -> None:
+    """protects=with the stand-in `--max-usd` changes nothing: the command
+    drafts and prints the same with it and without it, also at a limit of
+    nothing, and takes no lock, keeps no ledger and adds no line to the
+    record;
+    fails_when=the stand-in's run is refused or stopped by `--max-usd`, a
+    month of it is drafted another way, a line it prints differs but for
+    the names and the ids, or a lock, a ledger or a line of the record is
+    written;
+    no_claim=two offices with the same books, one for each run; their
+    vendors' names differ, so the kinds of their statements are compared
+    and not their texts.
+    """
+
+    def kinds(office: Office) -> list[str]:
+        draft = office.draft_of()
+        assert draft is not None and draft.model == "stand-in"
+        return [statement["kind"] for statement in draft.statements]
+
+    aspen, birch = offices_of(world, 2)
+    without = draft_months(world, "--model", "stand-in", "--limit", "1")
+    assert without.exit_code == 0, without.output
+    assert without.output.splitlines() == [
+        waits(world),
+        drafted_as(aspen),
+        all_drafted(1),
+    ]
+    assert _stored(birch) == NOTHING
+
+    with_it = draft_months(world, "--model", "stand-in", "--max-usd", "0")
+    assert with_it.exit_code == 0, with_it.output
+    assert with_it.output.splitlines() == [
+        waits(world),
+        drafted_as(birch),
+        all_drafted(1),
+    ]
+    assert kinds(aspen) != [] and kinds(birch) == kinds(aspen)
+    assert nothing_was_spent(files)

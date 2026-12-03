@@ -28,6 +28,7 @@ from agents.models import (
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
 )
+from agents.prices import micro_to_dollars
 from agents.questionnaire import (
     AGENT_NAME,
     REPLY_CALLS,
@@ -63,7 +64,7 @@ from agents.tests.lender_support import (
     nothing,
     section_source,
 )
-from agents.tests.support import CannedTransport, api_error, jsonl, manage, message
+from agents.tests.support import CannedTransport, Ran, api_error, jsonl, manage, message
 from audit.models import AuditEntry
 from conftest import executed, run_command
 from ledger.tests.actors import system_actor
@@ -2234,3 +2235,312 @@ def test_the_command_says_when_a_reply_was_asked_for_again(
             "prompt_version": CURRENT_LENDER_PROMPT.version,
         }
     ]
+
+
+# --- S2: --max-usd of draft_lender_questionnaires -----------------------------------
+#
+# Criterion 6 of docs/specs/s2-work-on-temporal.md, the piece that starts
+# the agents' runs by themselves, and not the S2 of the headings above,
+# which is this agent's second reply. Where a model is named, every request
+# goes to a transport in the provider's place: no test calls a model.
+
+# What `--max-usd` is refused for: words, an amount below nothing, one finer
+# than a millionth of a dollar, and nothing at all.
+NO_AMOUNTS = ("a lot", "-1", "1.0000001", "")
+
+
+def draft_them(desk: Desk, *arguments: str) -> Ran:
+    """`draft_lender_questionnaires` for the desk's company, as manage.py
+    runs it."""
+    return manage(
+        "draft_lender_questionnaires", "--company", str(desk.company_id), *arguments
+    )
+
+
+def the_api(monkeypatch: pytest.MonkeyPatch) -> CannedTransport:
+    """A transport in the provider's place, handed to the real model: it
+    answers every request with a whole draft for a questionnaire of one
+    question, and keeps what it was sent. Nothing leaves the process."""
+    transport = CannedTransport(canned_draft(nothing(1)))
+    monkeypatch.setattr(model_module, "testing_transport", transport)
+    return transport
+
+
+def drafted_as(desk: Desk, questionnaire_id: UUID) -> str:
+    """The command's line for a questionnaire that was drafted with one
+    call."""
+    draft = desk.draft_of(questionnaire_id)
+    assert draft is not None
+    return f"{questionnaire_id}: drafted, proposal {draft.proposal_id}"
+
+
+def all_drafted(count: int) -> str:
+    """The command's totals for a run that drafted every questionnaire it
+    took up."""
+    return (
+        f"{count} questionnaires: {count} drafted, 0 need a person, 0 left with "
+        "no draft, 0 passed over"
+    )
+
+
+def ledger_lines(files: AgentFiles, kind: str) -> list[Json]:
+    """The lines of one kind that the spend ledger holds, in order."""
+    return [line for line in jsonl(files.spend_ledger) if line["type"] == kind]
+
+
+def past_the_limit(amount: int, run: int, limit: int) -> str:
+    """The guard's own line for an attempt that would take a run past its
+    limit: what the attempt can cost, what the run counts as spent and the
+    limit, each in millionths of a dollar."""
+    return (
+        f"an attempt that can cost {micro_to_dollars(amount)} dollars would take "
+        f"this run, at {micro_to_dollars(run)}, past its limit of "
+        f"{micro_to_dollars(limit)}"
+    )
+
+
+def nothing_was_spent(files: AgentFiles) -> bool:
+    """No lock was taken, no ledger kept and no line added to this agent's
+    record of runs."""
+    return not (
+        files.spend_lock.exists()
+        or files.spend_ledger.exists()
+        or files.lender_runs_record.exists()
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_max_usd_stops_the_run_at_the_reservation_that_would_pass_it(
+    desk: Desk, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`draft_lender_questionnaires --max-usd` with a real model
+    hands the guard the run's own limit: the run stops at the reservation
+    that would pass it, exits 1 with the guard's one line, and the
+    questionnaires before it are drafted (criterion 6 of
+    docs/specs/s2-work-on-temporal.md);
+    fails_when=the run goes on past its limit, by one request or to the
+    last questionnaire; a `reserved` line is written for the refused
+    attempt, or its request is sent; the questionnaire before it has no
+    draft; the command exits 0 or says anything but the guard's line; a
+    limit with room to spare stops a run; or the lock is kept;
+    no_claim=a transport that answers from canned replies; nothing is
+    sent. What an attempt reserves and what a reply cost are read from the
+    ledger and not worked out here. The limit is one attempt's
+    reservation, which admits one call and no second, since a settled
+    call counts at its cost; every reply is whole, so none is asked for
+    again.
+    """
+    first, second, third = (
+        desk.take_in(["One?"]),
+        desk.take_in(["Two?"]),
+        desk.take_in(["Six?"]),
+    )
+    transport = the_api(monkeypatch)
+
+    # A limit with room to spare lets a run through.
+    ran = draft_them(desk, "--model", MODEL, "--limit", "1", "--max-usd", "5")
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [drafted_as(desk, first), all_drafted(1)]
+    (one,) = ledger_lines(files, "reserved")
+    amount = one["amount_microusd"]
+
+    # The run's limit is now what one attempt reserves, to the millionth:
+    # the second questionnaire's attempt fits under it, and what its reply
+    # cost and the third's attempt come to pass it.
+    stopped = draft_them(desk, "--model", MODEL, "--max-usd", micro_to_dollars(amount))
+
+    assert stopped.exit_code == 1, stopped.output
+    lines = jsonl(files.spend_ledger)
+    assert [line["type"] for line in lines] == ["reserved", "settled"] * 2
+    reserved, settled = lines[2:]
+    # The run's one reservation is no more than its limit.
+    assert reserved["for"] == {"questionnaire": str(second)}
+    assert reserved["amount_microusd"] == amount
+    cost = settled["cost_microusd"]
+    assert 0 < cost < amount
+    assert stopped.output == (
+        f"{drafted_as(desk, second)}\n{past_the_limit(amount, cost, amount)}"
+    )
+    # No request was sent for the attempt that was refused, and the
+    # questionnaire it was for has no draft.
+    assert len(transport.requests) == 2
+    assert desk.draft_of(third) is None
+    assert [line["kind"] for line in jsonl(files.lender_runs_record)] == ["inbox"] * 2
+
+    # The lock was given back, and a later run takes the third up.
+    later = draft_them(desk, "--model", MODEL, "--max-usd", "5")
+    assert later.exit_code == 0, later.output
+    assert later.output.splitlines() == [drafted_as(desk, third), all_drafted(1)]
+    assert len(transport.requests) == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_without_max_usd_a_run_has_no_limit_of_its_own(
+    desk: Desk, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=without `--max-usd` the command is as it was before it took
+    the argument: it prints and reserves the same, and a run of two
+    questionnaires calls for both, though their reservations pass an
+    amount that `--max-usd` would have stopped the run at;
+    fails_when=a run with no `--max-usd` is refused, or stopped by a limit
+    of its own; a questionnaire of it is not drafted; a line it prints, a
+    line of the ledger or the line of the record is another; or what the
+    first reply cost and the second attempt's reservation do not pass the
+    first attempt's reservation;
+    no_claim=that `--max-usd` at that amount stops such a run at its second
+    questionnaire is shown by the test before this one, which runs it. The
+    limit of HA_MODEL_SPEND_LIMIT_USD stands over the run as it did.
+    """
+    first, second = desk.take_in(["One?"]), desk.take_in(["Two?"])
+    transport = the_api(monkeypatch)
+
+    ran = draft_them(desk, "--model", MODEL)
+
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [
+        drafted_as(desk, first),
+        drafted_as(desk, second),
+        all_drafted(2),
+    ]
+    assert len(transport.requests) == 2
+    lines = jsonl(files.spend_ledger)
+    assert [line["type"] for line in lines] == ["reserved", "settled"] * 2
+    assert [line["for"] for line in ledger_lines(files, "reserved")] == [
+        {"questionnaire": str(first)},
+        {"questionnaire": str(second)},
+    ]
+    # With the first attempt's reservation as its limit the run would have
+    # stopped at the second questionnaire: what the first reply cost and
+    # the second attempt's reservation pass it, which is what the guard
+    # refuses by.
+    limit = lines[0]["amount_microusd"]
+    assert lines[1]["cost_microusd"] + lines[2]["amount_microusd"] > limit
+    # The record's one line is as it was.
+    (line,) = jsonl(files.lender_runs_record)
+    assert line == {
+        "kind": "inbox",
+        "at": line["at"],
+        "model": MODEL,
+        "prompt_version": CURRENT_LENDER_PROMPT.version,
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_an_amount_that_is_none_is_refused_before_anything_is_looked_for(
+    desk: Desk, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`--max-usd` is read before anything is looked for: an
+    amount that is none is refused with one line that begins `--max-usd:`,
+    with a real model and with the stand-in, whether a questionnaire waits
+    or not;
+    fails_when=words, an amount below nothing, one finer than a millionth
+    of a dollar or an empty one is taken as a limit or as no limit; the
+    command says "no questionnaire to draft" for such an amount where none
+    waits; or a refused call sends a request, drafts a questionnaire,
+    takes the lock or writes a line of the record or of the ledger;
+    no_claim=the words after `--max-usd:` are `dollars_to_micro`'s and are
+    not held here.
+    """
+    transport = the_api(monkeypatch)
+
+    def each_is_refused() -> None:
+        for model in (MODEL, "stand-in"):
+            for amount in NO_AMOUNTS:
+                ran = draft_them(desk, "--model", model, "--max-usd", amount)
+                said = (model, amount, ran.output)
+                assert ran.exit_code == 1, said
+                assert ran.output.startswith("--max-usd: "), said
+                assert "\n" not in ran.output, said
+
+    # With no questionnaire to draft: the amount is read before the
+    # questionnaires are looked for.
+    each_is_refused()
+    # And with one that waits, which stays as it is.
+    questionnaire_id = desk.take_in([RESERVE_CASH])
+    each_is_refused()
+    assert transport.requests == []
+    assert desk.draft_of(questionnaire_id) is None
+    assert nothing_was_spent(files)
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_max_usd_0_reserves_nothing_and_makes_no_call(
+    desk: Desk, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`--max-usd 0` is a limit of nothing and not the lack of
+    one: with a real model the guard refuses the first attempt, so nothing
+    is reserved and no request is sent, and the command exits 1 with the
+    guard's line;
+    fails_when=a limit of 0 is taken as no limit, a `reserved` line is
+    written, a request is sent, the questionnaire is drafted, the command
+    exits 0 or says anything but the guard's line, or the lock is kept;
+    no_claim=the run made ready before the guard refused: it took the
+    lock, made the ledger and added its line to the record, as a run that
+    stops before its first call does. What the refused attempt could cost
+    is read from the next run's reservation.
+    """
+    questionnaire_id = desk.take_in(["One?"])
+    transport = the_api(monkeypatch)
+
+    ran = draft_them(desk, "--model", MODEL, "--max-usd", "0")
+
+    assert ran.exit_code == 1, ran.output
+    assert transport.requests == []
+    assert jsonl(files.spend_ledger) == []
+    assert desk.draft_of(questionnaire_id) is None
+    assert [line["kind"] for line in jsonl(files.lender_runs_record)] == ["inbox"]
+
+    # The lock was given back: a run with room for the call makes it, and
+    # what it reserves is what the refused attempt could cost.
+    again = draft_them(desk, "--model", MODEL, "--max-usd", "5")
+    assert again.exit_code == 0, again.output
+    (reserved,) = ledger_lines(files, "reserved")
+    assert ran.output == past_the_limit(reserved["amount_microusd"], 0, 0)
+    assert len(transport.requests) == 1
+
+
+@pytest.mark.django_db
+def test_max_usd_changes_nothing_with_the_stand_in(
+    desk: Desk, files: AgentFiles
+) -> None:
+    """protects=with the stand-in `--max-usd` changes nothing: the command
+    drafts and prints the same with it and without it, also at a limit of
+    nothing, and takes no lock, keeps no ledger and adds no line to the
+    record;
+    fails_when=the stand-in's run is refused or stopped by `--max-usd`, a
+    questionnaire of it is drafted another way, a line it prints differs
+    but for the ids, or a lock, a ledger or a line of the record is
+    written;
+    no_claim=two pairs of questionnaires with the same two questions, one
+    pair for each run.
+    """
+
+    def pair() -> tuple[UUID, UUID]:
+        return desk.take_in([RESERVE_CASH]), desk.take_in([LITIGATION])
+
+    def said(*questionnaires: UUID) -> list[str]:
+        return [drafted_as(desk, one) for one in questionnaires] + [all_drafted(2)]
+
+    def answers(*questionnaires: UUID) -> list[Any]:
+        """What the proposals of these questionnaires would finalize."""
+        return [
+            proposal.payload["answers"]
+            for proposal in (desk.proposal_of(one) for one in questionnaires)
+            if proposal is not None
+        ]
+
+    first = pair()
+    without = draft_them(desk, "--model", "stand-in")
+    assert without.exit_code == 0, without.output
+    assert without.output.splitlines() == said(*first)
+
+    twins = pair()
+    with_it = draft_them(desk, "--model", "stand-in", "--max-usd", "0")
+    assert with_it.exit_code == 0, with_it.output
+    assert with_it.output.splitlines() == said(*twins)
+    assert len(answers(*first)) == 2 and answers(*twins) == answers(*first)
+    assert nothing_was_spent(files)
