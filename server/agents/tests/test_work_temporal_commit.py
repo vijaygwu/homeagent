@@ -45,6 +45,7 @@ from django.db import connection, connections
 from temporalio.client import Client
 
 from actions.models import Proposal
+from agents.management.commands import work as command
 from agents.models import InvoiceCoding
 from agents.tests.support import manage
 from agents.tests.test_work_real_commit import (
@@ -374,23 +375,32 @@ def _signals() -> tuple[Any, Any]:
 
 
 def test_the_command_makes_one_pass_on_a_server_and_codes_an_email(
-    django_db_blocker: Any, server: str, settings: Any, tmp_path: Path
+    django_db_blocker: Any,
+    server: str,
+    settings: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """protects=`manage.py work --dir D --model stand-in --once`, the
-    command itself with nothing in its place: it finds its company by
-    the folder, reaches the server at the setting, makes one pass with
-    the agents' real commands, and exits well;
-    fails_when=the command exits with an error; it prints anything but
+    command itself with nothing in its place but a limit: it finds its
+    company by the folder, with the row read in a thread of its own and
+    inside the company's fence, reaches the server at the setting, makes
+    one pass with the agents' real commands, and exits well;
+    fails_when=the command exits with an error, as it does with the line
+    `work: no company <id> in this database` where its reading of the
+    company's row does not set the company first; it prints anything but
     the line of the agent the stand-in does not run, the line it starts
     with, each command's lines under its agent's name and
     `work: stopped after 1 passes`, in that order; the email that was
-    new is not coded once, with its proposal waiting; or what the
-    process does at SIGINT or at SIGTERM is not what it was before the
-    command, which catches both while it runs;
+    new is not coded once, with its proposal waiting; what the process
+    does at SIGINT or at SIGTERM is not what it was before the command,
+    which catches both while it runs; or the command has not ended after
+    a minute;
     no_claim=the command is called in this thread, as `manage.py` calls
-    it, and its worker is the real one; the folder holds an id-map.json
-    that names the company and nothing else, since no photograph is to
-    be read; the stand-in. No sign to stop is sent.
+    it, and its worker is the real one; what it carries out is the
+    command's own, with a limit of a minute around it; the folder holds
+    an id-map.json that names the company and nothing else, since no
+    photograph is to be read; the stand-in. No sign to stop is sent.
     """
     with django_db_blocker.unblock():
         assert not connection.in_atomic_block
@@ -405,26 +415,43 @@ def test_the_command_makes_one_pass_on_a_server_and_codes_an_email(
             encoding="ascii",
         )
         settings.TEMPORAL_ADDRESS = server
+        # A limit around what the command carries out, and nothing else in
+        # its place: a pass that never ends fails the test, and does not
+        # hang the run.
+        carry_out = command.carry_out
+
+        async def within_the_limit(*arguments: Any, **handed_in: Any) -> None:
+            await asyncio.wait_for(carry_out(*arguments, **handed_in), 2 * LIMIT)
+
+        monkeypatch.setattr(command, "carry_out", within_the_limit)
         before = _signals()
 
         ran = manage("work", "--dir", str(folder), "--model", "stand-in", "--once")
 
         after = _signals()
+        # What the worker said, before anything is read of what it did: a
+        # start that was refused fails here, with its own line.
+        agents = "close, invoice, lender, report, inspection"
+        starts_with = [
+            "work: owner_reply is not run: its command refuses the stand-in",
+            f"work: company {company_id}; agents {agents}; model stand-in; one pass",
+        ]
+        lines = ran.output.splitlines()
+        assert (ran.exit_code, lines[:2]) == (0, starts_with), ran.output
+        assert lines[-1] == "work: stopped after 1 passes", ran.output
         proposal_id = _the_coding(company_id, email_id)
         quiet = _quiet_lines(name)
         # The invoice agent's line of nothing to do gives way to its two
         # lines of the email.
         assert quiet[2] == "work: invoice: no email to code"
-        agents = "close, invoice, lender, report, inspection"
         said = [
-            "work: owner_reply is not run: its command refuses the stand-in",
-            f"work: company {company_id}; agents {agents}; model stand-in; one pass",
+            *starts_with,
             *quiet[:2],
             *_coded_lines(email_id, proposal_id),
             *quiet[3:],
             "work: stopped after 1 passes",
         ]
-        assert (ran.exit_code, ran.output.splitlines()) == (0, said)
+        assert (ran.exit_code, lines) == (0, said)
         assert ran.output.endswith("\n")
         # The process answers the two signs as it did before the command.
         assert after == before
