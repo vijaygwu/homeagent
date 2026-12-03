@@ -720,6 +720,18 @@ const LISTED_AS: Record<
     subject: ["Taylor Homeowners Association", "0042", "2025-03-03"],
     words: "Taylor Homeowners Association · 0042 · Mar 3, 2025",
   },
+  // A drafted reply to an owner's email
+  // (docs/specs/m4-2-2-owner-reply-agent.md): the email's subject and the
+  // day it was received. No pair of the list above is of this kind: its
+  // runs are held by `AgentRunsOwnerReply.test.tsx`.
+  owner_reply_draft: {
+    agent: {
+      id: "01960000-0000-7000-8000-0000000000e6",
+      name: "Owner reply agent",
+    },
+    subject: ["Who repairs my roof", "2025-03-05"],
+    words: "Who repairs my roof · Mar 5, 2025",
+  },
 };
 
 // protects=C1-9: the Agents page lists what every agent did: each run with its agent's name, what it worked on as the link to the run, and what came of it in the words and the pill its agent's own page gives that state;
