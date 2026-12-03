@@ -70,6 +70,17 @@ COURSES_WORKER_STOPPED = (
     "work: violations: the courses' worker stopped; no violation is followed "
     "until this worker is started again"
 )
+# What a worker says where the courses' SDK worker's `run()` raised, with
+# the class and the text of what was raised after it, directly before the
+# line above.
+COURSES_WORKER_RAISED = "work: violations: the courses' worker raised"
+# What a worker says where its follower could not begin, with the class
+# and the text of what was raised after it, before its last line; and the
+# line it then ends with, which holds no text of an error.
+COURSES_WORKER_NOT_STARTED = (
+    "work: violations: the courses' worker could not be started"
+)
+NOT_FOLLOWING = f"{COURSES_WORKER_NOT_STARTED}: stopping"
 
 
 def courses_queue_of(company_id: object) -> str:
@@ -135,11 +146,35 @@ class Said:
     following: int | None = None
 
 
+def raised_as_text(raised: BaseException) -> str:
+    """The class and the text of what was raised, for the worker's output
+    alone: Temporal is handed neither."""
+    return f"{type(raised).__name__}: {raised}"
+
+
 def _lost(work: Work, name: str, what: str) -> None:
     """The line of a look or a proposing that was lost, to the worker's
     output. Should that fail too, the activity still raises nothing."""
     with contextlib.suppress(Exception):
         work.say(f"work: violation {name}: lost: {what}")
+
+
+def _closed_after(work: Work, name: str) -> None:
+    """Close the old connections again once an activity's function has
+    returned or raised, whatever came of it, so that the one thread of
+    the courses holds no session of the database from one look to the
+    next. What the closing raises leaves the activity no more than
+    anything else does: it is said on the worker's output, and the
+    activity returns the code it had."""
+    kept = Kept(whatever=True)
+    with kept:
+        work.close_connections()
+    if kept.raised is not None:
+        with contextlib.suppress(Exception):
+            work.say(
+                f"work: violation {name}: its session was not closed: "
+                f"{raised_as_text(kept.raised)}"
+            )
 
 
 def look_activity(
@@ -159,7 +194,9 @@ def look_activity(
     whatever the function returned or raised. Where it raised, or
     returned what is no look, the activity returns `lost` with 1 beside
     it. The code is printed where it is another than the last this
-    process printed for that violation."""
+    process printed for that violation. Once the look has returned or
+    raised, the old connections are closed again: the thread holds no
+    session of the database until the next look."""
 
     @activity.defn(name=LOOK, no_thread_cancel_exception=True)
     def look_at_violation(handed: Any) -> list[Any]:
@@ -180,6 +217,7 @@ def look_activity(
                         work.say(f"work: violation {name}: {looked.code}")
                         said.looks[name] = looked.code
                     answer = [looked.code, seconds]
+        _closed_after(work, name)
         if kept.raised is not None:
             _lost(work, name, f"{type(kept.raised).__name__}: {kept.raised}")
             return [LOST, 1]
@@ -210,7 +248,8 @@ def propose_activity(
     whatever the function returned or raised. The line the proposing
     gave is printed, and where it gave none the code, for `level_off`,
     `no_agent` and `not_now` alone, each where it is another than the
-    last this process printed of that violation's proposing."""
+    last this process printed of that violation's proposing. Before it
+    returns, the old connections are closed again, as after a look."""
 
     def says(name: str, text: str) -> None:
         if said.proposings.get(name) != text:
@@ -240,6 +279,7 @@ def propose_activity(
                     elif proposing.code in (LEVEL_OFF, NO_AGENT):
                         says(name, proposing.code)
                     answer = proposing.code
+        _closed_after(work, name)
         if kept.raised is not None:
             _lost(work, name, f"{type(kept.raised).__name__}: {kept.raised}")
             return LOST
@@ -318,16 +358,18 @@ class Follower:
     def _stopped_by_itself(self, running: "asyncio.Future[None]") -> None:
         """Where the SDK worker's `run()` ends before this follower was
         told to end, which it does only where it raises: the follower
-        says so once and starts no further course, and the passes go
-        on."""
-        if not running.cancelled():
-            # Looked at, so that asyncio does not say it never was.
-            running.exception()
+        says what was raised, with its class and its text, and then,
+        once, that no violation is followed, starts no further course,
+        and the passes go on."""
+        # Looked at, so that asyncio does not say it never was.
+        raised = None if running.cancelled() else running.exception()
         if self._ended:
             return
         if self._rounds is not None:
             self._rounds.cancel()
         with contextlib.suppress(Exception):
+            if raised is not None:
+                self.work.say(f"{COURSES_WORKER_RAISED}: {raised_as_text(raised)}")
             self.work.say(COURSES_WORKER_STOPPED)
 
     def _read(self) -> list[UUID]:

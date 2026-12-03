@@ -27,7 +27,7 @@ from temporalio.worker import Worker
 
 from agents.follow import ENDS, Look, Proposing
 from agents.follow_temporal import Follower, course_id_of, courses_queue_of
-from agents.tests.test_work_temporal import play
+from agents.tests.test_work_temporal import payloads_of, play
 from agents.tests.violation_course_first import ViolationCourse as FirstStageCourse
 from agents.tests.work_support import LIMIT, until
 from agents.work import Work
@@ -95,13 +95,20 @@ class Proposes:
     """The proposing's function of a test, in the real one's place: what
     each call gives, one after another, the last again for every further
     call, as `Looks` holds a violation's looks, with a text taken as a
-    proposing's code with no line. It keeps each call."""
+    proposing's code with no line. It keeps each call, and waits where
+    the test holds it."""
 
     gives: list[Any] = field(default_factory=lambda: ["proposed"])
     calls: list[tuple[Any, datetime.date]] = field(default_factory=list)
+    # Where the test set one, every call waits for it before it gives.
+    held: threading.Event | None = None
 
     def __call__(self, company_id: UUID, handed: object, today: datetime.date) -> Any:
         self.calls.append((handed, today))
+        if self.held is not None:
+            assert self.held.wait(LIMIT), (
+                f"the proposing of {handed} was never released"
+            )
         given = self.gives.pop(0) if len(self.gives) > 1 else self.gives[0]
         if isinstance(given, BaseException):
             raise given
@@ -224,6 +231,8 @@ def play_following(scene: Callable[[], Awaitable[None]]) -> None:
             for one in built:
                 for release in one.looks.held.values():
                     release.set()
+                if one.proposes.held is not None:
+                    one.proposes.held.set()
             for one in built:
                 await asyncio.wait_for(one.follower.end(), LIMIT)
 
@@ -257,6 +266,42 @@ async def history_of(client: Client, violation: object) -> Json:
     history = await client.get_workflow_handle(course_id_of(violation)).fetch_history()
     held: Json = json.loads(history.to_json())
     return held
+
+
+def texts_of(history: Any) -> list[str]:
+    """Everything a history holds, for a search as text: each name, each
+    value that is a text, every other value as it is written, and a
+    payload's bytes as the JSON they decode to and not as the history's
+    own JSON writes them, in base64.
+
+    What of a history changes from one run to the next is a time, a
+    number or an id, and nothing else: a time is digits with `T`, `Z`,
+    hyphens, colons and a point between them, a number is digits, and an
+    id is hexadecimal digits and hyphens, a worker's identity with its
+    `@` among them. So a text that holds a letter from `g` to `z` beside
+    another letter stands in none of them: a time has no two letters side
+    by side, and an id none after `f`. Whoever searches what this gives
+    writes beside the needles why each is such a text."""
+    found: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            if set(value) == {"metadata", "data"}:
+                found.append(json.dumps(payloads_of(value)))
+                return
+            for name, inner in value.items():
+                found.append(name)
+                walk(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+        elif isinstance(value, str):
+            found.append(value)
+        elif value is not None:
+            found.append(json.dumps(value))
+
+    walk(history)
+    return found
 
 
 def events_of(history: Json, kind: str) -> list[Json]:

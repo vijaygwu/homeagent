@@ -59,7 +59,13 @@ from temporalio.client import (
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
 
-from agents.follow_temporal import Follower, Kept
+from agents.follow_temporal import (
+    COURSES_WORKER_NOT_STARTED,
+    NOT_FOLLOWING,
+    Follower,
+    Kept,
+    raised_as_text,
+)
 from agents.work import ENDINGS, TROUBLE, Work, call_agent
 from agents.work_pass import (
     ACTIVITY,
@@ -427,16 +433,23 @@ class Carrier:
 
         # Once the schedule is made, the company's violations are
         # followed. A follower that cannot begin has ended what it
-        # started, and ends the worker as its own run() ending by itself
-        # does: the schedule is left for the next worker.
+        # started, and ends the worker: the schedule is left for the next
+        # worker. What was raised is said, with its class and its text,
+        # on the worker's output alone, before the worker's last line,
+        # and the worker ends with the line of what happened, which is
+        # not that Temporal gave no answer.
         if self.follower is not None:
             began = Kept()
             with began:
                 await self.follower.begin(client)
             if began.raised is not None:
                 await self._shut_down(worker, running)
+                with contextlib.suppress(Exception):
+                    self.work.say(
+                        f"{COURSES_WORKER_NOT_STARTED}: {raised_as_text(began.raised)}"
+                    )
                 self._says_it_stopped()
-                raise CommandError(STOPPING)
+                raise CommandError(NOT_FOLLOWING)
 
         stopped = asyncio.ensure_future(self.stop.wait())
         either: set[asyncio.Future[Any]] = {running, stopped}

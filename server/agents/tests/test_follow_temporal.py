@@ -24,9 +24,10 @@ import json
 import sys
 import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
 import pytest
@@ -44,7 +45,10 @@ from temporalio.workflow import NondeterminismError
 from agents import follow, violation_course
 from agents.follow import Look, Proposing
 from agents.follow_temporal import (
+    COURSES_WORKER_NOT_STARTED,
+    COURSES_WORKER_RAISED,
     COURSES_WORKER_STOPPED,
+    NOT_FOLLOWING,
     Follower,
     Said,
     course_id_of,
@@ -70,6 +74,7 @@ from agents.tests.follow_support import (
     runs,
     status_of,
     steps_of,
+    texts_of,
 )
 from agents.tests.test_work_temporal import (
     has_a_schedule,
@@ -94,6 +99,19 @@ SERVER = Path(__file__).resolve().parents[2]
 # itself as a pass.
 COURSES = Path(__file__).resolve().parent / "histories" / "courses"
 # A made-up person's name, which must turn up in no history.
+#
+# Why no needle of this file can stand in a history or in a worker's
+# output by chance. What is searched for there, as part of a text, is
+# this name, each of its three parts, `Marisol`, `Okonkwo` and
+# `Devereux`, and the sentence `no code of a look`. What changes from one
+# run to the next in a history is a time, a number or an id (`texts_of`
+# of follow_support.py), and in a worker's output a violation's or a
+# company's id: digits, the letters `a` to `f`, hyphens, and in a time
+# `T` and `Z`, each between digits. Every needle holds two letters side
+# by side of which one comes after `f`, `ar`, `ko`, `ev` and `no` among
+# them, and a capital or a space besides, which no id holds; so none of
+# them is in a time, a number or an id, and where one is found it was
+# written there.
 A_NAME = "Marisol Okonkwo-Devereux"
 
 
@@ -540,10 +558,15 @@ def test_a_look_that_is_lost_is_made_again_after_the_wait_for_a_lost_look(
             step["retryPolicy"]["maximumAttempts"]
             for step in events_of(history, "ACTIVITY_TASK_SCHEDULED")
         } == {1}
-        whole = json.dumps(history)
+        # The whole history as text, each payload as what its bytes
+        # decode to. The needles are the name, its parts and a sentence:
+        # none can stand in a time, a number or an id (see `A_NAME`).
+        whole = "\n".join(texts_of(history))
         assert A_NAME not in whole and "no code of a look" not in whole
         for part in A_NAME.replace("-", " ").split():
             assert part not in whole
+        # The search sees what it looks for: the course's own id.
+        assert str(violation) in whole and "lost" in whole
         assert found.lines == [
             (
                 f"work: violation {violation}: lost: RuntimeError: the reading of "
@@ -775,9 +798,13 @@ def test_a_look_that_says_seen_again_is_followed_by_the_proposing(server: str) -
         ]
         for kind in ("ACTIVITY_TASK_FAILED", "WORKFLOW_TASK_FAILED"):
             assert kind not in kinds_of(history)
-        whole = json.dumps(history)
+        # The whole history as text, each payload as what its bytes
+        # decode to. The needles are the three parts of the name: none
+        # can stand in a time, a number or an id (see `A_NAME`).
+        whole = "\n".join(texts_of(history))
         for part in A_NAME.replace("-", " ").split():
             assert part not in whole
+        assert str(violation) in whole and "seen_again" in whole
         # What the proposing said went to the worker's output alone.
         of_the_proposing = [
             line
@@ -968,12 +995,21 @@ class Bench:
     look_gives: Any = None
     propose_gives: Any = None
     output_fails: bool = False
+    # What the next closings of the old connections raise, one each; a
+    # None, and every closing after the list, raises nothing.
+    closing_raises: list[BaseException | None] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         def write(line: str) -> None:
             if self.output_fails:
                 raise OSError("the worker's output is gone")
             self.lines.append(line)
+
+        def close() -> None:
+            self.order.append("close connections")
+            raised = self.closing_raises.pop(0) if self.closing_raises else None
+            if raised is not None:
+                raise raised
 
         def look(company: UUID, handed: object, today: datetime.date) -> Any:
             self.order.append("look")
@@ -994,7 +1030,7 @@ class Bench:
             ("close",),
             stand_in=True,
             write=write,
-            close_connections=lambda: self.order.append("close connections"),
+            close_connections=close,
             utc_now=lambda: self.now,
         )
         said = Said()
@@ -1033,7 +1069,7 @@ def test_a_look_is_handed_the_workers_company_and_day_and_returns_code_and_secon
     # days and fifteen hours.
     assert bench.look(violation) == ["before_day", 1 + 2 * 86_400 + 15 * 3_600]
     assert bench.looks == [(bench.company, violation, datetime.date(2026, 6, 10))]
-    assert bench.order == ["close connections", "look"]
+    assert bench.order == ["close connections", "look", "close connections"]
     assert bench.lines == [f"work: violation {violation}: before_day"]
 
     # A second later the day of UTC is the next: the look is handed it.
@@ -1159,7 +1195,8 @@ def test_a_notice_is_proposed_only_in_the_hours_its_day_is_the_day() -> None:
     assert bench.propose(violation) == "not_now"
     assert bench.propose(violation) == "not_now"
     assert bench.proposals == []
-    assert bench.order == ["close connections"] * 2
+    # Before each of the two calls and again as each returns.
+    assert bench.order == ["close connections"] * 4
     assert bench.lines == [f"work: violation {violation}: not_now"]
 
     bench.now = at(10)
@@ -1177,6 +1214,167 @@ def test_a_notice_is_proposed_only_in_the_hours_its_day_is_the_day() -> None:
     quick.propose_gives = Proposing("proposed", "notice 2 proposed")
     assert quick.propose(violation) == "proposed"
     assert quick.proposals == [(quick.company, violation, day)]
+
+
+def test_a_look_whose_wait_is_the_longest_is_a_look_and_not_lost() -> None:
+    """protects=the longest wait is a wait: a look whose seconds are
+    exactly the longest, which is every `before_day` whose look moment
+    is a week or more off, leaves the activity as that look with 604,800
+    beside it, and is not lost (the round of repairs of S3, B2; the
+    spec's "The workflow");
+    fails_when=the look's activity takes a number of seconds equal to
+    the longest wait for no number of a look: it returns `lost`, or
+    prints the line of a lost look, for a `before_day` whose day is
+    eight days off, twenty days off or years off, or whose look moment
+    is seven days off to the second; or it returns another number than
+    604,799 for a look moment one second nearer;
+    no_claim=the activity is called as the plain function it is; the cut
+    itself is `seconds_to_wait`'s, held by its own tests, and that a
+    course then waits 604,800 seconds is the workflow's own check, held
+    by the test of what it reads.
+    """
+    violation = str(uuid4())
+    assert follow.LONGEST_WAIT == violation_course.LONGEST_WAIT == 604_800
+    bench = Bench(now=at(12))
+    # From noon on the 10th the look moment after each of these days is
+    # more than seven days off: the wait is cut to the longest.
+    for cure_by in (
+        datetime.date(2026, 6, 18),
+        datetime.date(2026, 6, 30),
+        datetime.date(2030, 1, 1),
+    ):
+        bench.look_gives = Look("before_day", cure_by)
+        assert bench.look(violation) == ["before_day", 604_800], cure_by
+    assert bench.lines == [f"work: violation {violation}: before_day"]
+
+    # From 15:00 on the 10th to 15:00 on the 17th, the day after the
+    # 16th: seven days to the second, with nothing cut.
+    exact = Bench(now=at(15))
+    exact.look_gives = Look("before_day", datetime.date(2026, 6, 16))
+    assert exact.look(violation) == ["before_day", 604_800]
+    exact.now = at(15, 0, 1)
+    assert exact.look(violation) == ["before_day", 604_799]
+    assert exact.lines == [f"work: violation {violation}: before_day"]
+
+
+def test_a_proposing_is_handed_the_day_of_utc_of_a_moment_of_another_zone() -> None:
+    """protects=the proposing's day is the worker's day of UTC, as the
+    look's is: a notice carries that day, whatever zone the worker's
+    clock gives its moment in (the round of repairs of S3, B8; the
+    spec's decision 6);
+    fails_when=for a moment given in another zone the activity hands the
+    proposing the day of that zone and not the day of UTC of the same
+    moment: east of UTC, where the zone's day is the next, and west of
+    it, where it is the day before;
+    no_claim=the activity is called as the plain function it is. The
+    first moment is within the hours in which a notice is proposed, and
+    the second is proposed at with `--look-every`.
+    """
+    violation = str(uuid4())
+    # 01:00 on the 11th, nine hours east of UTC, is 16:00 UTC on the 10th.
+    east = Bench(
+        now=datetime.datetime(
+            2026, 6, 11, 1, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))
+        )
+    )
+    east.propose_gives = Proposing("proposed", "notice 2 proposed")
+    assert east.propose(violation) == "proposed"
+    assert east.proposals == [(east.company, violation, datetime.date(2026, 6, 10))]
+
+    # 20:00 on the 10th, eight hours west of UTC, is 04:00 UTC on the 11th.
+    west = Bench(
+        now=datetime.datetime(
+            2026, 6, 10, 20, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=-8))
+        ),
+        look_every=5,
+    )
+    west.propose_gives = Proposing("proposed", "notice 2 proposed")
+    assert west.propose(violation) == "proposed"
+    assert west.proposals == [(west.company, violation, datetime.date(2026, 6, 11))]
+
+
+def test_an_activity_closes_the_old_connections_again_as_it_returns() -> None:
+    """protects=the one thread of the courses holds no session of the
+    database from one look to the next: each activity closes the old
+    connections before its function and again once the function has
+    returned or raised, whatever came of it, and still returns nothing
+    but its code (the round of repairs of S3, C2);
+    fails_when=a look or a proposing does not close the old connections
+    after its function, where the function returned its value, returned
+    what is none, or raised, or where the hour kept the proposing from
+    being called; a closing that raises after the function leaves the
+    activity, a `SystemExit` among what it raises, changes the code the
+    activity returns, or is not said on the worker's output with its
+    class and its text; or a closing that raises before the function is
+    anything but `lost`, or is followed by a call of the function;
+    no_claim=the activities are called as the plain functions they are,
+    and the closing is the test's own, which keeps its place in the
+    order. That the real closing leaves the thread with no session is
+    the test with the database, in the file beside this one.
+    """
+    violation = str(uuid4())
+    around_a_look = ["close connections", "look", "close connections"]
+    around_a_proposing = ["close connections", "propose", "close connections"]
+
+    # A function that returns its value, and one that returns none.
+    bench = Bench()
+    bench.look_gives = Look("later_round")
+    bench.propose_gives = Proposing("proposed", "notice 2 proposed")
+    assert bench.look(violation) == ["later_round", 3 * 3_600]
+    assert bench.order == around_a_look
+    assert bench.propose(violation) == "proposed"
+    assert bench.order == around_a_look + around_a_proposing
+    bench.look_gives = None
+    bench.propose_gives = None
+    assert bench.look(violation) == ["lost", 1]
+    assert bench.propose(violation) == "lost"
+    assert bench.order == 2 * (around_a_look + around_a_proposing)
+
+    # A function that raises.
+    raising = Bench()
+    raising.look_gives = RuntimeError("no row")
+    raising.propose_gives = SystemExit("asked to leave")
+    assert raising.look(violation) == ["lost", 1]
+    assert raising.propose(violation) == "lost"
+    assert raising.order == around_a_look + around_a_proposing
+
+    # A closing that raises once the function has returned: the code
+    # stands, nothing leaves the activity, and the worker says so.
+    for raised in (
+        OperationalError("the server closed the connection"),
+        SystemExit("asked to leave"),
+    ):
+        said = f"its session was not closed: {type(raised).__name__}: {raised}"
+        after = Bench()
+        after.look_gives = Look("later_round")
+        after.closing_raises = [None, raised]
+        assert after.look(violation) == ["later_round", 3 * 3_600]
+        assert after.order == around_a_look
+        assert after.lines == [
+            f"work: violation {violation}: later_round",
+            f"work: violation {violation}: {said}",
+        ]
+        after = Bench()
+        after.propose_gives = Proposing("proposed", "notice 2 proposed")
+        after.closing_raises = [None, raised]
+        assert after.propose(violation) == "proposed"
+        assert after.order == around_a_proposing
+        assert after.lines == [
+            f"work: violation {violation}: notice 2 proposed",
+            f"work: violation {violation}: {said}",
+        ]
+
+    # A closing that raises before the function: lost, the function is
+    # not called, and the old connections are closed again all the same.
+    before = Bench()
+    before.look_gives = Look("later_round")
+    before.closing_raises = [OperationalError("no server")]
+    assert before.look(violation) == ["lost", 1]
+    assert before.order == ["close connections"] * 2
+    assert before.looks == []
+    assert before.lines == [
+        f"work: violation {violation}: lost: OperationalError: no server"
+    ]
 
 
 def test_what_a_proposing_says_is_printed_once_until_it_is_another() -> None:
@@ -1432,6 +1630,8 @@ def test_a_round_that_fails_is_said_once_and_the_next_round_starts_what_it_misse
             "work: violations: a round of starting failed: RPCError",
             "work: violations: following 2",
         ]
+        # The worker's output as text. The needle is the name, which no
+        # id of a violation or a company holds (see `A_NAME`).
         assert A_NAME not in "\n".join(found.lines)
 
     play_following(scene)
@@ -1703,26 +1903,61 @@ class NeverBegins(Follower):
         raise RuntimeError(f"no worker for the courses, said {A_NAME}")
 
 
+def cannot_be_built(client: Client, **handed: Any) -> Any:
+    """Stands in for what builds the SDK's worker of the courses: it
+    raises, with a text of two lines."""
+    raise RuntimeError(f"no worker for the courses,\nsaid {A_NAME}")
+
+
+@pytest.mark.parametrize("fails", ["as it begins", "as its SDK worker is built"])
 def test_a_follower_that_cannot_begin_ends_the_worker_with_its_line(
-    server: str,
+    server: str, fails: str
 ) -> None:
     """protects=a worker whose follower cannot begin does not go on as
-    if it followed: it ends as a worker whose own run ended by itself
-    does, with its last line and the line that it is stopping, and
-    leaves the schedule for the next worker (the spec's "The worker");
-    fails_when=a `begin` that raises is passed over, the worker ends
-    with the error itself or with its text, its last line is not
-    printed, or the schedule it made is deleted;
-    no_claim=the follower is the test's own, which raises as it begins.
+    if it followed, and says what happened: it prints one line with the
+    class and the text of what was raised, then its last line, and ends
+    with the line that the courses' worker could not be started, which
+    is not the line of a server that gives no answer; and it leaves the
+    schedule for the next worker (the spec's "The worker"; the round of
+    repairs of S3, C1);
+    fails_when=a `begin` that raises, or the product's own `begin` whose
+    SDK worker cannot be built, is passed over; what was raised is
+    printed nowhere, without its class or without its text, on more than
+    one line, or after the worker's last line; the worker ends with the
+    error itself, with a line that holds the error's text, or with S2's
+    line `work: Temporal gives no answer: stopping`; its last line is
+    not printed; a round of starting is made all the same; or the
+    schedule it made is deleted;
+    no_claim=the first follower is the test's own, which raises as it
+    begins; the second is the product's, handed what cannot build its
+    SDK worker. The text of what was raised goes to the worker's output
+    and nowhere else: nothing is started that Temporal could hold it in.
     """
 
     async def scene() -> None:
         one = started(server, ("close",), interval=NEVER_DUE)
-        one.carrier.follower = NeverBegins(work=one.carrier.work)
+        if fails == "as it begins":
+            one.carrier.follower = NeverBegins(work=one.carrier.work)
+            readings: list[UUID] = []
+        else:
+            found = with_a_follower(
+                one, violations=[uuid4()], new_worker=cannot_be_built
+            )
+            readings = found.readings
         with pytest.raises(CommandError) as ended:
             await asyncio.wait_for(one.carrier.run(), LIMIT)
-        assert str(ended.value) == STOPPING
-        assert one.lines == ["work: stopped after 0 passes"]
+        assert str(ended.value) == NOT_FOLLOWING != STOPPING
+        assert NOT_FOLLOWING == (
+            "work: violations: the courses' worker could not be started: stopping"
+        )
+        assert one.lines == [
+            (
+                f"{COURSES_WORKER_NOT_STARTED}: RuntimeError: no worker for the "
+                f"courses, said {A_NAME}"
+            ),
+            "work: stopped after 0 passes",
+        ]
+        assert readings == []
         client = await Client.connect(server)
         assert await has_a_schedule(client, one.company_id)
         await client.get_schedule_handle(f"work-{one.company_id}").delete()
@@ -1749,15 +1984,19 @@ def test_a_courses_worker_that_stops_by_itself_is_said_once_and_the_passes_go_on
     server: str,
 ) -> None:
     """protects=where the SDK worker of the courses ends by itself, the
-    worker says once that no violation is followed until it is started
-    again, and goes on carrying its passes out (the spec's "The
-    worker");
+    worker says what its run() raised, with its class and its text, and
+    then, once, that no violation is followed until it is started again,
+    and goes on carrying its passes out (the spec's "The worker"; the
+    round of repairs of S3, C1);
     fails_when=the courses' worker ending by itself ends the worker of
-    the passes, is said more than once or with the error's text, or is
-    not said; the rounds of starting go on; or the worker does not end
-    well when it is then told to stop;
+    the passes; what its run() raised is not said, is said without its
+    class or its text, more than once, or anywhere but directly before
+    the line that no violation is followed; that line is said more than
+    once or not at all; the rounds of starting go on; or the worker does
+    not end well when it is then told to stop;
     no_claim=the courses' worker is the test's own, whose run raises at
-    once; the passes' worker is the SDK's.
+    once; the passes' worker is the SDK's. The text goes to the worker's
+    output alone.
     """
 
     async def scene() -> None:
@@ -1778,6 +2017,344 @@ def test_a_courses_worker_that_stops_by_itself_is_said_once_and_the_passes_go_on
         assert running.exception() is None
         assert one.lines.count(COURSES_WORKER_STOPPED) == 1
         assert one.lines[-1] == "work: stopped after 0 passes"
-        assert A_NAME not in "\n".join(one.lines)
+        # What the courses' worker raised, with its class and its text,
+        # once, directly before the line that no violation is followed.
+        raised = (
+            f"{COURSES_WORKER_RAISED}: RuntimeError: the courses' worker failed, "
+            f"said {A_NAME}"
+        )
+        assert COURSES_WORKER_RAISED == "work: violations: the courses' worker raised"
+        assert one.lines.count(raised) == 1
+        assert one.lines.index(raised) + 1 == one.lines.index(COURSES_WORKER_STOPPED)
+        assert [line for line in one.lines if A_NAME in line] == [raised]
+
+    play_following(scene)
+
+
+# --- The round of repairs: what a worker is built with, and how it ends --------------
+
+
+class RunsUntilShutDown:
+    """Stands in for an SDK worker: it keeps what it was built with, its
+    run() ends when it is shut down, and it counts how often it was."""
+
+    built: ClassVar[list["RunsUntilShutDown"]] = []
+
+    def __init__(self, client: Client, **handed: Any) -> None:
+        self.handed = handed
+        self.shut_down = 0
+        self.ended = False
+        self._told = asyncio.Event()
+        RunsUntilShutDown.built.append(self)
+
+    async def run(self) -> None:
+        await self._told.wait()
+        self.ended = True
+
+    async def shutdown(self) -> None:
+        self.shut_down += 1
+        self._told.set()
+
+
+def test_a_worker_is_built_to_make_one_look_at_a_time(server: str) -> None:
+    """protects=a worker makes one look at a time: the SDK worker of the
+    courses is built with room for one activity and with an executor of
+    one thread, so that neither a second look nor a proposing is made
+    while one is in hand (the round of repairs of S3, B1; the spec's
+    "The worker");
+    fails_when=the follower hands what builds its SDK worker another
+    number of activities at a time than one, an executor that is no pool
+    of threads or has more threads than one, another task queue than the
+    company's, another workflow than the course, other activities than
+    the look and the proposing in that order, or anything beside those
+    five;
+    no_claim=what builds the SDK's worker is the test's own, which keeps
+    what it was handed. That the SDK's worker then takes no second
+    activity while one runs is the SDK's own; the test of a stop holds a
+    look in hand and counts the looks made meanwhile.
+    """
+
+    async def scene() -> None:
+        RunsUntilShutDown.built.clear()
+        found = following(new_worker=RunsUntilShutDown)
+        client = await Client.connect(server)
+        await found.follower.begin(client)
+        (of_the_courses,) = RunsUntilShutDown.built
+        handed = of_the_courses.handed
+        assert set(handed) == {
+            "task_queue",
+            "workflows",
+            "activities",
+            "activity_executor",
+            "max_concurrent_activities",
+        }
+        assert handed["max_concurrent_activities"] == 1
+        executor = handed["activity_executor"]
+        assert isinstance(executor, ThreadPoolExecutor)
+        assert executor._max_workers == 1
+        assert handed["task_queue"] == found.queue
+        assert handed["workflows"] == [ViolationCourse]
+        assert [one.__name__ for one in handed["activities"]] == [
+            "look_at_violation",
+            "propose_violation_notice",
+        ]
+
+    play_following(scene)
+
+
+def test_a_proposing_that_times_out_decides_nothing_and_the_course_goes_on(
+    server: str,
+) -> None:
+    """protects=a proposing whose activity fails all the same, by its
+    timeout, which the server says and no function of the product,
+    decides nothing: the course waits the look's own seconds and looks
+    again (the round of repairs of S3, B3; the spec's "The workflow";
+    worker rule 8);
+    fails_when=a proposing that takes longer than the timeout the course
+    was handed fails the course or its task, is tried a second time
+    under the same schedule, is followed by another wait than the look's
+    own, keeps the course from its next look, or is recorded as
+    completed;
+    no_claim=the timeout is one second here, handed to the course by the
+    test, and the look's wait one second; the held proposing is let go
+    once the server has said that it timed out, and what it then returns
+    goes nowhere.
+    """
+
+    async def scene() -> None:
+        violation = uuid4()
+        release = threading.Event()
+        proposes = Proposes(held=release)
+        found = following(
+            looks=Looks({str(violation): ["seen_again", "closed"]}), proposes=proposes
+        )
+        client = await Client.connect(server)
+        await found.follower.begin(client)
+        await started_by_the_test(client, found, violation, 1, 2)
+
+        async def timed_out() -> bool:
+            return "ACTIVITY_TASK_TIMED_OUT" in kinds_of(
+                await history_of(client, violation)
+            )
+
+        await until(timed_out, "the server to say that the proposing timed out")
+        release.set()
+        assert await ended_with(client, violation) == "closed"
+        history = await history_of(client, violation)
+        assert steps_of(history) == ["look", "propose", "wait 1s", "look"]
+        assert kinds_of(history).count("ACTIVITY_TASK_TIMED_OUT") == 1
+        assert kinds_of(history).count("ACTIVITY_TASK_STARTED") == 3
+        assert results_of(history) == [["seen_again", 1], ["closed", 1]]
+        for kind in (
+            "ACTIVITY_TASK_FAILED",
+            "WORKFLOW_TASK_FAILED",
+            "WORKFLOW_EXECUTION_FAILED",
+        ):
+            assert kind not in kinds_of(history)
+        assert proposes.of(violation) == 1
+        assert patches_of(history) == [{"id": "proposes-a-notice", "deprecated": False}]
+
+    play_following(scene)
+
+
+def test_a_follower_hands_its_look_every_to_the_proposing_as_to_the_look(
+    server: str,
+) -> None:
+    """protects=`--look-every` is the follower's for both activities: a
+    worker started with it proposes at any hour, and a worker started
+    without it only from 10:00 UTC, through a follower that began and
+    not through an activity a test built for itself (the round of
+    repairs of S3, B4; the spec's "The worker" and decision 6);
+    fails_when=with a clock at 03:00 UTC, the course of a follower with
+    `look_every` that met `seen_again` does not call the proposing, or
+    its history holds another result of the proposing than `proposed`;
+    or the course of a follower with none calls the proposing at that
+    hour, holds another result of it than `not_now`, or waits another
+    number of seconds after it than the twelve hours to 15:00 UTC;
+    no_claim=the look and the proposing are the tests' own, and the
+    clock stands still. The second course, whose next look is twelve
+    hours off, is ended by the test.
+    """
+
+    def early() -> datetime.datetime:
+        return at(3)
+
+    async def scene() -> None:
+        client = await Client.connect(server)
+        day = datetime.date(2026, 6, 10)
+
+        with_it = uuid4()
+        quick = following(
+            looks=Looks({str(with_it): ["seen_again", "closed"]}),
+            look_every=1,
+            clock=early,
+        )
+        await quick.follower.begin(client)
+        await started_by_the_test(client, quick, with_it, LOOK_TIMEOUT, LOST_WAIT)
+        assert await ended_with(client, with_it) == "closed"
+        assert results_of(await history_of(client, with_it)) == [
+            ["seen_again", 1],
+            "proposed",
+            ["closed", 1],
+        ]
+        assert quick.proposes.calls == [(str(with_it), day)]
+
+        without = uuid4()
+        daily = following(
+            looks=Looks({str(without): ["seen_again"]}), look_every=None, clock=early
+        )
+        await daily.follower.begin(client)
+        await started_by_the_test(client, daily, without, LOOK_TIMEOUT, LOST_WAIT)
+
+        async def waits() -> bool:
+            return "TIMER_STARTED" in kinds_of(await history_of(client, without))
+
+        await until(waits, "the course to wait after its proposing")
+        history = await history_of(client, without)
+        assert steps_of(history) == ["look", "propose", "wait 43200s"]
+        assert results_of(history) == [["seen_again", 43_200], "not_now"]
+        assert daily.proposes.calls == []
+        assert daily.lines == [
+            f"work: violation {without}: seen_again",
+            f"work: violation {without}: not_now",
+        ]
+        await end_course(client, without)
+
+    play_following(scene)
+
+
+class RaisesWhenTold:
+    """Stands in for the SDK's worker of the passes: its run() raises
+    once the test tells it to, as a worker's does whose server went for
+    good, or once it is shut down."""
+
+    built: ClassVar[list["RaisesWhenTold"]] = []
+
+    def __init__(self, client: Client, **handed: Any) -> None:
+        self.told = asyncio.Event()
+        self.shut_down = 0
+        RaisesWhenTold.built.append(self)
+
+    async def run(self) -> None:
+        await self.told.wait()
+        raise RuntimeError("the poll of the passes' worker failed for good")
+
+    async def shutdown(self) -> None:
+        self.shut_down += 1
+        self.told.set()
+
+
+def test_a_passes_worker_that_ends_by_itself_ends_the_follower_before_the_last_line(
+    server: str,
+) -> None:
+    """protects=where the SDK worker of the passes ends by itself, the
+    worker ends its follower before it prints its last line: the look in
+    hand is finished first, and no line of a look stands after `work:
+    stopped after <n> passes` (the round of repairs of S3, B5; criterion
+    12's last line);
+    fails_when=a worker whose passes' SDK worker raised while a look was
+    in hand prints its last line before that look has ended, ends before
+    it, prints the look's line after its last line, or ends otherwise
+    than with S2's line of a server that gives no answer; or it ends the
+    course, or deletes the schedule, which is the next worker's to end;
+    no_claim=the passes' worker is the test's own, whose run() raises
+    when the test says; the courses' worker is the SDK's, and the look
+    is the test's, held in hand until the test lets it go.
+    """
+
+    async def scene() -> None:
+        RaisesWhenTold.built.clear()
+        violation = uuid4()
+        one = started(server, ("close",), interval=NEVER_DUE, new_worker=RaisesWhenTold)
+        found = with_a_follower(one, violations=[violation])
+        running = one.run()
+        client = await Client.connect(server)
+        await looked(found, violation, 2)
+
+        # A look is held in hand, which gives another code than the last,
+        # so that it is printed when it ends; and the passes' worker ends
+        # by itself.
+        release = threading.Event()
+        found.looks.held[str(violation)] = release
+        found.looks.codes[str(violation)] = ["later_round"]
+        before = found.looks.at(violation)
+
+        async def in_hand() -> bool:
+            return found.looks.at(violation) > before
+
+        await until(in_hand, "a look to be in hand")
+        (of_the_passes,) = RaisesWhenTold.built
+        of_the_passes.told.set()
+        done, _ = await asyncio.wait({running}, timeout=1)
+        assert not done, "the worker ended while a look was in hand"
+        assert "work: stopped after 0 passes" not in one.lines
+        release.set()
+        with pytest.raises(CommandError) as ended:
+            await asyncio.wait_for(running, LIMIT)
+        assert str(ended.value) == STOPPING
+        assert one.lines[-2:] == [
+            f"work: violation {violation}: later_round",
+            "work: stopped after 0 passes",
+        ]
+        assert of_the_passes.shut_down >= 1
+        # The course and the schedule are left for the next worker: here
+        # the test ends both.
+        assert await runs(client, violation)
+        assert await has_a_schedule(client, one.company_id)
+        await client.get_schedule_handle(f"work-{one.company_id}").delete()
+        found.violations.clear()
+        await end_course(client, violation)
+
+    play_following(scene)
+
+
+class CannotBeShutDown:
+    """Stands in for the SDK's worker of the passes where the worker's
+    own code has a fault: its run() ends at once, and every shutdown of
+    it raises."""
+
+    def __init__(self, client: Client, **handed: Any) -> None:
+        self.handed = handed
+
+    async def run(self) -> None:
+        return None
+
+    async def shutdown(self) -> None:
+        raise TypeError("a fault of the worker's own code")
+
+
+def test_the_follower_is_ended_however_the_passes_ended(server: str) -> None:
+    """protects=the follower's SDK worker is ended however the passes
+    ended, a fault of the worker's own code among it, and is not left to
+    be cancelled with the event loop, where a worker that is cancelled
+    and not stopped can hang the process (the round of repairs of S3,
+    B6; worker rule 12's reason);
+    fails_when=a worker whose passes' SDK worker ended by itself and then
+    raised as it was shut down leaves its follower's SDK worker running:
+    that worker is not shut down, is shut down more than once, or its
+    run() has not ended when the worker's own run has; the fault itself
+    is swallowed; or a second end of the follower shuts it down again;
+    no_claim=both SDK workers are the test's own: the passes' ends at
+    once and raises at every shutdown, and the courses' keeps what it
+    was built with and counts its shutdowns. That the SDK's own worker
+    finishes the look in hand as it is shut down is the test of a stop.
+    """
+
+    async def scene() -> None:
+        RunsUntilShutDown.built.clear()
+        one = started(
+            server, ("close",), interval=NEVER_DUE, new_worker=CannotBeShutDown
+        )
+        found = with_a_follower(one, violations=[], new_worker=RunsUntilShutDown)
+        with pytest.raises(TypeError, match="a fault of the worker's own code"):
+            await asyncio.wait_for(one.carrier.run(), LIMIT)
+        (of_the_courses,) = RunsUntilShutDown.built
+        assert of_the_courses.shut_down == 1
+        assert of_the_courses.ended
+        await found.follower.end()
+        assert of_the_courses.shut_down == 1
+        client = await Client.connect(server)
+        assert await has_a_schedule(client, one.company_id)
+        await client.get_schedule_handle(f"work-{one.company_id}").delete()
 
     play_following(scene)
