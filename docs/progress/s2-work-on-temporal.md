@@ -357,7 +357,7 @@ Made by the builder in `var/s2/breaks/c/`, a copy of `server/` with the top fold
 
 `main`'s counts are the job's own; its seconds are the ones the progress file of the piece before records for its gate on `59cad40`. `main` was not run here. The 158 tests more are the piece's: 149 side by side and 9 one after another.
 
-No test failed in the gate, so none was run again. After it `git status` named nothing, the head was `9f54bde`, and no container of the project was left, a worker's, a Temporal server's and the `-prod` stack's among them. The three volumes of the project stay, Temporal's among them, until `make reset`. The commit after the gates holds this file and changes nothing else.
+No test failed in the gate, so none was run again. After it `git status` named nothing, the head was `9f54bde`, and no container of the project was left, a worker's, a Temporal server's and the `-prod` stack's among them. The three volumes of the project stay, Temporal's among them, until `make reset`. The two commits after the gates hold this file and change nothing else.
 
 **Criterion 23's other half**, the network cut for `make test`'s containers, was shown before the gates, on `dfa80ee`, whose code is the gate's: "Whole runs before the gates".
 
@@ -484,6 +484,10 @@ The builder wrote the four modules, the commands' arguments, the Makefile, the t
 5. **Existing import lines were widened**, beside the tests added: one in each of `test_inbox_commands.py`, `test_lender_runner.py` and `test_report_runner.py`, two in `test_inspection_command.py`. No existing test and no existing helper was changed.
 6. **`make work` hands `SEED` and `SCALE` on its line**, beside the `WORK_ARGS` the spec names (decision log, 23).
 7. **The main's seconds are not from a run of `main` here**: they are the ones the progress file of the piece before records for its gate, on this laptop.
+8. **One shell command that rewrites a file was typed, and changed nothing**: a `sed -i` whose file was `/dev/null`, by a slip, while a scratch file under `var/` was meant. No file of the tree was touched by it, and none was ever rewritten by a shell command but the block of item 2.
+9. **The production image was built once by hand, before the gates**, under the builder's own `-prod` project and with that name on every call, to read its size and to try the refusal's line of `scripts/check_prod.sh` before the script was committed. What it left was removed with the command the script's own comment gives, `down -v` under that project's name. No other project was touched.
+10. **One part was first asked to put its tests into the wrong files**, the tests of the four commands' arguments into the files of the action layer's commands. The builder corrected it by a message before a test was written there ("Where the code … was not what the spec said", 4).
+11. **The gates were run by a script of the builder's**, `var/s2/gates.sh`, which runs the brief's seven steps as they are written, one after another, and keeps each one's exit and seconds. It adds no step and takes none out.
 
 ## Not verified
 
