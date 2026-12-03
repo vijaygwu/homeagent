@@ -1155,6 +1155,73 @@ def test_a_ledger_that_cannot_be_read_rests_the_agent(files: AgentFiles) -> None
     assert len(said) == 2 and running.work.rests["lender"].seconds == 60
 
 
+NO_LEDGER_TO_READ = "the ledger cannot be read"
+THE_DAY_IS_SPENT = "less than a cent is left of the day"
+
+
+@pytest.mark.parametrize("meanwhile", [NO_LEDGER_TO_READ, THE_DAY_IS_SPENT])
+def test_whether_an_agent_rests_is_asked_before_the_days_figure(
+    files: AgentFiles, meanwhile: str
+) -> None:
+    """protects=an agent that rests is asked nothing about money: while
+    it rests, a ledger that cannot be read and a day whose limit is
+    reached say nothing and move no rest (the spec's "The pass": whether
+    an agent rests is asked before the day's figure);
+    fails_when=a step for an agent that rests, with a real model, whose
+    ledger cannot be read or holds less than a cent of the day, has
+    another code than `resting`, prints a line, starts the rest anew,
+    doubles it, notes the day's limit as said, or calls a command; or,
+    once the rest is over, the same ledger does not give its own code and
+    its own line;
+    no_claim=the commands are a recorder's; the rest is one a command
+    that stopped gave the agent, and the ledger's state is the test's.
+    """
+    recorded = Recorded()
+
+    def stops() -> str:
+        raise CommandError("the level is not one a run starts under")
+
+    recorded.does = {"code_invoice_emails": stops}
+    running = worker(uuid4(), ("invoice",), call=recorded, day_limit_micro=FIVE_DOLLARS)
+    assert running.step("invoice") == STOPPED
+    assert running.said() == [
+        "work: invoice: stopped: the level is not one a run starts under"
+    ]
+    rest = dataclasses.replace(running.work.rests["invoice"])
+    assert rest.seconds == 60
+
+    # While it rests, the ledger comes to a state that has a code and a
+    # line of its own.
+    if meanwhile == NO_LEDGER_TO_READ:
+        files.spend_ledger.parent.mkdir(parents=True, exist_ok=True)
+        files.spend_ledger.write_bytes(b"not json\n")
+    else:
+        reserved(files, START - datetime.timedelta(minutes=1), 4_990_001)
+    for seconds in (0, 30, 29):
+        running.clocks.advance(seconds)
+        assert running.step("invoice") == RESTING
+    assert running.said() == []
+    assert running.work.rests["invoice"] == rest
+    assert running.work.said_day_limit == {}
+    assert recorded.commands() == ["code_invoice_emails"]
+
+    # The rest is over: now the ledger is asked, and answers as it does
+    # for an agent that never rested.
+    running.clocks.advance(1)
+    if meanwhile == NO_LEDGER_TO_READ:
+        assert running.step("invoice") == LEDGER_UNREADABLE
+        (line,) = running.said()
+        assert line.startswith("work: invoice: rests: the spend ledger cannot be read")
+        assert running.work.rests["invoice"].seconds == 120
+    else:
+        assert running.step("invoice") == DAY_LIMIT
+        assert running.said() == [
+            "work: invoice: not called: 4.99 of 5.00 dollars reserved today"
+        ]
+        assert running.work.rests["invoice"] == rest
+    assert recorded.commands() == ["code_invoice_emails"]
+
+
 @pytest.mark.django_db
 def test_where_two_endings_hold_the_first_gives_the_code_and_the_agent_rests_once(
     inbox: Inbox, files: AgentFiles, api: CannedTransport
