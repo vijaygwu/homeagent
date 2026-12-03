@@ -179,24 +179,28 @@ def _decided_on(proposal_id: UUID) -> str:
 
 def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
     """protects=work rule 3 and the spec's bullet On the Agents page: a
-    photograph's reading is the fourth kind of run, the last, with two
+    photograph's reading is the fourth kind of run, with two
     tasks of its own, the five states of a photograph as what a run can
     come to, and a trigger that holds what the photograph's own address
     needs;
-    fails_when=`photograph_reading` is not the last of `RUN_KINDS` or not
-    in `RunKind`, `read_photograph` or `propose_finding` is no task of a
-    step, one of the five states of `PHOTOGRAPH_STATES` is no outcome of a
-    run, the trigger of a photograph holds another name than the six
+    fails_when=`photograph_reading` is not the fourth of `RUN_KINDS` or
+    not in `RunKind`, `read_photograph` or `propose_finding` is no task of
+    a step, one of the five states of `PHOTOGRAPH_STATES` is no outcome of
+    a run, the trigger of a photograph holds another name than the six
     written out here, or a run's detail cannot hold that trigger;
     no_claim=the names are read, and no request is made; that the screens
-    word each of them is held by the screens' tests.
+    word each of them is held by the screens' tests. The fifth kind, a
+    drafted reply to an owner's email
+    (docs/specs/m4-2-2-owner-reply-agent.md), stands after it with its
+    five tasks, its one outcome and its trigger: those are
+    `test_owner_reply_runs.py`'s.
     """
-    assert RUN_KINDS[-1] == KIND
-    assert len(RUN_KINDS) == 4
+    assert RUN_KINDS[3] == KIND
+    assert len(RUN_KINDS) == 5
     assert get_args(RunKind) == RUN_KINDS
     tasks = get_args(RunTask)
-    assert tasks[-2:] == ("read_photograph", "propose_finding")
-    assert len(tasks) == len(set(tasks)) == 20
+    assert tasks[18:20] == ("read_photograph", "propose_finding")
+    assert len(tasks) == len(set(tasks)) == 25
     outcomes = get_args(RunOutcome)
     assert set(PHOTOGRAPH_STATES) <= set(outcomes)
     assert PHOTOGRAPH_STATES == (
@@ -206,7 +210,7 @@ def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
         "nothing_found",
         "not_read",
     )
-    assert len(outcomes) == len(set(outcomes)) == 13
+    assert len(outcomes) == len(set(outcomes)) == 14
     assert list(RunPhotographTriggerOut.model_fields) == [
         "kind",
         "association",
@@ -220,7 +224,7 @@ def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
     )
     shapes = get_args(AgentRunDetailOut.model_fields["trigger"].annotation)
     assert RunPhotographTriggerOut in shapes
-    assert len(shapes) == 4
+    assert len(shapes) == 5
 
 
 # --- A run for each reading that proposed or needs a person -------------------------

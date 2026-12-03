@@ -136,7 +136,7 @@ MADE: dict[str, int | None] = {
 
 def records(client: ApiClient) -> list[dict[str, Any]]:
     """The reading, which must answer 200 with one item for each of the
-    five kinds, each with its fourteen names in their order."""
+    six kinds, each with its fourteen names in their order."""
     response = client.get(RECORDS)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -148,6 +148,7 @@ def records(client: ApiClient) -> list[dict[str, Any]]:
         "board_report_draft",
         "close_preparation",
         "photograph_reading",
+        "owner_reply_draft",
     ]
     for item in items:
         assert list(item) == ITEM_NAMES, item
@@ -155,9 +156,11 @@ def records(client: ApiClient) -> list[dict[str, Any]]:
 
 
 def card(client: ApiClient) -> dict[str, Any]:
-    """The Inspection agent's item, the last, which must be named by the
-    runner's own name for its agent."""
-    item = records(client)[-1]
+    """The Inspection agent's item, the fifth, which must be named by the
+    runner's own name for its agent. The sixth is the Owner reply agent's
+    (docs/specs/m4-2-2-owner-reply-agent.md), which
+    `test_owner_reply_card.py` holds."""
+    item = records(client)[4]
     assert (item["kind"], item["name"]) == (KIND, "Inspection agent")
     return {count: item[count] for count in COUNTS}
 
@@ -349,11 +352,12 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     assert counted_row_by_row() == MADE
     assert card(client) == MADE
     after = records(client)
-    assert after[-1] == {"kind": KIND, "name": "Inspection agent", **MADE}
-    # The four other agents' cards are as they were, and hold none of the
+    assert after[4] == {"kind": KIND, "name": "Inspection agent", **MADE}
+    # The five other agents' cards are as they were, and hold none of the
     # five counts of this one.
     assert after[:4] == before[:4]
-    for item in after[:4]:
+    assert after[5] == before[5]
+    for item in (*after[:4], after[5]):
         for count in ITS_OWN:
             assert item[count] is None, (item["kind"], count)
     # The function is the endpoint's, with nothing between them.
@@ -417,7 +421,7 @@ def test_the_card_is_named_fenced_and_asks_three_times(
     company, a company reads its own rows alone, every staff member reads
     the card and the reading writes nothing, and it asks the database a
     fixed number of times for this card;
-    fails_when=the card's kind is not the last of `RECORD_KINDS`; its name
+    fails_when=the card's kind is not the fifth of `RECORD_KINDS`; its name
     is not the runner's own, in a company with readings, in one whose
     readings were logged for another agent, or in one with no row; a
     company with no row reads anything but noughts and the three nulls; a
@@ -430,9 +434,9 @@ def test_the_card_is_named_fenced_and_asks_three_times(
     than the session's, takes a lock, or leaves another row or another
     audit entry behind;
     no_claim=how long a statement takes on more rows than these. That the
-    whole reading sends at most nine statements that name a table of an
+    whole reading sends at most ten statements that name a table of an
     agent or `proposal` is held by `test_records_api.py`, with the four
-    other agents' rows.
+    agents' rows before this one's.
     """
     company = world.company
     other = build_world(two_companies.b)
@@ -444,8 +448,8 @@ def test_the_card_is_named_fenced_and_asks_three_times(
     client, theirs = world.client("manager"), other.client("admin")
 
     # The names.
-    assert RECORD_KINDS[-1] == KIND
-    assert len(RECORD_KINDS) == 5
+    assert RECORD_KINDS[4] == KIND
+    assert len(RECORD_KINDS) == 6
     assert RECORD_AGENT_NAMES[KIND] == AGENT_NAME == "Inspection agent"
     # A company made by `create_company` alone: the card is there, named,
     # with noughts and the three nulls.

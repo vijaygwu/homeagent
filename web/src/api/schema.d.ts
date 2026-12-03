@@ -1297,6 +1297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/log_owner_reply_draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Owner Reply Draft
+         * @description Run the log_owner_reply_draft command as the signed-in staff user.
+         */
+        post: operations["command_log_owner_reply_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/log_photograph_reading": {
         parameters: {
             query?: never;
@@ -2503,9 +2523,10 @@ export interface paths {
          * List Owner Emails
          * @description The company's owners' emails, newest first, one page at a time: all
          *     of them, those of one status, or with `waiting` those that are not
-         *     finished. Four statements for a page of any size: the page, its
-         *     handlings, and the two of the sender's rule. A row holds no text of an
-         *     email, and the page's statement reads none.
+         *     finished. Five statements for a page of any size: the page, its
+         *     handlings, its drafts with the state of each draft's proposal, and the
+         *     two of the sender's rule. A row holds no text of an email, and the
+         *     page's statement reads none.
          */
         get: operations["correspondence_api_list_owner_emails"];
         put?: never;
@@ -2526,8 +2547,11 @@ export interface paths {
         /**
          * Get Owner Email
          * @description One email with its text, whose record its address is on today, its
-         *     reply and what finished it. An email of another company and an id that
-         *     is no email's both answer 404.
+         *     reply, what finished it, and what the Owner reply agent made of it:
+         *     its draft with the proposal that waits, or, for an email the agent
+         *     has made nothing of, what stands in the way of a draft today. An
+         *     email of another company and an id that is no email's both answer
+         *     404.
          */
         get: operations["correspondence_api_get_owner_email"];
         put?: never;
@@ -3414,7 +3438,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading" | "owner_reply_draft";
             /** Name */
             name: string;
             /** Needs Person */
@@ -3446,14 +3470,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft";
             /** Model */
             model: string;
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied";
             /** Prompt Version */
             prompt_version: string;
             /** Started At */
@@ -3463,7 +3487,7 @@ export interface components {
             /** Trail */
             trail: components["schemas"]["RunTrailEntryOut"][];
             /** Trigger */
-            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"];
+            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"] | components["schemas"]["RunOwnerEmailTriggerOut"];
         };
         /** AgentRunListParams */
         AgentRunListParams: {
@@ -3485,12 +3509,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft";
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied";
             /** Started At */
             started_at: string;
             /** Subject */
@@ -5122,6 +5146,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["LogInvoiceCodingResult"];
+        };
+        /** Command_log_owner_reply_draft_Body */
+        Command_log_owner_reply_draft_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogOwnerReplyDraftPayload"];
+        };
+        /** Command_log_owner_reply_draft_Response */
+        Command_log_owner_reply_draft_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogOwnerReplyDraftResult"];
         };
         /** Command_log_photograph_reading_Body */
         Command_log_photograph_reading_Body: {
@@ -7377,6 +7421,66 @@ export interface components {
              */
             coding_id: string;
         };
+        /** LogOwnerReplyDraftPayload */
+        LogOwnerReplyDraftPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "drafted" | "nothing_to_cite" | "nothing_usable" | "invalid_answer" | "refused" | "truncated" | "unparsed" | "too_large" | "tag_in_text" | "blocked";
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Left Open */
+            left_open: string[];
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposal Id */
+            proposal_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Sections Sent */
+            sections_sent: number;
+            /** Unit Id */
+            unit_id?: string | null;
+            /** Unusable */
+            unusable: components["schemas"]["UnusablePartPayload"][];
+        };
+        /** LogOwnerReplyDraftResult */
+        LogOwnerReplyDraftResult: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+        };
         /** LogPhotographReadingPayload */
         LogPhotographReadingPayload: {
             /**
@@ -7740,10 +7844,51 @@ export interface components {
             /** Periods Created */
             periods_created: number;
         };
+        /**
+         * OwnerDraftProposalOut
+         * @description The proposal of `finalize_owner_reply` a draft waits as, from its
+         *     stored payload.
+         */
+        OwnerDraftProposalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Letter Sha256 */
+            letter_sha256: string;
+            /** Parts */
+            parts: components["schemas"]["ReplyPartOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /** Unit Id */
+            unit_id: string | null;
+        };
+        /**
+         * OwnerDraftUnusablePartOut
+         * @description A part of the agent's reply that code left out.
+         */
+        OwnerDraftUnusablePartOut: {
+            /** Part */
+            part: number;
+            /** Point */
+            point: string | null;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "unusable_text" | "no_source" | "malformed_source" | "unknown_source" | "unpaired_quotation" | "false_quotation" | "unquoted_section" | "figure_not_stated" | "uncited_figure" | "stray_digit";
+        };
         /** OwnerEmailDetailOut */
         OwnerEmailDetailOut: {
+            /** Agent Drafts */
+            agent_drafts: ("no_association" | "several_associations" | "level_off") | null;
             /** Body */
             body: string;
+            draft: components["schemas"]["OwnerReplyDraftOut"] | null;
             /** From Address */
             from_address: string;
             handling: components["schemas"]["OwnerEmailHandlingOut"] | null;
@@ -7763,7 +7908,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "new" | "replied" | "set_aside";
+            status: "new" | "drafted" | "needs_person" | "replied" | "set_aside";
             /** Subject */
             subject: string;
         };
@@ -7793,7 +7938,7 @@ export interface components {
              */
             limit: number;
             /** Status */
-            status?: ("new" | "replied" | "set_aside" | "waiting") | null;
+            status?: ("new" | "drafted" | "needs_person" | "replied" | "set_aside" | "waiting") | null;
         };
         /** OwnerEmailOut */
         OwnerEmailOut: {
@@ -7814,7 +7959,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "new" | "replied" | "set_aside";
+            status: "new" | "drafted" | "needs_person" | "replied" | "set_aside";
             /** Subject */
             subject: string;
         };
@@ -7873,6 +8018,48 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * OwnerReplyDraftOut
+         * @description What the Owner reply agent made of the email.
+         */
+        OwnerReplyDraftOut: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Association Name */
+            association_name: string;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "drafted" | "nothing_to_cite" | "nothing_usable" | "invalid_answer" | "refused" | "truncated" | "unparsed" | "too_large" | "tag_in_text" | "blocked";
+            /** Documents Recorded Since */
+            documents_recorded_since: boolean;
+            /** Drafted At */
+            drafted_at: string;
+            /** Left Open */
+            left_open: string[];
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person";
+            proposal: components["schemas"]["OwnerDraftProposalOut"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Sections Sent */
+            sections_sent: number;
+            /** Unit Id */
+            unit_id: string | null;
+            /** Unit Label */
+            unit_label: string | null;
+            /** Unusable */
+            unusable: components["schemas"]["OwnerDraftUnusablePartOut"][];
         };
         /**
          * OwnerReplyLetterIn
@@ -10006,6 +10193,33 @@ export interface components {
             period: string;
         };
         /**
+         * RunOwnerEmailTriggerOut
+         * @description What set a drafted reply off: an owner's email. It holds what the
+         *     email's own address needs, the email, and the association whose
+         *     sections were sent, or would have been. It holds no sender's line and
+         *     nothing of the email's text.
+         */
+        RunOwnerEmailTriggerOut: {
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "owner_email";
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Subject */
+            subject: string | null;
+        };
+        /**
          * RunPhotographTriggerOut
          * @description What set a photograph's reading off: a photograph of one home,
          *     taken in one round. It holds what the photograph's own address needs:
@@ -10069,7 +10283,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding";
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding" | "read_documents" | "read_account" | "draft_reply" | "propose_reply" | "finalize_reply";
         };
         /** RunTrailEntryOut */
         RunTrailEntryOut: {
@@ -10742,6 +10956,23 @@ export interface components {
              * @enum {string}
              */
             rule: "missing_answer" | "text_length" | "malformed_source" | "unknown_document" | "unknown_section" | "unknown_figure" | "replaced_section" | "uncited_value" | "source_without_value";
+        };
+        /**
+         * UnusablePartPayload
+         * @description One part of a reply that code left out: its place among the reply's
+         *     parts, counted from 1, the rule it broke, and its point where that was
+         *     a usable text.
+         */
+        UnusablePartPayload: {
+            /** Part */
+            part: number;
+            /** Point */
+            point?: string | null;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "unusable_text" | "no_source" | "malformed_source" | "unknown_source" | "unpaired_quotation" | "false_quotation" | "unquoted_section" | "figure_not_stated" | "uncited_figure" | "stray_digit";
         };
         /** UpdateVendorPayload */
         UpdateVendorPayload: {
@@ -14276,6 +14507,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_log_invoice_coding_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_log_owner_reply_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_owner_reply_draft_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_owner_reply_draft_Response"];
                 };
             };
             /** @description Forbidden */
@@ -17958,7 +18258,7 @@ export interface operations {
     correspondence_api_list_owner_emails: {
         parameters: {
             query?: {
-                status?: ("new" | "replied" | "set_aside" | "waiting") | null;
+                status?: ("new" | "drafted" | "needs_person" | "replied" | "set_aside" | "waiting") | null;
                 cursor?: string | null;
                 limit?: number;
             };

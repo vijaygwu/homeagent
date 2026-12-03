@@ -26,12 +26,18 @@ rest on, the status of its proposal, whether the month has a packet by
 now, and whether the month's figures have changed since the draft.
 
 And one read endpoint for each agent's record: what became of the
-proposals of each of the five agents in the company, counted from the
+proposals of each of the six agents in the company, counted from the
 rows its own table holds and from nothing else
 (docs/specs/n1-names-and-records.md). The fifth is the Inspection agent,
 whose table and whose state's rule stand in `inspections/`
 (docs/specs/m4-7-2-photograph-reading.md): its record counts what it
-read, and its runs are the readings that proposed or need a person.
+read, and its runs are the readings that proposed or need a person. The
+sixth is the Owner reply agent, whose table and whose email's status
+stand in `correspondence/` (docs/specs/m4-2-2-owner-reply-agent.md, "The
+Agents page"): a run of it is one row of `owner_reply_draft`, whose
+outcome is its email's status by the one rule of
+`correspondence/status.py`, and its record counts what became of its
+drafts.
 """
 
 import base64
@@ -69,6 +75,7 @@ from agents.models import (
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
 )
+from agents.owner_reply import AGENT_NAME as OWNER_REPLY_AGENT_NAME
 from agents.questionnaire import AGENT_NAME as LENDER_AGENT_NAME
 from agents.report import AGENT_NAME as REPORT_AGENT_NAME
 from agents.report import month_label
@@ -87,6 +94,11 @@ from audit.api import (
     page_newest_first,
 )
 from audit.models import AuditEntry
+from correspondence.models import OwnerEmail, OwnerEmailHandling, OwnerReplyDraft
+
+# An owner's email's status is asked of its one rule at the time a run is
+# read, and worked out nowhere here.
+from correspondence.status import owner_email_status
 from documents.models import Document
 from inspections.kinds import RULE_KINDS
 from inspections.models import (
@@ -1468,33 +1480,42 @@ def questionnaire_options(
 # whose outcome is `proposed` or `needs_person`, of a photograph that was
 # not withdrawn (docs/specs/m4-7-2-photograph-reading.md): a reading that
 # found nothing is no run, since a round of a hundred homes would bury
-# every other agent's runs. A run's id is its kind, written with hyphens, a
-# colon and the id of the row it is read from: `invoice-coding:`,
-# `questionnaire-draft:`, `board-report-draft:` or `photograph-reading:`,
-# and the row's id.
+# every other agent's runs. An `owner_reply_draft` is one OwnerReplyDraft,
+# what the Owner reply agent made of one owner's email
+# (docs/specs/m4-2-2-owner-reply-agent.md). A run's id is its kind, written
+# with hyphens, a colon and the id of the row it is read from:
+# `invoice-coding:`, `questionnaire-draft:`, `board-report-draft:`,
+# `photograph-reading:` or `owner-reply-draft:`, and the row's id.
 RUN_KINDS = (
     "invoice_coding",
     "questionnaire_draft",
     "board_report_draft",
     "photograph_reading",
+    "owner_reply_draft",
 )
 # The kinds of record, one for each agent, in the order of the cards of the
 # Agents page (docs/specs/n1-names-and-records.md, part 10), written out,
 # so that the order of the cards is no order of the runs. The fourth is the
 # close agent's, which has no run on that page: its work is shown on the
 # close desk. A `close_preparation` is one ClosePreparation. The fifth is
-# the Inspection agent's. A new agent's record is one name more here, with
-# the rule of its counts in `agent_records` below.
+# the Inspection agent's and the sixth the Owner reply agent's. A new
+# agent's record is one name more here, with the rule of its counts in
+# `agent_records` below.
 RECORD_KINDS = (
     "invoice_coding",
     "questionnaire_draft",
     "board_report_draft",
     "close_preparation",
     "photograph_reading",
+    "owner_reply_draft",
 )
 
 RunKind = Literal[
-    "invoice_coding", "questionnaire_draft", "board_report_draft", "photograph_reading"
+    "invoice_coding",
+    "questionnaire_draft",
+    "board_report_draft",
+    "photograph_reading",
+    "owner_reply_draft",
 ]
 # What a run came to, in the words its agent's own endpoint has for that
 # state. A coding: the status of a coded email, every status but `new`,
@@ -1502,8 +1523,10 @@ RunKind = Literal[
 # the status of its questionnaire, every status but `new`. A drafted
 # report: `needs_person`, or the status of its proposal. A photograph's
 # reading: its photograph's state, one of the five of
-# `inspections/status.py`, which are the last four names here and
-# `needs_person`.
+# `inspections/status.py`, which are the four names before the last here
+# and `needs_person`. A drafted reply to an owner's email: the status of
+# its email, every status but `new`, by `correspondence/status.py`:
+# `drafted`, `needs_person`, `set_aside` and the last name here.
 RunOutcome = Literal[
     "proposed",
     "needs_person",
@@ -1518,6 +1541,7 @@ RunOutcome = Literal[
     "finding_recorded",
     "nothing_found",
     "not_read",
+    "replied",
 ]
 RunTask = Literal[
     # Of an invoice coding.
@@ -1545,6 +1569,12 @@ RunTask = Literal[
     # Of a photograph's reading.
     "read_photograph",
     "propose_finding",
+    # Of a drafted reply to an owner's email.
+    "read_documents",
+    "read_account",
+    "draft_reply",
+    "propose_reply",
+    "finalize_reply",
 ]
 
 
@@ -1578,7 +1608,10 @@ class AgentRunOut(Schema):
     # draft: the lender's name and the association's. A drafted report:
     # the association's name and the month, written YYYY-MM. A
     # photograph's reading: the association's name, the home's label and
-    # the day the round was walked, written YYYY-MM-DD.
+    # the day the round was walked, written YYYY-MM-DD. A drafted reply to
+    # an owner's email: the email's subject as it is stored, which is the
+    # empty text for an email with none, and the day it was received,
+    # written YYYY-MM-DD.
     subject: str | list[str] | None
     outcome: RunOutcome
     # ISO 8601 in UTC with six microsecond digits.
@@ -1638,6 +1671,20 @@ class RunPhotographTriggerOut(Schema):
     photograph_id: UUID
 
 
+class RunOwnerEmailTriggerOut(Schema):
+    """What set a drafted reply off: an owner's email. It holds what the
+    email's own address needs, the email, and the association whose
+    sections were sent, or would have been. It holds no sender's line and
+    nothing of the email's text."""
+
+    kind: Literal["owner_email"]
+    email_id: UUID
+    # The email's subject; null when it has none.
+    subject: str | None
+    received_date: datetime.date
+    association: AssociationRef
+
+
 class RunTrailEntryOut(Schema):
     # ISO 8601 in UTC with six microsecond digits.
     occurred_at: str
@@ -1651,12 +1698,13 @@ class AgentRunDetailOut(Schema):
     kind: RunKind
     agent: RunAgentOut | None
     outcome: RunOutcome
-    # One of four shapes, told apart by its `kind`.
+    # One of five shapes, told apart by its `kind`.
     trigger: Annotated[
         RunEmailTriggerOut
         | RunQuestionnaireTriggerOut
         | RunMonthTriggerOut
-        | RunPhotographTriggerOut,
+        | RunPhotographTriggerOut
+        | RunOwnerEmailTriggerOut,
         Field(discriminator="kind"),
     ]
     model: str
@@ -1702,10 +1750,34 @@ def report_run_outcome(draft_outcome: str, proposal_status: str | None) -> str:
 
 
 # The rows a run is read from, one table for each kind.
-_RunRow = InvoiceCoding | QuestionnaireDraft | BoardReportDraft | PhotographReading
+_RunRow = (
+    InvoiceCoding
+    | QuestionnaireDraft
+    | BoardReportDraft
+    | PhotographReading
+    | OwnerReplyDraft
+)
 # The rows that name one proposal each, in a column of their own. A
 # photograph's reading names several, in rows of a table of their own.
-_OneProposalRow = InvoiceCoding | QuestionnaireDraft | BoardReportDraft
+_OneProposalRow = (
+    InvoiceCoding | QuestionnaireDraft | BoardReportDraft | OwnerReplyDraft
+)
+
+
+def _reply_runs() -> QuerySet[OwnerReplyDraft]:
+    """The Owner reply agent's drafts, each with its email's subject and
+    received day and with nothing else of the email: its text and its
+    sender's line are not read for a run."""
+    return OwnerReplyDraft.objects.select_related("email").defer(
+        "email__body", "email__from_address"
+    )
+
+
+def _reply_subject(email: OwnerEmail) -> list[str]:
+    """What a drafted reply's run worked on, as two values: the email's
+    subject as it is stored, the empty text for an email with none, and
+    the day it was received. The page words an email with no subject."""
+    return [email.subject, email.received_date.isoformat()]
 
 
 def _reading_runs() -> QuerySet[PhotographReading]:
@@ -1816,8 +1888,11 @@ def list_agent_runs(
     readings, more_readings = page_newest_first(
         _reading_runs(), "created_at", params.cursor, params.limit
     )
+    replies, more_replies = page_newest_first(
+        _reply_runs(), "created_at", params.cursor, params.limit
+    )
     newest: list[_RunRow] = sorted(
-        [*codings, *answers, *reports, *readings],
+        [*codings, *answers, *reports, *readings, *replies],
         key=lambda row: (row.created_at, row.id),
         reverse=True,
     )
@@ -1826,7 +1901,13 @@ def list_agent_runs(
     # asks each table for what stands after it.
     left = len(newest) > len(page) or any(
         more is not None
-        for more in (more_codings, more_answers, more_reports, more_readings)
+        for more in (
+            more_codings,
+            more_answers,
+            more_reports,
+            more_readings,
+            more_replies,
+        )
     )
     next_cursor = (
         encode_time_cursor(page[-1].created_at, page[-1].id) if left and page else None
@@ -1919,9 +2000,21 @@ def list_agent_runs(
             ]
         )
     }
+    # What a person did with the owners' emails of the page's drafted
+    # replies, replied or set aside, read with one statement, whatever the
+    # number of runs.
+    owner_handlings = {
+        finished.email_id: finished
+        for finished in OwnerEmailHandling.objects.filter(
+            email_id__in=[
+                row.email_id for row in page if isinstance(row, OwnerReplyDraft)
+            ]
+        )
+    }
     # The labels of the staff members who decided a proposal of the page,
-    # finalized a questionnaire of it or finished an email of it, read with
-    # one statement, by the one rule of a label.
+    # finalized a questionnaire of it, finished an email of it or finished
+    # an owner's email of it, read with one statement, by the one rule of
+    # a label.
     staff_labels = audit_api.staff_labels(
         {
             proposal.decided_by_staff_id
@@ -1934,12 +2027,14 @@ def list_agent_runs(
             if sheet.finalized_by_type == "staff" and sheet.finalized_by_id
         }
         | {handled.staff_user_id for handled in handlings.values()}
+        | {finished.staff_user_id for finished in owner_handlings.values()}
     )
 
     items = []
     for row in page:
         subject: str | list[str] | None
         handled = None
+        finished = None
         if isinstance(row, InvoiceCoding):
             kind = "invoice_coding"
             subject = row.email.subject or None
@@ -1967,6 +2062,16 @@ def list_agent_runs(
             ]
             # Its photograph's state, and no rule of its own.
             outcome = reading_outcomes[row.id]
+        elif isinstance(row, OwnerReplyDraft):
+            kind = "owner_reply_draft"
+            subject = _reply_subject(row.email)
+            finished = owner_handlings.get(row.email_id)
+            # Its email's status, by the one rule, and no rule of its own.
+            outcome = owner_email_status(
+                None if finished is None else finished.kind,
+                row.outcome,
+                status_of(row),
+            )
         else:
             kind = "board_report_draft"
             subject = [associations[row.association_id], month_label(row.period)]
@@ -1991,6 +2096,7 @@ def list_agent_runs(
                         proposals[proposal_id]
                         for proposal_id in proposed_by.get(row.id, [])
                     ],
+                    finished=finished,
                 ),
             }
         )
@@ -1999,7 +2105,8 @@ def list_agent_runs(
 
 def _association_of_run(row: _RunRow) -> UUID | None:
     """The association a run's row is of, or None for a coding, whose
-    email has none."""
+    email has none. A drafted reply's is the one its row names: the
+    association whose sections were sent, or would have been."""
     if isinstance(row, InvoiceCoding):
         return None
     if isinstance(row, QuestionnaireDraft):
@@ -2304,6 +2411,97 @@ def _photograph_reading_steps(
     return steps
 
 
+def _reply_finished_step(
+    finished: OwnerEmailHandling, staff_labels: dict[UUID, str] | None = None
+) -> dict[str, Any]:
+    """The last step of a drafted reply whose email a person finished:
+    what the person did, `replied` or `set_aside`, who did it, by the
+    label, and on which day, in UTC, as three values, by the email's row
+    of `owner_email_handling`. It says what the record shows, and nothing
+    of why the person did it: no reason, no note and no letter."""
+    day = finished.created_at.astimezone(datetime.UTC).date()
+    return {
+        "task": "finalize_reply",
+        "result": [
+            finished.kind,
+            _staff_label(finished.staff_user_id, staff_labels) or "staff",
+            day.isoformat(),
+        ],
+        "state": "done",
+    }
+
+
+def _reply_steps_from_the_draft(
+    draft: OwnerReplyDraft,
+    proposal: Proposal | None,
+    finished: OwnerEmailHandling | None,
+    staff_labels: dict[UUID, str] | None = None,
+) -> list[dict[str, Any]]:
+    """The steps of a drafted reply from `draft_reply` on, which need no
+    row but the draft, its proposal and its email's handling.
+
+    For a draft that waits as a proposal, `draft_reply` holds three
+    counts: the answers that were drafted, which are the parts of the
+    proposal's stored payload; the parts of the reply that code left out;
+    and the points the reply left for a person. It is flagged where a part
+    was left out. Then the proposal's own step. For a draft that needs a
+    person there is no draft to count: `draft_reply` holds the
+    disposition, a name the page words, and is flagged. Last, where a
+    person finished the email, what that person did.
+
+    No step holds a point, an answer, an open point or the stored reason:
+    a step counts them, or names what the run came to, and no more."""
+    steps: list[dict[str, Any]] = []
+    if proposal is not None:
+        steps += [
+            {
+                "task": "draft_reply",
+                "result": [
+                    len(proposal.payload["parts"]),
+                    len(draft.unusable),
+                    len(draft.left_open),
+                ],
+                "state": "flagged" if draft.unusable else "done",
+            },
+            _proposal_step("propose_reply", proposal, staff_labels),
+        ]
+    if draft.outcome == "needs_person":
+        steps.append(
+            {"task": "draft_reply", "result": draft.disposition, "state": "flagged"}
+        )
+    if finished is not None:
+        steps.append(_reply_finished_step(finished, staff_labels))
+    return steps
+
+
+def _owner_reply_draft_steps(
+    draft: OwnerReplyDraft,
+    association_name: str,
+    unit_label: str | None,
+    proposal: Proposal | None,
+    finished: OwnerEmailHandling | None,
+    staff_labels: dict[UUID, str] | None = None,
+) -> list[dict[str, Any]]:
+    """The steps of one drafted reply, in their fixed order: what the row
+    and its proposal show, and nothing about how the model got there.
+
+    `read_documents` holds how many sections the request held and the
+    name of the association they are of: the one the row names, whose
+    sections were sent, or would have been. `read_account` holds the label
+    of the home whose six figures were sent, which is a draft whose row
+    names a home, and nothing where none was sent. The rest are those of
+    `_reply_steps_from_the_draft`."""
+    return [
+        {
+            "task": "read_documents",
+            "result": [draft.sections_sent, association_name],
+            "state": "done",
+        },
+        {"task": "read_account", "result": unit_label, "state": "done"},
+        *_reply_steps_from_the_draft(draft, proposal, finished, staff_labels),
+    ]
+
+
 def run_detail(
     row: _RunRow,
     proposal: Proposal | None,
@@ -2311,19 +2509,23 @@ def run_detail(
     staff_labels: dict[UUID, str],
     handled: EmailHandling | None = None,
     found: Sequence[Proposal] = (),
+    finished: OwnerEmailHandling | None = None,
 ) -> dict[str, Any] | None:
     """The detail of a run in the list: the last of its steps that holds
     a result, as the run's own reading sends that step, or None for a run
     none of whose steps holds one. It is worked out from rows the list has
     read, and reads none: the steps are those the functions above give,
     handed the proposal, the answer sheet, the staff members' labels, for a
-    coding what a person did with its email and, for a photograph's
-    reading, the proposals it names, in the order of the kinds.
+    coding what a person did with its email, for a photograph's reading
+    the proposals it names, in the order of the kinds, and for a drafted
+    reply what a person did with its owner's email.
 
     Of a coding the three steps between the email and the invoice are left
     out: they hold names the list does not read, and each stands before
     `read_invoice`, which holds a result whenever they are there, so none
-    of them is ever the last that holds one."""
+    of them is ever the last that holds one. Of a drafted reply the two
+    steps before `draft_reply` are left out for the same reason: that step
+    is always there and always holds a result."""
     if isinstance(row, InvoiceCoding):
         steps = [
             _read_email_step(row.email),
@@ -2333,6 +2535,8 @@ def run_detail(
         steps = _questionnaire_draft_steps(row, proposal, sheet, staff_labels)
     elif isinstance(row, PhotographReading):
         steps = _photograph_reading_steps(row, found, staff_labels)
+    elif isinstance(row, OwnerReplyDraft):
+        steps = _reply_steps_from_the_draft(row, proposal, finished, staff_labels)
     else:
         steps = _board_report_draft_steps(row, proposal, staff_labels)
     return next((step for step in reversed(steps) if step["result"] is not None), None)
@@ -2531,6 +2735,53 @@ def _photograph_reading_run(reading: PhotographReading) -> dict[str, Any]:
     }
 
 
+def _owner_reply_run(draft: OwnerReplyDraft) -> dict[str, Any]:
+    """One drafted reply to an owner's email as a run. Its runner's two
+    keys are those of `agents/owner_reply.py`. Its outcome is its email's
+    status, by the one rule of `correspondence/status.py`, from what a
+    person did with the email, the draft's outcome and its proposal's
+    status. The draft comes with its email, of which the subject and the
+    received day are read and nothing else."""
+    email = draft.email
+    proposal = _proposal_of(draft)
+    # What a person did with the email, where a person finished it.
+    finished = OwnerEmailHandling.objects.filter(email_id=draft.email_id).first()
+    association = Association.objects.values("id", "name").get(pk=draft.association_id)
+    unit_label: str | None = None
+    if draft.unit_id is not None:
+        unit_label = Unit.objects.values_list("label", flat=True).get(pk=draft.unit_id)
+    return {
+        "id": _run_id("owner_reply_draft", draft.id),
+        "kind": "owner_reply_draft",
+        "agent": Agent.objects.values("id", "name").get(pk=draft.agent_id),
+        "outcome": owner_email_status(
+            None if finished is None else finished.kind,
+            draft.outcome,
+            None if proposal is None else proposal.status,
+        ),
+        "trigger": {
+            "kind": "owner_email",
+            "email_id": email.id,
+            "subject": email.subject or None,
+            "received_date": email.received_date,
+            "association": association,
+        },
+        "model": draft.model,
+        "prompt_version": draft.prompt_version,
+        "started_at": iso_utc(draft.created_at),
+        "steps": _owner_reply_draft_steps(
+            draft, association["name"], unit_label, proposal, finished
+        ),
+        "trail": _trail(
+            [
+                f"owner-reply-agent:log:{draft.email_id}",
+                f"owner-reply-agent:{draft.email_id}",
+            ],
+            draft.proposal_id,
+        ),
+    }
+
+
 @router.get(
     "/agent-runs/{run_id}",
     auth=StaffSessionAuth(),
@@ -2562,6 +2813,9 @@ def get_agent_run(request: StaffRequest, run_id: str) -> Status[dict[str, Any]]:
         # reading of a photograph that was withdrawn: neither is found.
         reading = _reading_runs().filter(pk=row_id).first()
         run = None if reading is None else _photograph_reading_run(reading)
+    elif kind == "owner_reply_draft":
+        reply = _reply_runs().filter(pk=row_id).first()
+        run = None if reply is None else _owner_reply_run(reply)
     else:
         report = (
             BoardReportDraft.objects.filter(pk=row_id).select_related("period").first()
@@ -2590,6 +2844,7 @@ RecordKind = Literal[
     "board_report_draft",
     "close_preparation",
     "photograph_reading",
+    "owner_reply_draft",
 ]
 
 # The name each runner gives its agent, by the kind of its record: a record
@@ -2600,6 +2855,7 @@ RECORD_AGENT_NAMES = {
     "board_report_draft": REPORT_AGENT_NAME,
     "close_preparation": CLOSE_AGENT_NAME,
     "photograph_reading": INSPECTION_AGENT_NAME,
+    "owner_reply_draft": OWNER_REPLY_AGENT_NAME,
 }
 
 # The proposals that the steps of the close agent's preparations name, by
@@ -2632,8 +2888,11 @@ class AgentRecordOut(Schema):
     as_proposed: int
     # Proposals a person carried out after a change. A whole number for
     # the lender questionnaire agent, whose draft and whose answer sheet
-    # are both stored; null for the other four, whose record cannot tell
-    # a change from a rejection, or has no way to change one.
+    # are both stored, and for the Owner reply agent, for which it counts
+    # a rejected proposal whose email a person replied to: the record does
+    # not compare a reply with its draft. Null for the other four, whose
+    # record cannot tell a change from a rejection, or has no way to
+    # change one.
     changed: int | None
     # Proposals a person rejected, and not counted under the two above.
     rejected: int
@@ -2642,12 +2901,15 @@ class AgentRecordOut(Schema):
     # proposal, but for a reading of the Inspection agent that was blocked
     # after it had proposed a finding.
     needs_person: int
-    # For the invoice agent alone, of the codings that need a person:
-    # those whose email a person then recorded the bill of by hand, and
-    # those whose email a person then set aside. Null for the other four.
+    # For the invoice agent, of the codings that need a person: those
+    # whose email a person then recorded the bill of by hand, and those
+    # whose email a person then set aside. For the Owner reply agent, of
+    # the drafts that needed a person: those whose email a person then
+    # replied to, and those whose email a person then set aside. Null for
+    # the other four.
     then_by_hand: int | None
     then_set_aside: int | None
-    # For the Inspection agent alone, and null for the other four
+    # For the Inspection agent alone, and null for the other five
     # (docs/specs/m4-7-2-photograph-reading.md). The photographs it read,
     # one reading each, a withdrawn photograph's among them: the card
     # counts what the agent did. And of them, those on which it found
@@ -2869,20 +3131,65 @@ def _inspection_record() -> dict[str, int | None]:
     }
 
 
+def _owner_reply_record() -> dict[str, int | None]:
+    """The Owner reply agent's record, with one statement: its drafts by
+    their outcome, by the status of their proposal and by the kind of
+    their email's handling (docs/specs/m4-2-2-owner-reply-agent.md, "The
+    Agents page").
+
+    A proposal that is pending waits, and one a person approved was
+    carried out as proposed. A rejected proposal whose email a person
+    replied to is counted as carried out after a change, and one whose
+    email holds no reply as rejected: an email holds a reply exactly
+    where its handling's kind is `replied`, since the two rows are written
+    together and the database holds that a handling names a reply exactly
+    when its kind is that. The record does not compare a reply with its
+    draft: a reply a person wrote after the draft was rejected, and one
+    finalized on a later day with the figures read again, are both
+    counted as a change.
+
+    The two last counts are of the drafts that needed a person, by what a
+    person then did with the email: replied to it, or set it aside. No
+    reason, no note, no letter and no person is read, and nothing of an
+    email but its id."""
+    proposals: Counter[str] = Counter()
+    stopped: Counter[str | None] = Counter()
+    changed = 0
+    for outcome, status, handled, count in (
+        OwnerReplyDraft.objects.order_by()
+        .values_list("outcome", "proposal__status", "email__owneremailhandling__kind")
+        .annotate(count=Count("id"))
+    ):
+        if status is not None:
+            proposals[status] += count
+            if status == "rejected" and handled == "replied":
+                changed += count
+        if outcome == "needs_person":
+            stopped[handled] += count
+    return _record(
+        proposals,
+        sum(stopped.values()),
+        changed=changed,
+        then_by_hand=stopped["replied"],
+        then_set_aside=stopped["set_aside"],
+    )
+
+
 def agent_records() -> list[dict[str, Any]]:
     """What became of each agent's proposals in the company: for each kind
     of RECORD_KINDS, in that order, the name its runner gives its agent
     and its counts. It is the one rule of an agent's record, and it is
-    counted from the stored rows and from nothing else: at most nine
+    counted from the stored rows and from nothing else: at most ten
     statements name a table of an agent or `proposal`, whatever the
-    associations and the rows. Six are the first four agents', and three
-    the Inspection agent's."""
+    associations and the rows. Six are the first four agents', three the
+    Inspection agent's and one the Owner reply agent's."""
     counts = {
         "invoice_coding": _coding_record,
         "questionnaire_draft": _questionnaire_record,
         "board_report_draft": _report_record,
         "close_preparation": _close_record,
         "photograph_reading": _inspection_record,
+        "owner_reply_draft": _owner_reply_record,
     }
     return [
         {"kind": kind, "name": RECORD_AGENT_NAMES[kind], **counts[kind]()}
