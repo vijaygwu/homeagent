@@ -74,8 +74,9 @@ export const NOT_PAID = "Not paid";
  * have a finding proposed or were not read, are the first choice of that
  * list's filter under the same words
  * (docs/specs/m4-7-2-photograph-reading.md). And the owners' emails that
- * are not finished, those to answer, are the first choice of their list
- * (docs/specs/m4-2-1-owner-emails.md).
+ * are not finished, those to answer, to decide or in need of a person, are
+ * the first choice of their list (docs/specs/m4-2-1-owner-emails.md,
+ * docs/specs/m4-2-2-owner-reply-agent.md).
  */
 export const NOT_FINISHED = "Not finished";
 
@@ -103,6 +104,18 @@ export const AGENT_RECORD: Record<
   needs_person: "Stopped: a person was needed",
   then_by_hand: "Then recorded by hand",
   then_set_aside: "Then set aside",
+};
+
+/**
+ * The Owner reply agent's card of the Agents page
+ * (docs/specs/m4-2-2-owner-reply-agent.md): the one label of its own. Its
+ * six other counts read by the words every card has, `AGENT_RECORD`'s;
+ * the sixth of that table speaks of a bill, and on this card the count is
+ * of the emails a person then replied to. It is the word of a count and
+ * no state of one thing: it has no pill.
+ */
+export const OWNER_REPLY_RECORD: Record<"then_by_hand", string> = {
+  then_by_hand: "Then replied to by hand",
 };
 
 /** A staff member's role in words, on the Staff page, by the role as
@@ -138,10 +151,15 @@ export const EMAIL: Record<Schemas["InvoiceEmailOut"]["status"], State> = {
  * An owner's email, on its page (docs/specs/m4-2-1-owner-emails.md). One
  * that is new waits for a person, who answers it or sets it aside; one a
  * person replied to is done; one a person set aside is decided, and
- * nothing went wrong.
+ * nothing went wrong. Between them stand the two states the Owner reply
+ * agent gives an email (docs/specs/m4-2-2-owner-reply-agent.md): one whose
+ * drafted reply waits for a person, and one the agent could not draft or
+ * whose draft was not used, each by the table's own words.
  */
 export const OWNER_EMAIL: Record<Schemas["OwnerEmailOut"]["status"], State> = {
   new: { text: "To answer", colour: "amber" },
+  drafted: TO_DECIDE,
+  needs_person: NEEDS_A_PERSON,
   replied: { text: "Replied", colour: "green" },
   set_aside: { text: "Set aside", colour: "grey" },
 };
@@ -508,6 +526,29 @@ export const READING_TASK: Record<
   propose_finding: "Propose a finding",
 };
 
+/** What the five tasks of a drafted reply to an owner's email are called
+ * in a run of the Agents page (docs/specs/m4-2-2-owner-reply-agent.md), by
+ * the task's name. The last is what a person then did with the email,
+ * replied to it or set it aside: an email is finished by either. Plain
+ * words with no pill. */
+export const REPLY_TASK: Record<
+  Extract<
+    Schemas["RunStepOut"]["task"],
+    | "read_documents"
+    | "read_account"
+    | "draft_reply"
+    | "propose_reply"
+    | "finalize_reply"
+  >,
+  string
+> = {
+  read_documents: "Read the documents",
+  read_account: "Read the home's account",
+  draft_reply: "Draft the reply",
+  propose_reply: "Propose the reply",
+  finalize_reply: "Finish the email",
+};
+
 const HANDED_TO_A_PERSON = "handed to a person.";
 
 /**
@@ -637,13 +678,14 @@ export function pillClass(state: State): string {
 type RunKind = Schemas["AgentRunOut"]["kind"];
 
 // What a run has come to is the state of the thing it worked on: an email,
-// a questionnaire, a drafted report or a photograph. Each is the thing's
-// own table: a run has no words of its own.
+// a questionnaire, a drafted report, a photograph or an owner's email. Each
+// is the thing's own table: a run has no words of its own.
 const RUN: Record<RunKind, Record<string, State>> = {
   invoice_coding: EMAIL,
   questionnaire_draft: QUESTIONNAIRE,
   board_report_draft: REPORT,
   photograph_reading: PHOTOGRAPH,
+  owner_reply_draft: OWNER_EMAIL,
 };
 
 /**

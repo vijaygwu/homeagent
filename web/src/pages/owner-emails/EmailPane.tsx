@@ -13,6 +13,15 @@
 //
 // The page says whose record an address is on, by the server's one rule,
 // and never who wrote an email: the product does not know that.
+//
+// An email the Owner reply agent drafted a reply to
+// (docs/specs/m4-2-2-owner-reply-agent.md, "The page") shows the draft
+// under its text and, for a person who may act, the reply's form, open,
+// holding the draft; one that needs a person shows why, and its two
+// buttons; a new one says where the agent drafts no reply to it; and a
+// finished one whose draft's proposal still waits offers that proposal's
+// rejection. A point, an answer, an open point and a reason of a draft are
+// data, and are shown as text.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -21,18 +30,25 @@ import { dayInWords } from "../../dates";
 import { OWNER_EMAIL, OWNER_EMAIL_REASON, pillClass } from "../../states";
 import { BETWEEN } from "../../things";
 import { Time } from "../../times";
+import { basisOf } from "./basis";
+import { rejectDraft } from "./calls";
+import { DraftNotes, RejectDraft } from "./Draft";
 import { ReplyForm } from "./ReplyForm";
 import {
   type Detail,
   emailKey,
   type Handling,
+  notFinished,
   type Reply,
   sectionAddress,
 } from "./reading";
 import { SetAside } from "./SetAside";
 import {
+  ALREADY_DECIDED,
   COPY_THE_LETTER,
   moreOnFigures,
+  NO_DRAFT,
+  REJECTED_FOR_SET_ASIDE,
   recordWords,
   sectionWords,
   subjectText,
@@ -159,6 +175,10 @@ export function EmailPane({
   // A command of this pane finished the email. Until the email reads as
   // finished, it is not shown as one that waits.
   const [finished, setFinished] = useState(false);
+  // What the pane says of the draft, under the email's text: that another
+  // person decided it first. It stands in the pane and in no form, since
+  // the email is then read again and may show no form any more.
+  const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (place === null) {
@@ -224,6 +244,39 @@ export function EmailPane({
     setPlace(form);
   }
 
+  /** An approval or a rejection of the draft's proposal ended
+   * `proposal_not_pending`: another person decided the draft first. The
+   * pane says so, and the email and the list are read again. This
+   * person's call changed nothing, so nothing is said of what waits. */
+  async function draftDecided() {
+    setNote(ALREADY_DECIDED);
+    await Promise.all([mail.refetch(), listChanged()]);
+    setOpen(null);
+  }
+
+  /** The proposal of a finished email's draft was rejected: what waits
+   * has changed, once, and the email is read again. */
+  async function draftRejected() {
+    waitingChanged();
+    await mail.refetch();
+  }
+
+  /** A rejection of a finished email's draft got no answer: the email and
+   * the list are asked again, and where the proposal then reads as
+   * decided the call was carried out after all, so what waits has
+   * changed. Resolves to whether both were answered. */
+  async function afterNoAnswerOnDraft(): Promise<boolean> {
+    const before = shown?.draft?.proposal?.status;
+    const [read, listed] = await Promise.all([mail.refetch(), listAgain()]);
+    if (read.isError) {
+      return false;
+    }
+    if (read.data?.draft?.proposal?.status !== before) {
+      waitingChanged();
+    }
+    return listed;
+  }
+
   return (
     <div className="owner-email-pane">
       {/* The pane begins with the way back to the list. */}
@@ -238,7 +291,10 @@ export function EmailPane({
     if (mail.isPending) {
       return <p className="status">Loading the email…</p>;
     }
-    if (shown === undefined || (finished && shown?.status === "new")) {
+    if (
+      shown === undefined ||
+      (finished && shown !== null && notFinished(shown.status))
+    ) {
       return (
         <p className="error" role="alert">
           Could not load the email.{" "}
@@ -251,9 +307,14 @@ export function EmailPane({
     if (shown === null) {
       return <p className="status">No such email.</p>;
     }
-    const waits = shown.status === "new";
+    const waits = notFinished(shown.status);
     const more = waits ? moreOnFigures(shown.sender) : null;
     const state = OWNER_EMAIL[shown.status];
+    const draft = shown.draft;
+    // The proposal of a finished email's draft, while it still waits: it
+    // can no longer be used.
+    const leftWaiting =
+      !waits && draft?.proposal?.status === "pending" ? draft.proposal : null;
     return (
       <>
         {/* A subject is text and is shown as text. */}
@@ -265,6 +326,13 @@ export function EmailPane({
             figure of an account. */}
         <p className="owner-email-record">{recordWords(shown.sender)}</p>
         {more !== null && <p className="owner-email-record-more">{more}</p>}
+        {/* For a new email the agent's runner would pass over today: why
+            it drafts no reply to it. */}
+        {shown.agent_drafts !== null && (
+          <p className="owner-email-agent-drafts">
+            {NO_DRAFT[shown.agent_drafts]}
+          </p>
+        )}
         <dl className="owner-email-head">
           <dt>Received</dt>
           <dd>{dayInWords(shown.received_date)}</dd>
@@ -275,6 +343,21 @@ export function EmailPane({
         {/* The text is text and is shown as text: React escapes it, and
             nothing here ever sets HTML. */}
         <div className="owner-email-text">{shown.body}</div>
+        {/* A draft another person decided first. */}
+        {note !== null && (
+          <p className="error" role="alert">
+            {note}
+          </p>
+        )}
+        {/* What the agent made of an email that is not finished. A reader
+            who is offered no form reads a waiting draft's answers there. */}
+        {waits && draft !== null && shown.status !== "new" && (
+          <DraftNotes
+            draft={draft}
+            needsPerson={shown.status === "needs_person"}
+            withAnswers={user === null}
+          />
+        )}
         {waits && user !== null && next(shown, user)}
         {!waits && (
           <div className="owner-email-outcome">
@@ -283,20 +366,84 @@ export function EmailPane({
             {shown.handling !== null && shown.handling.kind === "set_aside" && (
               <WasSetAside handling={shown.handling} />
             )}
+            {leftWaiting !== null && user !== null && (
+              <RejectDraft
+                emailId={shown.id}
+                proposalId={leftWaiting.id}
+                user={user}
+                onRejected={draftRejected}
+                onDecided={draftDecided}
+                onRefresh={afterNoAnswerOnDraft}
+              />
+            )}
           </div>
         )}
       </>
     );
   }
 
-  /** What an email that waits offers a person who may act: its two
-   * buttons, or the form one of them opened, in their place. */
+  /** What an email that waits offers a person who may act. For one that
+   * is drafted: the reply's form, open, holding the draft, and in its
+   * place the form that sets the email aside, while that is open. For
+   * every other: its two buttons, or the form one of them opened, in
+   * their place. */
   function next(waiting: Detail, person: StaffUser) {
+    // The draft a reply's form opens holding: the parts of the draft's
+    // proposal, waiting or rejected, or nothing.
+    const basis = basisOf(waiting);
+    if (waiting.status === "drafted" && basis !== null) {
+      const pending = basis.pending;
+      return (
+        <>
+          {/* The reply's form stays as it was typed while the form that
+              sets the email aside stands in its place: it is not shown,
+              and is not taken away. */}
+          <div hidden={open === "set-aside"}>
+            <ReplyForm
+              mail={waiting}
+              user={person}
+              basis={basis}
+              takesPlace={false}
+              onFinished={wasFinished}
+              onRefresh={afterNoAnswer}
+              onDecided={draftDecided}
+              onCancel={() => cancelled("reply")}
+              onSetAside={() => setOpen("set-aside")}
+              asideButton={asideButton}
+            />
+          </div>
+          {open === "set-aside" && (
+            <SetAside
+              emailId={waiting.id}
+              user={person}
+              onFinished={async () => {
+                // The email was set aside, so the draft can no longer be
+                // used: its proposal is rejected. The email is finished
+                // whatever comes of this second call, whose answer is not
+                // read.
+                if (pending !== null) {
+                  await rejectDraft(
+                    person,
+                    waiting.id,
+                    pending.proposalId,
+                    REJECTED_FOR_SET_ASIDE,
+                  );
+                }
+                await wasFinished();
+              }}
+              onRefresh={afterNoAnswer}
+              onCancel={() => cancelled("set-aside")}
+            />
+          )}
+        </>
+      );
+    }
     if (open === "reply") {
       return (
         <ReplyForm
           mail={waiting}
           user={person}
+          basis={basis}
           onFinished={wasFinished}
           onRefresh={afterNoAnswer}
           onCancel={() => cancelled("reply")}

@@ -15,10 +15,13 @@ import { ADMIN, json, renderAt, stubFetch } from "../../test/helpers";
 import { OwnerEmails } from "./OwnerEmails";
 import type {
   Detail,
+  Draft,
+  DraftProposal,
   Handling,
   Hit,
   HomeSheet,
   Reply,
+  ReplyPart,
   Row,
   Sender,
   SenderHome,
@@ -238,7 +241,9 @@ export function setAside(given: Partial<Handling> = {}): Handling {
 }
 
 /** One email as its own reading gives it: a row with its text and, by its
- * status, its reply and what finished it. */
+ * status, its reply and what finished it. It holds no draft of the Owner
+ * reply agent and nothing that stands in the way of one, unless a test
+ * gives them. */
 export function detail(of: Row, given: Partial<Detail> = {}): Detail {
   return {
     ...of,
@@ -250,6 +255,8 @@ export function detail(of: Row, given: Partial<Detail> = {}): Detail {
         : of.status === "replied"
           ? setAside({ kind: "replied", reason: null })
           : null,
+    draft: null,
+    agent_drafts: null,
     ...given,
   };
 }
@@ -636,6 +643,154 @@ export function letterAnswer(letter = LETTER) {
  * detail, which is the code's own text where it names no place. */
 export function letterRefusal(error_code: string, refusedDetail?: string) {
   return json(409, { error_code, detail: refusedDetail ?? error_code });
+}
+
+// --- A draft of the Owner reply agent ----------------------------------------
+// (docs/specs/m4-2-2-owner-reply-agent.md, "The page")
+
+export const APPROVE_PATH = "/api/commands/approve_proposal";
+export const REJECT_PATH = "/api/commands/reject_proposal";
+export const APPROVE = `POST ${APPROVE_PATH}`;
+export const REJECT = `POST ${REJECT_PATH}`;
+
+export const PROPOSAL_ID = "01960000-0000-7000-8000-0000000000f1";
+/** The digest of the letter that was drafted: the one the letter's reading
+ * gives by default in these tests, so that a draft nobody changed is
+ * finalized as drafted. */
+export const DRAFT_SHA256 = LETTER_SHA256;
+
+/** The agent's answer to a question on the documents: a whole sentence of
+ * its section, quoted. */
+export const DRAFT_ANSWER = 'In the rules: "An owner may keep two pets."';
+
+/** A part that cites the section on pets, as an email's reading sends a
+ * part of a proposal. */
+export function sectionPart(given: Partial<ReplyPart> = {}): ReplyPart {
+  return {
+    point: "A question on the documents",
+    answer: DRAFT_ANSWER,
+    sources: [
+      {
+        kind: "section",
+        document_id: DOCUMENT_ID,
+        section: "7.2",
+        title: "Rules of Abbott Townhomes",
+        heading: "Pets: Number",
+      },
+    ],
+    ...given,
+  };
+}
+
+/** A part that states what is owed and cites that figure. */
+export function figurePart(given: Partial<ReplyPart> = {}): ReplyPart {
+  return {
+    point: "What is owed",
+    answer: "Amount owed: $125.00.",
+    sources: [
+      { kind: "figure", figure: "owed", text: "Amount owed", value: "$125.00" },
+    ],
+    ...given,
+  };
+}
+
+/** The proposal a draft waits as: one part that cites a section, and no
+ * home. */
+export function proposal(given: Partial<DraftProposal> = {}): DraftProposal {
+  return {
+    id: PROPOSAL_ID,
+    status: "pending",
+    unit_id: null,
+    parts: [sectionPart()],
+    letter_sha256: DRAFT_SHA256,
+    ...given,
+  };
+}
+
+/** What the agent made of an email: a draft that waits as its proposal. */
+export function draft(given: Partial<Draft> = {}): Draft {
+  return {
+    outcome: "proposed",
+    disposition: "drafted",
+    reason: null,
+    unusable: [],
+    left_open: [],
+    model: "stand-in",
+    drafted_at: "2026-11-27T01:30:00.000000Z",
+    association_id: ABBOTT.id,
+    association_name: ABBOTT.name,
+    unit_id: null,
+    unit_label: null,
+    sections_sent: 61,
+    documents_recorded_since: false,
+    proposal: proposal(),
+    ...given,
+  };
+}
+
+/** A draft that needs a person: it names no proposal and holds the reason
+ * code stored. */
+export function draftForAPerson(given: Partial<Draft> = {}): Draft {
+  return draft({
+    outcome: "needs_person",
+    disposition: "nothing_to_cite",
+    reason: "the reply held no answer",
+    proposal: null,
+    ...given,
+  });
+}
+
+/** The element of a draft in the pane, or null: the one element of the
+ * screens with the class `owner-reply-draft`. */
+export function draftNotes(): HTMLElement | null {
+  return pane().querySelector<HTMLElement>(".owner-reply-draft");
+}
+
+/** The letter that stands in the place of the reply's form, or null. */
+export function reviewedLetter(): HTMLElement | null {
+  return pane().querySelector<HTMLElement>(".owner-email-review");
+}
+
+/** Presses "Review the letter" and waits for the letter. */
+export async function reviewTheLetter(): Promise<void> {
+  await userEvent.click(
+    within(replyForm()).getByRole("button", { name: "Review the letter" }),
+  );
+  await waitFor(() => expect(reviewedLetter()).not.toBeNull());
+}
+
+/** The button under the reviewed letter that finalizes, by its words. */
+export function finalizeButton(name: string): HTMLButtonElement {
+  return within(reviewedLetter() as HTMLElement).getByRole("button", {
+    name,
+  }) as HTMLButtonElement;
+}
+
+/** The text of every button under the reviewed letter, in order. */
+export function reviewButtons(): string[] {
+  return Array.from(
+    (reviewedLetter() as HTMLElement).querySelectorAll("button"),
+  ).map((button) => button.textContent ?? "");
+}
+
+/** The paths of every POST made so far, in the order they were made: the
+ * order of the calls a press sent. */
+export function postsOf(calls: Request[]): string[] {
+  return calls
+    .filter((request) => request.method === "POST")
+    .map((request) => new URL(request.url).pathname);
+}
+
+/** How often the page said that what waits has changed, from a spy on the
+ * client's `invalidateQueries`. */
+export function saidWaitingChanged(said: {
+  mock: { calls: unknown[][] };
+}): number {
+  return said.mock.calls.filter(
+    ([filters]) =>
+      JSON.stringify((filters as { queryKey?: unknown })?.queryKey) ===
+      JSON.stringify(WAITING_KEY),
+  ).length;
 }
 
 /** Puts an answer under the key of the shell's count, as a shell that was

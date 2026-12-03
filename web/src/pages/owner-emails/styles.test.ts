@@ -9,6 +9,7 @@ import { expect, test } from "vitest";
 import addEmailSource from "./AddEmail.tsx?raw";
 import addFigureSource from "./AddFigure.tsx?raw";
 import addSectionSource from "./AddSection.tsx?raw";
+import draftSource from "./Draft.tsx?raw";
 import emailPaneSource from "./EmailPane.tsx?raw";
 import noticeSource from "./notice.tsx?raw";
 import ownerEmailsSource from "./OwnerEmails.tsx?raw";
@@ -134,6 +135,7 @@ function named(): Set<string> {
 const SOURCES: Record<string, string> = {
   "OwnerEmails.tsx": ownerEmailsSource,
   "EmailPane.tsx": emailPaneSource,
+  "Draft.tsx": draftSource,
   "AddEmail.tsx": addEmailSource,
   "ReplyForm.tsx": replyFormSource,
   "AddSection.tsx": addSectionSource,
@@ -336,6 +338,7 @@ test("an email's text and a letter keep their line breaks, and on paper the pane
     ".owner-emails-page .owner-email-aside-form",
     ".owner-emails-page .owner-email-next",
     ".owner-emails-page .owner-email-close",
+    ".owner-emails-page .owner-email-draft-waits",
   ];
   expect(
     everyRule()
@@ -356,9 +359,9 @@ test("an email's text and a letter keep their line breaks, and on paper the pane
 
 // protects=M4-2-1 criterion 18, owner email rule 7 and document rule 4: no file of the page sets HTML: every text the server sends and a person types is given to the page as text, which the page's own files hold to, read as text;
 // fails_when=a file of the page's folder that is no test writes `dangerouslySetInnerHTML`, `innerHTML` or `outerHTML`, or another way to parse a text as markup;
-// no_claim=the sources are read as text: the eight files that draw, written out here. That a text which holds a tag is drawn as those characters is held by the page tests, with an email, a reply and a letter that hold one.
+// no_claim=the sources are read as text: the nine files that draw, written out here. That a text which holds a tag is drawn as those characters is held by the page tests, with an email, a reply, a letter and a draft that hold one.
 test("no file of the page sets HTML", () => {
-  expect(Object.keys(SOURCES)).toHaveLength(8);
+  expect(Object.keys(SOURCES)).toHaveLength(9);
   for (const [name, source] of Object.entries(SOURCES)) {
     expect(source.length, name).toBeGreaterThan(500);
     expect(

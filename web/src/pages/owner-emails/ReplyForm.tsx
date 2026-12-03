@@ -19,13 +19,36 @@
 //
 // A point and an answer are text: each is sent as text, without a NUL
 // character, and shown as text. Nothing here ever sets HTML.
+//
+// The form can open holding a draft of the Owner reply agent
+// (docs/specs/m4-2-2-owner-reply-agent.md, "The page"): the association of
+// the draft's row, and the home and the parts of the proposal's stored
+// payload. It is the same form, and every field can be changed. Under the
+// letter a person then reads stands one of three buttons. "Finalize as
+// drafted" approves the draft's proposal, where the proposal waits, nothing
+// was changed and the letter is the one that was drafted. "Finalize with
+// changes" sends the person's own command and then rejects the proposal.
+// "Finalize the reply" is the form's own, where no proposal waits.
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { type Association, api, type StaffUser } from "../../api/client";
 import { keyFor } from "../../idempotency";
 import { AddFigure } from "./AddFigure";
 import { AddSection } from "./AddSection";
-import { readLetter, sent } from "./calls";
+import {
+  type Basis,
+  citesAFigure,
+  type HeldSource,
+  sameBody,
+  sourceSent,
+} from "./basis";
+import { approveDraft, readLetter, rejectDraft, sent } from "./calls";
 import { Notice, useSaid } from "./notice";
 import {
   type Detail,
@@ -38,15 +61,20 @@ import {
   MAX_SOURCES,
   type Sender,
   type SenderHome,
-  type SourcePayload,
 } from "./reading";
 import {
   ASK_ASSOCIATION,
   ASK_HOME,
   clean,
+  draftRefusalWords,
   figureWords,
+  HOME_GONE,
+  READ_AGAIN_TODAY,
+  REJECTED_FOR_CHANGES,
+  type Refused,
   refusalWords,
   sectionWords,
+  WITHOUT_LEFT_OUT,
 } from "./words";
 
 // The most associations GET /api/associations gives on one page.
@@ -54,15 +82,7 @@ const ASSOCIATIONS_PAGE_SIZE = 200;
 
 /** A source as the form holds it: what the command is sent of it, and
  * what the form shows of it. */
-type Source =
-  | {
-      kind: "section";
-      document_id: string;
-      section: string;
-      title: string;
-      heading: string;
-    }
-  | { kind: "figure"; figure: string; value: string; text: string };
+type Source = HeldSource;
 
 /** One part of a reply as a person is writing it. `id` tells the parts
  * apart while one is removed: it is the form's own and is never sent. */
@@ -89,18 +109,6 @@ function sourceWords(source: Source): string {
     : figureWords(source.text, source.value);
 }
 
-/** A source as it is sent: a section by its document and its number, a
- * figure by its name with the value a person read. */
-function sourceSent(source: Source): SourcePayload {
-  return source.kind === "section"
-    ? {
-        kind: "section",
-        document_id: source.document_id,
-        section: source.section,
-      }
-    : { kind: "figure", figure: source.figure, value: source.value };
-}
-
 /** The sender's homes of an association, in the server's order. */
 function homesIn(sender: Sender, associationId: string): SenderHome[] {
   return sender.homes.filter((home) => home.association_id === associationId);
@@ -123,16 +131,22 @@ function startingAssociation(sender: Sender): string {
 
 /** The company's associations as the form offers them: the sender's
  * first, in the server's order of the sender's homes, and after them the
- * others, in the order of their reading. */
+ * others, in the order of their reading. The association of a draft the
+ * form holds is offered before the reading has come, after the sender's:
+ * it is the one that is chosen. */
 function choicesOf(
   sender: Sender,
   all: Association[],
+  basis: Basis | null,
 ): { id: string; name: string }[] {
   const names = new Map<string, string>();
   for (const home of sender.homes) {
     if (!names.has(home.association_id)) {
       names.set(home.association_id, home.association_name);
     }
+  }
+  if (basis !== null && !names.has(basis.associationId)) {
+    names.set(basis.associationId, basis.associationName);
   }
   for (const association of all) {
     if (!names.has(association.id)) {
@@ -146,6 +160,9 @@ type Props = {
   /** The open email, which is not finished. */
   mail: Detail;
   user: StaffUser;
+  /** The draft the form opens holding, or null for a form that opens
+   * empty. */
+  basis?: Basis | null;
   /** The reply was finalized: the pane shows the email as it then is. */
   onFinished: () => Promise<unknown>;
   /** Asks the email and the list again, after a call with no answer;
@@ -153,33 +170,66 @@ type Props = {
   onRefresh: () => Promise<boolean>;
   /** Closes the form. Nothing is sent, and what was typed is gone. */
   onCancel: () => void;
+  /** For an email that is drafted, whose form stands open with it: opens
+   * the form that sets the email aside in this form's place. Where it is
+   * given, the form offers "Set aside" in the place of "Cancel". */
+  onSetAside?: () => void;
+  /** That button, so that the pane can put the keyboard's place on it. */
+  asideButton?: RefObject<HTMLButtonElement | null>;
+  /** Another person decided the draft first: the pane says so and reads
+   * the email again. */
+  onDecided?: () => Promise<unknown>;
+  /** Whether the keyboard's place is put in the form's first field when
+   * the form is first drawn: so for a form a button opened, and not for
+   * one that stands open with its email. */
+  takesPlace?: boolean;
 };
 
 export function ReplyForm({
   mail,
   user,
+  basis = null,
   onFinished,
   onRefresh,
   onCancel,
+  onSetAside,
+  asideButton,
+  onDecided,
+  takesPlace = true,
 }: Props) {
   const { sender } = mail;
+  // With a draft: the association of the draft's row, and the home and
+  // the parts of its proposal. Without one: what the sender's homes give.
   const [associationId, setAssociationId] = useState(() =>
-    startingAssociation(sender),
+    basis === null ? startingAssociation(sender) : basis.associationId,
   );
   // The chosen home, or an empty text for "No home".
   const [unitId, setUnitId] = useState(() =>
-    onlyHomeIn(sender, startingAssociation(sender)),
+    basis === null
+      ? onlyHomeIn(sender, startingAssociation(sender))
+      : basis.unitId,
   );
-  const [parts, setParts] = useState<Part[]>([
-    { id: 0, point: "", answer: "", sources: [] },
-  ]);
+  const [parts, setParts] = useState<Part[]>(() =>
+    basis === null
+      ? [{ id: 0, point: "", answer: "", sources: [] }]
+      : basis.parts.map((part, index) => ({ id: index, ...part })),
+  );
   // The number the next part is told by.
-  const nextId = useRef(1);
+  const nextId = useRef(basis === null ? 1 : basis.parts.length);
   const [picking, setPicking] = useState<Picking | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   // The letter that is shown in the place of the form, or none.
   const [reviewed, setReviewed] = useState<Reviewed | null>(null);
+  // Whether the box above "Finalize as drafted" is ticked, for the letter
+  // that is shown: a letter that is read again is asked about again.
+  const [ticked, setTicked] = useState(false);
   const said = useSaid(onRefresh);
+
+  /** A refusal in words: a draft's own for a figure that has changed since
+   * the reply was drafted, and the page's for everything else. */
+  function wordsOf(refused: Refused): string {
+    return basis === null ? refusalWords(refused) : draftRefusalWords(refused);
+  }
 
   const associationField = useRef<HTMLSelectElement>(null);
   const homeField = useRef<HTMLSelectElement>(null);
@@ -191,9 +241,14 @@ export function ReplyForm({
   // a question was about, or the button that opened a list.
   const [place, setPlace] = useState<string | null>(null);
 
-  // The keyboard's place is put in the form's first field when it opens.
+  // The keyboard's place is put in the form's first field when a button
+  // opens it. A form that stands open with its email takes no place: the
+  // email is read first.
+  const takesPlaceFirst = useRef(takesPlace);
   useEffect(() => {
-    associationField.current?.focus();
+    if (takesPlaceFirst.current) {
+      associationField.current?.focus();
+    }
   }, []);
   // And on a question's sentence when it is asked, which takes the place
   // without being a stop of the Tab key, so that a key held down changes
@@ -249,7 +304,7 @@ export function ReplyForm({
       return all;
     },
   });
-  const choices = choicesOf(sender, associations.data ?? []);
+  const choices = choicesOf(sender, associations.data ?? [], basis);
   // The sender's homes of the chosen association: the field Home is drawn
   // only where there is one.
   const homes = homesIn(sender, associationId);
@@ -389,17 +444,81 @@ export function ReplyForm({
     const answer = await readLetter(mail.id, body);
     if (answer.kind === "done") {
       // The letter stands in the place of the form, with the body it was
-      // asked for: that body is what is finalized.
+      // asked for: that body is what is finalized. A box that was ticked
+      // was ticked for the letter before.
+      setTicked(false);
       setReviewed({ body, letter: answer.result });
     } else if (answer.kind === "unknown") {
       await said.afterNoAnswer();
     } else {
       // The form stays as it was typed.
-      said.say(refusalWords(answer.refused));
+      said.say(wordsOf(answer.refused));
     }
     said.setBusy(false);
   }
 
+  // The draft's proposal, while it waits for a person.
+  const pending = basis?.pending ?? null;
+  // Nothing of the draft was changed: the body the shown letter was read
+  // for is the body the proposal's own payload is. A draft whose home the
+  // sender no longer owns never is: the form could not hold that home.
+  const unchanged =
+    reviewed !== null &&
+    basis !== null &&
+    sameBody(reviewed.body, basis.drafted);
+  // The shown letter is the one that was drafted: an approval makes it.
+  const asDrafted =
+    reviewed !== null &&
+    pending !== null &&
+    unchanged &&
+    reviewed.letter.letter_sha256 === pending.letterSha256;
+  // Nothing was changed and the letter is another: its figures are of
+  // today, and the draft's were of the day it was drafted.
+  const byItsDay =
+    reviewed !== null &&
+    pending !== null &&
+    unchanged &&
+    !asDrafted &&
+    citesAFigure(reviewed.body);
+  // A draft that left a point open or did not use a part answers less
+  // than the email asked, and an email is finished once: such a draft is
+  // finalized as drafted only once its box is ticked.
+  const asksFirst = asDrafted && (basis?.leftOut ?? false);
+
+  /** "Finalize as drafted": one call, the approval of the draft's
+   * proposal, which carries the stored reply out as this person. */
+  async function approve() {
+    if (said.blocked || pending === null || !asDrafted) {
+      return;
+    }
+    if (asksFirst && !ticked) {
+      return;
+    }
+    said.setBusy(true);
+    said.say(null);
+    const answer = await approveDraft(user, mail.id, pending.proposalId);
+    if (answer.kind === "done") {
+      await onFinished();
+    } else if (answer.kind === "unknown") {
+      await said.afterNoAnswer();
+    } else if (
+      answer.refused.status === 409 &&
+      answer.refused.code === "proposal_not_pending" &&
+      onDecided !== undefined
+    ) {
+      // Another person decided the draft first: the pane says so, and
+      // reads the email again.
+      await onDecided();
+    } else {
+      // The letter stays, with the refusal above it.
+      said.say(wordsOf(answer.refused));
+    }
+    said.setBusy(false);
+  }
+
+  /** "Finalize with changes" and "Finalize the reply": the person's own
+   * command, and after it, where a draft's proposal waits, that
+   * proposal's rejection. */
   async function finalize() {
     if (said.blocked || reviewed === null) {
       return;
@@ -425,12 +544,25 @@ export function ReplyForm({
       }),
     );
     if (answer.kind === "done") {
+      if (pending !== null) {
+        // The reply was carried out, so the draft can no longer be used:
+        // its proposal is rejected. The email is finished whatever comes
+        // of this second call, whose answer is not read: a proposal it
+        // leaves waiting is offered for rejection on the finished email.
+        await rejectDraft(
+          user,
+          mail.id,
+          pending.proposalId,
+          REJECTED_FOR_CHANGES,
+        );
+      }
       await onFinished();
     } else if (answer.kind === "unknown") {
       await said.afterNoAnswer();
     } else {
-      // The letter stays, with the refusal above it.
-      said.say(refusalWords(answer.refused));
+      // The letter stays, with the refusal above it. Nothing is sent
+      // after a refusal.
+      said.say(wordsOf(answer.refused));
     }
     said.setBusy(false);
   }
@@ -444,15 +576,41 @@ export function ReplyForm({
         <div className="owner-email-letter" ref={letter} tabIndex={-1}>
           {reviewed.letter.letter}
         </div>
+        {byItsDay && (
+          <p className="owner-email-draft-note">{READ_AGAIN_TODAY}</p>
+        )}
+        {asksFirst && (
+          <label className="owner-email-draft-tick">
+            <input
+              type="checkbox"
+              checked={ticked}
+              onChange={(event) => setTicked(event.target.checked)}
+            />{" "}
+            {WITHOUT_LEFT_OUT}
+          </label>
+        )}
         <div className="form-buttons">
-          <button
-            type="button"
-            className="primary"
-            disabled={said.blocked}
-            onClick={finalize}
-          >
-            Finalize the reply
-          </button>
+          {asDrafted ? (
+            <button
+              type="button"
+              className="primary"
+              disabled={said.blocked || (asksFirst && !ticked)}
+              onClick={approve}
+            >
+              Finalize as drafted
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              disabled={said.blocked}
+              onClick={finalize}
+            >
+              {pending !== null
+                ? "Finalize with changes"
+                : "Finalize the reply"}
+            </button>
+          )}
           {/* Back to the form, as it was typed. */}
           <button
             type="button"
@@ -473,6 +631,9 @@ export function ReplyForm({
   return (
     <form className="owner-email-reply-form" onSubmit={review}>
       <Notice said={said} takesPlace />
+      {/* The draft named a home the sender no longer owns: the form holds
+          no home and none of the draft's figures, and says so. */}
+      {basis?.homeGone && <p className="owner-email-draft-note">{HOME_GONE}</p>}
       <label>
         Association
         <select
@@ -642,15 +803,29 @@ export function ReplyForm({
         <button type="submit" disabled={said.blocked || asking !== null}>
           Review the letter
         </button>
-        {/* Not while the form sends, nor while a result is not known. */}
-        <button
-          type="button"
-          className="quiet"
-          disabled={said.blocked}
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
+        {/* Not while the form sends, nor while a result is not known. The
+            form of an email that is drafted stands open with it and is not
+            closed: it offers the way to set the email aside. */}
+        {onSetAside === undefined ? (
+          <button
+            type="button"
+            className="quiet"
+            disabled={said.blocked}
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="quiet"
+            ref={asideButton}
+            disabled={said.blocked}
+            onClick={onSetAside}
+          >
+            Set aside
+          </button>
+        )}
       </div>
     </form>
   );
