@@ -70,7 +70,7 @@ from agents.tests.follow_rows import (
     seen_again,
 )
 from audit.models import AuditEntry
-from conftest import PASSWORD, executed, run_command, staff_actor
+from conftest import PASSWORD, ApiClient, executed, run_command, staff_actor
 from inspections import rules
 from inspections.commands.make_violation_notice import MakeViolationNotice
 from inspections.models import (
@@ -81,6 +81,8 @@ from inspections.models import (
     ViolationClosing,
     ViolationNotice,
 )
+from inspections.status import NOTICED, VIOLATION_STATUSES
+from inspections.tests.reading import read
 from inspections.tests.support import CLOSE, NOTICE, RULE, WITHDRAW
 from inspections.tests.taylor import (
     FIRST_CURE_BY,
@@ -1480,6 +1482,114 @@ def test_the_violations_to_follow_have_a_notice_and_no_closing(place: Place) -> 
     set_company(None)
     assert to_follow(company_id) == sorted(followed)
     assert len(set(followed)) == 5
+
+
+@pytest.mark.django_db
+def test_what_is_followed_and_the_day_of_a_look_are_the_readings_own(
+    place: Place, api_client: ApiClient
+) -> None:
+    """protects=one rule and not two (the round of repairs of S3, C3):
+    the violations a worker follows are exactly those the one rule of a
+    violation's status, `violation_status` of inspections/status.py,
+    calls noticed, and the day a look gives with `before_day` is the day
+    to put right of the notice the violation's own reading shows as its
+    latest. `to_follow` and the look ask the tables in their own words,
+    as the spec has them, and call neither: this test holds them to the
+    reading;
+    fails_when=for a company with a violation of each of the four
+    statuses, `to_follow` gives a violation that the list of its
+    association's violations calls anything but `noticed`, leaves one
+    out that the list calls so, or gives them in another order than
+    that of their ids; or a look at one of them on the day before its
+    latest notice's day to put right, or on that day, gives anything but
+    `before_day` with the `cure_by` of the `notice` that list shows for
+    it, or still gives `before_day` on the day after: for a violation
+    with one notice, for one whose second notice has the later day, and
+    for one whose second notice has an earlier day than its first;
+    no_claim=one association of one company, read as its admin through
+    the product's own endpoint, on one page. The notice of the same day
+    as the one before it, with an earlier day to put right, is made as
+    the system actor, as the fixture's notices are.
+    """
+    company_id = place.company_id
+    to_notice = built_to(place, NO_NOTICE).violation_id
+    one_notice = built_to(place).violation_id
+    not_seen = built_to(place, NOT_SEEN_SINCE).violation_id
+    # Two notices, the second with the later day to put right.
+    later = seen_again(place).violation_id
+    place.notice(later, "2025-03-14", "2025-03-28")
+    # Two notices of one day, the second with the earlier day to put
+    # right: the latest is the second, by its number and not by its day.
+    earlier = built_to(place, NOT_SEEN_SINCE).violation_id
+    place.notice(earlier, FIRST_NOTICE_DATE, "2025-02-20")
+    withdrawn = built_to(place, CLOSED).violation_id
+    # Put right: closed beside a later photograph of its home.
+    home = place.home()
+    cured = place.finding(place.photograph(FIRST_ROUND, home)).violation_id
+    place.notice(cured, FIRST_NOTICE_DATE, FIRST_CURE_BY)
+    executed(
+        CLOSE,
+        {
+            "violation_id": str(cured),
+            "reason": "cured",
+            "photograph_id": str(place.photograph(SECOND_ROUND, home)),
+            "note": "",
+        },
+        place.admin,
+    )
+
+    # What the violations' own reading says of each.
+    assert api_client.login("admin@example.com").status_code == 200
+    answer = read(
+        api_client,
+        f"/api/associations/{place.association_id}/violations",
+        {"status": "all", "limit": 200},
+    )
+    assert answer["next_cursor"] is None
+    shown = {UUID(item["id"]): item for item in answer["items"]}
+    set_company(company_id)
+    assert len(shown) == Violation.objects.count() == 8
+    built = {
+        to_notice: "to_notice",
+        one_notice: NOTICED,
+        not_seen: NOTICED,
+        later: NOTICED,
+        earlier: NOTICED,
+        withdrawn: "withdrawn",
+        cured: "cured",
+    }
+    assert {violation: shown[violation]["status"] for violation in built} == built
+    # The eighth is the fixture's own, which is closed.
+    (of_the_fixture,) = set(shown) - set(built)
+    assert shown[of_the_fixture]["status"] == "withdrawn"
+    assert {item["status"] for item in shown.values()} == set(VIOLATION_STATUSES)
+
+    # Followed: exactly those the reading calls noticed.
+    called_noticed = sorted(
+        violation for violation, item in shown.items() if item["status"] == NOTICED
+    )
+    assert to_follow(company_id) == called_noticed
+    assert len(called_noticed) == 4
+
+    # The day of `before_day`: the reading's latest notice's.
+    latest = {
+        violation: datetime.date.fromisoformat(shown[violation]["notice"]["cure_by"])
+        for violation in called_noticed
+    }
+    assert latest == {
+        one_notice: datetime.date(2025, 2, 28),
+        not_seen: datetime.date(2025, 2, 28),
+        later: datetime.date(2025, 3, 28),
+        earlier: datetime.date(2025, 2, 20),
+    }
+    assert shown[earlier]["notice"]["number"] == shown[later]["notice"]["number"] == 2
+    for violation, cure_by in latest.items():
+        for today in (cure_by - A_DAY, cure_by):
+            assert look(company_id, str(violation), today) == Look(
+                BEFORE_DAY, cure_by
+            ), (violation, today)
+        after = look(company_id, str(violation), cure_by + A_DAY)
+        assert after.code != BEFORE_DAY, (violation, after)
 
 
 # --- Criterion 6: when a look is made -------------------------------------------------
