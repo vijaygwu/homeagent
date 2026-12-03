@@ -15,6 +15,7 @@ the database or Temporal is asked anything, and before anything of
 """
 
 import asyncio
+import re
 import signal
 import threading
 from argparse import ArgumentParser
@@ -42,6 +43,7 @@ from agents.work import (
     why_not_with_the_stand_in,
 )
 from tenancy.context import set_company
+from world.loader import ID_MAP_FILE
 
 HOSTED = "work: a hosted copy runs no work by itself"
 NO_KEY = "work: ANTHROPIC_API_KEY is not set"
@@ -52,6 +54,10 @@ DEFAULT_INTERVAL = 15
 LONGEST_INTERVAL = 3_600
 DEFAULT_BATCH = 1
 LARGEST_BATCH = 50
+# An amount of `--max-usd-a-day` as it is written: ASCII digits, at most
+# seven of them, and then, where there are cents, a point and one or two
+# ASCII digits. Nothing else is taken.
+AN_AMOUNT = re.compile(r"[0-9]{1,7}(?:\.[0-9]{1,2})?")
 
 
 def refused(argument: str, what: str) -> CommandError:
@@ -61,8 +67,16 @@ def refused(argument: str, what: str) -> CommandError:
 
 
 def whole_number(argument: str, text: str, largest: int) -> int:
-    """A whole number from 1 to `largest`, written in digits."""
-    if text.isascii() and text.isdigit() and 1 <= int(text) <= largest:
+    """A whole number from 1 to `largest`, written in digits, and in no
+    more of them than `largest` has: a longer text is refused before it
+    is read as a number, which Python refuses to do for a text of some
+    thousands of digits."""
+    if (
+        len(text) <= len(str(largest))
+        and text.isascii()
+        and text.isdigit()
+        and 1 <= int(text) <= largest
+    ):
         return int(text)
     raise refused(
         argument, f"{text!r} is not a whole number from 1 to {largest:,}"
@@ -115,6 +129,13 @@ def company_and_folder(options: dict[str, Any]) -> tuple[UUID, Path | None]:
     except EvalError as exc:
         # The line the seeds give for it.
         raise CommandError(exc.reason) from None
+    except OSError as exc:
+        # The file is there and cannot be read: it is a folder, or this
+        # process may not open it.
+        raise refused(
+            "--dir",
+            f"{Path(folder) / ID_MAP_FILE} cannot be read ({type(exc).__name__})",
+        ) from None
 
 
 def agents_named(text: str | None) -> tuple[str, ...]:
@@ -138,11 +159,11 @@ def agents_named(text: str | None) -> tuple[str, ...]:
 
 def day_limit(text: str) -> int:
     """`--max-usd-a-day` in millionths of a dollar: dollars above zero
-    with at most two decimals."""
-    try:
-        micro = dollars_to_micro(text)
-    except ValueError:
-        micro = 0
+    with at most two decimals. The text is checked here, before
+    `dollars_to_micro` reads it, which takes whatever `Decimal` takes, an
+    exponent, a sign, an underscore, white space and a digit of another
+    script among it, and raises more than a `ValueError`."""
+    micro = dollars_to_micro(text) if AN_AMOUNT.fullmatch(text) else 0
     if micro <= 0 or micro % MICRO_IN_A_CENT:
         raise refused(
             "--max-usd-a-day",

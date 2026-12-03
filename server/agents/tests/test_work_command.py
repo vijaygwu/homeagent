@@ -27,12 +27,14 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import InterfaceError, OperationalError, ProgrammingError
 
+from accounts.models import Company
 from actions.tests.world import World
 from agents import work_temporal
 from agents.management.commands import work as command
 from agents.management.commands.work import Asked, asked_for, carry_out, company_found
 from agents.tests.support import Ran, manage
 from agents.work import AGENT_NAMES, Work, call_agent
+from tenancy.context import set_company
 
 Json = dict[str, Any]
 SERVER = Path(__file__).resolve().parents[2]
@@ -48,6 +50,31 @@ NO_MODEL_BUT_THE_STAND_IN = (
     "stand-in is said here"
 )
 NO_AMOUNT = "is not an amount in dollars above zero with at most two decimals"
+# Texts `Decimal` reads as a number above zero, or overflows on, and
+# `--max-usd-a-day` refuses: an exponent, white space before, after and as
+# a line's end, an underscore, a sign, a digit that is not ASCII (a
+# full-width five and an Arabic-Indic five, written by their numbers),
+# eight digits, a point with nothing before or after it, and three
+# decimals of zeros.
+NOT_WRITTEN_AS_AN_AMOUNT = (
+    "1e1",
+    "1E1",
+    "1e1000000",
+    " 5",
+    "5 ",
+    "5\n",
+    "1_0",
+    "+5",
+    chr(0xFF15),
+    chr(0x0665),
+    "12345678",
+    "5.",
+    ".5",
+    "5.000",
+    "1.2.3",
+)
+# How long a child process of a test may run, in seconds.
+CHILD_LIMIT = 120
 NOT_WITH_THE_STAND_IN = "it is not taken with --model stand-in, which calls no model"
 # What the worker says of the two agents the stand-in does not run.
 NO_INSPECTION = (
@@ -223,6 +250,16 @@ def a_world_folder(folder: Path, company_id: UUID | str) -> Path:
             )
             for text in ("0", "0.00", "-1", "1.001", "0.005", "a lot", "", "inf")
         ],
+        # And written in ASCII digits, at most seven before the point, and
+        # nothing else: what `Decimal` would read, and what it would
+        # overflow on, is refused as text.
+        *[
+            (
+                {"company": A_COMPANY, "max_usd_a_day": text},
+                f"work: --max-usd-a-day: {text!r} {NO_AMOUNT}",
+            )
+            for text in NOT_WRITTEN_AS_AN_AMOUNT
+        ],
         (
             {"company": A_COMPANY, "model": "stand-in", "max_usd_a_day": "5"},
             f"work: --max-usd-a-day: {NOT_WITH_THE_STAND_IN}",
@@ -258,6 +295,63 @@ def test_an_argument_that_is_not_as_the_command_takes_it_is_refused_with_one_lin
     command hands them on so is held by the tests that call it.
     """
     assert refusal(**given) == line
+
+
+@pytest.mark.usefixtures("no_temporal")
+def test_a_text_too_long_for_its_number_is_refused_before_it_is_read_as_one() -> None:
+    """protects=a number is refused by its text where the text is longer
+    than the largest value's digits, so that no text is too long to be
+    refused with the command's own line (criterion 1);
+    fails_when=`--interval` or `--batch` with 4,301 digits, which Python
+    refuses to read as a number with a `ValueError` of its own, ends
+    otherwise than with the `CommandError` of that argument's one line;
+    a text of digits with one digit more than the largest value has is
+    taken; or a text with as many digits as the largest has, zeros before
+    it among them, is not read;
+    no_claim=the options are handed in as argparse hands them. The line
+    holds the text as it came, however long.
+    """
+    long = "9" * 4_301
+    assert refusal(company=A_COMPANY, interval=long) == (
+        f"work: --interval: {long!r} is not a whole number from 1 to 3,600"
+    )
+    assert refusal(company=A_COMPANY, batch=long) == (
+        f"work: --batch: {long!r} is not a whole number from 1 to 50"
+    )
+    assert refusal(company=A_COMPANY, interval="00015") == (
+        "work: --interval: '00015' is not a whole number from 1 to 3,600"
+    )
+    assert refusal(company=A_COMPANY, batch="007") == (
+        "work: --batch: '007' is not a whole number from 1 to 50"
+    )
+    read = asked_for(
+        options(company=A_COMPANY, model="stand-in", interval="0015", batch="07")
+    )
+    assert (read.interval, read.batch) == (15, 7)
+
+
+def test_an_amount_for_the_day_is_read_where_it_is_written_as_one(
+    marker_key: str,
+) -> None:
+    """protects=`--max-usd-a-day` takes every amount a person would write
+    for it: whole dollars and dollars with one or two decimals, up to
+    seven digits before the point (criterion 5);
+    fails_when=an amount of one to seven ASCII digits, with or without a
+    point and one or two digits after it, and above zero, is refused, or
+    is read as another number of millionths of a dollar;
+    no_claim=the key is a marker's, which calls nothing; what is refused
+    is the test of the arguments above.
+    """
+    for text, micro in (
+        ("5", 5_000_000),
+        ("0.01", 10_000),
+        ("5.5", 5_500_000),
+        ("12.50", 12_500_000),
+        ("0000005", 5_000_000),
+        ("9999999.99", 9_999_999_990_000),
+    ):
+        read = asked_for(options(company=A_COMPANY, max_usd_a_day=text))
+        assert read.day_limit_micro == micro, text
 
 
 @pytest.mark.usefixtures("no_temporal")
@@ -394,6 +488,36 @@ def test_a_folder_with_no_id_map_is_refused_with_the_line_the_seeds_give(
         )
 
 
+@pytest.mark.usefixtures("no_temporal")
+def test_a_folder_whose_id_map_cannot_be_read_is_refused_with_one_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=a folder whose `id-map.json` is there and cannot be read
+    is a refusal of `--dir` in one line, and no traceback (criterion 1);
+    fails_when=a folder whose `id-map.json` is itself a folder, or one
+    whose file this process may not open, ends the command otherwise than
+    with the `CommandError` that begins `work: --dir:`, names the file and
+    says by the error's class that it cannot be read;
+    no_claim=the first is a folder the test makes; the second is stood in
+    for by a reading of the test's own that raises what a file that may
+    not be opened raises, since the tests' process may open every file.
+    """
+    folder = tmp_path / "world"
+    (folder / "id-map.json").mkdir(parents=True)
+    line = f"work: --dir: {folder}/id-map.json cannot be read (IsADirectoryError)"
+    assert refusal(dir=str(folder), model="stand-in") == line
+    ran = manage("work", "--dir", str(folder), "--model", "stand-in", "--once")
+    assert (ran.exit_code, ran.output) == (1, line)
+
+    def may_not_open(world_dir: Path) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(command, "company_of", may_not_open)
+    assert refusal(dir="/a/world", model="stand-in") == (
+        "work: --dir: /a/world/id-map.json cannot be read (PermissionError)"
+    )
+
+
 # --- A hosted copy (criterion 9) ----------------------------------------------------
 
 
@@ -442,7 +566,8 @@ def test_a_hosted_copy_and_the_app_import_nothing_of_temporalio() -> None:
     of the refusal, or holds such a module afterwards;
     no_claim=two child processes with an environment of the test's own,
     the second as `scripts/check_prod.sh` gives a host's settings; no
-    database and no server is there to be reached.
+    database and no server is there to be reached. A child that has not
+    ended after two minutes fails the test.
     """
     held = (
         "print(sorted(name for name in sys.modules "
@@ -462,6 +587,7 @@ def test_a_hosted_copy_and_the_app_import_nothing_of_temporalio() -> None:
         capture_output=True,
         text=True,
         check=True,
+        timeout=CHILD_LIMIT,
     )
     assert app.stdout == "[]\n", app.stdout
 
@@ -493,6 +619,7 @@ def test_a_hosted_copy_and_the_app_import_nothing_of_temporalio() -> None:
         capture_output=True,
         text=True,
         check=False,
+        timeout=CHILD_LIMIT,
     )
     assert refused.returncode == 0, refused.stderr
     assert refused.stdout == "1\n[]\n", refused.stdout
@@ -608,17 +735,31 @@ def test_a_database_that_gives_no_answer_is_asked_again_and_said_once() -> None:
 @pytest.mark.django_db
 def test_the_companys_row_is_read_inside_its_fence(world: World) -> None:
     """protects=the worker finds its company by that company's own row,
-    inside the company's fence (the spec's "The command");
-    fails_when=the reading does not find the tests' company, finds a
-    company that is not there, or leaves the test's transaction fenced to
-    another company than it found it;
+    and sets the company's fence itself before it asks: the thread of
+    its own that the worker reads in starts a transaction fenced to no
+    company, in which no company's row is seen (the spec's "The
+    command");
+    fails_when=in a transaction that is fenced to no company, or to
+    another one, where the tests' company's row is not seen, the reading
+    does not find that company, as it would not where `company_is_there`
+    did not set the company first; or it finds a company that is not
+    there;
     no_claim=the reading is asked in the test's own thread and
-    transaction; the command asks it in a thread of its own, whose
-    connection it closes, which the tests that commit show.
+    transaction, which the test fences to none and to another company
+    before each asking, and to its own again at its end; the command
+    asks it in a thread of its own, whose connection it closes, which
+    the test of the command on a server shows.
     """
-    assert command.company_is_there(world.company.id) is True
+    here = world.company.id
+    for fenced_to in (None, uuid4()):
+        set_company(fenced_to)
+        # The fence holds: without the company set, its row is not seen.
+        assert not Company.objects.filter(pk=here).exists(), fenced_to
+        assert command.company_is_there(here) is True, fenced_to
+    set_company(None)
     assert command.company_is_there(uuid4()) is False
-    assert command.company_is_there(world.company.id) is True
+    assert command.company_is_there(here) is True
+    set_company(here)
 
 
 def test_a_company_that_is_not_there_is_refused_and_one_that_is_starts_the_worker(
