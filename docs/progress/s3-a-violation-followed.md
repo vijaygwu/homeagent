@@ -6,6 +6,8 @@ Spec: `docs/specs/s3-a-violation-followed.md`. Branch `s3-a-violation-followed`,
 
 **Done**, on 2026-12-03: seven commits of code and tests on `ceb9bf6`, the last `ada904f`, and after them two commits that hold this file and the decision log alone. Every acceptance criterion is shown by a test this file names; a deliberate break was made and seen caught for each criterion that states a refusal, a count, an order or a policy, the spec's own list among them, and two that no test caught at first were met with a stronger test and made again; and from a clean state, on `a3b2ddd`, `make check` and `make check-prod` each ended with 0 ("The gates"). The stack is down, and no worker, no Temporal server and no course is left. Nothing was pushed and nothing merged.
 
+**A round of repairs followed, on 2026-12-03**, after the founder's session's own checks of `2159265`: one test that could fail by chance, eight breaks no test caught, three small repairs of code and three things to write down. All of it is done, with no stop, and the gates were run again. It is the last section of this file, "The round of repairs", which also says what of the sections before it no longer holds as written.
+
 ## Stops, first
 
 Nothing holds up a gate, and nothing was settled by the builder that changes what is proposed and when, what Temporal is handed, what a worker starts and ends, or a file outside the spec's list but for the one named first under "Deviations". No stop of the spec's fifth item was met:
@@ -43,7 +45,7 @@ Items 1 to 4 are (a) to (d) of the first hand-back.
 6. **Criterion 3 says "as many days after it as the first notice gave", and "The proposing" and decision 7 the latest notice's.** On the world the violation that is `seen_again` has one notice, so the first is the latest and the criterion holds as written. The code gives the latest notice's days, as "The proposing" has it, and a test holds it on a violation with three notices (`test_the_next_notice_gives_as_many_days_as_the_latest_notice_gave`).
 7. **No command sets an agent not active.** Criterion 5 asks for "an agent that is not active"; `server/actions/` has no command for it, so the test changes the agent's row itself, as `test_inspection_closings.py` does.
 8. **A second test holds the statements of a violation's reading.** "Tests that hold what this piece moves" names `test_statements.py`, at 15. `server/inspections/tests/test_agent_readings.py` holds the same reading with two proposed closings and a proposed finding that waits, at 16, which is now 17.
-9. **The courses' thread keeps the database session of its last look**, idle and in no transaction, until its next look, as S2's step thread keeps its last command's: with a look a day, for up to a day. The spec has each activity close the old connections before it reaches the database and asks for nothing after.
+9. **The courses' thread kept the database session of its last look**, idle and in no transaction, until its next look, as S2's step thread keeps its last command's: with a look a day, for up to a day. The spec has each activity close the old connections before it reaches the database and asks for nothing after. **Repaired in the round of repairs (C2)**: each activity now closes them again as it returns.
 10. **A worker that stops within fifteen seconds of its start has carried out no pass.** Seen in the gate's script by hand: the worker followed twelve violations, proposed three notices and was stopped before the schedule's first time, and its last line was `work: stopped after 0 passes`. The script takes the worker's last line with any number of passes, where `scripts/check_work.sh`, which waits for a pass, takes one or more.
 
 ## The first hand-back
@@ -404,3 +406,124 @@ Nothing was pushed or merged, no migration and no dependency was added, no test 
 - **`make check JOBS=1`** was not run.
 - **How much memory the gate read** was not measured; no container was killed.
 - **The known limits of the spec** were not tried: a history that reaches the server's limit, a database's clock set back, a volume removed by hand, and a workflow started from Temporal's UI.
+
+## The round of repairs
+
+On 2026-12-03, after the founder's session's own checks of `2159265`: its gate from a clean state, two fresh readers, 84 breaks of its own, a look at photograph `119` and at two live courses. It found no defect in what is proposed, what Temporal is handed or what a worker starts and ends, and asked for one round: a test that can fail by chance (A), eight breaks no test caught (B), three small repairs of code (C) and three things to write down (D). Its gate also settled what "Seconds gained" left open: `make check-prod` took 323 seconds there on the same day, so its seconds are the laptop's of that day and not this branch's.
+
+**The limits it set, and that they were kept.** Changed in this round: the piece's own test files and their support, `server/agents/follow_temporal.py` and `server/agents/work_temporal.py` for C1 and C2 alone, this file and the decision log. `server/agents/violation_course.py` and the two recorded histories are as they were to the character: `git diff 2159265 -- server/agents/violation_course.py server/agents/tests/histories` names nothing. No item met a stop. `var/founder/` in the worktree is the founder's session's and was left as it is.
+
+**The commits of the round**, each with the brief's line: `651d68d`, the two repairs of code with their tests, and the tests of B1 to B6 and B8; `8139bb4`, the test of A with B7 and the test of C2 with the database; `2ad1b5c`, the test of C3; `16464d1`, comments beside the choices of a worker's lines; and after them the commits that hold this file and the decision log. The items share three files, and no part of a file can be staged alone here, so the commits are by file and not by item.
+
+### A. The test that could fail by chance
+
+`server/agents/tests/test_follow_temporal_commit.py::test_temporal_holds_an_id_codes_and_numbers_and_no_word_of_a_letter` searched every text of a history for the home's label, `0711`, as part of a text. A history holds some forty times with nine digits of a second's fraction, and ids, and four digits stand in one of them by chance.
+
+- **The repair**: the test's home is `K711` (line 89). The whole history stays searched, as text, in small letters, each payload as what its bytes decode to, and now with every value that is no text as well: the search is of `texts_of` of `follow_support.py`, which the file's own `_texts_of` became.
+- **So that it cannot come back**: the test now holds of each needle that it is a text no time, no number and no id can hold. Each word of the letter holds a letter after `f` (line 739); the home's label, its street, the town and the two days in words each hold a letter after `f` that is not `t` or `z` (line 756); and each date is of the form `2025-dd-dd` (line 775). With `0711` put back in a copy, the test fails at that assertion every time, whatever the history holds.
+- **Why the three lists cannot arise by chance**, written beside each (lines 713 to 777). What changes in a history from one run to the next is a time, a number or an id: digits, the letters `a` to `f`, hyphens, colons and a point, and in a time `T` and `Z`, each between digits or at its end. A word of four letters or more with a letter after `f` stands in none; neither does a text with a `k`, an `m`, a `p` or an `r`; and a date needs a group of two digits between two hyphens, which an id, whose groups are of eight, four, four, four and twelve, does not have, and which a time has once, for the day the test runs, which is no day of 2025.
+
+**Every needle of every new test that searches a history, a log or an output as text**, gone through:
+
+| Where | What is searched, and for what | The comment |
+|---|---|---|
+| `test_follow_temporal_commit.py`, `test_temporal_holds_…` | A course's whole history, for three lists: the letter's words; the home, the town and two days in words; six dates and a day in words | Beside each list, lines 713 to 777, and at `HOME_LABEL`, line 84 |
+| `test_follow_temporal.py`, `test_a_look_that_is_lost_is_made_again_…` | A course's whole history, for the made-up name, its three parts and `no code of a look` | At the search, line 561, and at `A_NAME`, lines 102 to 114 |
+| `test_follow_temporal.py`, `test_a_look_that_says_seen_again_is_followed_by_the_proposing` | A course's whole history, for the three parts of the name; the worker's lines chosen by `notice` and `lost` | Lines 801 and 808 |
+| `test_follow_temporal.py`, `test_a_round_that_fails_…` and the two tests before it | A worker's output, for the name; lines chosen by how they begin | Lines 1639 and 1519 |
+| `test_follow_temporal.py`, `test_a_look_is_printed_where_its_code_is_another_than_the_last` | A worker's lines chosen by a violation's whole id | Line 1733 |
+| `test_follow_temporal_commit.py`, the test above and `test_the_command_follows_…` | A worker's lines, for a sentence with the test's day, and chosen by the word `violation` | Lines 676 and 860 |
+
+Two searches of a history read the history's own JSON before, in which a payload's bytes stand in base64: letters of every kind, drawn from an id. Both now read `texts_of`, which gives a payload as what it decodes to, so that the reason beside the needles holds for all that is searched. `scripts/check_violation_follow.sh` also reads a worker's log as text: it looks for whole lines by a violation's whole id, the worker's own words and a count. It is not among the files of this round and was not changed. The tests of the command's imports compare a whole output with a whole text, and the tests of the screens read files of the tree, where nothing changes from run to run.
+
+### B. Eight breaks, each with a stronger test, and the break made again
+
+Each break was made again in a copy under `var/s3/breaks/` (`r1`, `r2`, `r3`, made anew from the tree for each), one at a time, and the whole of `test_follow_temporal.py` and `test_follow_temporal_commit.py` run in the copy. Before this round every test passed with each of the eight. All tests are of `server/agents/tests/`.
+
+| # | The break, in the copy | The new test | Made again |
+|---|---|---|---|
+| B1 | `ThreadPoolExecutor(max_workers=2, …)` with `max_concurrent_activities=2` in `Follower.begin` | `test_follow_temporal.py::test_a_worker_is_built_to_make_one_look_at_a_time`: what builds the SDK's worker is handed one activity at a time, an executor of one thread, the company's queue, the course, the two activities, and nothing else | Caught by it alone: 1 failed, 53 passed |
+| B2 | `1 <= seconds < LONGEST_WAIT` in the look's activity | `test_follow_temporal.py::test_a_look_whose_wait_is_the_longest_is_a_look_and_not_lost`: a `before_day` eight days, twenty days and years off, and one whose look moment is seven days off to the second, each returns `["before_day", 604800]`, and one second nearer 604,799 | Caught by it alone |
+| B3 | The `try` and `except ActivityError` taken out of `_proposes` of `violation_course.py`, in the copy alone | `test_follow_temporal.py::test_a_proposing_that_times_out_decides_nothing_and_the_course_goes_on`: the proposing's activity itself fails, by a timeout of one second, and the course waits the look's own second, looks again and ends `closed`, with one timeout in its history and no failed task | Caught by it alone: the course failed |
+| B4 | `self.look_every` not handed to `propose_activity` | `test_follow_temporal.py::test_a_follower_hands_its_look_every_to_the_proposing_as_to_the_look`: through two followers that began, with a clock at 03:00 UTC: with `look_every` the course's history holds `proposed`, and without it `not_now` and a wait of 43,200 seconds | Caught by it alone |
+| B5 | `_end_following()` taken out where the passes' SDK worker ended by itself | `test_follow_temporal.py::test_a_passes_worker_that_ends_by_itself_ends_the_follower_before_the_last_line`: a look is in hand when the passes' worker raises; the worker's last line is not printed while it is, and the look's line stands directly before it | Caught by it alone: the last line was printed with the look in hand |
+| B6 | `_end_following()` taken out of the `finally` of `run` | `test_follow_temporal.py::test_the_follower_is_ended_however_the_passes_ended`: the passes' worker ends by itself and raises at every shutdown, a fault of the worker's own code; the courses' worker is shut down once and its run() has ended, and the fault is not swallowed | Caught by it alone: it was shut down no time |
+| B7 | The `finally: default_connection.close()` taken out of `_read` | `test_follow_temporal_commit.py::test_the_reading_of_the_violations_to_follow_leaves_its_thread_no_session`: in a thread, with the product's `to_follow` and a committed company, no connection is open after the reading, where it gave the violation and where the function raised once it had asked | Caught by it alone |
+| B8 | `_day_of(now)` made `now.date()` in the proposing's activity | `test_follow_temporal.py::test_a_proposing_is_handed_the_day_of_utc_of_a_moment_of_another_zone`: a moment nine hours east of UTC and one eight hours west, each handed on as its day of UTC | Caught by it alone |
+
+### C. Three small repairs of code, each with its test
+
+**C1. A follower that cannot begin is said.** `server/agents/work_temporal.py` and `server/agents/follow_temporal.py`.
+
+- Where `begin` raised, the worker now prints `work: violations: the courses' worker could not be started: <class>: <text>`, one line, then its last line, `work: stopped after <n> passes`, and ends with `work: violations: the courses' worker could not be started: stopping`. It ended with `work: Temporal gives no answer: stopping`, which was not so. S2's line stays for S2's cases.
+- Where the courses' SDK worker's `run()` raised, the follower prints `work: violations: the courses' worker raised: <class>: <text>` directly before the line that no violation is followed, which is as it was.
+- The texts go to the worker's output alone, through `Work.say`, which writes one line whatever the text holds.
+- **Tests**: `test_follow_temporal.py::test_a_follower_that_cannot_begin_ends_the_worker_with_its_line`, now of two cases, a follower whose own beginning raises and the product's own whose SDK worker cannot be built, with a text of two lines; and `::test_a_courses_worker_that_stops_by_itself_is_said_once_and_the_passes_go_on`. Both existed and were brought to the new lines ("Edits to tests that existed before this round").
+- **Breaks, in a copy**: the line of what was raised not printed, and S2's line in the place of the new ending: each failed both cases of the first test. The line of what `run()` raised not printed: the second test failed.
+
+**C2. The courses' thread holds no database session from one look to the next.** `server/agents/follow_temporal.py`: each of the two activities closes the old connections again once its function has returned or raised, also where the hour kept the proposing from being called, by `_closed_after`. What that closing raises leaves the activity no more than anything else: it is printed, `work: violation <id>: its session was not closed: <class>: <text>`, and the activity returns the code it had.
+
+- **Tests**: `test_follow_temporal.py::test_an_activity_closes_the_old_connections_again_as_it_returns`, with the activities as plain functions: the order of the closings around a function that returns, returns nothing and raises; a closing that raises after the function, a `SystemExit` among it; and one that raises before it. And `test_follow_temporal_commit.py::test_the_courses_thread_holds_no_session_between_two_looks`, with the database and the product's own look, proposing and closing: in one thread no connection is open after a look, after a proposing that proposed, after the next look and after a look that raised once it had asked.
+- **Breaks, in a copy**: the closing after taken out of the look, and out of the proposing: each failed both of those tests and the existing test that holds the order.
+
+**C3. One rule, held by a test and not by a call.** No code changed: `to_follow` and `_latest_notice` are as the spec words them. `test_follow.py::test_what_is_followed_and_the_day_of_a_look_are_the_readings_own` builds a company with a violation of each of the four statuses, reads the list of its association's violations through the product's own endpoint as its admin, and holds that `to_follow` gives exactly those the list calls `noticed`, in the order of their ids; and that a look on the day before a violation's latest notice's day to put right, and on that day, gives `before_day` with the `cure_by` of the `notice` the list shows for it, and no longer the day after: for a violation with one notice, for one whose second notice has the later day, and for one whose second notice is of the first's day with an earlier day to put right, where the latest by number is not the latest by day.
+
+- **Breaks, in a copy**: `to_follow` without the notice's condition failed it and the existing test of `to_follow`; `_latest_notice` ordered by its day to put right failed it and `test_the_two_rows_of_a_day_hold_on_the_day_itself`.
+
+### D. Written down, with no change of code
+
+- **A known limit, as the spec orders the stop.** After the sign to stop, the courses' worker still takes looks, and can propose a notice, until the passes' worker has finished its command in hand, since the follower is ended after the passes' worker is shut down. A notice proposed then is the one the next worker would propose.
+- **For a later round of repairs, not this piece's.** `_proposed_notice` of `server/inspections/api.py` asks `why_no_notice` and then `notice_draft`, as `read_notice_draft` and the command do on `main`: a closing or a notice recorded between the two answers 500 once.
+- **An equivalent change.** In `seconds_to_wait` of `server/agents/follow.py` the early return for a day a week or more off can be taken out and nothing changes, since the cut at the end gives the same number. No test can tell the two apart, and none is asked to.
+
+### Edits to tests that existed before this round
+
+By file and line as the files now stand. Nothing was loosened for A or B. For C1 and C2 three assertions say what the code now does, where the founder's session asked for the change.
+
+| File | Line | What changed | Why |
+|---|---|---|---|
+| `server/agents/tests/test_follow_temporal.py` | 561 to 569; 801 to 807 | The history is searched as `texts_of` gives it, each payload decoded, where it was the history's own JSON; one assertion more at each, that the search sees the course's id and a code | A |
+| | 102 to 114; 808 to 811; 1519 to 1521; 1639 and 1640; 1733 to 1735 | Comments beside the needles | A |
+| | 1001 to 1015, 1036 | The bench of the plain activities gains a closing of its own that can raise | C2 |
+| | 1075 | `["close connections", "look"]` gains the closing after the look | C2: the code closes again |
+| | 1201 and 1202 | Two closings for two calls became four | C2 |
+| | 1915 to 1974 | `test_a_follower_that_cannot_begin_…`: two cases where it had one; the worker's lines are the line of what was raised and the last line, where they were the last line alone; it ends with the new line, where it was `STOPPING`; no reading is made | C1: the lines changed |
+| | 1992 to 2038 | `test_a_courses_worker_that_stops_by_itself_…`: the assertion that the worker's output holds no word of the error became three: the line of what was raised stands once, directly before the line that no violation is followed, and is the one line with the name | C1: the text is now said |
+| `server/agents/tests/test_follow_temporal_commit.py` | 84 to 89, 103 | The home's label `0711` became `K711` | A |
+| | 601 and 602; 713 to 777 | The search reads `texts_of`; a comment beside each of the three lists; an assertion of each needle's kind; the dates are no longer brought to small letters, having none | A |
+| | the function `_texts_of`, which stood before `_named` | Taken out for `texts_of` of the support, which gives the same and every value that is no text besides | A |
+| | 676 to 679; 860 to 866 | Comments beside two choices of lines | A |
+| `server/agents/tests/follow_support.py` | 30; 98 to 111; 234 and 235; 271 to 304 | `Proposes` can be held; `play_following` lets a held proposing go; `texts_of` | B3; A |
+| `server/agents/tests/test_follow.py` | 73, 84 and 85 | Import lines for the new test | C3 |
+
+**New tests of the round**: nine cases in `test_follow_temporal.py` (seven tests of B, one of C2, and the second case of C1's), two in `test_follow_temporal_commit.py`, one in `test_follow.py`: twelve, all side by side.
+
+### The gates, again
+
+Run on the commit that holds this section as it stood before the record was written; the commit after it adds the record and changes nothing else.
+
+### Deviations of this round, and what was not verified
+
+- **The commits are by file and not by item**, as said above.
+- **Three comments are beside choices of lines and not beside lists**: where a test chooses a worker's lines by one word or by an id, the reason stands at that place.
+- **`scripts/check_violation_follow.sh` holds no such comment**: it is not a file of this round.
+- **Not verified**: that the test of A now passes in every run, other than by the reason beside its needles and the assertion that holds them; it was run ten times or so in this round and never failed, which shows nothing of three in a hundred. That a real session of the database is closed between two looks of a running worker, other than in a thread of the test's own with the real functions. D's limit, a notice proposed after the sign to stop, was not tried. `make check JOBS=1` was not run.
+
+### What of the sections before this one no longer holds as written
+
+- "Where the code or Temporal was not what the spec said", item 9: repaired (C2).
+- "The acceptance criteria" and "Deliberate breaks" name tests that this round changed: the test of a follower that cannot begin now holds the new lines, and break 21 there, a failed `begin` passed over, is caught as before.
+- "The gates" and "Whole runs before the gates" record `2159265`'s tree: 4,876 server tests. With this round there are 4,888.
+- "Not verified": the question of `make check-prod`'s seconds is settled by the founder's session's gate.
+- "Proposed text for `CLAUDE.md`": what this round adds to it follows.
+
+### Proposed text for `CLAUDE.md`, brought to this round
+
+Beside what "Proposed text for `CLAUDE.md`" has above:
+
+- **Worker rules, rule 7** gains: "A test that searches a history, a log or an output as text says beside its needles why none can stand in a time, a number or an id, and reads a payload as what its bytes decode to (`texts_of` of `server/agents/tests/follow_support.py`). A made-up home's label that is searched for holds a letter after `f`: four digits stand by chance in a history some runs in a hundred."
+- **Worker rules, rule 10** gains, after the sentence on the follower's end: "Until the passes' worker has finished its command in hand, the courses' worker still takes looks and can propose a notice, which is the one the next worker would propose."
+- **Worker rules, new, 16**: "The courses' one thread holds no session of the database from one look to the next: each activity closes the old connections before its function and again once it has returned or raised, and the thread that reads the violations to follow closes its connection after the reading. A worker makes one look at a time: its SDK worker of the courses is built for one activity and with an executor of one thread, and a test holds what it is built with."
+- **Worker rules, new, 17**: "A follower that cannot begin ends the worker: one line with the class and the text of what was raised, the worker's last line, and then `work: violations: the courses' worker could not be started: stopping`. Where the courses' SDK worker ends by itself, what its run() raised is said the same way before the line that no violation is followed, and the passes go on. An error's text goes to the worker's output alone."
+- **Inspection rules, new 33** gains: "What is followed and the day of a look are held to the violations' own reading by a test, and call neither `violation_status` nor the reading: whoever changes which violations are noticed, or which notice is the latest, changes `to_follow` and the look with it."
+- **The spec's known limits** gain the first of D; and a later round of repairs gains the second: the two askings of `_proposed_notice`, as of `read_notice_draft` and the command on `main`.
