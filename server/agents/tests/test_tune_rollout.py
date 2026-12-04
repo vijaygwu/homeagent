@@ -437,6 +437,30 @@ def test_each_problem_of_a_candidate_is_named_the_first_that_holds(
     assert problem_of(f"{sign} {run}", bodies) == "sign"
 
 
+def test_a_text_of_twelve_thousand_characters_is_the_longest_a_run_takes() -> None:
+    """protects=the limit the proposer is told, "at most 12,000
+    characters", is the limit the harness holds, at its edge: a text of
+    that length is taken and one character more is not (T2-11, "A
+    candidate that is not used");
+    fails_when=a text of exactly 12,000 characters has the problem
+    `too_long`, a text of 12,001 has no problem or another, the length is
+    counted in bytes and not in characters, or the constant is another
+    number than 12,000;
+    no_claim=the texts hold no sign's words and are held against no
+    rule's body.
+    """
+    longest = "a sentence. " * 1_000
+    assert len(longest) == 12_000
+    assert problem_of(longest, ()) is None
+    assert problem_of(longest + "a", ()) == "too_long"
+    # Characters, and not the bytes they take.
+    wide = chr(0xE9) * 12_000
+    assert len(wide.encode("utf-8")) == 24_000
+    assert problem_of(wide, ()) is None
+    assert problem_of(wide + chr(0xE9), ()) == "too_long"
+    assert MAX_CANDIDATE_CHARS == 12_000
+
+
 def test_a_text_with_a_problem_is_not_sent_and_scores_nothing(
     world: TuneWorld, files: AgentFiles, marker_key: str
 ) -> None:

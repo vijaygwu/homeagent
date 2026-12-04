@@ -210,6 +210,21 @@ def failing(
     return answer
 
 
+def calls_of_the_module(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Every call DSPy and GEPA make of the module a search runs, by its
+    case, whatever becomes of it: a call that is refused for the run's
+    stop, before its rollout begins, among them."""
+    called: list[str] = []
+    real = gepa_run.Student.forward
+
+    def counted(self: Any, case: str) -> Any:
+        called.append(case)
+        return real(self, case)
+
+    monkeypatch.setattr(gepa_run.Student, "forward", counted)
+    return called
+
+
 # --- A rollout that stops the run -------------------------------------------------------
 
 
@@ -227,6 +242,7 @@ def test_a_call_that_fails_in_a_rollout_stops_the_run(
     tuning_files: AgentFiles,
     marker_key: str,
     tasks: list[Task],
+    monkeypatch: pytest.MonkeyPatch,
     where: str,
     reply: Any,
     reason: str,
@@ -240,12 +256,15 @@ def test_a_call_that_fails_in_a_rollout_stops_the_run(
     three times or times out, as the fifth of its first pass or the first
     of its first step, does not end `stopped` with the eval's own reason
     in its closing line and status 1, writes a `candidate.txt`, sends a
-    request once the stop is set, keeps the lock, or tries the call
-    another number of times;
+    request once the stop is set, keeps the lock, tries the call another
+    number of times, or has GEPA take a further step once the stop is
+    set, so that the module is called for more cases than the pass in
+    hand holds;
     no_claim=a scripted transport stands in for the provider.
     """
     files = tuning_files
     seen: list[bool] = []
+    called = calls_of_the_module(monkeypatch)
     transport = Watching(
         world, photographs=failing(world, reply, where, seen), tasks=tasks
     )
@@ -253,6 +272,14 @@ def test_a_call_that_fails_in_a_rollout_stops_the_run(
     closed = ended_stopped(ran, transport, files, reason)
     before = 4 if where == "pass" else 60
     assert len(transport.photographed) == before + requests
+    # Once the stop is set GEPA takes no further step. The pass in hand
+    # is finished, each of its cases refused before it begins: the 60 of
+    # the first pass, or they and the three of the one step. With a
+    # budget of 400, a search that was not told of the stop would call
+    # the module some 340 times more.
+    assert len(called) == (60 if where == "pass" else 63)
+    assert called[:60] == [case["id"] for case in world.of_set("tune")]
+    assert {case.split("-")[0] for case in called[60:]} <= {"dev"}
     assert (closed["rollouts"], closed["sent"]) == (before + 1, before + 1)
     assert transport.proposing == [] and closed["proposals"] == 0
     # The first pass is made on the caller's thread, and a step on another.

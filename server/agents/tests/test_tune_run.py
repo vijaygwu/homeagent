@@ -362,6 +362,96 @@ def test_the_engine_answers_the_proposers_own_request_and_no_other(
     assert len(transport.got) == 1
 
 
+def test_gepa_is_built_with_what_the_run_rests_on(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """protects=the search is the one the spec read: no merge step, one
+    thread, a pass of three, no proposal after a perfect three, the
+    budget as it was given, no folder of GEPA's own, and two stoppers,
+    one at a full score and one that says whether the run's stop is set,
+    so that GEPA takes no step after the stop; and DSPy's two caches are
+    off once a search has begun, so that no call is answered from a file
+    or from memory ("A run", step 4; "Out of Scope");
+    fails_when=`dspy.GEPA` is built with another argument than those
+    written out here, with `use_merge` true, another number of threads
+    than one, another size of a pass than three, a folder for its log,
+    another budget than the one handed in, or other stop callbacks than a
+    stopper at the score 1.0 and, after it, a function that is true where
+    the run's stop is set and false before; or one of DSPy's two caches
+    is on at a request of the search, where both were on before it;
+    no_claim=what GEPA is handed is read at the one place it is built;
+    what GEPA does with it is the tests' of a run and of a stop.
+    """
+    files = tuning_files
+    dspy = vars(gepa_run)["dspy"]
+    built: list[dict[str, Any]] = []
+    real = dspy.GEPA
+
+    def recorded(**named: Any) -> Any:
+        built.append(dict(named))
+        return real(**named)
+
+    monkeypatch.setattr(dspy, "GEPA", recorded)
+    # Both caches on before the search, in a folder of the test's own, so
+    # that finding them off is the search's doing.
+    dspy.configure_cache(
+        enable_disk_cache=True,
+        enable_memory_cache=True,
+        disk_cache_dir=str(tmp_path / "dspy-cache"),
+    )
+    assert dspy.cache.enable_disk_cache and dspy.cache.enable_memory_cache
+    caches: list[tuple[bool, bool]] = []
+
+    def provider(case: Json, instructions: str) -> None:
+        caches.append((dspy.cache.enable_disk_cache, dspy.cache.enable_memory_cache))
+
+    transport = Scripted(world, photographs=provider)
+    task = task_for(world, files, transport)
+    assert task.guard is not None
+    try:
+        held_by_gepa = gepa_run.optimize(
+            task, build_reflection_model(MODEL, task.guard), 77
+        )
+    finally:
+        dspy.configure_cache(enable_disk_cache=False, enable_memory_cache=False)
+    assert held_by_gepa == [(START, 60.0, 60)]
+    assert caches == [(False, False)] * 60
+
+    (named,) = built
+    metric = named.pop("metric")
+    lm = named.pop("reflection_lm")
+    proposer = named.pop("instruction_proposer")
+    more = named.pop("gepa_kwargs")
+    assert named == {
+        "max_metric_calls": 77,
+        "reflection_minibatch_size": 3,
+        "candidate_selection_strategy": "pareto",
+        "skip_perfect_score": True,
+        "use_merge": False,
+        "num_threads": 1,
+        "failure_score": 0.0,
+        "perfect_score": 1.0,
+        "log_dir": None,
+        "track_stats": True,
+        "seed": 0,
+    }
+    assert callable(metric)
+    assert (lm.cache, lm.num_retries, lm.model) == (False, 0, MODEL)
+    assert isinstance(proposer, gepa_run.Proposer) and proposer.task is task
+    # Two stoppers, in this order: at a full score, and at the run's stop.
+    assert list(more) == ["stop_callbacks"] and len(more["stop_callbacks"]) == 2
+    at_a_full_score, at_the_stop = more["stop_callbacks"]
+    assert type(at_a_full_score).__name__ == "ScoreThresholdStopper"
+    assert at_a_full_score.threshold == 1.0
+    assert at_the_stop(None) is False
+    task.stop.set("a stop of the test's own")
+    assert at_the_stop(None) is True
+
+
 # --- T2-4, T2-5: what a run sends, and what its proposer is shown -----------------------
 
 
