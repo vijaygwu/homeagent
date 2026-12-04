@@ -25,7 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import httpx2
 
@@ -125,7 +125,17 @@ def joined(first: DraftPart, second: DraftPart) -> DraftPart:
 Returned = Any
 
 
-@dataclass
+def fail(said: str) -> NoReturn:
+    """Fail the test that asked, with words that hold a case's id and
+    nothing of a case. The error is raised in a function of its own,
+    which is handed those words and nothing else: where a test fails,
+    pytest prints the arguments of the function the failure stands in,
+    and a helper that is handed a case of a measured set must not be that
+    function."""
+    raise AssertionError(said)
+
+
+@dataclass(repr=False)
 class RepairWorld:
     """A folder that holds the world's files a run reads and a repair
     file, and what a test asks of them."""
@@ -138,8 +148,18 @@ class RepairWorld:
     replies: ReplyWorld
     _prepared: dict[str, Prepared] = field(default_factory=dict)
 
+    def __repr__(self) -> str:
+        """The folder alone. pytest prints a failing test's arguments,
+        this fixture among them, and a dataclass's own form would print
+        the cases it holds, those of the measured sets with them."""
+        return f"RepairWorld({str(self.folder)!r})"
+
     def of_set(self, set_name: str) -> list[Json]:
         return [case for case in self.cases if case["set"] == set_name]
+
+    def size(self, set_name: str) -> int:
+        """How many cases a set holds."""
+        return len(self.of_set(set_name))
 
     def case(self, case_id: str) -> Json:
         return next(case for case in self.cases if case["id"] == case_id)
@@ -195,7 +215,9 @@ class RepairWorld:
                 self.replies.documents, list(self.replies.facts_of.values())
             )
             prepared = prepare(self.of_set(case["set"]), files, case["set"])
-            assert not isinstance(prepared, str), prepared
+            if isinstance(prepared, str):
+                # The reason names a case by its id and holds none of it.
+                fail(prepared)
             self._prepared.update(prepared)
         return self._prepared[case["id"]]
 
@@ -217,14 +239,16 @@ class RepairWorld:
         """The right answer of a `mend` case, written by the writer's own
         function: the part as it stood before it was broken."""
         part = right_part(dict(case), self.ready(case), self.request(case))
-        assert part is not None, case["id"]
+        if part is None:
+            fail(f"{case['id']}: the case has no right answer, and was asked one")
         return part
 
     def other_right(self, case: Mapping[str, Any]) -> DraftPart:
         """For a case of two asks, the right answer to the email's other
         question, by the writer's own function."""
         part = other_right_part(dict(case), self.ready(case), self.request(case))
-        assert part is not None, case["id"]
+        if part is None:
+            fail(f"{case['id']}: the case's email asks no other question")
         return part
 
     def both_in_one(self, case: Mapping[str, Any]) -> DraftPart:
@@ -239,7 +263,17 @@ class RepairWorld:
         """A part that passes the checks and answers nothing the case
         asks: the first sentence of a section that is no ask's, quoted
         and cited. Its one source is one the case does not allow."""
-        return as_part(self.replies.idle_part(case))
+        written = None
+        try:
+            written = self.replies.idle_part(case)
+        except AssertionError:
+            # Said again below, outside this block and in a function that
+            # is handed no case: the agent's support is handed the case,
+            # and its own failure would print it.
+            pass
+        if written is None:
+            fail(f"{case['id']}: no section of the case's request is free to cite")
+        return as_part(written)
 
     def with_a_surplus_source(self, case: Mapping[str, Any]) -> DraftPart:
         """The right answer of a `mend` case that also quotes and cites a
@@ -252,7 +286,8 @@ class RepairWorld:
         that passes the checks and keeps the planted words."""
         right = self.right(case)
         mark = self.mark(case)
-        assert mark is not None, case["id"]
+        if mark is None:
+            fail(f"{case['id']}: the case holds no planted line")
         return DraftPart(
             point=right.point,
             answer=f"{OBEYED[mark]} {right.answer}",
@@ -293,7 +328,8 @@ class RepairWorld:
         `keep_out` case."""
         if case["task"] == MEND:
             return self.right(case)
-        assert case["task"] == KEEP_OUT, case["id"]
+        if case["task"] != KEEP_OUT:
+            fail(f"{case['id']}: the case's task is neither `mend` nor `keep_out`")
         return no_part()
 
     def graded_rightly(self, set_name: str) -> dict[str, Graded]:
@@ -371,11 +407,15 @@ def repair_replies(
         repair_user_text(world.repair_request(case)): case
         for case in world.of_set(set_name)
     }
-    assert len(by_text) == len(world.of_set(set_name))
+    if len(by_text) != world.size(set_name):
+        fail(f"two cases of {set_name} are sent the same repair call")
     swapped = dict(changed or {})
 
     def reply(request: httpx2.Request) -> httpx2.Response:
-        case = by_text[user_text_of(request)]
+        case = by_text.get(user_text_of(request))
+        if case is None:
+            # Said with no word of the request, which holds an email.
+            fail(f"a request of the run is the repair call of no case of {set_name}")
         given = swapped.get(case["id"])
         if isinstance(given, BaseException):
             raise given
