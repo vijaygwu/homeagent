@@ -14,7 +14,8 @@ email of that owner holds two documents, `D1` with the section `1` and
 Not a test module. Every name, address and text here is made up.
 """
 
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -30,6 +31,7 @@ from agents.owner_reply_model import (
     OwnerReplyDraft,
     OwnerReplyRequest,
 )
+from agents.owner_reply_repair import RepairReply, RepairRequest
 from agents.tests.owner_reply_support import figure, part, quoted, section
 from conftest import CompanyData, executed
 from correspondence.models import OwnerEmail, OwnerEmailHandling
@@ -102,20 +104,64 @@ Scripted = OwnerReplyDraft | OwnerReply | BaseException
 Script = Callable[[OwnerReplyRequest], Scripted]
 # What a scripted reply states of its tokens.
 TOKENS = (11, 7, 5, 3)
+# What a scripted repair's reply states of its own.
+REPAIR_TOKENS = (13, 2, 1, 4)
 
 
 class ScriptedOwnerReplyModel:
     """A model that answers what a test tells it to, and keeps the
-    requests it was given."""
+    requests it was given.
+
+    It can be asked for an answer again
+    (docs/specs/m4-2-3-owner-reply-repair.md): `repairs` holds what each
+    repair's call returns, in order, each given once. A repair that was
+    not scripted fails the test, so a test whose reply leaves a part out
+    and scripts no repair cannot pass with the loop on by chance."""
 
     model_id = "scripted"
 
-    def __init__(self, *answers: Scripted | Script) -> None:
+    def __init__(
+        self, *answers: Scripted | Script, repairs: Iterable[Any] = ()
+    ) -> None:
         self._answers = list(answers)
+        self._repairs = list(repairs)
         self.requests: list[OwnerReplyRequest] = []
+        # The repairs it was asked for, and the thread each call of
+        # either kind came in.
+        self.asked_again: list[RepairRequest] = []
+        self.threads: list[int] = []
+
+    @property
+    def places(self) -> list[int]:
+        """The places of the parts that were asked for again, in order."""
+        return [asked.place for asked in self.asked_again]
+
+    def repair(self, request: RepairRequest) -> RepairReply:
+        self.asked_again.append(request)
+        self.threads.append(threading.get_ident())
+        if not self._repairs:
+            raise AssertionError("an answer was asked for again and none was scripted")
+        given = self._repairs.pop(0)
+        if callable(given):
+            given = given(request)
+        if isinstance(given, BaseException):
+            raise given
+        if isinstance(given, RepairReply):
+            return given
+        # One part, as a repair that did as it was asked returns it.
+        return RepairReply(
+            parts=(given,),
+            no_parts=None,
+            model=self.model_id,
+            input_tokens=REPAIR_TOKENS[0],
+            output_tokens=REPAIR_TOKENS[1],
+            cache_read_tokens=REPAIR_TOKENS[2],
+            cache_write_tokens=REPAIR_TOKENS[3],
+        )
 
     def answer(self, request: OwnerReplyRequest) -> OwnerReply:
         self.requests.append(request)
+        self.threads.append(threading.get_ident())
         if not self._answers:
             raise AssertionError("the model was called more often than scripted")
         # The last answer is given again for every further call.
