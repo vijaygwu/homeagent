@@ -11,10 +11,11 @@ out, with the rule it broke, and nothing of the repair is stored.
 
 **The switch.** `CURRENT_REPAIR` is the repair the runner runs with, and
 None means that the loop is off: the runner is then the one-call agent, and
-imports nothing of the graph. It is None until the repair's own measurement
-has passed and the founder says so; a test of the gate holds the switch to
-that line of the record. The stand-in is never asked again, whatever the
-switch says.
+imports nothing of the graph. It names a repair only once that repair's own
+measurement has passed and the founder has said so; a test of the gate
+holds the switch to that line of the record. It names `r1`, whose
+measurement on `repair-test` passed on 2026-12-04. The stand-in is never
+asked again, whatever the switch says.
 
 What is here: what a repair is and which repairs there are; why a run with
 one cannot start; which answers are never asked for again; what a repair
@@ -233,8 +234,10 @@ REPAIRS: dict[str, Repair] = {
     ),
 }
 
-# The switch. None: the loop is off, and the runner is the one-call agent.
-CURRENT_REPAIR: Repair | None = None
+# The switch. The loop is on with `r1`, whose measurement on `repair-test`
+# passed on 2026-12-04. None switches the loop off, and the runner is then
+# the one-call agent. A test of the gate holds the switch to the record.
+CURRENT_REPAIR: Repair | None = REPAIRS["r1"]
 
 
 class FromTheSwitch:

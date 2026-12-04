@@ -773,8 +773,9 @@ def test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it() -> No
     record and the page was not written again; or the guard's one list of
     records lacks the repair eval's, or holds it anywhere but after the
     five agents', with the tuning harness's record after it, the last;
-    no_claim=the two tracked files of this checkout, read as they stand;
-    in part one the record holds no line, and may not be there at all.
+    no_claim=the two tracked files of this checkout, read as they stand,
+    whatever lines the record holds; what its lines must hold for the
+    loop to be on is the test of the gate's.
     """
     tracked = repository_files()
     assert tracked.owner_reply_repair_runs_record.name == (

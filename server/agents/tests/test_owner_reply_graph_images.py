@@ -376,10 +376,10 @@ def test_the_app_and_the_seed_load_where_the_three_packages_cannot_be_imported()
 
 
 def test_the_runner_its_model_and_its_commands_bring_in_nothing_of_langgraph() -> None:
-    """protects=with the loop off, which is how this piece is merged, the
-    runner imports nothing of LangGraph: a worker, the seed and the
-    command that drafts hold no module of it until a run with a repair
-    reaches the graph (criterion 1);
+    """protects=the runner imports nothing of LangGraph as it is loaded,
+    also with the loop on, as the switch of this build has it: a worker,
+    the seed and the command that drafts hold no module of it until a
+    run with a repair reaches the graph (criterion 1);
     fails_when=an interpreter of its own that imports the runner's
     module, the repair's, the model's and the modules of
     `draft_owner_replies` and `seed_owner_reply_drafts` holds a module of

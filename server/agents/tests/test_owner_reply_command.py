@@ -146,13 +146,20 @@ def test_a_run_writes_its_line_before_its_first_request_and_says_what_it_did(
     """protects=the command takes the guard's lock and appends its one
     line to the agent's tracked record before its first request, prints
     one line for each email that says what became of it, and its totals
-    say how many emails it passed over for each reason;
+    say how many emails it passed over for each reason; with the loop on,
+    as the switch of this build has it, the record's line names the
+    repair, an answer the checks left out is asked for once more, and the
+    email's line says the two counts;
     fails_when=the record's line is written after the first request or
-    not at all, a line or a total is not of what the run did, an email
-    that was passed over is not said with its reason, or a line holds a
+    not at all, or does not hold the repair's version; a line or a total
+    is not of what the run did; an email that was passed over is not said
+    with its reason; the answer that was left out is not asked for again,
+    so that three requests are made and not four; or a line holds a
     character of an email;
     no_claim=the replies are the transport's; the runner's own rules are
-    held by its own tests.
+    held by its own tests, and what a repair's request holds by the tests
+    of the repair's runner. The switch is taken as its module holds it
+    and is not set here: the test fails in a build whose switch is None.
     """
     first = post.email()
     nobody = post.email("Nobody <nobody-on-record@owners.example.com>")
@@ -181,6 +188,9 @@ def test_a_run_writes_its_line_before_its_first_request_and_says_what_it_did(
                 left_open=("A report of something broken",),
             )
         ),
+        # The repair's reply, for the answer of the third that has no
+        # source: it returns no part, so that answer stays left out.
+        answering({"parts": []}),
     ]
     ran = run(post, "--max-usd", "3")
     assert ran.exit_code == 0, ran.output
@@ -192,29 +202,31 @@ def test_a_run_writes_its_line_before_its_first_request_and_says_what_it_did(
         "association\n"
         f"{no_answer}: needs a person (nothing_to_cite): the reply held no answer\n"
         f"{in_part}: drafted, proposal {proposal_of(in_part)}, 1 part left out, 1 "
-        "point left open\n"
+        "point left open; asked again for 1 answer, 0 then passed the checks\n"
         "5 emails: 2 drafted, 1 need a person (nothing_to_cite 1), 2 passed over "
         "(no_association 1, several_associations 1), 0 left with no draft, 0 with "
         "nothing kept, 0 skipped\n"
     )
     # No line holds a word of an email's subject or text.
     assert "second cat" not in ran.output and "question" not in ran.output
-    # The record's line was there before the first request was sent.
+    # The record's line was there before the first request was sent, and
+    # names the repair the run was made with.
     (line,) = jsonl(files.owner_reply_runs_record)
     assert line == {
         "kind": "replies",
         "at": line["at"],
         "model": MODEL,
         "prompt_version": CURRENT_OWNER_REPLY_PROMPT.version,
+        "repair_version": "r1",
     }
-    assert held == [[line], [line], [line]]
+    assert held == [[line], [line], [line], [line]]
     document = files.owner_reply_runs_document.read_text()
     assert document == render_owner_reply_document([line])
     assert "- Runs of `draft_owner_replies` with a model: 1\n" in document
     assert [entry["type"] for entry in jsonl(files.spend_ledger)] == [
         "reserved",
         "settled",
-    ] * 3
+    ] * 4
     assert [status_of(email) for email in (first, nobody, of_two, no_answer)] == [
         "drafted",
         "new",
@@ -235,7 +247,7 @@ def test_a_run_writes_its_line_before_its_first_request_and_says_what_it_did(
         "several_associations 1), 0 left with no draft, 0 with nothing kept, 0 "
         "skipped\n"
     )
-    assert len(api.requests) == 3
+    assert len(api.requests) == 4
     assert DraftRow.objects.count() == 3
 
 
