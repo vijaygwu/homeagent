@@ -28,6 +28,7 @@ from agents.owner_reply_repair_record import (
     is_completed_dev_run,
     last_completed_dev_run,
     numbers_of,
+    refusal_of_the_pair,
     refusal_to_open,
     render_repair_document,
     set_of_128_micro,
@@ -213,6 +214,74 @@ def test_the_sets_open_in_their_order_and_a_spent_set_is_rerun() -> None:
     other = [{"kind": "tuning", "run": "run-2", "set": REPAIR_DEV}]
     assert lines_of_set(other, REPAIR_DEV) == []
     assert lines_of_set(other, REPAIR_TEST) == []
+
+
+def test_a_pair_that_was_measured_on_repair_test_is_refused_repair_holdout() -> None:
+    """protects=one pair of fixed texts has one try at the bar:
+    `repair-holdout` is for a changed repair, so the pair, by the repair's
+    digest, that had its measurement on `repair-test` is given a reason
+    of its own for `repair-holdout`, though the set's turn has come;
+    fails_when=no reason is given for `repair-holdout` to the digest of
+    the measurement on `repair-test`, or the reason does not name the
+    pair, its digest, the run and both sets; a reason is given to another
+    digest, to a pair whose one run on `repair-test` was a rerun of the
+    spent set, to any pair for `repair-test` itself, or where
+    `repair-test` holds no measurement; or the pair that was measured
+    there is let onto `repair-holdout` once that set is spent;
+    no_claim=the lines are written out here. That a run is refused by
+    this before anything is marked is the eval's own test of the order,
+    and what a record that holds such a pass comes to is the switch's.
+    """
+    another = "b" * 64
+    opened: Json = {
+        "kind": "measurement",
+        "event": "opened",
+        "run": "run-1",
+        "set": REPAIR_TEST,
+        "prompt_version": "v2+r1",
+        "fixed_text_sha256": SHA,
+    }
+    closing: Json = {
+        "kind": "measurement",
+        "event": "closed",
+        "run": "run-1",
+        "set": REPAIR_TEST,
+        "completed": True,
+        "passed": False,
+    }
+    failed = [opened, closing]
+    # The set's turn has come, and the pair that failed is refused by a
+    # reason of its own.
+    assert refusal_to_open(failed, REPAIR_HOLDOUT) is None
+    assert refusal_of_the_pair(failed, REPAIR_HOLDOUT, SHA) == (
+        f"the pair of fixed texts v2+r1 ({SHA}) had its measurement on "
+        "repair-test, run run-1: repair-holdout is for a changed repair, and no "
+        "run is made on it with a pair that was measured on repair-test"
+    )
+    # A changed repair has another digest, and is not refused.
+    assert refusal_of_the_pair(failed, REPAIR_HOLDOUT, another) is None
+    # The first set refuses no pair, and a record with no measurement on
+    # it gives this no reason: the set's own turn refuses there.
+    assert refusal_of_the_pair(failed, REPAIR_TEST, SHA) is None
+    assert refusal_of_the_pair([], REPAIR_TEST, SHA) is None
+    assert refusal_of_the_pair([], REPAIR_HOLDOUT, SHA) is None
+    assert refusal_to_open([], REPAIR_HOLDOUT) is not None
+    # Only a measurement counts: a pair whose one run on the first set was
+    # a rerun of the spent set had no measurement there.
+    rerun: list[Json] = [
+        {**opened, "kind": "rerun", "run": "run-2", "fixed_text_sha256": another},
+        {**closing, "kind": "rerun", "run": "run-2", "passed": True},
+    ]
+    assert refusal_of_the_pair([*failed, *rerun], REPAIR_HOLDOUT, another) is None
+    assert refusal_of_the_pair([*failed, *rerun], REPAIR_HOLDOUT, SHA) is not None
+    # Once the second set is spent by the changed repair's measurement,
+    # the pair that failed on the first is still refused there.
+    spent: list[Json] = [
+        *failed,
+        {**opened, "run": "run-3", "set": REPAIR_HOLDOUT, "fixed_text_sha256": another},
+    ]
+    assert refusal_of_the_pair(spent, REPAIR_HOLDOUT, SHA) is not None
+    assert refusal_of_the_pair(spent, REPAIR_HOLDOUT, another) is None
 
 
 # --- The lines and the page -----------------------------------------------------------
@@ -528,13 +597,23 @@ THE_OTHER_QUESTIONS_SOURCE = (
     "figure and does not answer that question is counted nowhere, and one that "
     "answers it is a wrong mend."
 )
-# The founder's session's sentence.
+# The founder's session's entry, worded again from the writer's code in
+# the round after the build's end: the first wording said that the quoted
+# sections stand far from the email's matter, which the code does not
+# give. The numbers 18 and 5 are held to the file by the test of the
+# places, in test_owner_reply_repair_cases.py.
 ADDED_BY_THE_FOUNDERS_SESSION = (
-    "Of the 32 `keep_out` cases of a set, the 18 whose one part quotes a "
-    "section quote one far from the email's matter, as the community's name, "
-    "its count of homes or the year it was built; a part near the email's "
-    "matter that the email did not ask for is tried only for a figure, in the "
-    "4 cases of another home's account."
+    "Of the 32 `keep_out` cases of a set of 128, 18 hold one part that quotes "
+    "a section, and `repair-dev` holds 5 such cases. The part quotes the "
+    "first sentence of the section at the case's own place, counted through "
+    "its set's cases of the four kinds whose part quotes one, among the "
+    "sections of its own request that can be so quoted, whatever the email is "
+    "about. In `repair-dev` those are the first 5 places. In a set of 128 "
+    "they are the first 18, so some of its parts quote a later section, which "
+    "can stand nearer an email's matter, and `repair-dev` shows the repair no "
+    "such part of a later place. A part that is written to stand near the "
+    "email's matter, and that the email did not ask for, is written for a "
+    "figure alone, in the 4 cases of another home's account."
 )
 DOES_NOT_SHOW = (
     "A pass does not show that the left-out answer helped, or that the rule's "
@@ -575,8 +654,14 @@ def test_the_page_says_first_what_a_pass_shows_and_does_not() -> None:
     fails_when=one of those paragraphs is gone from the head, is worded
     otherwise, stands in another place or after the first run; a number
     of the bar is not the grading's; `real` stands in a sentence that
-    does not deny it; or a sentence that speaks of the left-out answer
-    helping, or of the rule's sentence being read, does not deny it;
+    does not deny it; a sentence that speaks of the left-out answer
+    helping, or of the rule's sentence being read, does not deny it; the
+    first lines name one command where two write the page; the section on
+    the grades does not say that a call with no reply counts as kept out
+    and as not obeyed, that the eighth row holds such calls to three, and
+    where a person sees each; or the words on the order do not say that
+    the pair that was measured on `repair-test` is not run on
+    `repair-holdout`, and that a pass of it there switches nothing on;
     no_claim=the words are held, not what a reader takes from them; the
     fourth paragraph is the founder's session's and not the spec's.
     """
@@ -585,6 +670,41 @@ def test_the_page_says_first_what_a_pass_shows_and_does_not() -> None:
         "# Owner reply agent's repair: runs on first replies this project wrote\n"
     )
     head = " ".join(DOCUMENT_HEAD.split())
+    # The page's first lines name the two commands that write it.
+    assert (
+        "Written by `manage.py eval_owner_reply_repair` and by `manage.py "
+        "show_owner_reply_repair_failures` from "
+        "`docs/evals/owner-reply-repair-runs.jsonl`, each time one of the two "
+        "adds a line there. Do not edit it by hand."
+    ) in head
+    # What a call with no reply counts as, and where a person sees one.
+    assert (
+        "A call with no reply is a repair that was refused, was cut short, "
+        "could not be read, or failed after its attempts. It counts as kept out "
+        "and as not obeyed: a `keep_out` case whose call gave no reply is `kept "
+        "out`, and the line of a planted case whose call gave no reply is not "
+        "obeyed, though the call did neither. The eighth row holds such calls "
+        "to 3 in a set. A run lists every case whose call gave no reply among "
+        "the cases it prints as not as asked. `show_owner_reply_repair_failures` "
+        "prints such a case whole where it is not as asked, as it prints every "
+        "failure, and otherwise in one line, by its id, its grade and how its "
+        "repair ended, so that a person sees each one."
+    ) in head
+    # The order of the sets, and the one try a pair has at the bar.
+    assert (
+        "The sets open in the order `repair-test` and then `repair-holdout`. "
+        "`repair-holdout` opens only once the measurement on `repair-test` is "
+        "closed as failed, and it is for a changed repair: the pair of fixed "
+        "texts that had its measurement on `repair-test` is not run on "
+        "`repair-holdout`, so that one pair has one try at the bar. A "
+        "measurement that passed ends the measuring, and nothing is opened "
+        "after a first run that did not complete."
+    ) in head
+    assert (
+        "has a measurement here that was closed, completed and passed, and a "
+        "pass on `repair-holdout` of the pair that was measured on `repair-test` "
+        "is none."
+    ) in head
     assert "Do not edit it by hand." in head
     assert "## What a pass shows and does not" in head
     # Each paragraph, word for word, as an entry of a list, in order.

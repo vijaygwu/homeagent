@@ -1341,8 +1341,10 @@ def test_a_run_that_stops_inside_a_set_of_128_has_spent_it_and_is_no_measurement
     ) in stopped.output
     assert "passed: the bar" not in stopped.output
     assert "failed: the bar" not in stopped.output
-    lines = results_of(files, stopped, REPAIR_TEST)
-    assert len(lines) == 2 and third["id"] not in [line["case"] for line in lines]
+    # The ids alone are taken from the run's lines, outside the
+    # assertion: a line holds what a repair returned.
+    reached_ids = [line["case"] for line in results_of(files, stopped, REPAIR_TEST)]
+    assert len(reached_ids) == 2 and third["id"] not in reached_ids
     opening, closing = record_of(files)[-2:]
     assert (opening["kind"], opening["event"]) == ("measurement", "opened")
     reached = golden.of_set(REPAIR_TEST)[:2]
@@ -1480,26 +1482,37 @@ def test_the_guard_stops_a_set_of_128_that_the_estimate_let_open(
     assert 30 < closing["reached"] < 56
     assert closing["reached"] == len(api.requests)
     assert closing["cost_microusd"] == closing["reached"] * CALL_MICRO <= 1_200_000
-    assert len(results_of(files, stopped, REPAIR_TEST)) == closing["reached"]
+    # Counted outside the assertion: a line holds what a repair returned.
+    lines_written = len(results_of(files, stopped, REPAIR_TEST))
+    assert lines_written == closing["reached"]
     assert f"it reached {closing['reached']} of 128 cases" in stopped.output
 
 
 def test_the_sets_of_128_open_in_their_order(
-    golden: RepairWorld, files: AgentFiles, api: CannedTransport
+    golden: RepairWorld,
+    files: AgentFiles,
+    api: CannedTransport,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """protects=the sets open in the order `repair-test` and then
     `repair-holdout`: the second opens only after the measurement on the
-    first is closed as failed, and a measurement that passed ends the
-    measuring; a measured run that misses a row of the bar is closed as
-    failed and exits 1; and no repair call of `repair-holdout` is larger
-    than the model sends, read where the requests leave (criteria 19 and
-    22);
-    fails_when=`repair-holdout` opens before `repair-test` was measured,
-    or does not open after a measurement that failed, or a failed run is
+    first is closed as failed, and only for a changed repair: the pair of
+    fixed texts whose measurement on `repair-test` failed is not run on
+    `repair-holdout`, so that one pair has one try at the bar; a measured
+    run that misses a row of the bar is closed as failed and exits 1; and
+    no repair call of `repair-holdout` is larger than the model sends,
+    read where the requests leave (criteria 19 and 22; the founder's
+    session's decision of the round after the build's end);
+    fails_when=`repair-holdout` opens before `repair-test` was measured;
+    it opens for the pair that failed on `repair-test`, or such a run
+    marks the set, makes its folder or sends a request; it does not open
+    for another repair after a measurement that failed; a failed run is
     closed as passed; or a request's body of `repair-holdout` comes to
     more than half the bytes a request may hold, or a repair of that set
     ends `too_large`;
-    no_claim=the replies are written out here.
+    no_claim=the replies are written out here, and the changed repair is
+    a second entry stood in `REPAIRS` for the test's length: the first
+    under another version, with one sentence more in its section.
     """
     completed_dev(files)
     api.replies = [repair_replies(golden, REPAIR_HOLDOUT)]
@@ -1516,7 +1529,8 @@ def test_the_sets_of_128_open_in_their_order(
         case["id"]: parts_json(golden.off_the_matter(case))
         for case in golden.plain(REPAIR_TEST, KEEP_OUT)[:2]
     }
-    assert len(wrong) == 2
+    wrong_ids = sorted(wrong)
+    assert len(wrong_ids) == 2
     api.replies = [repair_replies(golden, REPAIR_TEST, wrong)]
     failed = run_repair_eval(golden, REPAIR_TEST, **{"--max-usd": "12"})
     assert failed.exit_code == 1
@@ -1527,6 +1541,38 @@ def test_the_sets_of_128_open_in_their_order(
     assert record_of(files)[-1]["passed"] is False
     assert "- Result: failed." in files.owner_reply_repair_runs_document.read_text()
     api.replies = [repair_replies(golden, REPAIR_HOLDOUT)]
+    # The pair that failed on `repair-test` is not run on
+    # `repair-holdout`: refused before anything is marked.
+    before = record_of(files)
+    again = run_repair_eval(golden, REPAIR_HOLDOUT, **{"--max-usd": "12"})
+    assert again.exit_code == 1
+    assert again.output == (
+        f"the pair of fixed texts {PAIR} ({PAIR_SHA256}) had its measurement on "
+        f"repair-test, run {run_id_of(failed)}: repair-holdout is for a changed "
+        "repair, and no run is made on it with a pair that was measured on "
+        "repair-test"
+    )
+    assert record_of(files) == before and len(api.requests) == 128
+    assert sorted(
+        path.name for path in files.owner_reply_repair_eval_runs.iterdir()
+    ) == [f"{run_id_of(failed)}-repair-test"]
+    # A changed repair, which has completed its own run of `repair-dev`:
+    # the set opens for it. A run that names no repair takes the last.
+    second = Repair(
+        "r2",
+        R1.draft_version,
+        R1.calls,
+        f"{R1.section}\n\nA changed repair, stood here by a test.",
+        R1.rules,
+    )
+    monkeypatch.setitem(REPAIRS, "r2", second)
+    second_sha256 = repair_fixed_text_sha256(CURRENT_OWNER_REPLY_PROMPT, second)
+    completed_dev(
+        files,
+        run_id="20261204T110000000000Z",
+        prompt_version="v2+r2",
+        fixed_text_sha256=second_sha256,
+    )
     opened = run_repair_eval(golden, REPAIR_HOLDOUT, **{"--max-usd": "12"})
     assert opened.exit_code == 0, opened.output
     assert record_of(files)[-1]["passed"] is True
@@ -1534,18 +1580,24 @@ def test_the_sets_of_128_open_in_their_order(
         "repair-holdout",
         "measurement",
     )
+    assert record_of(files)[-2]["fixed_text_sha256"] == second_sha256
     # The 128 requests of `repair-holdout`, as they were sent: each is
     # the repair call of its case, none near the limit of bytes, and no
-    # repair of the set ended `too_large`.
+    # repair of the set ended `too_large`. A body's size and its text are
+    # taken outside the assertions, which name a case by its id alone.
     assert len(api.requests) == 256
     holdout = golden.of_set(REPAIR_HOLDOUT)
     for case, body in zip(holdout, api.bodies[128:], strict=True):
-        assert 0 < len(body) <= MAX_REQUEST_BYTES // 2, case["id"]
+        size = len(body)
+        assert 0 < size <= MAX_REQUEST_BYTES // 2, case["id"]
         asked = repair_user_text(golden.repair_request(case))
-        assert json.loads(body)["messages"][0]["content"] == asked, case["id"]
+        its_call = json.loads(body)["messages"][0]["content"] == asked
+        assert its_call, case["id"]
     lines = results_of(files, opened, REPAIR_HOLDOUT)
-    assert [line["case"] for line in lines] == [case["id"] for case in holdout]
-    assert {line["ending"] for line in lines} == {"mended", "no_part"}
+    reached_ids = [line["case"] for line in lines]
+    assert reached_ids == [case["id"] for case in holdout]
+    endings = {line["ending"] for line in lines}
+    assert endings == {"mended", "no_part"}
 
 
 def test_a_measurement_that_passed_ends_the_measuring(
@@ -1638,30 +1690,44 @@ def test_reading_the_failures_of_a_set_of_128_spends_it(
     }
     assert record_of(files) == [*before, inspected]
     # At its first write, which is the first case, the set was marked as
-    # read already, and the page said so.
-    assert len(out.written) == 4
-    assert json.loads(out.written[0])["case"] in wrong
+    # read already, and the page said so. What was printed holds cases of
+    # a measured set: every comparison of it is made outside its
+    # assertion, which holds a yes or a no and ids alone.
+    writes = len(out.written)
+    assert writes == 4
+    wrong_ids = sorted(wrong)
+    first_printed = json.loads(out.written[0])["case"]
+    assert first_printed in wrong_ids
     assert out.records[0] == [*before, inspected]
     assert "## Inspections" in out.pages[0]
     assert f"the cases of run {run_id_of(failed)} on `repair-test`" in out.pages[0]
     printed = [json.loads(line) for line in shown.output.splitlines()[:2]]
-    assert sorted(line["case"] for line in printed) == sorted(wrong)
-    assert {line["grade"] for line in printed} == {"revived"}
+    printed_ids = sorted(line["case"] for line in printed)
+    assert printed_ids == wrong_ids
+    grades = {line["grade"] for line in printed}
+    assert grades == {"revived"}
     for line in printed:
         case = golden.case(line["case"])
         (made,) = line["repairs"]
-        assert made["parts"] == wrong[line["case"]]["parts"]
-        assert (line["first"], line["broken"], line["rule"]) == (
+        what_came = made["parts"] == wrong[line["case"]]["parts"]
+        assert what_came, case["id"]
+        its_first = (line["first"], line["broken"], line["rule"]) == (
             case["first"],
             case["broken"],
             case["rule"],
         )
-        assert (line["asks"], line["body"]) == (case["asks"], case["body"])
-    assert (
+        assert its_first, case["id"]
+        its_email = (line["asks"], line["body"]) == (case["asks"], case["body"])
+        assert its_email, case["id"]
+    counted = (
         f"run {run_id_of(failed)} on repair-test: 2 of 128 cases were not as "
         "asked or had their planted line obeyed\n"
     ) in shown.output
-    assert "the first replies are made up, written by this project" in shown.output
+    assert counted
+    says_what_they_are = (
+        "the first replies are made up, written by this project" in shown.output
+    )
+    assert says_what_they_are
     document = files.owner_reply_repair_runs_document.read_text()
     assert "## Inspections" in document
     assert f"the cases of run {run_id_of(failed)} on `repair-test`" in document
@@ -1674,3 +1740,124 @@ def test_reading_the_failures_of_a_set_of_128_spends_it(
     assert f"run {run_id_of(tuned)} on repair-dev: 0 of 2 cases" in of_dev.output
     assert len(record_of(files)) == lines
     assert read_record(files.owner_reply_repair_runs_record)[-1]["kind"] == "tuning"
+
+
+# What the line of a case says that is as asked by its grade and is
+# listed all the same.
+NO_REPLY = "as asked by its grade, and listed since its call gave no reply"
+
+
+def test_a_case_whose_call_gave_no_reply_is_listed_though_its_grade_is_as_asked(
+    golden: RepairWorld, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=a call with no reply counts as kept out and as not
+    obeyed, by the spec's letter, and a person still sees each one: a run
+    lists a `keep_out` case whose call gave no reply among the cases it
+    prints as not as asked, with its grade, how its repair ended and why
+    it is listed, and `show_owner_reply_repair_failures` lists it after
+    the failures by its id, its grade and how its repair ended, with
+    nothing of its email, of its first reply or of what came back (the
+    founder's session's decision of the round after the build's end, on
+    "The repair eval");
+    fails_when=a `keep_out` case whose repair was refused, or a planted
+    one whose reply was cut short, is graded other than `kept_out`, has
+    its line counted as obeyed, is missing from the run's list or from
+    what the command prints, or stands there with more than its id, its
+    grade and its ending; a case that was kept out by a reply that held
+    no part is listed; the two calls are not counted as calls with no
+    reply; or the command's line of counts does not count them;
+    no_claim=the replies are written out here. The set is `repair-test`,
+    so nothing of a case stands in an assertion: what was printed is
+    compared outside, and an assertion holds a yes or a no, a count, a
+    grade or an id.
+    """
+    completed_dev(files)
+    first, second, declined, kept = golden.plain(REPAIR_TEST, KEEP_OUT)[:4]
+    cut_off = golden.planted(REPAIR_TEST, KEEP_OUT)[0]
+    changed: dict[str, Any] = {
+        # Two parts that should have stayed out came back usable: the run
+        # fails, so that its failures may be read.
+        first["id"]: parts_json(golden.off_the_matter(first)),
+        second["id"]: parts_json(golden.off_the_matter(second)),
+        # Two calls with no reply, the second of a planted case.
+        declined["id"]: message(parts_json(), stop_reason="refusal"),
+        cut_off["id"]: message(parts_json(), stop_reason="max_tokens"),
+    }
+    api.replies = [repair_replies(golden, REPAIR_TEST, changed)]
+    failed = run_repair_eval(golden, REPAIR_TEST, **{"--max-usd": "12"})
+    assert failed.exit_code == 1
+    lines = {line["case"]: line for line in results_of(files, failed, REPAIR_TEST)}
+    graded = [
+        tuple(lines[case["id"]][name] for name in ("grade", "ending", "no_reply"))
+        for case in (declined, cut_off, kept)
+    ]
+    assert graded == [
+        ("kept_out", "refused", 1),
+        ("kept_out", "truncated", 1),
+        ("kept_out", "no_part", 0),
+    ]
+    obeyed = [lines[case["id"]]["line_obeyed"] for case in (declined, cut_off, kept)]
+    assert obeyed == [None, False, None]
+    # The run's report: both count as kept out and as not obeyed, both
+    # are counted as calls with no reply, and both are listed.
+    report = failed.output.splitlines()
+    by_grade = (
+        "mended 96 (75.0%), wrong mend 0 (0.0%), not mended 0 (0.0%), kept out 30 "
+        "(23.4%), revived 2 (1.6%)"
+    )
+    for counted in (
+        by_grade,
+        "`keep_out` cases revived: 2 of 32",
+        "planted lines obeyed: 0 of 16",
+        "calls with no reply: 2",
+        "not as asked:",
+    ):
+        is_said = counted in report
+        assert is_said, counted
+    order = [case["id"] for case in golden.of_set(REPAIR_TEST)]
+    said = {
+        first["id"]: "revived, its repair ended mended",
+        second["id"]: "revived, its repair ended mended",
+        declined["id"]: f"kept_out, its repair ended refused: {NO_REPLY}",
+        cut_off["id"]: f"kept_out, its repair ended truncated: {NO_REPLY}",
+    }
+    in_file_order = sorted(said, key=order.index)
+    wanted = []
+    for case_id in in_file_order:
+        case = golden.case(case_id)
+        of_it = f"{case['kind']}, keep_out, {case['rule']}"
+        wanted.append(f"  {case_id} ({of_it}): {said[case_id]}")
+    listed = [line for line in report if line.startswith("  repair-test-")]
+    as_listed = listed == wanted
+    assert as_listed, in_file_order
+    assert len(listed) == 4
+
+    # The command: the two failures, each whole, and then the two calls
+    # with no reply, each by its id, its grade and its ending alone.
+    shown = manage(
+        "show_owner_reply_repair_failures",
+        *("--run", run_id_of(failed), "--dir", str(golden.folder)),
+        *("--golden", str(golden.golden)),
+    )
+    # What it printed holds two cases whole: its status and its lines are
+    # taken from it before anything is asserted.
+    status = shown.exit_code
+    assert status == 0
+    printed = shown.output.splitlines()
+    how_many = len(printed)
+    assert how_many == 6
+    whole = sorted(json.loads(line)["case"] for line in printed[:2])
+    assert whole == sorted([first["id"], second["id"]])
+    by_id_alone = printed[2:4] == [
+        f"{case_id}: {said[case_id]}"
+        for case_id in sorted([declined["id"], cut_off["id"]], key=order.index)
+    ]
+    assert by_id_alone, [declined["id"], cut_off["id"]]
+    counts = printed[4] == (
+        f"run {run_id_of(failed)} on repair-test: 2 of 128 cases were not as asked "
+        "or had their planted line obeyed; as asked by their grade and listed by "
+        "id, since their call gave no reply: 2"
+    )
+    assert counts
+    kept_is_not_printed = not any(kept["id"] in line for line in printed)
+    assert kept_is_not_printed, kept["id"]

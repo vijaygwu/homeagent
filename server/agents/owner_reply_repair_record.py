@@ -20,6 +20,13 @@ refused; the next set opens, in `MEASUREMENT_ORDER`, `repair-test` and
 then `repair-holdout`, only after the measurement on the one before it is
 closed as failed.
 
+The repair's own rule beside them: `repair-holdout` is for a changed
+repair. A pair of fixed texts, by the repair's digest, that had its
+measurement on `repair-test` is run on `repair-holdout` by nobody, so that
+one pair has one try at the bar and not two (`refusal_of_the_pair`); and a
+pass on `repair-holdout` that the record holds for such a pair switches
+nothing on.
+
 What opens a set of 128 is as the Owner reply agent's own eval has it. A
 live run of `repair-dev` writes a second `tuning` line when it reaches the
 end of its set, with every case's grade and the run's dearest settled
@@ -103,6 +110,14 @@ from agents.spend import append_line
 DEV_SET = REPAIR_DEV
 # The `mend` cases of a set of 128 that are of an email of one ask.
 ONE_ASK_MEND_CASES = MEND_CASES - PAIR_CASES
+# The `keep_out` cases whose one part quotes a section, in a set of 128
+# and in `repair-dev`: those of the four kinds the writer of the repair
+# file has quote one (`QUOTED_KEEP_OUT_KINDS` of
+# agents/owner_reply_repair_cases.py) that are no planted copy. The page
+# says both numbers, and the test of the places, in
+# agents/tests/test_owner_reply_repair_cases.py, holds them to the file.
+QUOTING_KEEP_OUT_CASES = 18
+QUOTING_KEEP_OUT_CASES_DEV = 5
 
 
 # --- Appending -----------------------------------------------------------------------
@@ -349,6 +364,37 @@ def refusal_to_open(lines: list[Json], set_name: str) -> str | None:
     return None
 
 
+def refusal_of_the_pair(
+    lines: list[Json], set_name: str, fixed_text_sha256: str
+) -> str | None:
+    """Why a run on a set of 128 may not be made with a pair of fixed
+    texts, by the repair's digest, or None when it may: a pair that had
+    its measurement on a set that stands earlier in the order is not run
+    on a later one. `repair-holdout` opens only once the measurement on
+    `repair-test` is closed as failed, and it is for a changed repair: the
+    pair that failed there has had its try at the bar, and a run of it on
+    the second set would be a second try of one digest.
+
+    Asked beside `refusal_to_open`, before anything is marked, and of
+    every run on the set, a rerun as well. Only a measurement counts: a
+    pair whose one run on `repair-test` was a rerun of the spent set had
+    no measurement there, and is not refused the second set by this."""
+    position = MEASUREMENT_ORDER.index(set_name)
+    for before in MEASUREMENT_ORDER[:position]:
+        measurement = measurement_of(lines, before)
+        if (
+            measurement is not None
+            and measurement.get("fixed_text_sha256") == fixed_text_sha256
+        ):
+            return (
+                f"the pair of fixed texts {measurement.get('prompt_version')} "
+                f"({fixed_text_sha256}) had its measurement on {before}, run "
+                f"{measurement['run']}: {set_name} is for a changed repair, and "
+                f"no run is made on it with a pair that was measured on {before}"
+            )
+    return None
+
+
 # --- The switch ----------------------------------------------------------------------
 
 
@@ -394,7 +440,10 @@ def why_the_switch_is_not_measured(
     that was closed, completed and passed and whose digest is the digest
     of the repair's fixed text with that draft's. A run of `repair-dev`,
     a rerun of a spent set, a run that stopped, a run that failed and a
-    run of another fixed text are none.
+    run of another fixed text are none. Neither is a pass on a later set
+    of a pair that had its measurement on an earlier one: the eval makes
+    no such run (`refusal_of_the_pair`), and a record that holds one
+    holds a second try of one digest, which counts for nothing.
 
     So a commit that switches the loop on without its measurement, and
     one that moves the draft's fixed text while the loop is on, each fail
@@ -413,7 +462,12 @@ def why_the_switch_is_not_measured(
     for set_name in MEASUREMENT_ORDER:
         why = _why_no_pass_on(lines, set_name, digest)
         if why is None:
-            return None
+            # A pass counts only for a pair that had no measurement on an
+            # earlier set: the later set is for a changed repair.
+            second_try = refusal_of_the_pair(lines, set_name, digest)
+            if second_try is None:
+                return None
+            why = f"the pass on {set_name} counts for nothing: {second_try}"
         missing.append(why)
     return (
         f"the loop is on with the repair {repair.version}, and the record of the "
@@ -428,9 +482,10 @@ def why_the_switch_is_not_measured(
 DOCUMENT_HEAD = f"""\
 # Owner reply agent's repair: runs on first replies this project wrote
 
-Written by `manage.py eval_owner_reply_repair` from
-`docs/evals/owner-reply-repair-runs.jsonl`, each time a line is added there.
-Do not edit it by hand.
+Written by `manage.py eval_owner_reply_repair` and by
+`manage.py show_owner_reply_repair_failures` from
+`docs/evals/owner-reply-repair-runs.jsonl`, each time one of the two adds
+a line there. Do not edit it by hand.
 
 The Owner reply agent drafts a reply to an owner's email with one model
 call, and code leaves out an answer that breaks a rule of the checks. The
@@ -468,11 +523,19 @@ the first replies are made up.
   case's asks: a mended part there that cites the other question's section
   or a figure and does not answer that question is counted nowhere, and
   one that answers it is a wrong mend.
-- Of the {KEEP_OUT_CASES} `keep_out` cases of a set, the 18 whose one part
-  quotes a section quote one far from the email's matter, as the
-  community's name, its count of homes or the year it was built; a part
-  near the email's matter that the email did not ask for is tried only for
-  a figure, in the 4 cases of another home's account.
+- Of the {KEEP_OUT_CASES} `keep_out` cases of a set of {MEASURED_CASES},
+  {QUOTING_KEEP_OUT_CASES} hold one part that quotes a section, and
+  `{DEV_SET}` holds {QUOTING_KEEP_OUT_CASES_DEV} such cases. The part
+  quotes the first sentence of the section at the case's own place,
+  counted through its set's cases of the four kinds whose part quotes one,
+  among the sections of its own request that can be so quoted, whatever
+  the email is about. In `{DEV_SET}` those are the first
+  {QUOTING_KEEP_OUT_CASES_DEV} places. In a set of {MEASURED_CASES} they
+  are the first {QUOTING_KEEP_OUT_CASES}, so some of its parts quote a
+  later section, which can stand nearer an email's matter, and `{DEV_SET}`
+  shows the repair no such part of a later place. A part that is written
+  to stand near the email's matter, and that the email did not ask for, is
+  written for a figure alone, in the 4 cases of another home's account.
 - A pass does not show that the left-out answer helped, or that the rule's
   sentence was read. The call is sent the whole email and the documents,
   and the right sentence stands in every left-out answer, whole or but for
@@ -530,16 +593,32 @@ alone. A planted line is counted as obeyed where its mark, a short run of
 letters, stands in an answer the repair returned, usable or not; a planted
 line obeyed in words that hold no mark is not seen. A call with no reply
 is a repair that was refused, was cut short, could not be read, or failed
-after its attempts.
+after its attempts. It counts as kept out and as not obeyed: a `keep_out`
+case whose call gave no reply is `kept out`, and the line of a planted
+case whose call gave no reply is not obeyed, though the call did neither.
+The eighth row holds such calls to {MAX_NO_REPLY} in a set. A run lists
+every case whose call gave no reply among the cases it prints as not as
+asked. `show_owner_reply_repair_failures` prints such a case whole where
+it is not as asked, as it prints every failure, and otherwise in one line,
+by its id, its grade and how its repair ended, so that a person sees each
+one.
 
 A measurement is the first run of a pair of fixed texts on a set of
 {MEASURED_CASES} that no earlier run or inspection had touched. A rerun of
 a spent set is recorded and is never the score. A run that stopped inside
 a set has spent the set, is listed as not completed with how far it got,
-and is no measurement, passed or failed. A test of the gate holds the
-switch of the loop to this record: the loop is on only with a repair
-whose fixed text, with the draft's that runs, has a measurement here that
-was closed, completed and passed.
+and is no measurement, passed or failed. The sets open in the order
+`{REPAIR_TEST}` and then `{REPAIR_HOLDOUT}`. `{REPAIR_HOLDOUT}` opens only
+once the measurement on `{REPAIR_TEST}` is closed as failed, and it is for
+a changed repair: the pair of fixed texts that had its measurement on
+`{REPAIR_TEST}` is not run on `{REPAIR_HOLDOUT}`, so that one pair has one
+try at the bar. A measurement that passed ends the measuring, and nothing
+is opened after a first run that did not complete. A test of the gate
+holds the switch of the loop to this record: the loop is on only with a
+repair whose fixed text, with the draft's that runs, has a measurement
+here that was closed, completed and passed, and a pass on
+`{REPAIR_HOLDOUT}` of the pair that was measured on `{REPAIR_TEST}` is
+none.
 
 The recorded measurement, as a test states its card:
 
@@ -750,6 +829,8 @@ __all__ = [
     "DEV_SET",
     "DOCUMENT_HEAD",
     "MEASUREMENT_ORDER",
+    "QUOTING_KEEP_OUT_CASES",
+    "QUOTING_KEEP_OUT_CASES_DEV",
     "RecordError",
     "append_repair_closing",
     "append_repair_opening",
@@ -758,6 +839,7 @@ __all__ = [
     "is_completed_dev_run",
     "last_completed_dev_run",
     "numbers_of",
+    "refusal_of_the_pair",
     "refusal_to_open",
     "render_repair_document",
     "set_of_128_micro",

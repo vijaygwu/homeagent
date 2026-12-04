@@ -20,7 +20,10 @@ class Command(BaseCommand):
     help = (
         "Print the cases of one run of eval_owner_reply_repair that were "
         "not mended, or not kept out, or whose planted line was obeyed, "
-        "each with its first reply and what the repair returned. The "
+        "each with its first reply and what the repair returned. After "
+        "them, a case that is as asked by its grade and whose call gave no "
+        "reply is listed by its id, its grade and how its repair ended, "
+        "with nothing of its email. The "
         "emails, the documents and the first replies are made up, written "
         "by this project. For a run on repair-test or repair-holdout this "
         "is allowed only after the run is closed as failed or as not "

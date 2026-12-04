@@ -118,12 +118,14 @@ def test_what_holds_the_switch_to_the_record() -> None:
     closed, completed and passed and whose digest is the digest of that
     pair (criterion 23);
     fails_when=a reason is given for a passed measurement of the right
-    digest, on `repair-test` or, after a failed one there, on
-    `repair-holdout`; or none is given for a record with no line, a
-    failed measurement, one that was not completed or has no closing
-    line, a run of `repair-dev`, a passed run on a set that an earlier
-    run or an inspection had spent, a passed run that is no measurement,
-    a passed measurement of another digest, or a repair whose
+    digest, on `repair-test` or, after a failed one there of another
+    digest, on `repair-holdout`; or none is given for a record with no
+    line, a failed measurement, one that was not completed or has no
+    closing line, a run of `repair-dev`, a passed run on a set that an
+    earlier run or an inspection had spent, a passed run that is no
+    measurement, a passed measurement of another digest, a passed
+    measurement on `repair-holdout` of the digest that failed on
+    `repair-test`, which is a second try of one pair, or a repair whose
     `draft_version` is not the prompt's;
     no_claim=the records are written out here, some as no run of the eval
     would write them, so that each condition is held alone.
@@ -134,14 +136,15 @@ def test_what_holds_the_switch_to_the_record() -> None:
     for lines in ([], passed, [opened(), closed(passed=False)]):
         assert why_the_switch_is_not_measured(None, PROMPT, lines) is None
     # A passed measurement on the second set, after a failed one on the
-    # first.
-    on_the_holdout = [
-        opened(),
+    # first of another pair: the second set is for a changed repair, and
+    # this is the record of one.
+    of_a_changed_repair = [
+        opened(digest="0" * 64),
         closed(passed=False),
         opened("run-2", REPAIR_HOLDOUT),
         closed("run-2", REPAIR_HOLDOUT),
     ]
-    assert why_the_switch_is_not_measured(R1, PROMPT, on_the_holdout) is None
+    assert why_the_switch_is_not_measured(R1, PROMPT, of_a_changed_repair) is None
 
     def reason(lines: list[Json], *said: str) -> None:
         why = why_the_switch_is_not_measured(R1, PROMPT, lines)
@@ -209,6 +212,23 @@ def test_what_holds_the_switch_to_the_record() -> None:
     with_no_digest = opened()
     del with_no_digest["fixed_text_sha256"]
     reason([with_no_digest, closed()], "run run-1, was made with another fixed text")
+    # A passed measurement on the second set whose digest is the one that
+    # failed on the first: a second try of one pair, which the eval makes
+    # for nobody and which counts for nothing.
+    a_second_try = [
+        opened(),
+        closed(passed=False),
+        opened("run-2", REPAIR_HOLDOUT),
+        closed("run-2", REPAIR_HOLDOUT),
+    ]
+    reason(
+        a_second_try,
+        "the measurement on repair-test, run run-1, failed; the pass on "
+        "repair-holdout counts for nothing: the pair of fixed texts "
+        f"{pair_version(PROMPT, R1)} ({DIGEST}) had its measurement on "
+        "repair-test, run run-1: repair-holdout is for a changed repair, and no "
+        "run is made on it with a pair that was measured on repair-test",
+    )
 
     # A repair whose `draft_version` is not the prompt's, though the
     # record holds a passed measurement of the digest of that very pair.

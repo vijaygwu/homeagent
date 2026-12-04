@@ -1,9 +1,11 @@
 """Where the agents keep what they write outside the database.
 
-Twelve of these files are tracked by git, under docs/evals/: for each of
+Twelve of these files are under docs/evals/, which git tracks: for each of
 the five agents that call a model, and for the eval of the Owner reply
 agent's repair, the record of every run that spent money or a set, for the
-command and for a person. The rest are under var/, which git ignores: the
+command and for a person. Eleven of the twelve are there today: the repair
+eval's record of its runs is written by its first live run, and is tracked
+from then. The rest are under var/, which git ignores: the
 spend ledger and its lock, which are one for all the agents, and the
 results of each run of each eval.
 
