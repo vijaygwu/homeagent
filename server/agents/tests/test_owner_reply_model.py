@@ -824,13 +824,15 @@ def test_the_agent_has_files_of_its_own_and_the_guard_reads_its_record(
     )
     assert files.owner_reply_runs_record != tracked.owner_reply_runs_record
     assert files.owner_reply_eval_runs != tracked.owner_reply_eval_runs
-    # The guard's one list of records: every agent's, this one's last.
+    # The guard's one list of records: every agent's, this one's the last
+    # of them, and after it the record of the eval of this agent's repair.
     assert files.spend.runs_records == (
         files.runs_record,
         files.lender_runs_record,
         files.report_runs_record,
         files.inspection_runs_record,
         files.owner_reply_runs_record,
+        files.owner_reply_repair_runs_record,
     )
     # With no line in any record, the guard creates the ledger.
     held(files).unlock()
