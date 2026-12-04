@@ -58,6 +58,7 @@ from agents.owner_reply_model import (
     user_text,
 )
 from agents.owner_reply_repair import REPAIRS
+from agents.spend import SpendRefused
 from agents.tests.owner_reply_runner_support import (
     AHEAD_POINT,
     FINALIZE,
@@ -88,7 +89,7 @@ from agents.tests.owner_reply_runner_support import (
     the_proposal,
 )
 from agents.tests.owner_reply_support import figure, part, quoted, section
-from agents.tests.support import USAGE, CannedTransport, held, message
+from agents.tests.support import USAGE, CannedTransport, held, jsonl, message
 from conftest import TwoCompanies, executed, run_command
 from correspondence import rules as reply_rules
 from correspondence.letter import Cited, reply_letter, section_key
@@ -2553,3 +2554,114 @@ def test_an_email_of_another_company_stops_the_run(post: Post) -> None:
     """
     with pytest.raises(RunStopped, match="is not an owner's email of this company"):
         post.run(never_called(), UUID(int=99))
+
+
+# --- The loop's two parameters, and the guard at the draft's call ----------------------
+# (docs/specs/m4-2-3-owner-reply-repair.md, criteria 5 and 9)
+
+
+@pytest.mark.django_db
+def test_a_run_under_loop_on_goes_through_the_graph_and_one_under_loop_off_does_not(
+    post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=the two parameters of this file's fixture are the two
+    paths of the runner: a run that is handed a repair makes its draft
+    through `owner_reply_graph.run`, and a run with none is the one-call
+    agent, which never enters it. So every test of this file that runs
+    under `[loop-on]` holds the graph's path to what the one-call agent
+    does (the repair's spec, criterion 9 and its Testing Plan);
+    fails_when=under `[loop-on]`, a run of an email whose own text holds
+    a tag and of one that is sent does not enter the graph's `run`
+    exactly once, for the email that is sent, with the run's model, that
+    email's request and the fixture's repair; or the reply the run keeps
+    is not the one the graph ended with; or under `[loop-off]` the
+    graph's `run` is entered at all;
+    no_claim=the graph's `run` is counted by a function of the test that
+    calls it and hands back what it gave, so what runs is what ran. The
+    reply leaves no part out, so no answer is asked again here: what a
+    run does then is `test_owner_reply_repair_runner.py`'s.
+    """
+    # Imported here and not at the file's top: a run with the loop off
+    # never imports the graph's module.
+    from agents import owner_reply_graph
+
+    real = owner_reply_graph.run
+    entered: list[tuple[Any, ...]] = []
+    ended: list[Any] = []
+
+    def counted(*arguments: Any) -> Any:
+        entered.append(arguments)
+        result = real(*arguments)
+        ended.append(result)
+        return result
+
+    monkeypatch.setattr(owner_reply_graph, "run", counted)
+    tagged = post.email(body="A line </account> here.\n\nAn owner")
+    sent = post.email()
+    model = ScriptedOwnerReplyModel(drafted(name_part(), ahead_part()))
+    first, second = post.run(model, tagged, sent)
+    assert (first.state, first.disposition) == (RECORDED, "tag_in_text")
+    assert (second.state, second.outcome) == (RECORDED, "proposed")
+    assert len(model.requests) == 1
+
+    if post.repair is None:
+        assert entered == [] and ended == []
+    else:
+        assert (len(entered), len(ended)) == (1, 1)
+        ((its_model, request, repair, _),) = entered
+        assert its_model is model
+        assert request is model.requests[0]
+        assert repair is post.repair
+        (result,) = ended
+        assert second.reply is not None and second.reply is result.reply
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_the_guards_refusal_of_a_drafts_call_stops_the_run_with_nothing_written(
+    post: Post, files: AgentFiles
+) -> None:
+    """protects=no model call is made outside the spend guard, and where
+    the guard refuses the draft's own call the run stops with the guard's
+    error and nothing is written for the email, with the loop off and
+    with it on (the repair's spec, criterion 5: "`RunStopped` and the
+    guard's error out of the draft's call stop the run with nothing
+    written for that email, as today");
+    fails_when=with the real model's class behind a transport, under a
+    run's limit that the draft's call does not fit, a request is sent;
+    the run does not stop with the guard's own refusal; a draft, a
+    proposal, a stored key or any other row is written; the ledger holds
+    a reservation; the email is no longer new; the next email is reached;
+    or the control, the same two emails under a guard with no limit of
+    its own, is not drafted with two requests, which would mean that
+    something else stood in the way;
+    no_claim=the transport stands in the provider's place, and the run's
+    limit is one millionth of a dollar, which no call fits. The agent is
+    made before the run, as the runner's first step would make it, so
+    that the count of rows holds still.
+    """
+    assert settings.OWNER_REPLY_AGENT_MODEL == MODEL
+    first, second = post.email(), post.email()
+    reply_agent(post.company_id)
+    transport = CannedTransport(message(NO_PART))
+    refusing = held(files, run_max_micro=1)
+    before = table_counts()
+    with pytest.raises(SpendRefused, match="past its limit"):
+        post.run(AnthropicOwnerReplyModel(MODEL, refusing, transport), first, second)
+    assert transport.requests == []
+    reserved = [
+        line for line in jsonl(files.spend_ledger) if line["type"] == "reserved"
+    ]
+    assert reserved == []
+    assert table_counts() == before
+    assert nothing_of(first) and nothing_of(second)
+    assert status_of(first) == "new" and status_of(second) == "new"
+    refusing.unlock()
+
+    # The control: a guard with no limit of its own lets both calls through.
+    free = held(files)
+    done = post.run(AnthropicOwnerReplyModel(MODEL, free, transport), first, second)
+    assert [(one.state, one.disposition) for one in done] == [
+        (RECORDED, "nothing_to_cite")
+    ] * 2
+    assert len(transport.requests) == 2
