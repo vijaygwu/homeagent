@@ -655,9 +655,15 @@ def copy_of(pinned: Path, target: Path, names: tuple[str, ...]) -> Path:
     return target
 
 
+# The most a child process of a test may take, in seconds: the build of
+# one tune file took about five when this was written.
+CHILD_LIMIT = 300
+
+
 def built_in_a_new_process(folder: Path, hash_seed: str, *flags: str) -> None:
     """Run build_inspection_tune_sets in a new interpreter under one
-    PYTHONHASHSEED, on a copy of the pinned world."""
+    PYTHONHASHSEED, on a copy of the pinned world. A child that has not
+    ended after five minutes fails the test."""
     done = subprocess.run(
         [
             sys.executable,
@@ -672,6 +678,7 @@ def built_in_a_new_process(folder: Path, hash_seed: str, *flags: str) -> None:
         check=True,
         stdout=subprocess.PIPE,
         text=True,
+        timeout=CHILD_LIMIT,
     )
     assert "the file is the pinned one" in done.stdout, done.stdout
 

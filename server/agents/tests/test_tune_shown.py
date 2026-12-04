@@ -24,6 +24,7 @@ from agents.tests.inspection_eval_support import USAGE
 from agents.tests.support import api_error, message
 from agents.tests.tune_support import Scripted, TuneWorld, task_for, write_tune_world
 from tuning.inspection import (
+    ADDITIONAL,
     DIGITS,
     PICTURE,
     SENTENCE_WITH_A_SIGN,
@@ -581,3 +582,38 @@ def test_the_inputs_are_the_requests_own_rules_and_day(
         )
         assert rolled.set_name == name
     assert rules_text.__module__ == day_text.__module__ == "agents.inspection_model"
+
+
+def test_the_fixed_words_the_optimizer_reads_are_written_out() -> None:
+    """protects=what the proposer is told beside DSPy's own prompt, and
+    the words that stand in a shown text in the place of what is not
+    shown, are the spec's word for word, so that a change of one is a
+    change someone made on purpose, in the code and here (T2-5, "The
+    proposing");
+    fails_when=`ADDITIONAL`, the picture's line, the mark of a run of
+    digits, the mark of a sign's words or the sentence for a field that
+    holds a sign differs by a character from what is written out here;
+    no_claim=the words are held as texts; what a model makes of them is
+    the live run's.
+    """
+    assert ADDITIONAL == (
+        "The assistant reads one photograph of the front of a home for a "
+        "company that manages community associations, with the association's "
+        "rules and the day the photograph was taken, and returns its answer "
+        "in a fixed JSON shape that you cannot change. "
+        "The photograph is not shown to you. "
+        "Keep every sentence of the current instructions that the feedback "
+        "gives no reason to change, word for word, and change or add only "
+        "what the feedback calls for. "
+        "Write for any association and any home: name no association, no "
+        "home, no street, no person and no number of a home. "
+        "Do not quote the text of a rule, the words of a sign or an "
+        "observation from the examples, and do not restate them closely: say "
+        "in your own words how to read a rule and a picture. "
+        "Keep the names of the fields and of the kinds as they are. "
+        "The new instructions must be at most 12,000 characters."
+    )
+    assert PICTURE == "A photograph of the front of a home. It is not shown here."
+    assert DIGITS == "<digits>"
+    assert WORDS_OF_A_SIGN == "<the words of a sign>"
+    assert SENTENCE_WITH_A_SIGN == "<a sentence that holds a sign's words>"

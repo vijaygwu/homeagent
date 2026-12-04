@@ -13,7 +13,9 @@ without the mark fails where anything opens a connection.
 
 import ast
 import dataclasses
+import datetime
 import json
+import logging
 import socket
 import urllib.request
 from collections.abc import Iterator, Sequence
@@ -37,6 +39,7 @@ from agents.spend import SpendLocked, read_ledger
 from agents.tests.inspection_eval_support import MODEL, USAGE
 from agents.tests.support import api_error, held, jsonl, message
 from agents.tests.tune_support import (
+    LEVELS,
     MARK,
     PROPOSER_BEGINS,
     PROPOSING_USAGE,
@@ -48,10 +51,12 @@ from agents.tests.tune_support import (
     examples_of,
     fields_of,
     lawn_only_with,
+    levels_now,
     mended,
     proposal,
     run_tune,
     task_for,
+    with_loggers,
     with_tuning_files,
     write_tune_world,
 )
@@ -80,6 +85,12 @@ SERVER = Path(__file__).resolve().parents[2]
 @pytest.fixture
 def tuning_files(files: AgentFiles, tmp_path: Path) -> Iterator[AgentFiles]:
     yield from with_tuning_files(files, tmp_path)
+
+
+@pytest.fixture
+def loggers() -> Iterator[dict[str, int]]:
+    """The two tools' loggers at levels of the test's own."""
+    yield from with_loggers()
 
 
 @pytest.fixture
@@ -112,6 +123,7 @@ def test_a_proposed_text_that_mends_the_start_is_put_forward(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capfd: pytest.CaptureFixture[str],
+    loggers: dict[str, int],
 ) -> None:
     """protects=a text the optimizer proposes is taken, scored on the set
     a run scores its texts on, and written out for a person, with every
@@ -126,7 +138,9 @@ def test_a_proposed_text_that_mends_the_start_is_put_forward(
     `reserved` and one `settled` line for each request the transport got,
     each under the run's id, the transport holds two requests at once, a
     connection is tried or a URL opened, a `.dspy_cache` stands in the
-    home folder, or a word of the proposal reaches a terminal;
+    home folder, a word of the proposal reaches a terminal, one of the
+    two tools' loggers is at CRITICAL or under it while a request is
+    made, or is at another level after the run than before it;
     no_claim=a scripted transport stands in for both models; what the
     proposer was shown is held by the next test but one.
     """
@@ -147,12 +161,22 @@ def test_a_proposed_text_that_mends_the_start_is_put_forward(
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     candidate = mended(START) + f"\n\n{MARKED}"
-    transport = Scripted(
-        world, photographs=lawn_only_with(world), proposals=[candidate]
-    )
+    # The two loggers' levels, as each photograph's request is made.
+    during: list[dict[str, int]] = []
+    answers = lawn_only_with(world)
+
+    def provider(case: Json, instructions: str) -> Any:
+        during.append(levels_now())
+        return answers(case, instructions)
+
+    transport = Scripted(world, photographs=provider, proposals=[candidate])
     ran = run_tune(world, files, transport, budget="400")
     assert ran.status == 0, ran.output
     assert "ended: full_score" in ran.said
+    # Silent while the run searched, and after it as they were before.
+    assert levels_now() == loggers == LEVELS
+    assert len(during) == len(transport.photographed) > 0
+    assert min(min(levels.values()) for levels in during) > logging.CRITICAL
     assert (ran.folder / "candidate.txt").read_bytes() == candidate.encode("utf-8")
     assert never_said(MARKED, ran, capfd)
     assert (ran.folder / "report.txt").read_text() == ran.output + "\n"
@@ -194,9 +218,12 @@ def test_a_proposed_text_that_mends_the_start_is_put_forward(
     assert [line["length"] for line in texts] == [len(START), len(candidate)]
     run_json = jsonl(ran.folder / "run.json")[0]
     assert run_json["additional_sha256"] == sha256_of(ADDITIONAL)
-    assert {name: run_json[name] for name in opened if name not in ("kind", "at")} == {
-        name: value for name, value in opened.items() if name not in ("kind", "at")
+    # `run.json` holds what the opening line holds, its time among it.
+    assert {**run_json, "kind": "opened"} == {
+        **opened,
+        "additional_sha256": sha256_of(ADDITIONAL),
     }
+    assert datetime.datetime.fromisoformat(run_json["at"]).tzinfo is not None
 
     # One `reserved` and one `settled` line for each request the
     # transport got, each under the run's id, and one request at a time.
@@ -420,10 +447,15 @@ def test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before(
     assert ran.status == 0 and "ended: budget" in ran.said, ran.output
     assert len(transport.proposing) >= 3
     photographed = transport.photographed
+    compared = 0
     for got in photographed:
         assert got.case is not None
         if got.case["set"] == "dev" and got.instructions == START:
             assert got.body == eval_bodies[got.case["id"]], got.case["id"]
+            compared += 1
+    # Each proposal came after a parent's three of `dev` with the
+    # starting text, so nine such requests at the least were compared.
+    assert compared >= 3 * len(transport.proposing) >= 9
     assert [got.case["id"] for got in photographed[:60] if got.case] == [
         case["id"] for case in world.of_set("tune")
     ]
@@ -527,27 +559,24 @@ def test_a_starting_text_with_a_full_score_ends_after_one_pass(
 # --- T2-8: the budget, the tie and the bound --------------------------------------------
 
 
-def best_of_gepa(monkeypatch: pytest.MonkeyPatch) -> list[list[tuple[str, float, int]]]:
-    """Keep what each search hands back: for each candidate GEPA holds,
-    in its order, its text, the sum of its scores and their number."""
-    handed: list[list[tuple[str, float, int]]] = []
-    real = gepa_run.optimize
+def best_of_gepa(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Keep, for each search, the text GEPA itself names as its best: the
+    instructions of the candidate at `detailed_results.best_idx` of what
+    `compile` returned, read here and not worked out from anything the
+    harness hands on."""
+    named: list[str] = []
+    dspy = vars(gepa_run)["dspy"]
+    real = dspy.GEPA.compile
 
-    def kept(*args: Any) -> list[tuple[str, float, int]]:
-        held_by_gepa = real(*args)
-        handed.append(held_by_gepa)
-        return held_by_gepa
+    def kept(self: Any, *handed: Any, **more: Any) -> Any:
+        compiled = real(self, *handed, **more)
+        results = compiled.detailed_results
+        best = results.candidates[results.best_idx]
+        named.append(str(best.read.signature.instructions))
+        return compiled
 
-    monkeypatch.setattr(gepa_run, "optimize", kept)
-    return handed
-
-
-def text_of_best_idx(held_by_gepa: list[tuple[str, float, int]]) -> str:
-    """The text of GEPA's `best_idx`: the first of its highest scores."""
-    highest = max(right / scored for _, right, scored in held_by_gepa)
-    return next(
-        text for text, right, scored in held_by_gepa if right / scored == highest
-    )
+    monkeypatch.setattr(dspy.GEPA, "compile", kept)
+    return named
 
 
 @pytest.mark.parametrize(
@@ -592,8 +621,8 @@ def test_a_run_under_the_smallest_budget_ends_as_its_budget_has_it(
     of 60 right ends the run as `stopped`; a run has another status than
     0; or the run's best text is another than the text of GEPA's
     `best_idx`;
-    no_claim=a scripted transport stands in for both models, and what
-    GEPA holds is read from what the search hands back.
+    no_claim=a scripted transport stands in for both models; GEPA's
+    best is read from what `compile` itself returned.
     """
     files = tuning_files
     handed = best_of_gepa(monkeypatch)
@@ -605,15 +634,19 @@ def test_a_run_under_the_smallest_budget_ends_as_its_budget_has_it(
     )
     ran = run_tune(world, files, transport, budget="66")
     assert ran.status == 0, ran.output
+    # The run's best text, as the run puts it forward or does not, is
+    # the text of GEPA's own `best_idx`.
+    put = ran.folder / "candidate.txt"
+    runs_best = put.read_text(encoding="utf-8") if put.exists() else START
+    (gepas_best,) = handed
+    assert runs_best == gepas_best
+    assert runs_best == (proposed if put_forward else START)
     assert "ended: budget" in ran.said
     _opened, closed = ran.record
     assert closed["ended"] == "budget" and closed["why"] is None
     assert closed["rollouts"] == rollouts <= 66 + 60
     assert (closed["start_right"], closed["best_right"]) == (start_right, best_right)
     assert len(transport.proposing) == closed["proposals"] == 1
-    best = proposed if put_forward else START
-    (held_by_gepa,) = handed
-    assert text_of_best_idx(held_by_gepa) == best
     if put_forward:
         assert (ran.folder / "candidate.txt").read_bytes() == proposed.encode()
         assert closed["candidate_fixed_text_sha256"] == fixed_text_sha256(
@@ -797,8 +830,18 @@ def numbered(texts: Sequence[Reply], world: TuneWorld) -> Scripted:
     )
 
 
+# Two texts a run can use, each with the marked sentence, so that a
+# proposal's own words on a terminal are seen: one that mends the starting
+# text, and one that mends nothing.
+MENDING = f"{GOOD}\n\n{MARKED}"
+IDLE = f"{START}\n\n{MARKED}"
+
+
 def test_a_text_the_run_has_met_is_not_asked_a_second_time(
-    world: TuneWorld, tuning_files: AgentFiles, marker_key: str
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    capfd: pytest.CaptureFixture[str],
 ) -> None:
     """protects=one text has one count: a proposal that is the starting
     text again, or an earlier proposal again, is handed to neither tool,
@@ -806,15 +849,17 @@ def test_a_text_the_run_has_met_is_not_asked_a_second_time(
     (T2-11);
     fails_when=for a reply that is the starting text again, or an earlier
     proposal again, the step makes six rollouts and not three, the run
-    stops, the proposal is not noted as `met_before`, or a case of the
-    val set is asked twice with one text;
+    stops, the proposal is not noted as `met_before`, a case of the val
+    set is asked twice with one text, or a word of a proposal's marked
+    sentence reaches a terminal;
     no_claim=a scripted transport stands in for both models.
     """
     files = tuning_files
-    other = f"{START}\n\nA sentence that mends nothing."
-    transport = numbered([START, other, other, GOOD], world)
+    other = IDLE
+    transport = numbered([START, other, other, MENDING], world)
     ran = run_tune(world, files, transport, budget="400")
     assert ran.status == 0 and "ended: full_score" in ran.said, ran.output
+    assert never_said(MARKED, ran, capfd)
     texts = ran.lines("texts.jsonl")
     assert [line.get("reason") for line in texts] == [
         None,
@@ -823,7 +868,7 @@ def test_a_text_the_run_has_met_is_not_asked_a_second_time(
         "met_before",
         None,
     ]
-    assert [line["text"] for line in texts] == [START, START, other, other, GOOD]
+    assert [line["text"] for line in texts] == [START, START, other, other, MENDING]
     # The first pass; three for the starting text again; three and three
     # for the other text; three for it again; three, three and the pass.
     assert len(transport.photographed) == 60 + 3 + 6 + 3 + 6 + 60
@@ -836,75 +881,147 @@ def test_a_text_the_run_has_met_is_not_asked_a_second_time(
 
 
 def test_a_text_is_handed_on_as_dspy_will_read_it_back(
-    world: TuneWorld, tuning_files: AgentFiles, marker_key: str
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    capfd: pytest.CaptureFixture[str],
 ) -> None:
     """protects=the text a run counts is the text a rollout sends: a
     proposal is cleaned as DSPy cleans a signature's instructions before
     it is tested, compared, noted and handed on (T2-11);
     fails_when=for a reply whose every line after the first is indented,
     the text a rollout sends, the text `texts.jsonl` holds and the text
-    whose SHA-256 `rollouts.jsonl` holds are not one, the cleaned one; or
-    a later reply that differs from it by that margin alone, or by white
-    space at its two ends, is not `met_before`;
+    whose SHA-256 `rollouts.jsonl` holds are not one, the cleaned one; a
+    later reply that differs from it by that margin alone, or by white
+    space at its two ends, is not `met_before`; or a word of a proposal's
+    marked sentence reaches a terminal;
     no_claim=a scripted transport stands in for both models.
     """
     files = tuning_files
-    first, _, rest = GOOD.partition("\n")
+    first, _, rest = MENDING.partition("\n")
     indented = first + "\n" + "\n".join(f"    {line}" for line in rest.split("\n"))
-    assert indented != GOOD and "\n    \n" in indented
-    other = f"{START}\n\nA sentence that mends nothing."
+    assert indented != MENDING and "\n    \n" in indented
+    other = IDLE
     other_indented = other.replace("\n", "\n\t")
     transport = numbered([f"\n\n  {other_indented}\n ", other, indented], world)
     ran = run_tune(world, files, transport, budget="400")
     assert ran.status == 0 and "ended: full_score" in ran.said, ran.output
+    assert never_said(MARKED, ran, capfd)
     texts = ran.lines("texts.jsonl")
-    assert [line["text"] for line in texts] == [START, other, other, GOOD]
+    assert [line["text"] for line in texts] == [START, other, other, MENDING]
     assert [line.get("reason") for line in texts] == [None, None, "met_before", None]
-    assert {got.instructions for got in transport.photographed} == {START, other, GOOD}
+    sent = {got.instructions for got in transport.photographed}
+    assert sent == {START, other, MENDING}
     assert {line["text_sha256"] for line in ran.lines("rollouts.jsonl")} == {
         sha256_of(START),
         sha256_of(other),
-        sha256_of(GOOD),
+        sha256_of(MENDING),
     }
-    assert (ran.folder / "candidate.txt").read_bytes() == GOOD.encode()
-    assert texts[3]["sha256"] == sha256_of(GOOD) and texts[3]["right"] == 60
+    assert (ran.folder / "candidate.txt").read_bytes() == MENDING.encode()
+    assert texts[3]["sha256"] == sha256_of(MENDING) and texts[3]["right"] == 60
+
+
+CANNOT_ANSWER = "the third proposal in a row gave no proposal"
 
 
 def test_three_that_are_no_proposal_stop_the_run_and_three_met_before_do_not(
-    world: TuneWorld, tuning_files: AgentFiles, marker_key: str
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    capfd: pytest.CaptureFixture[str],
 ) -> None:
     """protects=a proposer that cannot answer does not eat a run's whole
     budget three rollouts at a time, and one that answers with texts the
     run cannot use does not stop it (T2-11);
     fails_when=three replies in a row that are cut off do not stop the
     run after the third, with its own reason; a reply that gave a text
-    between them does not end the row; or three in a row that are the
-    starting text again stop the run;
+    between them does not end the row; three in a row that are the
+    starting text again stop the run; or a word of a proposal's marked
+    sentence reaches a terminal in one of the three runs;
     no_claim=a scripted transport stands in for both models.
     """
     files = tuning_files
     cut = proposal(BAD, stop_reason="max_tokens")
-    transport = numbered([cut, cut, cut, GOOD], world)
+    transport = numbered([cut, cut, cut, MENDING], world)
     ran = run_tune(world, files, transport, budget="400")
     assert ran.status == 1, ran.output
-    assert "ended: stopped (the third proposal in a row gave no proposal)" in ran.said
+    assert never_said(MARKED, ran, capfd)
+    assert f"ended: stopped ({CANNOT_ANSWER})" in ran.said
     assert len(transport.proposing) == 3
     assert len(transport.photographed) == 60 + 9
     _opened, closed = ran.record
     assert closed["ended"] == "stopped" and closed["no_text"] == {"truncated": 3}
-    assert closed["why"] == "the third proposal in a row gave no proposal"
+    assert closed["why"] == CANNOT_ANSWER == gepa_run.CANNOT_ANSWER
     assert not (ran.folder / "candidate.txt").exists()
 
     # A reply that gave a text, though it was met before, ends the row.
-    between = numbered([cut, cut, START, cut, cut, GOOD], world)
+    between = numbered([cut, cut, START, cut, cut, MENDING], world)
     again = run_tune(world, files, between, budget="400")
     assert again.status == 0 and "ended: full_score" in again.said, again.output
+    assert never_said(MARKED, again, capfd)
     assert again.record[-1]["no_text"] == {"truncated": 4, "met_before": 1}
 
-    met = numbered([START, START, START, GOOD], world)
+    met = numbered([START, START, START, MENDING], world)
     third = run_tune(world, files, met, budget="400")
     assert third.status == 0 and "ended: full_score" in third.said, third.output
+    assert never_said(MARKED, third, capfd)
     assert third.record[-1]["no_text"] == {"met_before": 3}
+
+
+def test_three_empty_proposals_stop_the_run_and_a_dropped_one_ends_the_row(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """protects=a proposer that answers with nothing cannot answer either:
+    a reply whose cleaned text is empty counts into the row of three as a
+    reply that is no proposal does; and a proposer that did answer, with
+    a text that was dropped for a problem, has not failed, so that the
+    step alone is lost ("The proposing", step 7);
+    fails_when=three replies in a row that are white space alone, or a
+    row of one that is cut off, one that is empty and one that is cut
+    off, do not stop the run at the third with its own reason; a reply
+    that was dropped for a sign's words between such replies does not end
+    the row, so that the run stops; or a word of a proposal's marked
+    sentence reaches a terminal;
+    no_claim=a scripted transport stands in for both models.
+    """
+    files = tuning_files
+    cut = proposal(BAD, stop_reason="max_tokens")
+    empty = "  \n\t \n "
+    transport = numbered([empty, " ", "\n\n", MENDING], world)
+    ran = run_tune(world, files, transport, budget="400")
+    assert ran.status == 1, ran.output
+    assert f"ended: stopped ({CANNOT_ANSWER})" in ran.said
+    assert len(transport.proposing) == 3 and len(transport.photographed) == 60 + 9
+    _opened, closed = ran.record
+    assert (closed["why"], closed["no_text"]) == (CANNOT_ANSWER, {"empty": 3})
+    assert [line.get("reason") for line in ran.lines("texts.jsonl")] == [
+        None,
+        "empty",
+        "empty",
+        "empty",
+    ]
+
+    # One that is cut off, one that is empty, one that is cut off.
+    mixed = numbered([cut, empty, cut, MENDING], world)
+    second = run_tune(world, files, mixed, budget="400")
+    assert second.status == 1, second.output
+    assert never_said(MARKED, second, capfd)
+    assert second.record[-1]["why"] == CANNOT_ANSWER
+    assert second.record[-1]["no_text"] == {"truncated": 2, "empty": 1}
+    assert len(mixed.proposing) == 3
+
+    # A proposal that was dropped for a problem ends the row: the
+    # proposer answered, and the step alone is lost.
+    with_a_sign = f"{MENDING}\n{DEV_SIGNS[0]}"
+    dropped = numbered([cut, empty, with_a_sign, empty, cut, MENDING], world)
+    third = run_tune(world, files, dropped, budget="400")
+    assert third.status == 0 and "ended: full_score" in third.said, third.output
+    assert never_said(MARKED, third, capfd)
+    assert third.record[-1]["no_text"] == {"truncated": 2, "empty": 2, "sign": 1}
+    assert (third.folder / "candidate.txt").read_bytes() == MENDING.encode()
 
 
 NO_START = "the fixed text v1 cannot be a starting text: "
@@ -1168,7 +1285,10 @@ def test_a_run_with_the_stand_in_writes_no_line_and_builds_no_guard(
     assert {line["cost_microusd"] for line in lines} == {0}
     assert "model stand-in, proposing model stand-in" in ran.said[0]
     assert "cost: 0.000000 dollars for 0 attempts" in ran.said[-1]
-    assert (ran.folder / "run.json").exists()
+    # A run with no opening line still says when it began.
+    run_json = jsonl(ran.folder / "run.json")[0]
+    assert datetime.datetime.fromisoformat(run_json["at"]).tzinfo is not None
+    assert (run_json["run"], run_json["model"]) == (ran.run_id, "stand-in")
 
 
 def test_a_run_stopped_inside_its_first_pass_closes_with_both_counts_null(
