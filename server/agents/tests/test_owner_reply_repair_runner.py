@@ -935,9 +935,10 @@ def test_the_command_with_the_loop_on_sends_a_repair_and_says_the_counts(
     purpose with the place added; does not record the mended part in the
     proposal; or its line does not say "asked again for 1 answer, 1 then
     passed the checks";
-    no_claim=the switch is set for the test's length: in this build it
-    is None, and the test of the gate holds it to the record. The
-    transport stands in the provider's place.
+    no_claim=the switch is set for the test's length, so that the test
+    holds the same whatever the switch of a build is: in this build it
+    names `r1` as well, and the test of the gate holds it to the record.
+    The transport stands in the provider's place.
     """
     post = Post(world)
     email_id = post.email()

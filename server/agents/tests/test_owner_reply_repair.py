@@ -557,10 +557,12 @@ def test_why_the_loop_cannot_run_gives_the_first_of_three_reasons() -> None:
     model that has no `repair` or no `answer`, or with `LANGCHAIN_TRACING`
     or `LANGCHAIN_HANDLER` set to anything but the empty text is given no
     reason; the reasons do not come in that order; a run that can start
-    is given one; or a reason holds a variable's value;
+    is given one; a reason holds a variable's value; or the switch of
+    this build names another repair than `r1`, or none;
     no_claim=the function alone, with an environment written out; that
     the runner, the command and the eval ask it before anything is called
-    or written is their tests'.
+    or written is their tests', and that the switch may name a repair is
+    the test of the gate's.
     """
     able = Scripted(RepairReply(parts=(), no_parts=None, model="scripted"))
     assert why_the_loop_cannot_run(R1, V2, able, {}) is None
@@ -607,8 +609,8 @@ def test_why_the_loop_cannot_run_gives_the_first_of_three_reasons() -> None:
     assert runs_with(None, StandInOwnerReplyModel({})) is None
     assert runs_with(R1, able) is R1
     assert runs_with(None, able) is None
-    # The switch is off in this build.
-    assert CURRENT_REPAIR is None
+    # The switch in this build: the loop is on, with the first repair.
+    assert CURRENT_REPAIR is REPAIRS["r1"]
 
 
 # --- Which answers are never asked for again (criterion 7) ---------------------------

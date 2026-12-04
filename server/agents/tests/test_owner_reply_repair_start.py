@@ -108,7 +108,8 @@ def written(company_id: UUID) -> tuple[int, int, int, int, int]:
 def test_a_run_with_the_loop_off_drafts_where_the_graph_cannot_be_imported(
     post_off: Post, post_on: Post, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """protects=with the loop off, which is how this piece is merged,
+    """protects=with the loop off, which is how the stand-in runs whatever
+    the switch says and how every run is made where the switch is None,
     the runner is the one-call agent and imports nothing of LangGraph: it
     never reaches the module that holds the graph (criterion 1);
     fails_when=with `agents.owner_reply_graph` made impossible to import
@@ -268,31 +269,36 @@ def test_the_switch_is_read_when_a_run_starts_and_a_repair_handed_in_stands(
     run starts, and off where that is None; a test and the eval hand a
     repair in, and what is handed in stands (criterion 8; owner reply rule
     19 as the merge words it);
-    fails_when=a run that names no repair does not take the switch as it
-    stands when the run starts: under a switch that names a repair it
-    starts with a model that cannot be asked again, or under the switch as
-    it is in this build, None, it refuses one; or a run that is handed
-    None runs with the switch's repair;
+    fails_when=the switch of this build is not the first repair, `r1`; a
+    run that names no repair does not take the switch as it stands when
+    the run starts: under the switch as it is in this build, which names
+    `r1`, it starts with a model that cannot be asked again, or under a
+    switch that is None it refuses one; or a run that is handed None runs
+    with the switch's repair;
     no_claim=whether a run took a repair is seen by its refusal of a model
     that has no `repair`, before any call; what a run with one writes is
-    the runner's own test.
+    the runner's own test. The switch is set to None for the last part of
+    the test alone, which needs the loop off; that the switch may name a
+    repair is the test of the gate's.
     """
     email_id = post_off.email()
     cannot = OneCall()
     company_id = post_off.company_id
 
-    # The switch as it is in this build: off.
-    assert owner_reply_repair.CURRENT_REPAIR is None
-    with pytest.raises(AssertionError, match="the model was called"):
-        draft_replies(company_id, [email_id], cannot, pause=no_pause)
-
-    # Switched on, a run that names no repair takes it.
-    monkeypatch.setattr(owner_reply_repair, "CURRENT_REPAIR", R1)
+    # The switch as it is in this build: on, with the first repair. A run
+    # that names no repair takes it.
+    assert owner_reply_repair.CURRENT_REPAIR is REPAIRS["r1"]
     with pytest.raises(RunStopped, match="cannot be asked for an answer again"):
         draft_replies(company_id, [email_id], cannot, pause=no_pause)
     # And a run that is handed None runs with none.
     with pytest.raises(AssertionError, match="the model was called"):
         draft_replies(company_id, [email_id], cannot, pause=no_pause, repair=None)
+
+    # Switched off, for this part of the test alone, which needs the loop
+    # off: a run that names no repair then takes none.
+    monkeypatch.setattr(owner_reply_repair, "CURRENT_REPAIR", None)
+    with pytest.raises(AssertionError, match="the model was called"):
+        draft_replies(company_id, [email_id], cannot, pause=no_pause)
     assert nothing_of(email_id)
 
 
