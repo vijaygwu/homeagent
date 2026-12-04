@@ -30,7 +30,8 @@ from agents.inspection_model import (
     INSTRUCTIONS_V1,
     fixed_text_sha256,
 )
-from agents.spend import SpendLocked, read_ledger
+from agents.record import RecordError
+from agents.spend import SpendGuard, SpendLocked, read_ledger
 from agents.tests.inspection_eval_support import CALL_MICRO, MODEL, USAGE
 from agents.tests.support import api_error, held, jsonl, manage, message
 from agents.tests.tune_support import (
@@ -48,6 +49,7 @@ from agents.tests.tune_support import (
 )
 from tuning import inspection as tuned
 from tuning import record
+from tuning.run import Ended
 
 Json = dict[str, Any]
 
@@ -496,6 +498,12 @@ def test_a_check_whose_close_cannot_be_printed_is_written_before_it_is_said(
     asked = Scripted(world, photographs=answers)
     broken = run_check(world, files, asked, ran.run_id, write=closed_after(1, MARKED))
     assert broken.status == 1
+    # The check did not stop; its close is not whole, and what the
+    # printing raised is kept beside the check's other file.
+    assert broken.ended == Ended(stopped=False, whole=False)
+    unprinted = ran.folder / f"check-{broken.check_id}-close-failed.txt"
+    kept = json.loads(unprinted.read_text(encoding="ascii"))
+    assert "BrokenPipeError" in kept and MARKED in kept
     # Its first line was printed, and no word of its close.
     assert len(broken.said) == 1 and broken.said[0].startswith("check ")
     assert len(asked.photographed) == 120 == len(broken.lines)
@@ -540,11 +548,200 @@ def test_a_check_whose_line_cannot_be_written_says_so_and_ends_with_1(
     assert checked.status == 1, checked.output
     assert [line["kind"] for line in checked.record[2:]] == ["check_opened"]
     assert "the candidate: right 60, false finding 0, missed 0, " in checked.output
-    assert checked.said[-1] == "the close of the check was not written whole: OSError"
+    assert checked.ended == Ended(stopped=False, whole=False)
+    assert checked.said[-2:] == not_whole(ran, checked, "OSError")
     captured = capfd.readouterr()
     everywhere = checked.output + captured.out + captured.err
     assert not [word for word in MARKED.split() if len(word) > 4 and word in everywhere]
     held(files).unlock()
+
+
+def not_whole(ran: Ran, checked: Checked, reason: str) -> list[str]:
+    """The two lines a check says last of a close that was not written
+    whole, where the error could be kept in the run's folder."""
+    kept = ran.folder / f"check-{checked.check_id}-close-failed.txt"
+    return [
+        f"the close of the check was not written whole: {reason}",
+        f"the error that kept it from being written is in {kept}",
+    ]
+
+
+def test_a_stopped_check_whose_line_cannot_be_written_says_so(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """protects=a failure of a check's close is said whatever the check
+    had come to: a check that had stopped and then could not write its
+    `check_stopped` line does not leave a `check_opened` line with no
+    word of why ("The check of a candidate");
+    fails_when=a check that reached its own limit, and whose
+    `check_stopped` line then cannot be appended, raises out of the
+    function, says nothing of its close, does not say why it stopped,
+    does not keep the close's error whole in a file of the run's folder,
+    writes a word of that error's text to a terminal, ends with status 0,
+    or keeps the lock;
+    no_claim=the record's function is made to raise for the length of
+    this test; the scripted provider says each reply cost 4,000 output
+    tokens.
+    """
+    files = tuning_files
+    ran = the_run(world, files)
+
+    def raises(*handed: Any, **named: Any) -> None:
+        raise OSError(MARKED)
+
+    monkeypatch.setattr(record, "append_check_stopped", raises)
+    dear = {**USAGE, "output_tokens": 4_000}
+    transport = Scripted(
+        world,
+        photographs=lambda case, text: message(world.right_answer(case), usage=dear),
+    )
+    checked = run_check(world, files, transport, ran.run_id, max_usd="1.5")
+    assert checked.status == 1 and checked.ended == Ended(stopped=True, whole=False)
+    assert [line for line in checked.said if line.startswith("the check stopped: ")]
+    assert "past its limit of 1.500000" in checked.said[1]
+    assert checked.said[-2:] == not_whole(ran, checked, "OSError")
+    unwritten = ran.folder / f"check-{checked.check_id}-close-failed.txt"
+    kept = json.loads(unwritten.read_text(encoding="ascii"))
+    assert MARKED in kept and "OSError" in kept and "Traceback" in kept
+    assert [line["kind"] for line in checked.record[2:]] == ["check_opened"]
+    captured = capfd.readouterr()
+    everywhere = checked.output + captured.out + captured.err
+    assert not [word for word in MARKED.split() if len(word) > 4 and word in everywhere]
+    held(files).unlock()
+
+
+def test_a_record_torn_before_the_lock_gains_no_line_of_a_check(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=a check adds no line to a record that a person must
+    repair: it reads the tracked record whole under the lock, before its
+    opening line, as a run does, and not only before the lock, where it
+    reads it to refuse what can be refused there ("The check of a
+    candidate");
+    fails_when=a line of the record that is torn after the check's first
+    reading and before its lock gains a `check_opened` line, or any line,
+    of the check; the check sends a request or writes a file; it is
+    refused with another error than the record's own; or it keeps the
+    lock;
+    no_claim=the torn line is written by the test, as another process
+    would write it, at the moment the check asks for the lock.
+    """
+    files = tuning_files
+    assert files.tuning_runs_record is not None
+    ran = the_run(world, files)
+    whole = files.tuning_runs_record.read_bytes()
+    torn = b'{"kind":"check_opened","check_id":"2026'
+    lock = SpendGuard.lock
+
+    def torn_then_locked(guard: SpendGuard) -> None:
+        assert files.tuning_runs_record is not None
+        with files.tuning_runs_record.open("ab") as tracked:
+            tracked.write(torn)
+        lock(guard)
+
+    transport = Scripted(world, photographs=lawn_only_with(world))
+    with monkeypatch.context() as between:
+        between.setattr(SpendGuard, "lock", torn_then_locked)
+        with pytest.raises(RecordError) as refused:
+            run_check(world, files, transport, ran.run_id)
+    assert refused.value.reason.startswith(
+        f"{files.tuning_runs_record} does not parse at line 3"
+    )
+    assert files.tuning_runs_record.read_bytes() == whole + torn
+    assert transport.got == [] and not list(ran.folder.glob("check-*"))
+    held(files).unlock()
+
+
+def test_each_command_says_of_its_end_what_is_so(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=a person is told what is so of a paid run: status 1 is of
+    a run that stopped and of a close that was not written whole, and
+    each command's last word says which, so that a run that put a
+    candidate forward is never told that it put nothing forward (T2-15);
+    fails_when=a run that ended `full_score`, wrote its candidate and its
+    closing line, and could not write the page says "the run stopped, and
+    put nothing forward", or does not say that its close was not written
+    whole, or exits 0; a check after its `checked` line the like; a run
+    or a check that stopped is not told so, or is told that its close was
+    not written whole; or a check does not take the run whose page could
+    not be written;
+    no_claim=the page's writing is made to raise at each close for the
+    first half of this test; a scripted transport stands in for the
+    provider.
+    """
+    files = tuning_files
+    assert files.tuning_runs_record is not None
+    arguments = ("--dir", str(world.folder), "--fixture", "--max-usd")
+    written: list[int] = []
+    failing = {2, 4}
+    real = record.write_document
+
+    def at_each_close(*handed: Any) -> None:
+        written.append(1)
+        if len(written) in failing:
+            raise OSError(MARKED)
+        real(*handed)
+
+    monkeypatch.setattr(record, "write_document", at_each_close)
+    model_module.testing_transport = Scripted(
+        world, photographs=lawn_only_with(world), proposals=[CANDIDATE]
+    )
+    a_run = manage(
+        "tune_inspection_agent", *arguments, "12", "--from", "v1", "--budget", "400"
+    )
+    said = a_run.output.split("\n")
+    assert a_run.exit_code == 1
+    assert "ended: full_score" in said
+    assert [line for line in said if line.startswith("candidate: ")]
+    assert "the close of the run was not written whole: OSError" in said
+    assert said[-1] == "the close of the run was not written whole"
+    assert "stopped" not in a_run.output
+    opened, closed = jsonl(files.tuning_runs_record)
+    assert closed["ended"] == "full_score" and closed["candidate_fixed_text_sha256"]
+
+    # A check takes that run; and its own page cannot be written either.
+    model_module.testing_transport = Scripted(world, photographs=lawn_only_with(world))
+    a_check = manage(
+        "tune_check_inspection_agent", *arguments, "3", "--run", opened["run"]
+    )
+    said = a_check.output.split("\n")
+    assert a_check.exit_code == 1
+    assert [line for line in said if line.startswith("the candidate: right 60, ")]
+    assert "the close of the check was not written whole: OSError" in said
+    assert said[-1] == "the close of the check was not written whole"
+    assert "stopped" not in a_check.output
+    kinds = [line["kind"] for line in jsonl(files.tuning_runs_record)]
+    assert kinds == ["opened", "closed", "check_opened", "checked"]
+
+    # A run and a check that stopped are told that, and that alone.
+    failing.clear()
+    refused = api_error(401, "authentication_error")
+    model_module.testing_transport = Scripted(
+        world, photographs=lambda case, text: refused
+    )
+    stopped = manage(
+        "tune_inspection_agent", *arguments, "12", "--from", "v1", "--budget", "66"
+    )
+    assert stopped.exit_code == 1
+    assert stopped.output.split("\n")[-1] == "the run stopped, and put nothing forward"
+    assert "not written whole" not in stopped.output
+    a_stopped_check = manage(
+        "tune_check_inspection_agent", *arguments, "3", "--run", opened["run"]
+    )
+    assert a_stopped_check.exit_code == 1
+    assert a_stopped_check.output.split("\n")[-1] == "the check stopped"
+    assert "not written whole" not in a_stopped_check.output
 
 
 # --- T2-15: the two commands ------------------------------------------------------------

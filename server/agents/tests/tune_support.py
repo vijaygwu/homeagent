@@ -43,7 +43,7 @@ from agents.tests.inspection_eval_support import (
 )
 from agents.tests.support import held, message
 from tuning.inspection import Task, read_sets
-from tuning.run import check_candidate, tune_inspection_agent
+from tuning.run import Ended, check_candidate, tune_inspection_agent
 from world import pictures
 from world.generator import dump_line
 from world.inspection_cases import GOLDEN_2_FILE, golden_text
@@ -453,11 +453,13 @@ def closed_after(lines: int, text: str) -> Callable[[str], None]:
 @dataclass
 class Ran:
     """How a run of the harness ended: the status, every line it printed,
-    and its folder."""
+    its folder, and what the run itself said of its end: whether it
+    stopped, and whether its close was whole."""
 
     status: int
     said: list[str]
     files: AgentFiles
+    ended: Ended
 
     @property
     def output(self) -> str:
@@ -512,7 +514,7 @@ def run_tune(
     not kept as said."""
     model_module.testing_transport = transport
     said: list[str] = []
-    status = tune_inspection_agent(
+    ended = tune_inspection_agent(
         world_dir=world.folder,
         version=version,
         budget=budget,
@@ -524,18 +526,20 @@ def run_tune(
         clock=utc_now if clock is None else clock,
         pause=(lambda seconds: None) if pause is None else pause,
     )
-    return Ran(status, said, files)
+    return Ran(ended.status, said, files, ended)
 
 
 @dataclass
 class Checked:
     """How a check of a run's candidate ended: the status, every line it
-    printed, and the run it is of."""
+    printed, the run it is of, and what the check itself said of its
+    end."""
 
     status: int
     said: list[str]
     files: AgentFiles
     run_id: str
+    ended: Ended
 
     @property
     def output(self) -> str:
@@ -583,7 +587,7 @@ def run_check(
     it, with `transport` in the provider's place."""
     model_module.testing_transport = transport
     said: list[str] = []
-    status = check_candidate(
+    ended = check_candidate(
         world_dir=world.folder,
         run_id=run_id,
         max_usd=max_usd,
@@ -592,7 +596,7 @@ def run_check(
         clock=utc_now if clock is None else clock,
         pause=(lambda seconds: None) if pause is None else pause,
     )
-    return Checked(status, said, files, str(run_id))
+    return Checked(ended.status, said, files, str(run_id), ended)
 
 
 # --- A task of a test's own ----------------------------------------------------------

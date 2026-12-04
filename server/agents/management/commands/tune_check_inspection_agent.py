@@ -16,6 +16,10 @@ from agents.spend import SpendError
 
 # What a hosted copy is told, before an argument is looked at.
 HOSTED = "tune: a hosted copy tunes nothing"
+# The command's last word for a check that stopped; and for a check that
+# asked every case and whose close could not be written or printed whole.
+STOPPED = "the check stopped"
+NOT_WHOLE = "the close of the check was not written whole"
 
 
 class Command(BaseCommand):
@@ -53,7 +57,7 @@ class Command(BaseCommand):
         from tuning.run import check_candidate
 
         try:
-            status = check_candidate(
+            ended = check_candidate(
                 world_dir=Path(options["dir"]),
                 run_id=options["run"],
                 max_usd=options["max_usd"],
@@ -62,5 +66,9 @@ class Command(BaseCommand):
             )
         except (EvalError, RecordError, SpendError, ModelError) as exc:
             raise CommandError(exc.reason) from None
-        if status != 0:
-            raise CommandError("the check stopped", returncode=status)
+        # Status 1 is of a check that stopped, and of one whose close was
+        # not written whole: each is told what is so of it, and no more.
+        if ended.stopped:
+            raise CommandError(STOPPED, returncode=ended.status)
+        if not ended.whole:
+            raise CommandError(NOT_WHOLE, returncode=ended.status)

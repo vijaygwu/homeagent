@@ -19,9 +19,14 @@ search and the close all stand where an error is caught.
 run's files are written, `texts.jsonl`, `candidate.txt` and `stopped.txt`,
 then the record's closing line and the page, and only then is a word of
 the close printed. An error of printing leaves them as written, and the
-status is 1. An error in writing a file of the run closes the run as
-`stopped`, by its class, and nothing is put forward. A check closes in
-the same order.
+status is 1. An error in writing a file of a run that had not stopped
+closes the run as `stopped`, by its class, and nothing is put forward.
+Whatever else the close itself raises is kept apart from the run's stop:
+it is said as the close's last line, whatever the run had come to, and
+the error is kept whole in a file beside the others where one can still
+be written. A check closes in the same order. So a status of 1 is of a
+run that stopped or of a close that is not whole, and `Ended` tells the
+command which.
 
 **A run changes nothing.** What comes out is a candidate text in a file
 under var/tune/, for a person to read. A run is never resumed, and a run
@@ -110,6 +115,9 @@ TEXTS_FILE = "texts.jsonl"
 CANDIDATE_FILE = "candidate.txt"
 REPORT_FILE = "report.txt"
 STOPPED_FILE = "stopped.txt"
+# What the close itself raised, where it could not be written or printed
+# whole: a file of `stopped.txt`'s kind beside it.
+CLOSE_FILE = "close-failed.txt"
 
 
 # --- What both commands check before the lock ----------------------------------------
@@ -314,6 +322,23 @@ class Interrupts:
 # --- A run ---------------------------------------------------------------------------
 
 
+@dataclasses.dataclass(frozen=True)
+class Ended:
+    """How a run or a check came to its end, for the command that started
+    it: whether it stopped, and whether its close was written and printed
+    whole. The two are apart: a run that found a candidate and could not
+    write its page did not stop."""
+
+    stopped: bool
+    whole: bool
+
+    @property
+    def status(self) -> int:
+        """The status `manage.py` exits with: 0 where it did not stop and
+        its close is whole, and 1 otherwise."""
+        return 0 if self.whole and not self.stopped else 1
+
+
 def _search(
     task: Task, reflection_model: Reflection, budget: int
 ) -> list[tuple[str, float, int]]:
@@ -350,15 +375,15 @@ def tune_inspection_agent(
     write: Write,
     clock: Clock = utc_now,
     pause: Callable[[float], None] | None = None,
-) -> int:
+) -> Ended:
     """Search for a better text than a version of the Inspection agent's
-    fixed text, and return the status `manage.py` exits with: 0 for a run
-    that ended as `nothing_to_tune`, `full_score` or `budget`, and 1 for
-    one that stopped, and for one whose close could not be written or
-    printed whole. `pause` waits between two attempts of one call; left
-    out, it sleeps. Raises `EvalError`, `RecordError`, `SpendError` or
-    `ModelError` for a run that cannot start: nothing is written for
-    it."""
+    fixed text, and say how the run came to its end: whether it stopped,
+    and whether its close was written and printed whole. Its status is 0
+    for a run that ended as `nothing_to_tune`, `full_score` or `budget`
+    and closed whole, and 1 otherwise. `pause` waits between two attempts
+    of one call; left out, it sleeps. Raises `EvalError`, `RecordError`,
+    `SpendError` or `ModelError` for a run that cannot start: nothing is
+    written for it."""
     # 1. The version and its sets. Nothing is called and nothing is
     # written for a file that is not the pinned one.
     prompt = version_of(version)
@@ -434,6 +459,13 @@ def tune_inspection_agent(
             pause=wait_between_attempts if pause is None else pause,
             rollouts=folder / ROLLOUTS_FILE,
         )
+        # A run writes into the folder it makes, and into no other's: one
+        # that is there already refuses the run, with no line written.
+        if folder.exists():
+            raise EvalError(
+                f"{folder} is there already: a run makes its own folder, and "
+                "no run was started"
+            )
 
         # 3. The opening line; then the page and the run's folder.
         dspy_version = metadata.version("dspy")
@@ -511,16 +543,20 @@ def tune_inspection_agent(
         close = _close_of(task, prompt, read, folder)
 
         # 6. The run's files first: every text, the candidate, and the
-        # error that stopped the run.
-        _write_folder(folder, close, task.stop)
+        # error that stopped the run. What the close itself raises from
+        # here on is kept apart from the run's stop, so that it is said
+        # whatever the run had come to.
+        failed = Stop()
+        _write_folder(folder, close, task.stop, failed)
         if task.stop.is_set and close.ended != record.STOPPED:
             # A file of the run could not be written. The run closes as
-            # stopped, by the error's class, and puts nothing forward;
-            # what can still be written of its folder is.
+            # stopped, by the error's class, and puts nothing forward: a
+            # `candidate.txt` that was written, whole or in part, is
+            # taken away, and what can still be written of the folder is.
             close = _close_of(task, prompt, read, folder)
-            with Steps(task.stop):
+            with Steps(failed):
                 (folder / CANDIDATE_FILE).unlink(missing_ok=True)
-            _write_folder(folder, close, task.stop)
+            _write_folder(folder, close, task.stop, failed)
 
         # 7. The closing line and the page, and what the run says, kept in
         # the run's folder. Only then is a word of the close printed.
@@ -529,8 +565,9 @@ def tune_inspection_agent(
         if kept.exists():
             lines.append(f"the error that stopped the run is in {kept}")
         lines += [close.last, cost_line(spent)]
+        unwritten = folder / CLOSE_FILE
         if live:
-            with Steps(task.stop):
+            with Steps(failed):
                 record.append_closed(
                     runs_record,
                     at=clock().isoformat(),
@@ -548,19 +585,22 @@ def tune_inspection_agent(
                     cost_microusd=spent.cost_micro,
                 )
                 record.write_document(runs_record, runs_document)
-        if task.stop.is_set and close.ended != record.STOPPED:
-            lines.append(
-                f"the close of the run was not written whole: {task.stop.reason}"
-            )
-        with Steps(task.stop):
+        # The report holds what the run says, the close's own failure
+        # among it. A report that cannot be written is said after it.
+        with Steps(failed):
             (folder / REPORT_FILE).write_text(
-                "\n".join([*said, *lines]) + "\n", encoding="utf-8"
+                "\n".join([*said, *lines, *_not_whole(failed, "run", unwritten)])
+                + "\n",
+                encoding="utf-8",
             )
-        # An error of printing leaves everything above as it was written.
-        with Steps(task.stop):
+        lines += _not_whole(failed, "run", unwritten)
+        # An error of printing leaves everything above as it was written,
+        # and is kept in the run's folder as the others are.
+        with Steps(failed):
             for line in lines:
                 write(line)
-        return 1 if task.stop.is_set else 0
+        _not_whole(failed, "run", unwritten)
+        return Ended(stopped=task.stop.is_set, whole=not failed.is_set)
     finally:
         if guard is not None:
             guard.unlock()
@@ -698,18 +738,39 @@ def _write_stopped(folder: Path, close: Close, error: str | None) -> None:
         (folder / STOPPED_FILE).write_text(json.dumps(error) + "\n", encoding="ascii")
 
 
-def _write_folder(folder: Path, close: Close, stop: Stop) -> None:
+def _write_folder(folder: Path, close: Close, stop: Stop, failed: Stop) -> None:
     """Write what a run's folder holds of its close, each file whole and
     each in a block of its own, so that one that cannot be written keeps
     no other from being written. Where a file of a run that had not
     stopped cannot be written, the run's stop is set by the error's class
     and nothing more is written: the run is then closed again, as
-    stopped."""
+    stopped. Where the run had stopped, a file that cannot be written is
+    a failure of the close itself, and is noted apart from the run's
+    stop, in `failed`."""
+    had_stopped = close.ended == record.STOPPED
     for write_file in (_write_texts, _write_candidate, _write_stopped):
-        with Steps(stop):
+        with Steps(failed if had_stopped else stop):
             write_file(folder, close, stop.error)
-        if stop.is_set and close.ended != record.STOPPED:
+        if stop.is_set and not had_stopped:
             return
+
+
+def _not_whole(failed: Stop, of_what: str, kept_at: Path) -> list[str]:
+    """What is said of a close that could not be written or printed
+    whole: nothing where it was; and otherwise that it was not, with the
+    class of what the close itself raised, whatever the run or the check
+    had come to before. The error is kept whole in a file beside the
+    others, as one JSON text, where one can still be written, and the
+    line after says where."""
+    if not failed.is_set:
+        return []
+    lines = [f"the close of the {of_what} was not written whole: {failed.reason}"]
+    if failed.error is not None:
+        with Steps(failed):
+            kept_at.write_text(json.dumps(failed.error) + "\n", encoding="ascii")
+    if kept_at.exists():
+        lines.append(f"the error that kept it from being written is in {kept_at}")
+    return lines
 
 
 def _spent(files: AgentFiles, run_id: str, stop: Stop) -> Spent:
@@ -743,16 +804,16 @@ def check_candidate(
     write: Write,
     clock: Clock = utc_now,
     pause: Callable[[float], None] | None = None,
-) -> int:
+) -> Ended:
     """Ask the starting text and the candidate of one run, each once, for
     every case of the run's held-back set, which no run scores a text on,
-    and return the status `manage.py` exits with: 0 for a check that
-    asked every case, 1 for one that stopped and for one whose close
-    could not be written or printed whole. The model is the run's own, by
-    its opening line, so that the two texts are compared under the model
-    the candidate was chosen with. Raises `EvalError`, `RecordError`,
-    `SpendError` or `ModelError` for a check that cannot start: nothing
-    is written for it."""
+    and say how the check came to its end: whether it stopped, and
+    whether its close was written and printed whole. Its status is 0 for
+    a check that asked every case and closed whole, and 1 otherwise. The
+    model is the run's own, by its opening line, so that the two texts
+    are compared under the model the candidate was chosen with. Raises
+    `EvalError`, `RecordError`, `SpendError` or `ModelError` for a check
+    that cannot start: nothing is written for it."""
     files = agent_files()
     runs_record, runs_document, runs = tuning_files(files)
     if run_id is None:
@@ -809,6 +870,11 @@ def check_candidate(
         if guard is not None:
             guard.lock()
             ledger = guard.ready()
+        # The record was read before the lock, to refuse what can be
+        # refused there. It is read again, whole, under the lock and
+        # before the check's opening line, as a run reads it: a line that
+        # was torn in between gains no line of this check.
+        read_record(runs_record)
         try:
             model = build_inspection_model(model_id, guard, known=known)
         except UnknownPrice as exc:
@@ -877,15 +943,19 @@ def check_candidate(
 
         # The close, in a run's order: the error that stopped the check,
         # kept whole; then the record's line and the page; and only then
-        # a word of it. An error of printing leaves them as written.
+        # a word of it. An error of printing leaves them as written. What
+        # the close itself raises is kept apart from the check's stop, so
+        # that it is said whatever the check had come to.
         stopped = task.stop.is_set
+        failed = Stop()
+        unwritten = folder / f"check-{check_id}-{CLOSE_FILE}"
         words: list[str] = []
         if stopped:
             words.append(f"the check stopped: {task.stop.reason}")
             if task.stop.error is not None:
                 # As a run's: one JSON text, so that no character is raw.
                 kept = folder / f"check-{check_id}-{STOPPED_FILE}"
-                with Steps(task.stop):
+                with Steps(failed):
                     kept.write_text(
                         json.dumps(task.stop.error) + "\n", encoding="ascii"
                     )
@@ -906,7 +976,7 @@ def check_candidate(
                 )
             words.append(record.ASKED_ONCE)
         words.append(cost_line(spent))
-        with Steps(task.stop):
+        with Steps(failed):
             if stopped:
                 record.append_check_stopped(
                     runs_record,
@@ -931,14 +1001,12 @@ def check_candidate(
                     cost_microusd=spent.cost_micro,
                 )
             record.write_document(runs_record, runs_document)
-        if task.stop.is_set and not stopped:
-            words.append(
-                f"the close of the check was not written whole: {task.stop.reason}"
-            )
-        with Steps(task.stop):
+        words += _not_whole(failed, "check", unwritten)
+        with Steps(failed):
             for word in words:
                 write(word)
-        return 1 if task.stop.is_set else 0
+        _not_whole(failed, "check", unwritten)
+        return Ended(stopped=stopped, whole=not failed.is_set)
     finally:
         if guard is not None:
             guard.unlock()

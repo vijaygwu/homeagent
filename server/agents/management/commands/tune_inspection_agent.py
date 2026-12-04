@@ -22,6 +22,12 @@ HOSTED = "tune: a hosted copy tunes nothing"
 NO_DSPY = "tune: DSPy is not installed here; the harness runs in the `tools` service"
 # The two tools the harness's one module imports.
 TOOLS = ("dspy", "gepa")
+# The command's last word for a run that stopped, whose record says so
+# where it could be written; and for a run that did not stop and whose
+# close could not be written or printed whole, which may have put a
+# candidate forward.
+STOPPED = "the run stopped, and put nothing forward"
+NOT_WHOLE = "the close of the run was not written whole"
 
 
 class Command(BaseCommand):
@@ -77,7 +83,7 @@ class Command(BaseCommand):
         from tuning.run import tune_inspection_agent
 
         try:
-            status = tune_inspection_agent(
+            ended = tune_inspection_agent(
                 world_dir=Path(options["dir"]),
                 version=options["start"],
                 budget=options["budget"],
@@ -89,7 +95,9 @@ class Command(BaseCommand):
             )
         except (EvalError, RecordError, SpendError, ModelError) as exc:
             raise CommandError(exc.reason) from None
-        if status != 0:
-            raise CommandError(
-                "the run stopped, and put nothing forward", returncode=status
-            )
+        # Status 1 is of a run that stopped, and of a run whose close was
+        # not written whole: each is told what is so of it, and no more.
+        if ended.stopped:
+            raise CommandError(STOPPED, returncode=ended.status)
+        if not ended.whole:
+            raise CommandError(NOT_WHOLE, returncode=ended.status)
