@@ -1411,19 +1411,18 @@ def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
 ) -> None:
     """protects=`build_owner_reply_repair_set` writes the file, prints its
     hash, the hash of its lines of draws and its counts and no line of
-    it, says that no hash is pinned while none is, and, once two are
-    pinned, fails for seed 1 at full scale unless the file has both;
+    it, and fails for seed 1 at full scale unless the file has both
+    pinned hashes;
     fails_when=the command prints a word of an email or of a reply,
-    prints other counts than the file's, exits 1 where no hash is pinned
-    or does not say that none is, exits 0 with another hash than a pinned
-    one, of the file or of its lines of draws, or does not say that the
-    file is the pinned one where it is; reads a documents.jsonl, a
+    prints other counts than the file's, exits 0 with another hash than a
+    pinned one, of the file or of its lines of draws, or does not say that
+    the file is the pinned one where it is; reads a documents.jsonl, a
     document-facts.jsonl or a documents-2.jsonl that is not the pinned
     file of the pinned world; or writes something where a file it reads
     is missing;
-    no_claim=the pins are stood in for here, to see the command refuse and
-    accept; that the file is the pinned one is a test of its own, written
-    when the file is pinned.
+    no_claim=the pins are stood in for in the second half, to see the
+    command refuse; that the file is the pinned one is the test after
+    this one.
     """
     path = copy_of(repair, tmp_path / "full")
     ran = manage("build_owner_reply_repair_set", "--dir", str(path))
@@ -1452,43 +1451,25 @@ def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
         *of_sets,
     ]
     assert repair.summary.is_pinned_world
-    if repair.summary.has_pin:
-        assert ran.output.splitlines() == [*lines, "the file is the pinned one"]
-    else:
-        assert ran.output.splitlines() == [
-            *lines,
-            "no hash is pinned yet: the cases of repair-dev wait to be read",
-        ]
+    assert ran.output.splitlines() == [*lines, "the file is the pinned one"]
     written = (path / REPAIR_GOLDEN_FILE).read_bytes()
     assert sha256(written) == repair.summary.sha256
 
-    # With the file's two hashes pinned it is the pinned one; another hash
-    # of the file, and another of its lines of draws, each stops the
-    # command; and where one of the two is not pinned it says that none is.
+    # Another hash of the file, and another of its lines of draws, each
+    # stops the command, which then names both pinned hashes.
     file_pin = "OWNER_REPLY_REPAIR_GOLDEN_SHA256"
     draws_pin = "OWNER_REPLY_REPAIR_DRAWS_SHA256"
-    for file_hash, draws_hash, last in (
-        (
-            repair.summary.sha256,
-            repair.summary.draws_sha256,
-            "the file is the pinned one",
-        ),
-        ("0" * 64, repair.summary.draws_sha256, None),
-        (repair.summary.sha256, "1" * 64, None),
-        (None, repair.summary.draws_sha256, "no hash is pinned yet"),
-        (repair.summary.sha256, None, "no hash is pinned yet"),
+    for file_hash, draws_hash in (
+        ("0" * 64, repair.summary.draws_sha256),
+        (repair.summary.sha256, "1" * 64),
     ):
         with monkeypatch.context() as patch:
             patch.setattr(repair_cases, file_pin, file_hash)
             patch.setattr(repair_cases, draws_pin, draws_hash)
             ran = manage("build_owner_reply_repair_set", "--dir", str(path))
-            if last is None:
-                assert ran.exit_code == 1
-                assert "is not the pinned file" in ran.output
-                assert str(file_hash) in ran.output and str(draws_hash) in ran.output
-            else:
-                assert ran.exit_code == 0, ran.output
-                assert ran.output.splitlines()[-1].startswith(last)
+            assert ran.exit_code == 1
+            assert "is not the pinned file" in ran.output
+            assert file_hash in ran.output and draws_hash in ran.output
     assert (path / REPAIR_GOLDEN_FILE).read_bytes() == written
 
     # With a file it reads missing it exits 1 with one line that names the
@@ -1520,6 +1501,34 @@ def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
         assert ran.exit_code == 1 and "is not the pinned file" in ran.output, name
         assert str(other / name) in ran.output
         assert not (other / REPAIR_GOLDEN_FILE).exists()
+
+
+# The two hashes as the founder's session had them pinned on 2026-12-04,
+# after it read the 43 cases of `repair-dev`. They stand here a second
+# time on purpose: a pin that is moved is moved in two places, and said.
+PINNED_FILE_SHA256 = "5cf1be357d972181c8e0aea143f2c45d37aac15b9d6028baad158374f5bc17fc"
+PINNED_DRAWS_SHA256 = "49dc4ad378af6669d53609ebce69ec6916e3a6ecea47a16b6aeacb130aeb4664"
+
+
+def test_the_file_for_seed_1_at_full_scale_is_the_pinned_one(repair: Repair) -> None:
+    """protects=the repair file a measurement is made on is the file whose
+    `repair-dev` cases were read before it was pinned: for seed 1 at full
+    scale the writer gives the file of the pinned hash, with the pinned
+    hash of its lines of draws;
+    fails_when=a first reply's wording, a sentence of `OBEYED`, a recipe,
+    the stream's walk or which case gets which rule changes and the file
+    moves with it, or a pin is moved in the code alone;
+    no_claim=nothing of what a case holds, which the tests above read; a
+    pin says that the file is the one that was read and not that it is
+    right.
+    """
+    assert repair.summary.is_pinned_world
+    assert repair_cases.OWNER_REPLY_REPAIR_GOLDEN_SHA256 == PINNED_FILE_SHA256
+    assert repair_cases.OWNER_REPLY_REPAIR_DRAWS_SHA256 == PINNED_DRAWS_SHA256
+    assert sha256(repair.path.read_bytes()) == PINNED_FILE_SHA256
+    assert repair.summary.sha256 == PINNED_FILE_SHA256
+    assert repair.summary.draws_sha256 == PINNED_DRAWS_SHA256
+    assert repair.summary.is_pinned
 
 
 def test_a_kind_left_short_stops_the_build_and_nothing_is_written(

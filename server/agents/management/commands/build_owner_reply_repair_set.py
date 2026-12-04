@@ -71,9 +71,7 @@ class Command(BaseCommand):
         "what its case says of it, it writes nothing and exits 1. Prints "
         "the file's hash, the hash of its lines of draws and its counts "
         "for each set, and exits 1 when the folder holds seed 1 at full "
-        "scale and the file is not the one pinned in the code. Where no "
-        "hash is pinned in the code, which is until the cases of "
-        "repair-dev have been read, it says so and exits 0. Calls no model."
+        "scale and the file is not the one pinned in the code. Calls no model."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -88,11 +86,6 @@ class Command(BaseCommand):
             self.stdout.write(line)
         if not summary.is_pinned_world:
             self.stdout.write("no hash is pinned for this seed and scale")
-            return
-        if not summary.has_pin:
-            self.stdout.write(
-                "no hash is pinned yet: the cases of repair-dev wait to be read"
-            )
             return
         if not summary.is_pinned:
             raise CommandError(

@@ -126,19 +126,22 @@ Json = dict[str, Any]
 
 REPAIR_GOLDEN_FILE = "owner-reply-repair-golden.jsonl"
 
-# --- NOT YET PINNED ---------------------------------------------------------------
+# --- The pins ---------------------------------------------------------------------
 #
-# The file for seed 1 at full scale, and its lines of draws. Neither is
-# pinned: the founder's session first reads the 43 cases of `repair-dev`,
-# each with its first reply, and the table `OBEYED`, and only then are the
-# two hashes the command prints written here
+# The file for seed 1 at full scale, and its lines of draws. They were
+# pinned on 2026-12-04, after the founder's session had read the 43 cases
+# of `repair-dev`, each with its first reply, and the table `OBEYED`
 # (docs/specs/m4-2-3-owner-reply-repair.md, "Before the file is pinned").
-# Until then the command writes the file, says the two hashes it found
-# and that none is pinned, and exits 0. A first reply's wording that is
-# written again moves the first and leaves the second; a stream that is
-# walked another way, or a case that is given another rule, moves both.
-OWNER_REPLY_REPAIR_GOLDEN_SHA256: str | None = None
-OWNER_REPLY_REPAIR_DRAWS_SHA256: str | None = None
+# The command fails for that world unless the file it wrote has both. A
+# first reply's wording that is written again moves the first and leaves
+# the second; a stream that is walked another way, or a case that is given
+# another rule, moves both.
+OWNER_REPLY_REPAIR_GOLDEN_SHA256 = (
+    "5cf1be357d972181c8e0aea143f2c45d37aac15b9d6028baad158374f5bc17fc"
+)
+OWNER_REPLY_REPAIR_DRAWS_SHA256 = (
+    "49dc4ad378af6669d53609ebce69ec6916e3a6ecea47a16b6aeacb130aeb4664"
+)
 PINNED_SEED = reply_cases.PINNED_SEED
 PINNED_SCALE = reply_cases.PINNED_SCALE
 
@@ -901,21 +904,11 @@ class RepairSummary:
         return bool(self.seed == PINNED_SEED and self.scale == PINNED_SCALE)
 
     @property
-    def has_pin(self) -> bool:
-        """Whether the two hashes are pinned at all: neither is until the
-        cases of `repair-dev` have been read."""
-        return (
-            OWNER_REPLY_REPAIR_GOLDEN_SHA256 is not None
-            and OWNER_REPLY_REPAIR_DRAWS_SHA256 is not None
-        )
-
-    @property
     def is_pinned(self) -> bool:
         """Whether this is the pinned file: its hash and the hash of its
         lines of draws are both the pinned ones."""
         return (
-            self.has_pin
-            and self.sha256 == OWNER_REPLY_REPAIR_GOLDEN_SHA256
+            self.sha256 == OWNER_REPLY_REPAIR_GOLDEN_SHA256
             and self.draws_sha256 == OWNER_REPLY_REPAIR_DRAWS_SHA256
         )
 
