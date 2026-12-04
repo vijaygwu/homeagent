@@ -6,7 +6,7 @@ Spec: `docs/specs/s3-a-violation-followed.md`. Branch `s3-a-violation-followed`,
 
 **Done**, on 2026-12-03: seven commits of code and tests on `ceb9bf6`, the last `ada904f`, and after them two commits that hold this file and the decision log alone. Every acceptance criterion is shown by a test this file names; a deliberate break was made and seen caught for each criterion that states a refusal, a count, an order or a policy, the spec's own list among them, and two that no test caught at first were met with a stronger test and made again; and from a clean state, on `a3b2ddd`, `make check` and `make check-prod` each ended with 0 ("The gates"). The stack is down, and no worker, no Temporal server and no course is left. Nothing was pushed and nothing merged.
 
-**A round of repairs followed, on 2026-12-03**, after the founder's session's own checks of `2159265`: one test that could fail by chance, eight breaks no test caught, three small repairs of code and three things to write down. All of it is done, with no stop, and the gates were run again. It is the last section of this file, "The round of repairs", which also says what of the sections before it no longer holds as written.
+**A round of repairs followed, on 2026-12-03**, after the founder's session's own checks of `2159265`: one test that could fail by chance, eight breaks no test caught, three small repairs of code and three things to write down. All of it is done, with no stop, in five commits on `2159265`, and the gates were run again from a clean state on `552bd3e`: `make check` and `make check-prod` each ended with 0, with 4,888 server tests. It is the last section of this file, "The round of repairs", which also says what of the sections before it no longer holds as written.
 
 ## Stops, first
 
@@ -500,7 +500,27 @@ By file and line as the files now stand. Nothing was loosened for A or B. For C1
 
 ### The gates, again
 
-Run on the commit that holds this section as it stood before the record was written; the commit after it adds the record and changes nothing else.
+Run on `552bd3e`, the commit that holds this section as it stood before the record was written, on 2026-12-04 from 00:00 to 00:52 UTC, from a clean state, by the same driver, with `ANTHROPIC_API_KEY` exported empty, the tree committed and no part running. The builder waited for the day of UTC to turn before it started them, so that no test ran across midnight. The commit after it adds this record and changes nothing else.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 2 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools --profile work build --no-cache` | 0 | 84 |
+| `make up` | 0 | 24 |
+| `make check` | 0 | 2,783 |
+| `make check-prod` | 0 | 239 |
+| `make down` | 0 | 4 |
+
+Every step passed at its first try, and none was run again.
+
+- `server tests: 4888 collected, 4837 passed side by side, 51 passed one after another`: side by side in 1,644 seconds as pytest timed it, the 51 after them in 69, `test_server: 1737 seconds`. No test failed. **One warning stood in the side-by-side run, and is no failure**: in S2's `test_a_command_that_ends_at_the_moment_of_the_sign_is_followed_by_no_step`, which this piece does not change, the SDK's own `UserWarning: Cannot find activity to cancel for token …`, which the progress file of the piece before records of its own gate.
+- Vitest: 100 files, 1,513 tests, none failed. The eight browser runs: 113, 1, 9, 7, 7, 11, 2 and 1 passed.
+- `check_violation_follow: the worker followed 12 violations, proposed a notice for 3 of them, the one of the home 0032 among them, stopped with exit 0 after 1 passes and left its courses running; the gate ended them, and no workflow and no container is left`.
+- 119 photographs, each written by this run. The builder looked at `119` again: the same pane, with "notice 2, dated Dec 4, 2026, to put right by Dec 18, 2026" and those two days in the letter, the worker's day of UTC, where the page's own day in Los Angeles was Dec 3.
+- `make check-prod`: "all 77 steps ran" three times, gaining 27,271, 28 and 0 audit entries; the browser's 2 tests passed; 239 seconds, where the gate before had 340.
+- Read between `make check-prod` and the last `make down`: the project's containers were `db`, `server` and `web` alone; the development database held 18 notices of `assoc-001`, of the proposals of `make_violation_notice` 1 approved and 2 waiting, and 19 proposals waiting in all, as before. After the last `make down` no container of the project was left, `git status` named nothing, and the head was `552bd3e`.
+- **What the round's twelve tests took**, by the gate's own record of each test: `test_follow_temporal.py` 59.4 seconds for 47 tests where it was 53.3 for 38; `test_follow_temporal_commit.py` 16.5 for 7 where it was 16.1 for 5; `test_follow.py` 15.1 for 64. About 7 seconds of tests, in four workers. The whole of `make check` was 70 seconds shorter than in the gate before, which says nothing of the round.
 
 ### Deviations of this round, and what was not verified
 
