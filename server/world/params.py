@@ -372,8 +372,9 @@ OWNER_REPLY_CASES_SEED_OFFSET = 13_000_003
 # their own, random.Random(seed + OWNER_REPLY_REPAIR_CASES_SEED_OFFSET), so
 # that no draw of the streams before it moves, and the golden files, the
 # world's files and everything else stay what they were. The number is the
-# spec's: the piece built beside this one takes the one before it and the
-# one after. It stands above the eighth stream's offset too.
+# spec's: the piece built beside this one takes 14_000_003 and 19_000_003,
+# the second settled on 2026-12-03. It stands above the eighth stream's
+# offset too.
 OWNER_REPLY_REPAIR_CASES_SEED_OFFSET = 15_000_003
 
 # What is on file for every vendor: a tax form, insurance certificates and

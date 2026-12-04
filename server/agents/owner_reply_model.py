@@ -8,9 +8,13 @@ calls nothing. The stand-in is chosen by the model id `stand-in`. It is
 not a fallback and is never chosen by default: a refusal or a reply that
 cannot be used hands the email to a person, and no other model is tried.
 
-For one email there is one call. The model has no tools and takes no
-action: it returns the parts of a reply in one fixed shape, and
-`agents/owner_reply.py` decides what of them is usable.
+For one email there is one call of `answer`, the draft's. Where the
+repair loop is on (docs/specs/m4-2-3-owner-reply-repair.md), the real
+model is asked once more, by `repair`, for an answer that code left out,
+at most three times for one email; the stand-in is never asked again. The
+model has no tools and takes no action: it returns the parts of a reply
+in one fixed shape, and `agents/owner_reply.py` decides what of them is
+usable.
 
 The system prompt is two blocks, each ending in a cache marker of the
 five-minute kind: the instructions, and the sections in force of the
@@ -663,9 +667,11 @@ class OwnerReplyModel(Protocol):
 
 
 class AnthropicOwnerReplyModel(AnthropicStructuredModel):
-    """The Owner reply agent's model behind the SDK: one email, one call,
-    one reply. It calls as the invoice agent's model does, with two cache
-    markers and a limit on the size of its request."""
+    """The Owner reply agent's model behind the SDK: for an email's draft
+    one call and one reply, by `answer`; and, where the repair loop is on,
+    one call more by `repair` for each answer that is asked for again. It
+    calls as the invoice agent's model does, with two cache markers and a
+    limit on the size of its request."""
 
     def __init__(
         self,

@@ -141,11 +141,18 @@ them."""
 # The ten rules as `check_draft` holds them, one sentence each, in the
 # order they are tried. Each was held against its rule's own code and
 # comment, `broken_rule` of `owner_reply.py` and what it calls, before the
-# repair was first run: a sentence says what the code refuses and what it
-# takes, with its lengths and its marks, and no less. So the sentence of a
-# quotation says what `stands_in` holds, one whole sentence or several
-# that follow each other, and never "word for word" alone, which a piece
-# of a sentence is too.
+# repair was first run. A sentence says, in words for a model, what its
+# rule refuses; it is not the code, and says less than the code in three
+# places. The sentence of `unusable_text` says "the word Source and a
+# colon" where the code looks for the letters `source:`, in any letter
+# case, wherever they stand. The sentence of `false_quotation` does not
+# say that a sentence's last mark may be left off a quotation. And the
+# sentence of `stray_digit` does not give every condition under which a
+# section's number is taken as one (`_section_number_places`: no letter or
+# digit before the word, no digit after the number, and no point that a
+# digit follows). The sentence of a quotation does say what `stands_in`
+# holds, one whole sentence or several that follow each other, and never
+# "word for word" alone, which a piece of a sentence is too.
 _UNUSABLE_TEXT_R1 = (
     'The "point" or the "answer" was no usable text: each holds at least one '
     "character and is written on one line, with no line break and no "
@@ -479,8 +486,9 @@ def ask_repair(
     tries a call as `ask_model` tries the draft's: a failure that can be
     tried again is tried up to `MAX_ATTEMPTS` times, with the same pauses,
     and a failure with no answer, and a request the API refused outright,
-    stop the run. It is the one way a repair is asked for: the runner's
-    graph calls it for an answer and the repair eval for a case."""
+    stop the run. It is the one way a repair is asked for: the graph calls
+    it for an answer, in a run of the runner and in a case of the repair
+    eval, which runs the same graph."""
     failure = ""
     for attempt in range(MAX_ATTEMPTS):
         try:
