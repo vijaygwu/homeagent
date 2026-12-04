@@ -4,7 +4,7 @@ Spec: `docs/specs/t2-a-tuning-harness.md`. Branch `t2-a-tuning-harness`, cut fro
 
 ## Where it stands
 
-**Built, and the gates not yet run**, as this file stands on the commit before them. The five stages are committed: the sets (`61a1530`), DSPy in the image of `tools` alone (`828f684`), the harness's modules that import no DSPy (`bc7913f`), the one module that does, with the tests of a run, of every stop and of the check (`a931ce7`), and the two commands, the four targets and the gate's two lines (`0bae127`), with one commit between them for what the deliberate breaks led to (`d85db3d`). Every criterion but T2-17 has a test the table below names, and seventy-six deliberate breaks were each made and seen caught. T2-17, the live runs, is the founder's session's and was not run. Nothing was pushed and nothing merged. The build called no model.
+**Done, but for T2-17, which is the founder's session's and was not run.** The five stages are committed: the sets (`61a1530`), DSPy in the image of `tools` alone (`828f684`), the harness's modules that import no DSPy (`bc7913f`), the one module that does, with the tests of a run, of every stop and of the check (`a931ce7`), and the two commands, the four targets and the gate's two lines (`0bae127`), with one commit between them for what the deliberate breaks led to (`d85db3d`). Every criterion but T2-17 has a test the table below names, or the command it names; seventy-six deliberate breaks were each made and seen caught; and on 2026-12-04, from a clean state on `474934d`, `make check` and `make check-prod` each exited 0 at the first try ("The gates"). The commit after `474934d` holds this file alone. The tree is clean and the stack is down. Nothing was pushed and nothing merged. The build called no model.
 
 ## Stops, first
 
@@ -112,11 +112,11 @@ The second entry of `test_reply_cases.py` at 2015 to 2022 is more than a number:
 
 ### 2. Edits that go beyond a count or a list
 
-None so far.
+None. No existing test but the four above was changed: the whole of the server's tests passed as they stood, by hand before the gate and in it.
 
 ## Deliberate breaks
 
-Each is made in a copy under `var/t2/breaks/`, never in the tree, one at a time, and the copy's file is put back from the tree after each. A copy holds every file of the tree, tracked and new, but `CLAUDE.md` and `.env`. A break is made with the file tools and its tests are run in `tools`, in the copy's own `server/`.
+Each is made in a copy under `var/t2/breaks/`, never in the tree, one at a time, and the copy's file is put back from the tree after each. A copy holds every file of the tree, tracked and new, but `CLAUDE.md` and `.env`; the three copies made for the breaks after the sixth leave `docs/research/` out as well. A break is made with the file tools and its tests are run in `tools`, in the copy's own `server/`.
 
 ### The sets (T2-1, T2-2)
 
@@ -250,6 +250,46 @@ Before break 32 was made, the two tests that send a signal were also given a loo
 
 Breaks 62 to 76 are not of the spec's list: one at least was made for each criterion that states a refusal, a count, an order or a bound and that the list does not reach.
 
+## The gates
+
+Run on 2026-12-04 on `474934d`, tree clean, `ANTHROPIC_API_KEY` exported empty and nothing else, by a script of the builder's under `var/t2/` that runs the task's lines one after another and notes each exit and its seconds. Every line ended 0 at its first try, and no test was run again.
+
+| Step | Exit | Seconds | What it showed |
+|---|---|---|---|
+| `make down` | 0 | 2 | |
+| `git clean -Xdf -- server web` | 0 | 1 | |
+| `docker compose --profile tools --profile work build --no-cache` | 0 | 55 | |
+| `make up` | 0 | 28 | |
+| `make check` | 0 | 3,068 | `server tests: 5037 collected, 4986 passed side by side, 51 passed one after another`; side by side in 1,720.72 seconds as pytest timed it, `test_server: 1815 seconds`; Vitest 1,513 tests in 100 files; the eight browser runs 113, 1, 9, 7, 7, 11, 2 and 1 passed; 119 photographs in `var/look/`; the two generated files with no difference |
+| `make check-prod` | 0 | 261 | "all 77 steps ran" three times, the company gaining 27,271, 28 and 0 audit entries; the smoke file 2 passed; its `-prod` stack removed |
+| `make tune-inspection-agent FROM=v3 BUDGET=400 MAX_USD=1 MODEL=stand-in` | 0 | 9 | on the world the gate left loaded: "from v3 of the inspection-agent, shown dev-2, scored on tune-2", "60 right of 60 on tune-2", "ended: nothing_to_tune", 60 lines in the run's `rollouts.jsonl`, no `candidate.txt`, no file under `docs/evals/` whose name holds `tuning`, and `git status` empty after it |
+| `make down` | 0 | 4 | no container of `homeagent-t2` left |
+
+`main` has 4,888 server tests, 4,837 side by side and 51 one after another: this piece adds 149, all side by side, and nothing to Vitest, the browser runs or the photographs.
+
+**The other builder.** Before `make check` and again before `make check-prod` the running containers were listed every three minutes. Containers of `homeagent-m4-2-3` were up at every look, its database at each and its `tools` runs at most: 30 looks from 01:48 to 03:18 before `make check` and 30 from 04:10 to 05:40 before `make check-prod`. After ninety minutes each time the gate went on, as the task says, so both gates ran beside that project's containers.
+
+**The other commands of T2-16**, on the same commit:
+
+- `git diff --stat 428ed52` names 35 paths, each of "Files this piece changes": the `Makefile`, `docker-compose.yml`, `server/Dockerfile`, `server/pyproject.toml`, `server/uv.lock`, the two scripts, `server/agents/files.py`, the two commands, the six files of `server/tuning/`, `server/world/inspection_cases.py`, `inspection_tune.py`, `params.py` and the command of the sets, the four tests of the offsets, the nine new files of tests and support, and the two documents of the build.
+- `git diff 428ed52 -- server/world/inspection_cases.py` changes comment lines alone: no added or removed line but one that begins with `#`.
+- `git diff 428ed52 -- server/uv.lock` removes no line at all.
+- `docker compose run --rm server python -c "import dspy"` exits 1 with `ModuleNotFoundError: No module named 'dspy'`; the same in `tools` exits 0, with DSPy 3.5.0 and GEPA 0.1.4.
+
+## What the gates and the image gained
+
+- **`make test`: about 40 seconds.** The 149 new tests take 146.4 seconds of the workers' time in the gate's own record (`var/test-server/side-by-side.xml`), of 6,836.8 for all 4,986, which is about 37 seconds of the 1,720 the four workers ran side by side. By file: `test_tune_run` 59.5, `test_tune_check` 31.0, `test_tune_stops` 24.7, `test_inspection_tune` 13.0, `test_tune_rollout` 9.9, `test_tune_stack` 6.7, `test_tune_shown` 1.7 and `test_tune_account` under a tenth. Nothing else of `make test` changed.
+- **`make check`: about a minute.** That, and the two new lines of its scripts: run alone after the gate, each with its build from the cache, `make inspection-tune SEED=1 SCALE=full` took 9 seconds and `make inspection-tune-2 SEED=1 SCALE=full` 6.
+- **`make check-prod`: nothing.** No file the production image is built from holds DSPy, the lock's new packages are of a group the production install does not name, and the script is as it was: 261 seconds, where the Owner reply agent's record has 262.
+- The whole of `make check`, 3,068 seconds, cannot be held against `main`'s: it ran beside the other builder's containers, and no gate of `main` was run by this build, which works in its own checkout alone. The spec's estimate was 30 to 45 seconds.
+- **The image of `tools`: 45.75 MB.** After the build with no cache, by `docker image inspect`: `tools` 1,257,018,427 bytes, `server` and `worker` 1,211,268,387 each, from the same build. The spec's estimate was about 39 MB. The build with no cache took 55 seconds for all of the images; what it took before this piece was not timed.
+
+## Runs before the gates, and one finding that is not this piece's
+
+- **The server's part of `make test`, by hand**, once, on the tree as it stood before the last two commits of code, which it differs from by one test and four assertions: `server tests: 5036 collected, 4985 passed side by side, 51 passed one after another`, exit 0, `test_server: 2258 seconds`, with the deliberate breaks' containers and the other builder's running beside it. No existing test failed, so none needed bringing beyond the four of the offsets.
+- **The harness's tests side by side**, alone, with `scripts/test_server.sh`'s own options: 135 passed three times in a row as they first stood, and 149 passed twice in a row as they stand.
+- **A test of `main`'s screens timed out once, under this build's own load.** The screens' checks were run by hand beside the run above and four containers of breaks: Biome and `tsc` passed, and Vitest ended 1,512 passed and 1 failed of 1,513, `src/pages/InvoiceInboxNextStep.test.tsx`, "every refusal of the ledger's command is said in words, and the form stays as it was filled", `Test timed out in 5000ms` after 5,031. This piece changes nothing under `web/`. Run alone directly after, the file's 27 tests passed in 12 seconds, where they had taken 25; and in the gate all 1,513 passed. It is written here since a gate on a loaded machine can meet it: the test has no margin over Vitest's five seconds when the processors are shared. Nothing was changed for it.
+
 ## How the tests of an interrupt are held
 
 Four tests of `stops` send SIGINT, three of them twice: `test_an_interrupt_ends_the_call_in_flight_and_begins_no_other` and the three of `test_a_second_interrupt_reaches_the_run_and_ends_it`. Each sends it to its own process's main thread, with `signal.pthread_kill`, from a thread of the test's own, and is held so that the signal can reach neither another test nor the runner:
@@ -260,7 +300,7 @@ Four tests of `stops` send SIGINT, three of them twice: `test_an_interrupt_ends_
 - **The sender has ended** before the test's handler is taken off: the test joins it. Where the transport never held the request, the sender is called off and sends nothing.
 - **No wait on time.** Every wait is on an event, with thirty seconds as the most before a test fails.
 
-**They are not marked `serial`.** A worker of the side-by-side run is a process of its own and runs its tests in its main thread, one after another, so a signal to that thread reaches no other test. They ran side by side with every other test of the harness three times in a row before the gate (135 passed each time), and in the gate.
+**They are not marked `serial`.** A worker of the side-by-side run is a process of its own and runs its tests in its main thread, one after another, so a signal to that thread reaches no other test. They ran side by side with every other test of the harness three times in a row as they first stood and twice in a row as they stand, and in the gate, and passed each time.
 
 ## Deviations from the spec and from the rules, each one
 
@@ -271,7 +311,8 @@ Four tests of `stops` send SIGINT, three of them twice: `test_an_interrupt_ends_
 5. **Break 11 is not the spec's own**: "the purpose put into the user text" cannot be made in the harness, which calls the eval's `build_request`; the rollout's number was put into the instructions.
 6. **Where DSPy "cannot be imported" in T2-15, the import is made to fail in the test's own interpreter** and not in a new one (decision 39).
 7. **`uv lock` was run in the uv image the laptop holds, by `docker run`, and not in a Compose service**: it is the command `docs/specs/m0-1-skeleton-signin-tenancy.md:30` gives, and no service of the project holds a way to write the lock. No image was pulled.
-8. **Two commands were run on the host that only read**: `rsync` and `cp`, to make and to restore the copies of the tree for the deliberate breaks, under `var/t2/breaks/`, which git ignores.
+8. **Two commands were run on the host that only read the tree**: `rsync` and `cp`, to make and to restore the copies of the tree for the deliberate breaks, under `var/t2/breaks/`, which git ignores.
+9. **The first copy of the tree held a copy of `docs/research/`**, which the task says not to open: it was made by a plain copy of the whole tree. No file under it was opened, in the tree or in the copy. One listing of the copy's `docs/` folder, made at the end to see whether it was there, showed the names of two of its files and nothing of them. The copies were deleted after the gates.
 
 No test was weakened, skipped or deleted, no check was silenced, no file outside the spec's list was changed, and nothing of `web/` or of the two generated files moved.
 
@@ -291,7 +332,8 @@ No test was weakened, skipped or deleted, no check was silenced, no file outside
 - **That a second Ctrl-C reaches the command through `uv run` under `docker compose run`** was not tried: the tests send the signal to the process itself.
 - **An interrupt in a proposal's call** was not sent as a signal: a stop set in a proposal's pause, and one set between the proposer and the engine, were each shown with the stop set by the test.
 - **The harness on the second file in a whole run**: a rollout of `dev-2` with `v3` is held to the eval's request on the pinned world, and the sets of `v3` are read there; no test makes a whole run through GEPA on the second file, and the stand-in run of T2-16 makes one pass of `tune-2`.
-- **The size of the `tools` image after a build with no cache** is the gate's, below; the 45.8 MB of the first hand-back was of an image built with the cache.
+- **What `make check` gained as a whole** was not measured against a gate of `main`: it is worked out from the new tests' own seconds and the two new lines, each timed alone.
+- **The gates did not run alone**: the other builder's containers were up through both, after the ninety minutes of looks the task asks for.
 
 Of what must hold whatever else, each has a test the table above names, but for two, which have none of their own:
 
