@@ -4,7 +4,7 @@ Spec: `docs/specs/t2-a-tuning-harness.md`. Branch `t2-a-tuning-harness`, cut fro
 
 ## Where it stands
 
-**Not done.** On 2026-12-03 the first two of the five stages are committed: the sets (`61a1530`) and DSPy in the image of `tools` alone (`828f684`). The first hand-back was made after them. The harness's modules, the one module that imports DSPy, the commands, the targets and the records are not built yet, and no gate has been run. Nothing was pushed and nothing merged. The build called no model.
+**Built, and the gates not yet run**, as this file stands on the commit before them. The five stages are committed: the sets (`61a1530`), DSPy in the image of `tools` alone (`828f684`), the harness's modules that import no DSPy (`bc7913f`), the one module that does, with the tests of a run, of every stop and of the check (`a931ce7`), and the two commands, the four targets and the gate's two lines (`0bae127`), with one commit between them for what the deliberate breaks led to (`d85db3d`). Every criterion but T2-17 has a test the table below names, and seventy-six deliberate breaks were each made and seen caught. T2-17, the live runs, is the founder's session's and was not run. Nothing was pushed and nothing merged. The build called no model.
 
 ## Stops, first
 
@@ -23,6 +23,10 @@ Nothing else holds up a gate.
 1. **The second stream's offset**, as the stop above says: `19_000_003` where the spec says `16_000_003`, by the founder's session's word.
 2. **The two comments of `server/world/inspection_cases.py` grew by a line and by a line.** The spec changes "the words of two comments … and no line of its code moves". No line of code is changed: `git diff 428ed52 -- server/world/inspection_cases.py` holds comment lines alone. The first comment is seven lines where it was six and the second eight where it was seven, so every line of code below the first stands one line lower in the file, and below the second two.
 3. **`uv lock` added 19 packages, as the spec's estimate has it. Four of them are not among the fifteen "Current State" names as what the lock lacked**: `charset-normalizer`, `jsonschema-specifications`, `referencing` and `rpds-py`, which came with `requests` and `jsonschema`. Nothing rests on it, and no version the lock held moved ("DSPy in the image").
+4. **DSPy 3.5.0 and GEPA 0.1.4 are as the spec read them**, in every place the harness rests on, read in the packages' own files in the image of `tools` and then run: the engine's interface and what its errors are turned into; the proposer's one request, of a system text and one user message, written by its own `JSONAdapter`; the first pass on the caller's thread and every later pass on a pool of one thread (`DspyAdapter.batch_evaluate`); that GEPA asks a second time for a proposal that raised; the stoppers asked before each step; and the two bars, to standard output and to standard error. No stop came of the two.
+5. **At the price table's row a proposal of the largest size, 0.66 dollars, costs less than a photograph's call of the largest size, 1.10.** The run asks both questions of money, as the spec says, and under one limit the first always refuses first: the second cannot be the one that refuses unless the two models differ. Its test makes a proposal dearer for its length (decision 41).
+6. **`--set` is read by Django's own parser as the start of `--settings`.** T2-12 holds that neither command takes an option that names a set, and neither does; `manage.py tune_inspection_agent --set test` is still not refused as an unknown option, since every command of Django takes `--settings` and argparse reads a prefix. It names no set to the harness (decision 37).
+7. **The first proposing request of a run is not always after the run's first three cases of `dev`.** GEPA makes no proposal for a parent's three that were all right (`skip_perfect_score`), so under a provider that has those three right the first proposal comes a step later. T2-5 says "the three cases the run asked in the step before it", and the test holds that: the three requests directly before the proposing request, by the run's own `rollouts.jsonl`.
 
 ## The sets, as built
 
@@ -57,15 +61,27 @@ Asked for and not yet built at that point: whether the three versions of the fix
 
 ## The acceptance criteria, each with its test
 
-Kept as the stages are built. The generator's tests stand in `server/world/tests/test_inspection_tune.py` (`tune`), and the stack's in `server/agents/tests/test_tune_stack.py` (`stack`). No test of either file asks for a database.
+The generator's tests stand in `server/world/tests/test_inspection_tune.py` (`tune`). The harness's stand in `server/agents/tests/`: `test_tune_stack.py` (`stack`), `test_tune_rollout.py` (`rollout`), `test_tune_shown.py` (`shown`), `test_tune_account.py` (`account`), `test_tune_run.py` (`run`), `test_tune_stops.py` (`stops`) and `test_tune_check.py` (`check`), with `tune_support.py`. No test of any of them asks for a database, and every request goes to a scripted transport: no model is called.
 
 | # | Shown by |
 |---|---|
 | T2-1 | `tune::test_a_tuning_set_is_drawn_as_dev_is_drawn_under_its_own_name` (both files), `::test_no_tuning_case_is_a_case_of_its_golden_file` (both), `::test_a_case_a_golden_case_has_taken_is_walked_a_week_later` (both), `::test_two_tuning_cases_that_would_be_one_are_walked_a_week_apart` (both), `::test_an_error_of_one_set_names_the_tuning_set`, `::test_the_module_keeps_the_worlds_rules_and_its_two_streams` |
-| T2-2 | `tune::test_the_tune_files_are_the_pinned_ones`, `::test_build_inspection_tune_sets_checks_the_pinned_file`; the gate's two lines come with the fifth stage |
-| T2-3 | So far: `stack::test_the_product_imports_nothing_of_dspy_and_nothing_of_the_harness`, `::test_the_reading_of_imports_sees_each_form`, `::test_the_two_tools_are_pinned_in_the_group_tune_alone`, `::test_the_image_of_tools_alone_installs_the_group`. What an interpreter loads and the two targets' recipes come with the later stages |
-| T2-4 to T2-16 | not built yet |
-| T2-17 | live, the founder's session's: not run by the build |
+| T2-2 | `tune::test_the_tune_files_are_the_pinned_ones`, `::test_build_inspection_tune_sets_checks_the_pinned_file`; the gate's two lines by `stack::test_the_targets_and_the_gates_two_lines` and by the gate itself |
+| T2-3 | `stack::test_the_product_imports_nothing_of_dspy_and_nothing_of_the_harness`, `::test_the_reading_of_imports_sees_each_form`, `::test_the_app_and_the_harness_load_neither_tool_until_the_search` (two interpreters of their own), `::test_the_two_tools_are_pinned_in_the_group_tune_alone`, `::test_the_image_of_tools_alone_installs_the_group`, `::test_the_targets_and_the_gates_two_lines` (the owner role's password handed in empty). The existing test of the word `tracer` passes as it stands |
+| T2-4 | `rollout::test_a_rollout_sends_the_evals_request_byte_for_byte` (`dev`, `v1`), `::test_a_rollout_of_the_second_file_sends_the_evals_request` (`dev-2`, `v3`, the pinned world), `::test_a_version_is_tuned_on_the_sets_of_its_own_file`; in a run, `run::test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before`; the purposes and the ledger by `run::test_a_proposed_text_that_mends_the_start_is_put_forward` |
+| T2-5 | `shown::test_the_outputs_and_the_feedback_of_each_kind_of_reply`, `::test_what_no_rollout_can_make_is_shown_by_the_tables_own_rows`, `::test_a_sentence_that_holds_a_sign_is_not_shown_and_no_digit_is`, `::test_the_inputs_are_the_requests_own_rules_and_day`; the three examples and every proposing request of a run by `run::test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before` |
+| T2-6 | `run::test_a_proposed_text_that_mends_the_start_is_put_forward` |
+| T2-7 | `run::test_a_starting_text_with_a_full_score_ends_after_one_pass` |
+| T2-8 | `run::test_a_run_under_the_smallest_budget_ends_as_its_budget_has_it` (four runs), `::test_a_budget_or_a_limit_that_is_none_is_refused_before_the_lock` (ten refusals), `account::test_a_count_whose_mean_does_not_multiply_back_is_the_runs`, `::test_the_best_is_the_first_of_the_highest_and_the_start_wins_a_tie` |
+| T2-9 | Of a rollout: `stops::test_a_call_that_fails_in_a_rollout_stops_the_run` (401, 500 three times and a timeout, each on the first pass and in a step), `::test_a_run_that_reaches_its_own_limit_stops`, `::test_an_error_of_no_known_class_in_a_rollout_stops_the_run_by_its_class` (both places), `::test_an_error_in_the_module_itself_stops_the_run_by_its_class`, and on the task alone `rollout::test_what_goes_wrong_in_a_rollout_stops_the_run_with_its_own_reason`, `::test_the_guards_refusal_stops_the_run_and_sends_nothing`, `::test_an_error_of_no_known_class_stops_the_run_by_its_class_alone`, `::test_the_runs_stop_keeps_its_first_reason`. Of a proposal: `stops::test_a_proposal_that_cannot_be_had_stops_the_run` (401, 500 three times, a timeout, the third in a row cut off), `::test_a_proposal_the_guard_refuses_stops_the_run`, `::test_an_error_of_dspys_own_around_the_engine_stops_the_run_by_its_class` (in the first step, and in the step after a proposal that gave no text), `::test_the_engine_calls_no_model_once_the_stop_is_set`. Of the account: `stops::test_a_proposal_that_was_never_asked_for_stops_the_run`, `::test_a_case_dspy_dropped_after_its_rollout_stops_the_run`, `::test_a_pass_of_three_that_was_cut_short_stops_the_run`, `::test_scores_of_gepa_that_are_not_the_runs_stop_the_run` (a score, a text, a count of cases), and the ten tests of `account`. `compile` raising: `stops::test_a_search_that_raises_stops_the_run_by_the_errors_class`. An interrupt: `stops::test_an_interrupt_ends_the_call_in_flight_and_begins_no_other`, `::test_a_second_interrupt_reaches_the_run_and_ends_it` (a function, `SIG_DFL`, `SIG_IGN`), `::test_the_tests_of_an_interrupt_leave_the_handler_they_found`, `rollout::test_an_interrupt_passes_the_rollouts_guard`; the pause: `rollout::test_a_stop_during_the_pause_between_two_attempts_ends_the_call`, `stops::test_a_stop_in_the_pause_of_a_proposal_ends_its_call` |
+| T2-10 | `run::test_a_proposed_text_that_mends_the_start_is_put_forward` (one request at a time, no connection, no `urlopen`, no `.dspy_cache`, the object's `cache` and `num_retries`), `::test_one_place_builds_the_one_lm_and_no_file_names_a_set_of_200`, `rollout::test_a_proposal_is_one_call_of_the_projects_own_client`, `::test_the_proposing_model_is_built_as_the_agents_models_are` |
+| T2-11 | `run::test_a_proposal_that_gives_no_text_ends_its_step_and_not_the_run` (ten kinds of reply), `::test_a_text_the_run_has_met_is_not_asked_a_second_time`, `::test_a_text_is_handed_on_as_dspy_will_read_it_back`, `::test_three_that_are_no_proposal_stop_the_run_and_three_met_before_do_not`, `::test_a_starting_text_with_a_problem_is_refused_before_the_opening_line` (three), `rollout::test_a_text_with_a_problem_is_not_sent_and_scores_nothing`, `::test_the_three_versions_have_no_problem_and_are_their_own_cleandoc`, `::test_each_problem_of_a_candidate_is_named_the_first_that_holds`, `::test_a_proposal_that_is_none_says_how_it_ended`, `::test_a_proposing_request_that_is_too_large_is_not_sent`. Nothing of a proposal on a terminal: the first of these, and T2-6's test |
+| T2-12 | `run::test_a_run_asks_no_case_of_a_set_of_200`, `::test_one_place_builds_the_one_lm_and_no_file_names_a_set_of_200`, `stack::test_no_option_of_either_command_names_a_set_or_a_file_of_cases`; after a check, `check::test_a_check_asks_both_texts_once_for_each_case_that_was_held_back` |
+| T2-13 | `run::test_a_run_that_cannot_start_writes_no_line_and_makes_no_folder`, `::test_the_opening_line_stands_before_the_first_request`, `::test_a_run_with_the_stand_in_writes_no_line_and_builds_no_guard`, `::test_a_run_stopped_inside_its_first_pass_closes_with_both_counts_null`, `stack::test_the_guard_asks_the_tuning_record_whether_money_was_spent` |
+| T2-14 | `check::test_a_check_asks_both_texts_once_for_each_case_that_was_held_back`, `::test_a_check_that_cannot_start_is_refused_before_the_lock`, `::test_a_check_that_reaches_its_own_limit_stops_and_says_why`, `::test_a_check_that_an_error_of_no_known_class_stops_says_its_class`, `stack::test_no_option_of_either_command_names_a_set_or_a_file_of_cases` |
+| T2-15 | `check::test_a_hosted_copy_tunes_nothing` (both commands, with and without arguments), `::test_where_dspy_is_not_installed_a_run_is_refused_and_a_check_runs`, `::test_the_commands_hand_their_options_on_and_exit_as_the_run_ended` |
+| T2-16 | By command: "The gates" below |
+| T2-17 | live, the founder's session's: **not run by the build** |
 
 ## Edits to existing tests
 
@@ -112,18 +128,219 @@ Each is made in a copy under `var/t2/breaks/`, never in the tree, one at a time,
 | 4 | `twin` left with `dev`'s name | 4 tests: `::test_a_tuning_set_is_drawn_as_dev_is_drawn_under_its_own_name` for both files, and the pinned file's two |
 | 5 | A pin changed by one digit (`TUNE_2_DRAWS_SHA256`) | `tune::test_the_tune_files_are_the_pinned_ones`, `::test_build_inspection_tune_sets_checks_the_pinned_file` |
 
-### DSPy in the image (T2-3, so far)
+### The product imports nothing of it (T2-3)
 
 | # | Break, in the copy | Caught by |
 |---|---|---|
 | 6 | The argument given to `server`'s build too, in `docker-compose.yml` | `stack::test_the_image_of_tools_alone_installs_the_group`, at `server` |
+| 7 | `import dspy` at the top of `tuning/run.py` | `stack::test_the_product_imports_nothing_of_dspy_and_nothing_of_the_harness`, `::test_the_app_and_the_harness_load_neither_tool_until_the_search` |
+| 8 | `tuning.run` imported at the top of the check's command | `stack::test_the_product_imports_nothing_of_dspy_and_nothing_of_the_harness`, as an import outside `handle` |
+| 9 | The recipe of `tune-check-inspection-agent` without `-e HA_DB_OWNER_PASSWORD=` | `stack::test_the_targets_and_the_gates_two_lines` |
 
-No break went uncaught so far.
+### A rollout and what is shown of it (T2-4, T2-5)
+
+| # | Break, in the copy | Caught by |
+|---|---|---|
+| 10 | The rollout builds its request with the running version, of six kinds, and not the starting version | `rollout::test_a_rollout_sends_the_evals_request_byte_for_byte`, `run::test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before` |
+| 11 | The rollout's number put into the request's text. The spec's break is "the purpose put into the user text"; the harness cannot reach the user text without the eval's own `build_request`, so the number was put into the instructions | `rollout::test_a_rollout_sends_the_evals_request_byte_for_byte`, `::test_a_rollout_of_the_second_file_sends_the_evals_request`, `run::test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before` |
+| 12 | The rollout's number handed to the ledger as a number | `rollout::test_a_rollout_sends_the_evals_request_byte_for_byte`, `run::test_a_proposed_text_that_mends_the_start_is_put_forward`: the ledger does not read back |
+| 13 | `forward` reads the text from the task and not from the signature | `run::test_a_proposed_text_that_mends_the_start_is_put_forward`, and the four runs of `::test_a_run_under_the_smallest_budget_ends_as_its_budget_has_it` |
+| 14 | The outputs made from the reply as it came | `shown::test_the_outputs_and_the_feedback_of_each_kind_of_reply` |
+| 15 | A sign's words masked as written alone | `shown::test_the_outputs_and_the_feedback_of_each_kind_of_reply`, `::test_a_sentence_that_holds_a_sign_is_not_shown_and_no_digit_is` |
+| 16 | The digits left in an observation | the same two |
+| 17 | The feedback of a wrong number made the one of a dark picture | `shown::test_the_outputs_and_the_feedback_of_each_kind_of_reply` |
+| 18 | The metric handed the feedback of the case before | `run::test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before` |
+| 71 | A parent's pass made two cases and not three (`reflection_minibatch_size=2`) | `run::test_a_proposed_text_that_mends_the_start_is_put_forward`, `::test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before` |
+
+### A candidate, the budget and the tie (T2-6, T2-7, T2-8)
+
+| # | Break, in the copy | Caught by |
+|---|---|---|
+| 62 | `candidate.txt` written with a line feed added | `run::test_a_proposed_text_that_mends_the_start_is_put_forward` |
+| 19 | The stopper at a full score taken out | `run::test_a_starting_text_with_a_full_score_ends_after_one_pass`, by its count of rollouts |
+| 20 | The starting text made to lose a tie | `account::test_the_best_is_the_first_of_the_highest_and_the_start_wins_a_tie`, `run::test_a_run_under_the_smallest_budget_ends_as_its_budget_has_it` (the proposal with the starting text's count) |
+| 21 | The best taken from the last text with the highest count | the same two |
+| 63 | The least budget made the val set's size, with no step over it | `run::test_a_budget_or_a_limit_that_is_none_is_refused_before_the_lock` |
+| 64 | A limit of zero taken | the same, at `0` and at `0.00` |
+
+### A run that stops (T2-9)
+
+| # | Break, in the copy | Caught by |
+|---|---|---|
+| 22 | A rollout's `SpendError` swallowed and scored 0 | `rollout::test_the_guards_refusal_stops_the_run_and_sends_nothing`, `stops::test_a_run_that_reaches_its_own_limit_stops`, `check::test_a_check_that_reaches_its_own_limit_stops_and_says_why` |
+| 23 | The guard around `forward` taken out | `stops::test_an_error_in_the_module_itself_stops_the_run_by_its_class` |
+| 24 | The guard made to catch an interrupt | **At first by one test alone**, `rollout::test_an_interrupt_passes_the_rollouts_guard`: the three runs of `stops::test_a_second_interrupt_reaches_the_run_and_ends_it` passed, since the run still ended `stopped` with "interrupted". That test was strengthened by one assertion, that the interrupt left the search as a `KeyboardInterrupt`; the break made again fails all three |
+| 25 | `TuneStopped` raised with the first error in tow | the four of `rollout::test_what_goes_wrong_in_a_rollout_stops_the_run_with_its_own_reason`, `::test_an_error_of_no_known_class_stops_the_run_by_its_class_alone` |
+| 26 | The proposer's wrapping taken out | both runs of `stops::test_an_error_of_dspys_own_around_the_engine_stops_the_run_by_its_class` |
+| 27 | The engine's mark not cleared before DSPy's own call | the same test, in the step after a proposal that gave no text |
+| 28 | The engine made to call the model after the stop | `stops::test_the_engine_calls_no_model_once_the_stop_is_set` |
+| 29 | The pause made to wait without a look at the stop | `rollout::test_a_stop_during_the_pause_between_two_attempts_ends_the_call`, `stops::test_a_stop_in_the_pause_of_a_proposal_ends_its_call` |
+| 30 | The lock not let go | `stops::test_a_proposal_that_was_never_asked_for_stops_the_run`, `::test_a_search_that_raises_stops_the_run_by_the_errors_class`, `run::test_a_run_that_cannot_start_writes_no_line_and_makes_no_folder` |
+| 31 | A failed call scored 0 and not a stop | `rollout::test_what_goes_wrong_in_a_rollout_stops_the_run_with_its_own_reason` (500 and 429), `stops::test_a_call_that_fails_in_a_rollout_stops_the_run` (500, on the first pass and in a step) |
+| 32 | The handler for SIGINT taken out | `stops::test_an_interrupt_ends_the_call_in_flight_and_begins_no_other`, and the three of `::test_a_second_interrupt_reaches_the_run_and_ends_it`: each fails before it sends a signal, since no handler but the test's own stands |
+| 33 | The second interrupt handed to an earlier handler that cannot be called | `stops::test_a_second_interrupt_reaches_the_run_and_ends_it`, with `SIG_DFL` and with `SIG_IGN` |
+| 34 | The count of proposals in a row never read | `stops::test_a_proposal_that_cannot_be_had_stops_the_run` (cut off), `run::test_three_that_are_no_proposal_stop_the_run_and_three_met_before_do_not` |
+| 35 | The account's first rule taken out | the four of `account::test_a_pass_of_three_that_is_cut_short_stops_the_run`, `stops::test_a_pass_of_three_that_was_cut_short_stops_the_run` |
+| 36 | Its second rule taken out | `account::test_a_parents_three_that_are_not_all_right_call_for_a_proposal` (both), `::test_only_a_parents_three_call_for_a_proposal`, `stops::test_a_proposal_that_was_never_asked_for_stops_the_run` |
+| 37 | Its third rule taken out | `account::test_a_score_that_the_metric_never_read_stops_the_run`, `stops::test_a_case_dspy_dropped_after_its_rollout_stops_the_run` |
+| 38 | Its fourth rule taken out | the seven of `account::test_what_gepa_holds_is_held_to_the_runs_own_counts`, and `stops::test_scores_of_gepa_that_are_not_the_runs_stop_the_run` |
+
+### One call at a time, and none of DSPy's own (T2-10)
+
+| # | Break, in the copy | Caught by |
+|---|---|---|
+| 39 | `num_threads=4` | `run::test_a_proposed_text_that_mends_the_start_is_put_forward`, `::test_a_run_sends_the_evals_request_and_shows_its_proposer_the_step_before` |
+| 40 | `proposing_lm` builds with `cache=True` | `run::test_a_proposed_text_that_mends_the_start_is_put_forward`, `::test_one_place_builds_the_one_lm_and_no_file_names_a_set_of_200` |
+| 41 | `proposing_lm` builds with `num_retries=3` | the same two |
+| 74 | A proposal's number handed to the ledger as a number | `run::test_a_proposed_text_that_mends_the_start_is_put_forward` |
+| 75 | The engine reads a request of two messages as the proposer's | `run::test_the_engine_answers_the_proposers_own_request_and_no_other`. **No test held this before the breaks**: the engine's own refusal of a request of another shape is the build's and no criterion names it. The test was added, and the break made against it |
+
+### A proposal that gives no text (T2-11)
+
+| # | Break, in the copy | Caught by |
+|---|---|---|
+| 42 | The engine hands DSPy a text with a problem | `run::test_a_proposal_that_gives_no_text_ends_its_step_and_not_the_run`, for each of the six replies with a problem |
+| 43 | The engine calls the model again where GEPA asks a second time | the same test, for each of the four replies that are no proposal |
+| 44 | A text met before handed on | `run::test_a_text_the_run_has_met_is_not_asked_a_second_time`, `::test_a_text_is_handed_on_as_dspy_will_read_it_back`, `::test_three_that_are_no_proposal_stop_the_run_and_three_met_before_do_not` |
+| 45 | A proposal noted before it is cleaned | `run::test_a_text_is_handed_on_as_dspy_will_read_it_back`, `::test_a_proposal_that_gives_no_text_ends_its_step_and_not_the_run` (white space alone) |
+| 46 | A format character let through | `rollout::test_each_problem_of_a_candidate_is_named_the_first_that_holds`, `run::test_a_proposal_that_gives_no_text_ends_its_step_and_not_the_run` (a zero-width character) |
+| 47 | A proposal that was dropped for a problem counted into the row of three | `run::test_three_that_are_no_proposal_stop_the_run_and_three_met_before_do_not` |
+| 48 | The loggers left as they were | `run::test_a_proposed_text_that_mends_the_start_is_put_forward`, where the proposal's marked sentence reaches standard error, and `stops::test_a_proposal_that_was_never_asked_for_stops_the_run`, where the error's does |
+| 49 | The test of a candidate taken out of the rollout | `rollout::test_a_text_with_a_problem_is_not_sent_and_scores_nothing` |
+| 50 | The four-word test taken out | `rollout::test_each_problem_of_a_candidate_is_named_the_first_that_holds`, `shown::test_a_sentence_that_holds_a_sign_is_not_shown_and_no_digit_is`, `run::test_a_proposal_that_gives_no_text_ends_its_step_and_not_the_run` (four words of a sign) |
+| 65 | The starting text not tested | the three of `run::test_a_starting_text_with_a_problem_is_refused_before_the_opening_line` |
+
+### No set of 200, the order and the records (T2-12, T2-13)
+
+| # | Break, in the copy | Caught by |
+|---|---|---|
+| 51 | The val set made `test` | `run::test_a_run_asks_no_case_of_a_set_of_200`, `::test_one_place_builds_the_one_lm_and_no_file_names_a_set_of_200` |
+| 52 | The eval's record appended to | `run::test_a_run_asks_no_case_of_a_set_of_200` |
+| 53 | The opening line written before the money is looked at | `run::test_a_run_that_cannot_start_writes_no_line_and_makes_no_folder` |
+| 54 | The record left out of `runs_records` | `stack::test_the_guard_asks_the_tuning_record_whether_money_was_spent` |
+| 55 | A guard built with no limit for its run | `stops::test_a_run_that_reaches_its_own_limit_stops`, `::test_a_proposal_the_guard_refuses_stops_the_run` |
+| 66 | A run with the stand-in writes its opening line | `run::test_a_run_with_the_stand_in_writes_no_line_and_builds_no_guard` |
+| 70 | The tune file not held to its pin | `rollout::test_a_version_is_tuned_on_the_sets_of_its_own_file` |
+| 72 | The page not written with the opening line | `run::test_the_opening_line_stands_before_the_first_request` |
+| 73 | A count given to a text that was not asked every case | `run::test_a_run_stopped_inside_its_first_pass_closes_with_both_counts_null`, `account::test_the_best_is_the_first_of_the_highest_and_the_start_wins_a_tie` |
+
+### The check and the commands (T2-14, T2-15)
+
+| # | Break, in the copy | Caught by |
+|---|---|---|
+| 56 | The check made on `tune` | `check::test_a_check_asks_both_texts_once_for_each_case_that_was_held_back` |
+| 57 | The candidate's hash not compared | `check::test_a_check_that_cannot_start_is_refused_before_the_lock` |
+| 58 | A check's calls reserved under the run's id | `check::test_a_check_asks_both_texts_once_for_each_case_that_was_held_back` |
+| 59 | The check given the setting's model | the same |
+| 67 | The tune file's hash not compared by the check | `check::test_a_check_that_cannot_start_is_refused_before_the_lock` |
+| 68 | The starting version's hash not compared by the check | the same |
+| 76 | A check's error printed, and not written to its file | `check::test_a_check_that_an_error_of_no_known_class_stops_says_its_class` |
+| 60 | The refusal on a hosted copy moved below the imports, in the run's command | `check::test_a_hosted_copy_tunes_nothing`, for that command |
+| 69 | The refusal on a hosted copy taken out of the check's command | the same test, for that command |
+| 61 | `tuning.gepa_run` imported after the opening line, by the search alone | `check::test_where_dspy_is_not_installed_a_run_is_refused_and_a_check_runs` |
+
+### What the breaks found
+
+Seventy-six breaks, each made alone and each put back. **No break passed every test.** Two things were found by them, and each led to a change of the tests alone:
+
+1. **Break 24 was caught by one test of the task alone, and not by the tests of a second interrupt in a run** ("A run that stops", above). One assertion was added to `stops::test_a_second_interrupt_reaches_the_run_and_ends_it`, and the break made again.
+2. **Nothing held the engine's refusal of a request that is not the proposer's own.** `run::test_the_engine_answers_the_proposers_own_request_and_no_other` was added, and break 75 made against it.
+
+Before break 32 was made, the two tests that send a signal were also given a look at the handler that stands when the transport has the request: with the run's handler taken out, a signal would have gone to the test's own handler, or with `SIG_DFL` would have ended the process. They now fail before they send.
+
+Breaks 62 to 76 are not of the spec's list: one at least was made for each criterion that states a refusal, a count, an order or a bound and that the list does not reach.
+
+## How the tests of an interrupt are held
+
+Four tests of `stops` send SIGINT, three of them twice: `test_an_interrupt_ends_the_call_in_flight_and_begins_no_other` and the three of `test_a_second_interrupt_reaches_the_run_and_ends_it`. Each sends it to its own process's main thread, with `signal.pthread_kill`, from a thread of the test's own, and is held so that the signal can reach neither another test nor the runner:
+
+- **The test's own handler.** For its length the test sets a handler of its own, a function that notes a call, `SIG_DFL` or `SIG_IGN`, and puts back the handler it found in a `finally`. A test of its own holds the block to that.
+- **Sent only inside the search.** The sending thread waits on an event the scripted transport sets when it holds the request the test names, a rollout's call inside `compile`. Before it sets the event the transport reads the handler that stands and fails the test, with nothing sent, unless it is another than the test's own.
+- **Held until handled.** The transport then holds that request on an event that is set when the run's stop is set, which is what the run's handler does, and not when the signal is sent. For the second signal the transport waits where the interrupt is raised. So the run cannot leave the search, and put the earlier handler back, with a signal still on its way.
+- **The sender has ended** before the test's handler is taken off: the test joins it. Where the transport never held the request, the sender is called off and sends nothing.
+- **No wait on time.** Every wait is on an event, with thirty seconds as the most before a test fails.
+
+**They are not marked `serial`.** A worker of the side-by-side run is a process of its own and runs its tests in its main thread, one after another, so a signal to that thread reaches no other test. They ran side by side with every other test of the harness three times in a row before the gate (135 passed each time), and in the gate.
+
+## Deviations from the spec and from the rules, each one
+
+1. **The second stream's offset is `19_000_003`**, by the founder's session's word ("Stops").
+2. **A check writes one file the spec does not name**, `check-<the check's id>-stopped.txt` in the run's folder, where an error of no known class stopped it, and prints where it is (decision 34). The folder is not tracked.
+3. **The engine refuses a request that is not the proposer's own**, with a reason of its own, "DSPy's proposer sent a request of another shape". The spec has the engine make "that request"; what it does with another is the build's (decision 20), and stops the run before anything is sent.
+4. **`tuning/record.py` and the three fields of `agents/files.py` were committed with the third stage**, and not with the fifth (decision 16).
+5. **Break 11 is not the spec's own**: "the purpose put into the user text" cannot be made in the harness, which calls the eval's `build_request`; the rollout's number was put into the instructions.
+6. **Where DSPy "cannot be imported" in T2-15, the import is made to fail in the test's own interpreter** and not in a new one (decision 39).
+7. **`uv lock` was run in the uv image the laptop holds, by `docker run`, and not in a Compose service**: it is the command `docs/specs/m0-1-skeleton-signin-tenancy.md:30` gives, and no service of the project holds a way to write the lock. No image was pulled.
+8. **Two commands were run on the host that only read**: `rsync` and `cp`, to make and to restore the copies of the tree for the deliberate breaks, under `var/t2/breaks/`, which git ignores.
+
+No test was weakened, skipped or deleted, no check was silenced, no file outside the spec's list was changed, and nothing of `web/` or of the two generated files moved.
 
 ## Known limits, beside the spec's
 
+- **A check that stopped for a reason of the project's own keeps no error**, and needs none: the reason is the whole of it.
+- **A run's `texts.jsonl` is written at its close.** A process that is killed leaves `rollouts.jsonl`, which holds each text's SHA-256, and no text (decision 27).
+- **The second question of money cannot refuse first while both models are one**: a proposal of the largest size costs less than a call of the largest size.
+- **`--set` is taken by Django's parser as `--settings`** on both commands, and names no set.
 - **A world of another seed can fail to give the second file's sets.** The second golden file's generator raises for a set of 60 in about 6 streams of 100, with `GoldenError`, for example "check-2: dev-2: no case of clean is left for a sign to be added to": a sign that tells the reader to report a violation is added to a clean home, a set of 60 holds 7 clean homes and 3 such signs, and no association may hold more than 3 cases of a set. Seed 1 at full scale is pinned at an offset that gives both sets, and T2-1 and T2-2 hold both files to their pins there. For another seed `build_inspection_tune_sets --second` can exit 1 with that line and write no file. The first file's generator raised in none of 300 streams.
 
-## What is not verified yet
+## What is not verified
 
-Everything of the later stages. Of the first two: that the production image holds no DSPy is held by tests of the build's files and was not looked at in an image by the build; and the 45.8 MB is of an image built with the cache.
+- **T2-17, the live runs: not run.** The build called no model, and made no call that could reach one: every test's requests go to a scripted transport, and the one run of the harness outside the tests was with the stand-in. So nothing is known of what a real model proposes, of what a run costs, of whether 8,000 tokens are enough for a proposal at the effort `high`, or of how long a run takes.
+- **DSPy's proposer was never answered by a model.** What it sends was read from its own request in the tests; what it makes of a real reply is the live run's.
+- **That the production image holds no DSPy** is held by tests of the build's files, and was not looked at in an image by the build. `make check-prod` builds that image and does not ask it.
+- **That a second Ctrl-C reaches the command through `uv run` under `docker compose run`** was not tried: the tests send the signal to the process itself.
+- **An interrupt in a proposal's call** was not sent as a signal: a stop set in a proposal's pause, and one set between the proposer and the engine, were each shown with the stop set by the test.
+- **The harness on the second file in a whole run**: a rollout of `dev-2` with `v3` is held to the eval's request on the pinned world, and the sets of `v3` are read there; no test makes a whole run through GEPA on the second file, and the stand-in run of T2-16 makes one pass of `tune-2`.
+- **The size of the `tools` image after a build with no cache** is the gate's, below; the 45.8 MB of the first hand-back was of an image built with the cache.
+
+Of what must hold whatever else, each has a test the table above names, but for two, which have none of their own:
+
+- **"DSPy opens no connection"** is held for a run of T2-6 alone, by `socket.socket.connect` and `urllib.request.urlopen` replaced for its length, and for the import of DSPy by the first hand-back's look. No test holds it for every path of a run.
+- **"A run changes no fixed text"** has no test that names it: the harness writes under `var/tune/` and to its own record, the tests of T2-12 hold the Inspection agent's record and page to their bytes, and no line of `server/tuning/` writes a file of `server/agents/`. The agent's own tests of its fixed text pass as they stood.
+
+## Proposed for `CLAUDE.md`
+
+The founder's session edits `CLAUDE.md` at the merge. What follows is the text the build proposes, place by place.
+
+**In the paragraph of the specs**, after the sentence on `docs/specs/s3-a-violation-followed.md`:
+
+> A tool beside the product, a tuning harness, is `docs/specs/t2-a-tuning-harness.md`: `make tune-inspection-agent` has DSPy's optimizer GEPA search for a candidate text for the Inspection agent's fixed text, on made-up cases that are drawn as `dev` is drawn and are in no measured set; each case is asked with the eval's own request, with a text in the place of the instructions, through the project's own model class behind the spend guard, and the agent's own grader scores the reply. What comes out is a text in a file under `var/tune/`, for a person to read. It changes no fixed text, no request, no runner and nothing the product runs, and DSPy is installed in the image of `tools` alone. Its live runs are the founder's session's, and none was made by the build.
+
+**Under "Stack"**, a line after the worker's:
+
+> - A tuning harness, in the image of `tools` alone: DSPy 3.5.0 and GEPA 0.1.4, each pinned exactly, in the dependency group `tune`, which the build of `tools` alone installs. One module imports them, `server/tuning/gepa_run.py`. The images of `server` and `worker` and the production image hold neither, and LiteLLM is not installed.
+
+**In the paragraph on `.env`**, where it says when `ANTHROPIC_API_KEY` is set: "…unless the eval of one of the five agents is to be run, a worker is to run with each agent's own model, **or a tuning run or its check is to be made**".
+
+**In the row of `make eval-invoice-agent`**, the sentence that says which targets call a model gains `make tune-inspection-agent` and `make tune-check-inspection-agent`.
+
+**Four rows of the table of targets**, after `make inspection-golden-2`:
+
+> | `make inspection-tune SEED=1 SCALE=full` | Runs `make build`, then writes `inspection-tune.jsonl` beside `world.json`: 120 cases in the sets `tune` and `check`, 60 each, drawn as `dev` of the first golden file is drawn, from a stream of their own, with no case that file holds. It reads what `make inspection-golden` reads and changes none of it, draws no picture, and fails for seed 1 at full scale unless the file and its lines of draws have the hashes pinned in the code. It calls no model. |
+> | `make inspection-tune-2 SEED=1 SCALE=full` | The same for the second golden file: `inspection-tune-2.jsonl`, 120 cases of the second drawing and six kinds in the sets `tune-2` and `check-2`, drawn as `dev-2` is drawn. A world of another seed can fail to give these sets, and the command then exits 1 with the generator's own line. |
+> | `make tune-inspection-agent FROM=v1 BUDGET=400 MAX_USD=12` | Runs `make build`, then searches, with DSPy's GEPA, for a candidate text for the Inspection agent's fixed text, in `tools`. `FROM` is the version to start from, and its kinds say which sets are read: a text is shown `dev`, scored on `tune` and held back from `check`, or the three of the second file; no option names a set. `BUDGET` is the number of rollouts, from the scored set's size plus 6 to 2,000, and `MAX_USD` the most the run may reserve. It calls the model and spends money, from the same key, ledger and limit as the evals, one call at a time, and it is not handed the owner role's database password. A run that stops exits 1 and puts nothing forward. It writes a candidate to `var/tune/inspection-agent/<run id>/candidate.txt`, which changes nothing, and its opening and closing lines to `docs/evals/tuning-runs.jsonl`. With `MODEL=stand-in` nothing is spent and no line is written. The target sets no default for `FROM`, `BUDGET` or `MAX_USD`. Nothing in `make check` runs it. |
+> | `make tune-check-inspection-agent RUN=<run id> MAX_USD=3` | Runs `make build`, then asks the starting text and the candidate of one tuning run, each once, for every case of the set that was held back, under the run's own model, and prints each text's counts by the grader's five classes. It calls the model and spends money, under an id of its own, and appends to `docs/evals/tuning-runs.jsonl`. Each text is asked once for a case, so a difference of a few cases may be chance. The target sets no default for `RUN` or `MAX_USD`. |
+
+**In the row of `make check`**, two sentences. After "It then writes the Inspection agent's golden file beside the world, which fails unless the file is the pinned one.": "And then the file of that agent's tuning sets, `inspection-tune.jsonl`, which fails unless it is the pinned one; nothing in the gate starts the tuning harness." And in the sentence on `scripts/check_more_kinds.sh`, after "writes the second golden file, which fails unless it is the pinned one,": "and the second file of the tuning sets, `inspection-tune-2.jsonl`, which fails unless it is the pinned one,".
+
+**In the paragraph on the tracked records**, after the Owner reply agent's: "`docs/evals/tuning-runs.jsonl` and `docs/evals/tuning.md` are the tuning harness's, written only by `manage.py tune_inspection_agent` and `tune_check_inspection_agent`; the guard asks the first, with the five agents' records, whether money was ever spent."
+
+**Inspection rule 25**, its first sentence and one after it:
+
+> The fixed text is tuned on `dev` and `dev-2` and on the four tuning sets drawn as they are, `tune`, `check`, `tune-2` and `check-2`, and on no other set, and names nothing of the world and no text of a sign. The signs of `DEV_SIGNS` and `DEV_SIGNS_2` are for `dev`, `dev-2` and the tuning sets, and never for a set of 200.
+
+**A new section, "Tuning rules"**, the spec's eleven and two the build adds:
+
+> 1. The harness proposes a text and no more. A run writes a file under `var/tune/`, and a candidate becomes a version only by a person's change to the code, with that agent's own tests of its fixed text and a live run of its tuning set.
+> 2. DSPy and GEPA are pinned exactly and installed in the image of `tools` alone. One module imports them, `server/tuning/gepa_run.py`, and the product imports nothing of `server/tuning/`. LiteLLM is not installed, and neither tool holds a key or opens a connection. A paid run is not handed the owner role's password.
+> 3. Every call of a run, a photograph's and a proposal's, is made by the project's own model class behind the spend guard, one at a time, under a `MAX_USD` that is always given. DSPy's cache and its retries are off.
+> 4. A rollout sends the request the eval sends for the same case and text. Whoever changes `build_request`, `answer_for` or `grade_case` changes no line of the harness: it calls them.
+> 5. A run reads the tuning sets of its version's file and no other set, and no option names a set. A text is shown `dev`, scored on `tune` and compared on `check`, or the three of the second file. A tuning set is drawn as `dev` is drawn, so the tuning signs are for `dev` and the sets drawn as `dev`, and never for a set of 200.
+> 6. The optimizer is shown the rules, the day, what the check made of the reply and the grader's reasons. It is shown no picture and nothing of a home; the reply's number and the words it copied are never shown; and a sentence of the reply that holds a sign's letters and digits, or four of its words in a row, is not shown. A reply that says a sign in other words is not seen by that.
+> 7. A text is handed on as DSPy will read it back, cleaned. A text that is over 12,000 characters, holds a character that is not drawn, holds a sign's letters and digits as one run or four of its words in a row, or holds 40 characters of a rule's body is sent to no model and is handed to neither tool. Nor is a text the run has met before: one text has one count.
+> 8. An error the harness's own code raises or catches stops the run, by its reason or its class, before DSPy or GEPA can score it and go on; so does an interrupt, which no guard catches. And the run holds the two tools to its own account, of the passes of three, the proposals asked for, the scores read and GEPA's own scores, and stops where they differ. A run that stops puts nothing forward and is not resumed. A proposal that gives no text ends its step; the third in a row that is no proposal at all stops the run. A tie goes to the starting text.
+> 9. A run writes to a terminal nothing a model wrote and nothing of the text of an error of no known class: the tools' loggers are silent while they search, the harness's own errors hold its own words and carry no other error, and an error that stopped a run or a check is written to a file in the run's folder.
+> 10. The tracked record of the runs is written only by the harness's two commands, and the guard asks it, with the agents' records, whether money was ever spent.
+> 11. Whoever adds a list of signs to `world/inspection_cases.py` adds it to `candidate_problem`; a test holds the lists it reads to the module's.
+> 12. Whatever of the harness DSPy or GEPA calls stands inside the rollout's guard, `task.guarded()`, or looks at the run's stop first: the module's `forward`, the engine's `complete` and the proposer's wrapping do. Whoever adds such a place does the same, and adds its stop to `server/agents/tests/test_tune_stops.py`. The engine answers the proposer's own request, a system text and one message of the user's text, and refuses any other.
+> 13. A test that sends SIGINT sends it to its own process's main thread, only while another handler than its own stands, holds the request in flight until the handler has run, and puts back the handler it found; `server/agents/tests/test_tune_stops.py` says how. Such a test needs no mark while it holds to that.
