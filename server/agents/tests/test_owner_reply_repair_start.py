@@ -41,6 +41,7 @@ from agents.owner_reply_model import (
 )
 from agents.owner_reply_repair import REPAIRS
 from agents.tests.close_world import rolled_back
+from agents.tests.owner_reply_repair_support import came
 from agents.tests.owner_reply_runner_support import (
     NAME,
     NAME_POINT,
@@ -139,6 +140,61 @@ def test_a_run_with_the_loop_off_drafts_where_the_graph_cannot_be_imported(
     with pytest.raises(ImportError):
         post_on.run(ScriptedOwnerReplyModel(drafted(name_part(), LEFT_OUT)), other)
     assert nothing_of(other)
+
+
+REPAIR_FIELDS = {"repair_calls", "repaired", "repair_version"}
+
+
+@pytest.mark.django_db
+def test_a_run_that_asks_no_answer_again_hands_the_log_no_field_of_a_repair(
+    post_off: Post, post_on: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=with the loop off the runner hands `log_owner_reply_draft`
+    the fields it handed before this piece and no other, name for name,
+    and so does a run with the loop on in which no answer was asked again
+    (criterion 1; decision log 0082, 24);
+    fails_when=a run with the loop off, or a run with the loop on whose
+    reply left no part out, hands the log `repair_calls`, `repaired` or
+    `repair_version`, at its default or at any value; or the control, a
+    run that asks an answer again, hands the log none of the three, which
+    would mean that the listener sees nothing;
+    no_claim=what is stored and hashed is the same either way, since the
+    payload leaves a later field out at its default, which is
+    `test_repair_command.py`'s. This test holds what the runner hands
+    over: a deliberate break, a count of 0 handed with the loop off,
+    passed every test of the runner but the seed's, which covers the
+    stand-in alone.
+    """
+    handed: list[set[str]] = []
+
+    def kept(name: str, payload: Any, key: str, actor: Any) -> Any:
+        if name == "log_owner_reply_draft":
+            handed.append(set(payload))
+        return execute(name, payload, key, actor)
+
+    monkeypatch.setattr("agents.owner_reply.execute", kept)
+
+    off = post_off.email()
+    (done,) = post_off.run(ScriptedOwnerReplyModel(drafted(name_part(), LEFT_OUT)), off)
+    assert (done.state, done.repair_calls) == (RECORDED, 0)
+    on = post_on.email()
+    (done,) = post_on.run(ScriptedOwnerReplyModel(drafted(name_part())), on)
+    assert (done.state, done.repair_calls) == (RECORDED, 0)
+    assert len(handed) == 2
+    assert not REPAIR_FIELDS & handed[0]
+    assert not REPAIR_FIELDS & handed[1]
+    assert handed[0] == handed[1]
+
+    # The control: a run that asks an answer again hands the log all three.
+    again = post_on.email()
+    model = ScriptedOwnerReplyModel(
+        drafted(name_part(), LEFT_OUT), repairs=(came(name_part()),)
+    )
+    (done,) = post_on.run(model, again)
+    assert (done.state, done.repair_calls) == (RECORDED, 1)
+    assert len(handed) == 3
+    assert REPAIR_FIELDS <= handed[2]
+    assert handed[2] - REPAIR_FIELDS == handed[0]
 
 
 # --- Before a run (criterion 8) --------------------------------------------------------
