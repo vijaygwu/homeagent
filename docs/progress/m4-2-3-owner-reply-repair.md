@@ -4,7 +4,7 @@ Spec: `docs/specs/m4-2-3-owner-reply-repair.md`. Branch `m4-2-3-owner-reply-repa
 
 ## Where it stands
 
-**In hand**, on 2026-12-04. Sixteen commits stand on `8212e28`, and the head is `9294b6d`. They are listed oldest first; `git log --oneline 8212e28..HEAD` shows the same sixteen, newest first. The first seven are of 2026-12-03 and the last nine of 2026-12-04.
+**Part one is done**, on 2026-12-04: built switched off, every criterion of part one held by a test, and both gates passed from a clean state (below, "The gates"). Part two, the live runs, is not the builder's and was not begun: no model was called. Sixteen commits of code stand on `8212e28`, through `9294b6d`; after them come this file's own, `0430e66` before the gates and one after them. They are listed oldest first; `git log --oneline 8212e28..HEAD` shows them newest first. The first seven are of 2026-12-03 and the rest of 2026-12-04.
 
 1. `2d78757`: LangGraph in the development images alone, by the group `graph`, with the lock, `addopts`, the gate test's line and `test_owner_reply_graph_images.py`.
 2. `cbe7d9f`: the repair's module, `AnthropicOwnerReplyModel.repair` and `test_owner_reply_repair.py`.
@@ -23,11 +23,11 @@ Spec: `docs/specs/m4-2-3-owner-reply-repair.md`. Branch `m4-2-3-owner-reply-repa
 15. `aecb5a7`: the switch's two tests, in `test_owner_reply_repair_switch.py`.
 16. `9294b6d`: the scripts' two lines, one in `scripts/check_owner_reply_drafts.sh` and one in `scripts/check_prod.sh`.
 
-**What is left.** Everything of the build is committed through `9294b6d` but this file, which is not yet tracked. Two things are left: the gates, of which no report holds a run yet, and the final report. The list of what the switch's commit brings is made, and stands below under its own heading. The loop is off: `CURRENT_REPAIR` is None at the head. The record's file, `docs/evals/owner-reply-repair-runs.jsonl`, is not in the tree: by the report of the part that built the record, the first live run makes it.
+**What is left.** Nothing of part one. The gates ran on `0430e66`, the tree clean, and this file's last commit adds their results and no code. The list of what the switch's commit brings is made, and stands below under its own heading. The loop is off: `CURRENT_REPAIR` is None at the head. The record's file, `docs/evals/owner-reply-repair-runs.jsonl`, is not in the tree: by the report of the part that built the record, the first live run makes it. Nothing is pushed and nothing is merged.
 
 ## Stops, first
 
-None so far. Nothing was settled by the builder that changes what a repair call is sent, what of a reply reaches a person, what is written to a table, what the bar measures, what is spent, or a file outside the spec's list. The sections below say where the code was not what the spec said, and what was done.
+None. Nothing was settled by the builder that changes what a repair call is sent, what of a reply reaches a person, what is written to a table, what the bar measures, what is spent, or a file outside the spec's list. The sections below say where the code was not what the spec said, and what was done.
 
 ## Where the code or a library was not what the spec said
 
@@ -144,7 +144,15 @@ The script was run twice. Its first run lacked the session's company, and the ta
 
 The three development images, `server`, `tools` and `worker`, share their layers. They held 1,211,208,548 bytes before the group and 1,321,949,359 after it: 110,740,811 more, about 106 MiB. The production image holds none of the 25 packages. `test_owner_reply_graph_images.py` holds the group to the development images. The line `scripts/check_prod.sh` gains reads in the production image that no module of `langgraph`, `langchain_core` or `langsmith` can be found; it is committed in `9294b6d`, and no report holds a run of it yet.
 
-*What `make test`, `make check` and `make check-prod` gained in seconds: at the gates.*
+**What the tests and the gates gained in seconds.** Against the gate of the piece before on `main` (`docs/progress/s3-a-violation-followed.md`: the server's tests 1,737 seconds, `make check` 2,774, `make check-prod` 239), on the same laptop:
+
+| | The piece before | This piece | More |
+|---|---|---|---|
+| The server's tests of `make test` (`test_server:`) | 1,737 | 1,887 | 150, for 253 tests more |
+| `make check` | 2,774 | 2,911 | 137 |
+| `make check-prod` | 239 | 257 | 18 |
+
+`make test` was not run by itself: its figure is the tests' own line inside `make check`. The other builder's stack (`homeagent-t2`, a server, a web server and a database) was up when this piece's `make check` began and when it ended, so the 137 and the 150 are this piece's tests and whatever that stack was doing together, and nothing here tells them apart. `make check-prod` ran with no container of that project up.
 
 ## What must hold whatever else, each with its test
 
@@ -426,7 +434,26 @@ Beside the tests, the switch's commit needs three things this file names elsewhe
 
 ## The gates
 
-*To be filled.*
+Run once, on 2026-12-04, on the commit `0430e66` with the tree clean, `ANTHROPIC_API_KEY` exported empty and no container of a part running, by `var/m423/gates.sh`, which runs the brief's seven steps in their order, writes each step's output to a log of its own under `var/m423/gates/` and stops at the first that fails. None failed, and no step was run a second time.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 1 |
+| `git clean -Xdf -- server web` | 0 | 0 |
+| `docker compose --profile tools --profile work build --no-cache` | 0 | 45 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 2,911 |
+| `make check-prod` | 0 | 257 |
+| `make down` | 0 | 4 |
+
+- **The other builder.** Before `make check` the script looked for containers of `homeagent-t2` every three minutes. Three were up at every look, and at one look a fourth that ran its tools, so it waited the 90 minutes the brief allows and then went on: `make check` began with that project's stack up beside it, and the stack was up when it ended. Before `make check-prod` it waited 3,960 seconds, until none was up. Nothing of that project was touched.
+- **`make check`.** `server tests: 5141 collected, 5090 passed side by side, 51 passed one after another`, in 4 workers; `test_server: 1887 seconds`. `main` has 4,888, 4,837 and 51: this piece adds 253 tests of the server, all side by side. No test failed side by side, and none was run again. Vitest: 1,518 tests in 101 files, where `main` has 1,513 in 100: five more, in one new file and one old one. The eight browser runs: 113, 1, 9, 7, 7, 11, 2 and 1 tests, as on `main`. 119 photographs in `var/look/`, as on `main`: this piece adds no browser run and no photograph.
+- **The repair file in the gate.** `scripts/check_owner_reply_drafts.sh` wrote `owner-reply-golden.jsonl`, 400 cases, and directly after it `owner-reply-repair-golden.jsonl`, 299 cases, each with "the file is the pinned one"; the seed then made its 16 calls, a second run none, and the company holds its eight drafts by the stand-in, as before.
+- **`make check-prod`.** Its three loads gained 27,271, 28 and 0 audit entries, as before; the smoke test's 2 tests passed; the production stack was removed at the end. The script's new line, the second run in the production image that looks for `langgraph`, `langchain_core` and `langsmith` and finds none, is a command of a script that stops at its first failure: it ended 0.
+- **Ruff after the clean.** The brief warns that ruff can fail on its cache for a few minutes after `git clean -Xdf -- server web`. It did not: the steps were run once.
+- **After the gates.** The stack is down: no container of `homeagent-m4-2-3` is left, running or stopped. The development database's volume holds what `make check` leaves.
+
+**No whole run of the server's tests was made before the gate.** The brief has the builder run again, once the parts' lists are in, every test that failed in its first whole run. The first whole run by the gate's own script was the gate's, and no test failed in it. Before it, the widest run was the one for the switch's list: 4,059 of the server's tests from a copy with the switch on, in which the only failures were the four the switch brings and thirteen of the copy's missing `web/`.
 
 ## Proposed text for `CLAUDE.md`
 
@@ -556,7 +583,10 @@ The first two come from the founder's session's reading of the cases of `repair-
 5. **The breaks' copies stood several at a time**, each with its one break and each run alone from its own copy, where the job's tenth rule says one at a time. The builder says this of two parts. The report of the part that built the grading, the eval and the record says it of its own copies; no other report in hand says it of its part.
 6. **The decision log's items 56 to 71 came with the eval's commit (`3e1121f`)**, and not in the commit of each choice's code: the grading's and the record's choices are of `41aba69` and `41fb57a`.
 
-Not deviations, said for the record. The parts worked from one tree, each on its own copy of the test database, `gw1` to `gw4`, and none committed. The copies under `var/breaks/` were made by `rsync` without `.git`, `var` and `CLAUDE.md`, and edited with the file tools.
+7. **No whole run of the server's tests was made before the gate**, where the job's seventeenth rule speaks of the builder's first whole run and of running again what failed in it. The gate's run was the first by the gate's own script, and nothing failed in it ("The gates").
+8. **Three parts beyond the build's own were started**: one that wrote this file from the reports, the decision log and the diffs, one that read the grading, the eval and the record cold against the spec, and one that made the switch's list. None ran a test in the tree's own database, and none committed. The builder read this file's sections on the stops, the differences, the deviations and the gates, and not every line of its tables, which rest on the parts' reports under `var/m423/reports/`.
+
+Not deviations, said for the record. The parts worked from one tree, each on its own copy of the test database, `gw1` to `gw7`, and none committed. The copies under `var/breaks/` were made by `rsync` without `.git`, `var` and `CLAUDE.md`, and edited with the file tools.
 
 ## Not verified
 
@@ -596,4 +626,4 @@ Not deviations, said for the record. The parts worked from one tree, each on its
 - The worker's rest on a command that refuses to start, and a pass of the worker with a model whose reply leaves a part out (the same section).
 - `show_owner_reply_repair_failures` marks a set as read before it reads the repair file's cases. A file that could not be read after that would leave the set marked with nothing printed, as the agent's command does.
 
-*What the gates did not show: at the gates.*
+**What the gates did not show.** Neither gate calls a model, so neither runs the graph with a repair against anything but a test's scripted reply. Neither runs the repair eval: `make eval-owner-reply-repair` is in no gate, and was read with `make -n` and run once by its command with the stand-in. Neither gate was run with the switch on. `make check` ran beside the other builder's stack, so its seconds are not this piece's alone. The line of `scripts/check_prod.sh` that looks for the three packages in the production image was seen to exit 1 only by hand, before it was committed, in the development image, where the packages are; in the gate it was seen to exit 0 and nothing more. The development images were built with `--no-cache` in 45 seconds; the build's log shows `uv sync --frozen --group graph` downloading its packages, `langsmith` among them, and four steps marked `CACHED`, which the builder did not look into.
