@@ -21,7 +21,13 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
 
 WORKDIR /repo/server
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --frozen
+# The dependency groups this image installs beside the project's packages
+# and the `dev` group: none, unless a build names some. docker-compose.yml
+# hands the build of `tools`, and of no other service, `--group tune`, the
+# tuning harness's two tools (docs/specs/t2-a-tuning-harness.md), so the
+# images of `server` and `worker` hold neither.
+ARG HA_UV_GROUPS=""
+RUN uv sync --frozen ${HA_UV_GROUPS}
 
 # From here on `uv run` uses the environment as built: no re-lock, no re-install.
 ENV UV_FROZEN=1 \

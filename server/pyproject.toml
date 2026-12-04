@@ -25,6 +25,14 @@ dev = [
     "mypy",
     "django-stubs",
 ]
+# The tuning harness's two tools (docs/specs/t2-a-tuning-harness.md), each
+# pinned exactly, with no extra of either. The group is no default group:
+# `uv sync` installs it only where it is named, which the image of the
+# `tools` service alone does. The product imports nothing of either.
+tune = [
+    "dspy==3.5.0",
+    "gepa==0.1.4",
+]
 
 [tool.uv]
 package = false
@@ -42,6 +50,17 @@ extend-select = ["I"]
 [tool.mypy]
 strict = true
 plugins = ["mypy_django_plugin.main"]
+
+# DSPy ships no `py.typed`: it is imported with no stubs, by the one module
+# of the tuning harness that imports it, which alone may subclass a class
+# of no known type. Every other module is checked as the rest is.
+[[tool.mypy.overrides]]
+module = ["dspy", "dspy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "tuning.gepa_run"
+disallow_subclassing_any = false
 
 [tool.django-stubs]
 django_settings_module = "homeagent.settings"

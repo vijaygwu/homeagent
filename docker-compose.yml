@@ -70,6 +70,12 @@ services:
   tools:
     build:
       context: ./server
+      # The tuning harness's two tools, DSPy and GEPA, are installed in this
+      # service's image alone (docs/specs/t2-a-tuning-harness.md): the
+      # images of `server` and `worker` are built with no group named, and
+      # the production image from another Dockerfile.
+      args:
+        HA_UV_GROUPS: "--group tune"
     profiles: ["tools"]
     working_dir: /repo/server
     environment:
