@@ -3,11 +3,12 @@ from it (docs/specs/t2-a-tuning-harness.md, "The records").
 
 `docs/evals/tuning-runs.jsonl` is only ever appended to, one JSON object
 a line, by the harness's two commands and by nothing else. A run with the
-stand-in writes none. With the five agents' records it tells the spend
-guard whether money has ever been spent, whatever has become of the
-ledger. Its lines hold no text of a candidate, no reply and no picture: a
-time, an id, a version of the fixed text and its hash, two models, the
-sets and the hashes of their files, counts, and what the ledger holds.
+stand-in writes none. With the five agents' records and the repair
+eval's it tells the spend guard whether money has ever been spent,
+whatever has become of the ledger. Its lines hold no text of a candidate,
+no reply and no picture: a time, an id, a version of the fixed text and
+its hash, two models, the sets and the hashes of their files, counts, and
+what the ledger holds.
 
 There are five kinds of line:
 
