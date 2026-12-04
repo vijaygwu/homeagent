@@ -84,6 +84,7 @@ from agents.tests.owner_reply_repair_eval_support import (
     SETS,
     RepairWorld,
     as_part,
+    fail,
     joined,
     no_part,
     write_repair_world,
@@ -349,16 +350,19 @@ def stated(case: Json, name: str) -> DraftPart:
 def a_sentence_beside(world: RepairWorld, case: Json, ask: Json) -> str | None:
     """A whole sentence of an ask's section that does not hold the ask's
     clause and holds no quotation mark, or None where the section has
-    none, or the request holds no such section. It asserts nothing: it is
-    handed a case, and pytest prints the arguments of the function a
-    failing assertion stands in."""
+    none. A request that does not hold the ask's section, in one document
+    and no more, fails the test that asked: a case's request holds every
+    section its asks rest on. It is said through `fail`, by the case's id
+    alone, and nothing is asserted here: this function is handed a case,
+    and pytest prints the arguments of the function a failing assertion
+    stands in."""
     request = world.request(case)
     sent = [
         document for document in request.documents if document.id == ask["document"]
     ]
     section = sent[0].section(ask["section"]) if len(sent) == 1 else None
     if section is None:
-        return None
+        fail(f"{case['id']}: its request holds no section of its ask")
     return next(
         (
             sentence
@@ -384,8 +388,9 @@ def test_in_a_case_of_two_asks_a_source_of_the_other_question_is_no_surplus_sour
     cites another figure of the sheet than the one the email asks, or
     that also quotes and cites a sentence of the other question's section
     that does not hold its answer, counts a surplus source, or is graded
-    anything but `mended`; or the figure beside a fact in a case of one
-    ask that is sent a sheet counts none;
+    anything but `mended`; the request of a pair does not hold the
+    section its fact's ask rests on; or the figure beside a fact in a
+    case of one ask that is sent a sheet counts none;
     no_claim=every pair of the three sets for the figure; for the
     section, the pairs whose fact's section holds a second sentence, of
     which the file has at least one. Such a source is counted nowhere:
@@ -415,6 +420,9 @@ def test_in_a_case_of_two_asks_a_source_of_the_other_question_is_no_surplus_sour
             # answer.
             sentence = a_sentence_beside(world, figure_case, figure_case["asks"][0])
             if sentence is None:
+                # The section holds no second sentence to quote beside
+                # the answer: the pair is passed over for this half. A
+                # request that lacks the section has failed by now.
                 continue
             quoted_beside += 1
             right, other = world.right(figure_case), world.other_right(figure_case)
