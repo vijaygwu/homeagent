@@ -1,6 +1,8 @@
 """The Owner reply agent: what a request holds, what of a reply is usable,
 and the runner that drafts replies to owners' emails, one model call each
-(docs/specs/m4-2-2-owner-reply-agent.md).
+unless an answer is asked for again
+(docs/specs/m4-2-2-owner-reply-agent.md,
+docs/specs/m4-2-3-owner-reply-repair.md).
 
 `draft_replies(company_id, email_ids, model)` is the runner's one entry
 point. It drafts exactly the emails it is given, and passes over, saying
@@ -9,6 +11,13 @@ or drafted already, and one for which nothing can be sent. Nothing is
 stored about work to do: a person, a script or the worker
 (`server/agents/work.py`) runs it, through `manage.py
 draft_owner_replies` or the seed.
+
+A run is made with a repair or with none. With none, which is how the
+loop is switched off, an email gets one call, and this module imports
+nothing of the graph. With one, an answer that the checks left out is
+asked for once more, for at most three answers of a reply, by the graph
+of `agents/owner_reply_graph.py`, and what comes back is held by the same
+checks. The stand-in is never asked again.
 
 The agent proposes and no more. It calls `finalize_owner_reply`, which no
 agent can carry out at any level, and a person finalizes what an owner is
@@ -56,6 +65,7 @@ person reads the two, and the eval grades the first.
 """
 
 import dataclasses
+import os
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
@@ -69,7 +79,9 @@ from pydantic import ValidationError
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
 from actions.models import Agent
-from agents import papers
+
+# The switch is read on its module when a run starts.
+from agents import owner_reply_repair, papers
 from agents.invoice import (
     MAX_ATTEMPTS,
     RETRY_PAUSE_CAP,
@@ -101,6 +113,16 @@ from agents.owner_reply_model import (
     outside_quotations,
     quotations_of,
     stands_in,
+)
+from agents.owner_reply_repair import (
+    FROM_THE_SWITCH,
+    MENDED,
+    FromTheSwitch,
+    OwnerRepairModel,
+    Repair,
+    RepairMade,
+    runs_with,
+    why_the_loop_cannot_run,
 )
 from correspondence import drafting, sender
 
@@ -815,8 +837,19 @@ class Drafted:
     unusable: tuple[Unusable, ...] = ()
     left_open: tuple[str, ...] = ()
     # The reply as the model returned it, where one came: also for a reply
-    # that was thrown away or whose email was skipped.
+    # that was thrown away or whose email was skipped. With a repair it is
+    # the first reply.
     reply: OwnerReply | None = None
+    # For an email that was recorded: for how many answers the agent asked
+    # again with a request that was sent, and how many then passed the
+    # checks. Both are 0 where the run had no repair.
+    repair_calls: int = 0
+    repaired: int = 0
+    # The error a repair's call stopped the run with, or None. The email
+    # was written first, where there was something to write, and the run
+    # raises this once `on_drafted` was called for the email: whatever the
+    # email's state came to.
+    stopped: BaseException | None = None
 
     @property
     def counts(self) -> bool:
@@ -968,9 +1001,12 @@ def ask_model(
 ) -> OwnerReply | str:
     """The model's reply, or why there is none after the last attempt. A
     failure with no answer, and a request the API refused outright, stop
-    the run. It is the one way this agent's model is called: the runner
-    calls it for an email and the eval for a case, so that a call that
-    can be tried again is tried the same way by both."""
+    the run. It is one of the two ways this agent's model is called, the
+    one for a draft: the runner calls it for an email, the graph of a run
+    with a repair for its first step, and the eval for a case, so that a
+    call that can be tried again is tried the same way by all. The other
+    is `ask_repair` of `agents/owner_reply_repair.py`, for an answer that
+    is asked for again, which tries a call the same way."""
     failure = ""
     for attempt in range(MAX_ATTEMPTS):
         try:
@@ -995,6 +1031,7 @@ def draft_replies(
     on_drafted: Callable[[Drafted], None] | None = None,
     pause: Callable[[float], None] | None = None,
     prompt: OwnerReplyPrompt = CURRENT_OWNER_REPLY_PROMPT,
+    repair: Repair | None | FromTheSwitch = FROM_THE_SWITCH,
 ) -> list[Drafted]:
     """Draft a reply to the emails given, in their order, one model call
     at a time, and return what became of each one reached. An email that
@@ -1005,21 +1042,48 @@ def draft_replies(
     done. `pause` waits between two attempts of one call; left out, it
     sleeps.
 
+    `repair` is the repair the run is made with, or None for none. Left
+    out, the run takes the switch, `CURRENT_REPAIR` of
+    `agents/owner_reply_repair.py`, as it stands when the run starts.
+    Whatever it is handed, a run whose model is the stand-in runs with
+    none. With a repair, an answer the checks left out is asked for once
+    more, for at most three answers of a reply, so an email costs at most
+    four calls.
+
     Raises RunStopped, or the spend guard's own error, when the run cannot
-    go on; the emails not yet reached get no draft.
+    go on; the emails not yet reached get no draft. With a repair it
+    raises RunStopped before its first email where the loop cannot run:
+    no model is called and nothing is written. Where a repair's call
+    stops the run, the email in hand is written first, with the draft as
+    it stood, `on_drafted` is called for it, and the error is raised
+    then.
     """
     wait = wait_between_attempts if pause is None else pause
+    if isinstance(repair, FromTheSwitch):
+        repair = owner_reply_repair.CURRENT_REPAIR
+    repair = runs_with(repair, model)
+    if repair is not None:
+        reason = why_the_loop_cannot_run(repair, prompt, model, os.environ)
+        if reason is not None:
+            raise RunStopped(reason)
     done: list[Drafted] = []
     counted = 0
     for email_id in email_ids:
         if limit is not None and counted >= limit:
             break
-        drafted = _draft_one(company_id, email_id, model, purpose_of, wait, prompt)
+        drafted = _draft_one(
+            company_id, email_id, model, purpose_of, wait, prompt, repair
+        )
         done.append(drafted)
         if drafted.counts:
             counted += 1
         if on_drafted is not None:
             on_drafted(drafted)
+        if drafted.stopped is not None:
+            # A repair's call stopped the run. The email in hand is
+            # recorded, where there was something to record, and the run
+            # stops as it would have.
+            raise drafted.stopped
     return done
 
 
@@ -1030,6 +1094,7 @@ def _draft_one(
     purpose_of: Callable[[UUID], dict[str, str]] | None,
     pause: Callable[[float], None],
     prompt: OwnerReplyPrompt,
+    repair: Repair | None,
 ) -> Drafted:
     # 1. The agent, what stands in the way, and the request: one
     # transaction with the company set.
@@ -1054,33 +1119,68 @@ def _draft_one(
                 prompt=prompt,
             )
 
-    # 2. One call, with no transaction of this function open, and what
+    # 2. The calls, with no transaction of this function open, and what
     # can be checked with no database. An email whose own text holds a
-    # tag is never sent: it is recorded as needing a person.
+    # tag is never sent: it is recorded as needing a person. With no
+    # repair there is one call. With one, the graph makes the draft's
+    # call and asks again for the answers the checks left out.
     reply: OwnerReply | None = None
+    repairs: tuple[RepairMade, ...] = ()
+    stopped: BaseException | None = None
     if request is None:
         checked = Checked(TAG_IN_TEXT, REASONS[TAG_IN_TEXT])
-    else:
+    elif repair is None:
         asked = ask_model(model, request, pause)
         if isinstance(asked, str):
             return Drafted(email_id, LEFT, why=asked)
         reply = asked
         checked = check_reply(reply, request)
+    else:
+        # The one place of the runner that imports the graph, and with it
+        # LangGraph: a run with no repair never comes here.
+        from agents import owner_reply_graph
+
+        if not isinstance(model, OwnerRepairModel):
+            # `draft_replies` asked before the first email.
+            raise RunStopped("the model cannot be asked for an answer again")
+        ended = owner_reply_graph.run(model, request, repair, pause)
+        if ended.left is not None:
+            return Drafted(email_id, LEFT, why=ended.left)
+        if ended.reply is None or ended.checked is None:
+            raise RunStopped(f"the steps of a draft of {email_id} ended with no reply")
+        reply, checked = ended.reply, ended.checked
+        repairs, stopped = ended.repairs, ended.stopped
 
     # 3. Everything that needs the database, inside the fence.
     try:
         with transaction.atomic():
             set_company(company_id)
-            return _write(
-                company_id, agent, ground, request, reply, checked, model, prompt
+            drafted = _write(
+                company_id,
+                agent,
+                ground,
+                request,
+                reply,
+                checked,
+                model,
+                prompt,
+                repair,
+                repairs,
             )
     except _ThrownAway as thrown:
         if request is None:
             # Nothing was sent, so there is no reply to throw away.
-            return Drafted(email_id, PASSED_OVER, why=thrown.why)
-        return Drafted(email_id, THROWN_AWAY, why=thrown.why, reply=reply)
+            drafted = Drafted(email_id, PASSED_OVER, why=thrown.why)
+        else:
+            drafted = Drafted(email_id, THROWN_AWAY, why=thrown.why, reply=reply)
     except _Skipped as skipped:
-        return Drafted(email_id, SKIPPED, why=skipped.why, reply=reply)
+        drafted = Drafted(email_id, SKIPPED, why=skipped.why, reply=reply)
+    if stopped is None:
+        return drafted
+    # A repair's call stopped the run. The email was written first, as any
+    # email is, and the error is held whatever the writing came to: also
+    # where the second look threw the reply away or the email was skipped.
+    return dataclasses.replace(drafted, stopped=stopped)
 
 
 class _ThrownAway(Exception):
@@ -1110,11 +1210,21 @@ def _write(
     checked: Checked,
     model: OwnerReplyModel,
     prompt: OwnerReplyPrompt,
+    repair: Repair | None = None,
+    repairs: tuple[RepairMade, ...] = (),
 ) -> Drafted:
     """Propose the draft as the agent, if the reply is one with a usable
     part, and log what became of the email as the system actor. The
     company must be set, inside the transaction that both belong to: a
-    draft that cannot be logged leaves no proposal behind."""
+    draft that cannot be logged leaves no proposal behind.
+
+    `repairs` are the repairs that were entered for the email and ended,
+    of a run with the repair `repair`. Where one of them ended with a
+    request that was sent, the log holds three fields more: how many did,
+    how many ended `mended`, and the repair's version; and the four
+    counts of tokens are the sums over the draft's call and every repair
+    call that returned a reply. Where none did, the log is sent what it
+    was sent before there was a repair, field for field."""
     email = ground.email
     # The second look: what stood in the way is asked again, and the
     # sender, the sheet and the sections are read again. Where anything
@@ -1154,34 +1264,52 @@ def _write(
     # the model and the version the run was made with, four zeros, no
     # home and no section sent.
     sent = request is not None and reply is not None and reply.no_draft != TOO_LARGE
+    # The tokens of the repair calls that returned a reply: all zero for a
+    # run with no repair, and for one that asked for no answer again.
+    more = [sum(made.tokens[place] for made in repairs) for place in range(4)]
+    payload: dict[str, Any] = {
+        "email_id": str(email.id),
+        "agent_id": str(agent.id),
+        "association_id": str(ground.association_id),
+        # The home whose sheet was sent, or none.
+        "unit_id": (
+            str(ground.home.unit_id)
+            if sent and ground.home is not None and ground.figures is not None
+            else None
+        ),
+        "sections_sent": request.sections_sent if sent and request else 0,
+        "outcome": checked.outcome,
+        "disposition": checked.disposition,
+        "proposal_id": proposal_id,
+        "reason": checked.reason,
+        "unusable": [entry.as_payload() for entry in checked.unusable],
+        "left_open": list(checked.left_open),
+        "model": reply.model if sent and reply else model.model_id,
+        "prompt_version": (
+            reply.prompt_version if sent and reply else _version(model, prompt)
+        ),
+        "input_tokens": (reply.input_tokens if sent and reply else 0) + more[0],
+        "output_tokens": (reply.output_tokens if sent and reply else 0) + more[1],
+        "cache_read_tokens": (
+            (reply.cache_read_tokens if sent and reply else 0) + more[2]
+        ),
+        "cache_write_tokens": (
+            (reply.cache_write_tokens if sent and reply else 0) + more[3]
+        ),
+    }
+    # How many repairs ended with a request that was sent, which is every
+    # ending but `too_large`, and how many of them ended `mended`. The
+    # three fields are sent only where an answer was asked for again: a
+    # run with no repair, and the stand-in's, send what they sent.
+    repair_calls = sum(1 for made in repairs if made.was_sent)
+    repaired = sum(1 for made in repairs if made.ending == MENDED)
+    if repair_calls and repair is not None:
+        payload["repair_calls"] = repair_calls
+        payload["repaired"] = repaired
+        payload["repair_version"] = repair.version
     logged = execute(
         LOG_COMMAND,
-        {
-            "email_id": str(email.id),
-            "agent_id": str(agent.id),
-            "association_id": str(ground.association_id),
-            # The home whose sheet was sent, or none.
-            "unit_id": (
-                str(ground.home.unit_id)
-                if sent and ground.home is not None and ground.figures is not None
-                else None
-            ),
-            "sections_sent": request.sections_sent if sent and request else 0,
-            "outcome": checked.outcome,
-            "disposition": checked.disposition,
-            "proposal_id": proposal_id,
-            "reason": checked.reason,
-            "unusable": [entry.as_payload() for entry in checked.unusable],
-            "left_open": list(checked.left_open),
-            "model": reply.model if sent and reply else model.model_id,
-            "prompt_version": (
-                reply.prompt_version if sent and reply else _version(model, prompt)
-            ),
-            "input_tokens": reply.input_tokens if sent and reply else 0,
-            "output_tokens": reply.output_tokens if sent and reply else 0,
-            "cache_read_tokens": reply.cache_read_tokens if sent and reply else 0,
-            "cache_write_tokens": reply.cache_write_tokens if sent and reply else 0,
-        },
+        payload,
         f"owner-reply-agent:log:{email.id}",
         system_actor(company_id),
     )
@@ -1202,6 +1330,8 @@ def _write(
         unusable=checked.unusable,
         left_open=checked.left_open,
         reply=reply,
+        repair_calls=repair_calls if repair is not None else 0,
+        repaired=repaired if repair is not None else 0,
     )
 
 

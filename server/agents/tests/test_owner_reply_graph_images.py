@@ -13,6 +13,8 @@ a database, and none imports a module of the three packages into the
 process that runs the tests.
 """
 
+import ast
+import dataclasses
 import os
 import subprocess
 import sys
@@ -315,3 +317,189 @@ def test_the_app_and_the_seed_load_where_the_three_packages_cannot_be_imported()
     )
     assert refused.returncode != 0
     assert "langgraph cannot be imported here" in refused.stderr
+
+
+def test_the_runner_its_model_and_its_commands_bring_in_nothing_of_langgraph() -> None:
+    """protects=with the loop off, which is how this piece is merged, the
+    runner imports nothing of LangGraph: a worker, the seed and the
+    command that drafts hold no module of it until a run with a repair
+    reaches the graph (criterion 1);
+    fails_when=an interpreter of its own that imports the runner's
+    module, the repair's, the model's and the modules of
+    `draft_owner_replies` and `seed_owner_reply_drafts` holds a module of
+    `langgraph`, `langchain_core` or `langsmith` afterwards; or the
+    control, which imports the graph's module as well, holds none, which
+    would mean that the question cannot be answered yes;
+    no_claim=two child processes with this process's environment, which
+    reach no database: the modules are imported and nothing is run.
+    """
+    modules = (
+        "import agents.owner_reply, agents.owner_reply_repair\n"
+        "import agents.owner_reply_model\n"
+        "import agents.management.commands.draft_owner_replies\n"
+        "import agents.management.commands.seed_owner_reply_drafts\n"
+    )
+
+    def held_after(more: str) -> str:
+        child = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import sys, django; django.setup()\n"
+                    f"{modules}{more}{HELD_OF_THE_THREE}\n"
+                ),
+            ],
+            cwd=SERVER,
+            env={
+                **_child_environment(),
+                "DJANGO_SETTINGS_MODULE": "homeagent.settings",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=CHILD_LIMIT,
+        )
+        assert child.returncode == 0, child.stderr
+        return child.stdout
+
+    assert held_after("") == "[]\n"
+    # The control: the graph's module brings the three in.
+    with_the_graph = held_after("import agents.owner_reply_graph\n")
+    for name in THREE:
+        assert f"'{name}'" in with_the_graph, name
+
+
+# --- The imports, read from the files (criterion 17) ----------------------------------
+
+# The two names that would switch LangChain's printing of a run's state
+# on, each written in two pieces so that this file holds neither.
+PRINTING = ("set_" + "debug", "set_" + "verbose")
+# The file that holds the graph, the file that calls it, and the repair
+# eval, which runs the same graph: the only files outside a tests' folder
+# that may import the graph's module.
+GRAPH = "agents/owner_reply_graph.py"
+RUNNER = "agents/owner_reply.py"
+REPAIR_EVAL = "agents/owner_reply_repair_eval.py"
+# The one test file that may import `langsmith` or `langchain_core`.
+TRACING_TESTS = "agents/tests/test_owner_reply_graph_tracing.py"
+
+
+@dataclasses.dataclass(frozen=True)
+class Imported:
+    """One import of a file: the module it names, the names it takes from
+    it, and the function it stands in, or None at the file's top."""
+
+    module: str
+    names: tuple[str, ...]
+    function: str | None
+
+    def reaches(self, *packages: str) -> bool:
+        """Whether the import is of one of these packages or of a module
+        of one."""
+        return any(
+            self.module == package or self.module.startswith(f"{package}.")
+            for package in packages
+        )
+
+
+def imports_of(path: Path) -> list[Imported]:
+    """Every import of a file, wherever it stands, with the function
+    around it. `from agents import owner_reply_graph` is read as an import
+    of `agents.owner_reply_graph` as well, since it is one."""
+    found: list[Imported] = []
+
+    def walk(node: ast.AST, function: str | None) -> None:
+        for child in ast.iter_child_nodes(node):
+            inside = function
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                inside = child.name
+            if isinstance(child, ast.Import):
+                for alias in child.names:
+                    found.append(Imported(alias.name, (), function))
+            elif isinstance(child, ast.ImportFrom) and child.module:
+                names = tuple(alias.name for alias in child.names)
+                found.append(Imported(child.module, names, function))
+                for name in names:
+                    found.append(Imported(f"{child.module}.{name}", (), function))
+            walk(child, inside)
+
+    walk(ast.parse(path.read_text(encoding="utf-8")), None)
+    return found
+
+
+def test_the_graphs_file_alone_imports_langgraph_and_one_name_of_langsmith() -> None:
+    """protects=LangGraph and LangSmith are reached from one file, which
+    takes of LangSmith the one name that switches tracing off, and from
+    nothing that touches the database, Temporal or the action layer: so a
+    run with no repair, the app and a hosted copy never load them
+    (criterion 17; owner reply rule 20 as the merge words it);
+    fails_when=read from the files: a file of the server outside a tests'
+    folder, other than the graph's, imports `langgraph` or `langsmith`;
+    the graph's file takes anything of `langsmith` but `tracing_context`;
+    a file imports `langchain_core` or `temporalio.langgraph`, or names
+    `set_debug` or `set_verbose`; a test file other than the tracing
+    tests' imports `langsmith` or `langchain_core`; the graph's file
+    imports anything of `django.db`, `temporalio` or `actions`; the
+    graph's module is imported at the top of the runner's file or in a
+    second place of it, or by a file outside the tests that is neither
+    the runner's nor the repair eval's;
+    no_claim=the files are read as text and their imports as syntax: an
+    import that is put together at run time is not seen. That a process
+    holds none of the packages is the tests of this file that start an
+    interpreter of their own.
+    """
+    scanned = 0
+    graph_importers: dict[str, list[Imported]] = {}
+    for path in sorted(SERVER.rglob("*.py")):
+        relative = path.relative_to(SERVER).as_posix()
+        if relative.startswith(".") or "/." in relative:
+            continue
+        scanned += 1
+        in_tests = "tests" in path.relative_to(SERVER).parts
+        found = imports_of(path)
+
+        if not in_tests:
+            text = path.read_text(encoding="utf-8")
+            for name in PRINTING:
+                assert name not in text, (relative, name)
+            for one in found:
+                assert not one.reaches("langchain_core"), relative
+                assert not one.reaches("temporalio.langgraph"), relative
+                if relative != GRAPH:
+                    assert not one.reaches("langgraph", "langsmith"), relative
+            if any(one.reaches("agents.owner_reply_graph") for one in found):
+                graph_importers[relative] = [
+                    one for one in found if one.reaches("agents.owner_reply_graph")
+                ]
+        elif relative != TRACING_TESTS:
+            for one in found:
+                assert not one.reaches("langsmith", "langchain_core"), relative
+            # No test reaches Temporal's own integration either.
+            assert not any(one.reaches("temporalio.langgraph") for one in found)
+    assert scanned > 500, scanned
+
+    # The graph's own file: LangGraph, the one name of LangSmith, and
+    # nothing of the database, Temporal or the action layer.
+    graph = imports_of(SERVER / GRAPH)
+    assert any(one.reaches("langgraph") for one in graph)
+    of_langsmith = [one for one in graph if one.reaches("langsmith")]
+    assert [(one.module, one.names) for one in of_langsmith if one.names] == [
+        ("langsmith", ("tracing_context",))
+    ]
+    assert {one.module for one in of_langsmith} == {
+        "langsmith",
+        "langsmith.tracing_context",
+    }
+    for one in graph:
+        assert not one.reaches("django.db", "temporalio", "actions"), one.module
+        assert one.function is None, one.module
+
+    # Who imports the graph's module: the runner, in the one function,
+    # once; and the repair eval, where it is there.
+    assert RUNNER in graph_importers
+    assert set(graph_importers) <= {RUNNER, REPAIR_EVAL}
+    in_the_runner = graph_importers[RUNNER]
+    assert [(one.module, one.names, one.function) for one in in_the_runner] == [
+        ("agents.owner_reply_graph", (), "_draft_one")
+    ]

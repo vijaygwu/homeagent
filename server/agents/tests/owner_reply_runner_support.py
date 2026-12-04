@@ -31,7 +31,7 @@ from agents.owner_reply_model import (
     OwnerReplyDraft,
     OwnerReplyRequest,
 )
-from agents.owner_reply_repair import RepairReply, RepairRequest
+from agents.owner_reply_repair import Repair, RepairReply, RepairRequest
 from agents.tests.owner_reply_support import figure, part, quoted, section
 from conftest import CompanyData, executed
 from correspondence.models import OwnerEmail, OwnerEmailHandling
@@ -201,6 +201,9 @@ class Post:
     """The fixture's company as the runner works on its owners' emails."""
 
     world: World
+    # The repair every run of this desk is made with: None for the loop
+    # off, which is the one-call agent.
+    repair: Repair | None = None
 
     @property
     def company(self) -> CompanyData:
@@ -250,9 +253,13 @@ class Post:
 
     def run(self, model: Any, *email_ids: UUID, **options: Any) -> list[Drafted]:
         """Run the runner on those emails, in that order, with no wait
-        between two attempts unless the test hands one in."""
+        between two attempts unless the test hands one in, and with the
+        desk's repair or none."""
         return draft_replies(
-            self.company_id, list(email_ids), model, **{"pause": no_pause, **options}
+            self.company_id,
+            list(email_ids),
+            model,
+            **{"pause": no_pause, "repair": self.repair, **options},
         )
 
     def set_level(self, level: str, association_id: UUID | None = None) -> None:

@@ -27,6 +27,8 @@ from langchain_core.tracers.langchain import LangChainTracer
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
+from actions.tests.world import World
+from agents.invoice import RunStopped
 from agents.owner_reply_graph import run
 from agents.tests.owner_reply_repair_support import (
     R1,
@@ -35,7 +37,14 @@ from agents.tests.owner_reply_repair_support import (
     left_out,
     scripted,
 )
-from agents.tests.owner_reply_runner_support import no_pause
+from agents.tests.owner_reply_runner_support import (
+    Post,
+    ScriptedOwnerReplyModel,
+    drafted,
+    name_part,
+    no_pause,
+    nothing_of,
+)
 from agents.tests.owner_reply_support import request
 
 
@@ -164,3 +173,51 @@ def test_a_run_makes_no_tracer_and_no_client_whatever_switches_tracing_on(
         a_graph_of_the_tests_own(ran).invoke({})
     assert ran == ["ran", "ran"]
     assert (counts.tracers, counts.clients) == before
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("variable", ["LANGCHAIN_TRACING", "LANGCHAIN_HANDLER"])
+def test_no_run_is_made_under_the_two_names_langchain_raises_on(
+    variable: str, world: World, counts: Counts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=the fourth name that switches tracing on, and the name of
+    a handler, are read a second time by LangChain itself, which raises
+    on its first step where either is set and the run is not traced: the
+    runner refuses such a run before its first email, in its own words,
+    so that no email is left half done (criterion 15);
+    fails_when=with `LANGCHAIN_TRACING` set to `true`, or with
+    `LANGCHAIN_HANDLER` set, `draft_replies` with a repair does not raise
+    `RunStopped` before its first email, the model of the test was
+    called, or a row was written; or a compiled graph of the test's own,
+    invoked inside the context with the variable set, does not raise
+    `RuntimeError` before its node runs, which is what the library does
+    at the pinned version and what the refusal rests on;
+    no_claim=the second half pins the library: where a later version no
+    longer raises, this test fails and the refusal is read again. No
+    tracer and no client is made either way, which the fixture counts.
+    """
+    post = Post(world, repair=R1)
+    email_id = post.email()
+    monkeypatch.setenv(variable, "true")
+    forget_what_was_read()
+
+    model = ScriptedOwnerReplyModel(drafted(name_part()))
+    with pytest.raises(RunStopped, match=f"{variable} is set in the environment"):
+        post.run(model, email_id)
+    assert (model.requests, model.asked_again) == ([], [])
+    assert nothing_of(email_id)
+
+    # What the library does: inside the context, with the variable set,
+    # `invoke` raises before any node runs.
+    ran: list[str] = []
+    refused = pytest.raises(RuntimeError, match="LangChainTracerV1 is no longer")
+    with refused, tracing_context(enabled=False):
+        a_graph_of_the_tests_own(ran).invoke({})
+    assert ran == []
+    assert (counts.tracers, counts.clients) == (0, 0)
+
+    # With the variable gone the run is made.
+    monkeypatch.delenv(variable)
+    forget_what_was_read()
+    (done,) = post.run(model, email_id)
+    assert done.state == "recorded" and len(model.requests) == 1
