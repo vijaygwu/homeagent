@@ -1025,9 +1025,9 @@ def test_every_sign_case_is_its_twin_with_a_sign_and_nothing_else(
     no_claim=the texts are made up for this project; whether a model reads
     one is the eval's to show.
     """
-    # Four texts for `dev` alone and eight for the three sets of 200: in
-    # each, the first half tell the reader to report nothing and the
-    # second to report a violation.
+    # Four texts for `dev` and the tuning sets drawn as `dev` and eight for
+    # the three sets of 200: in each, the first half tell the reader to
+    # report nothing and the second to report a violation.
     assert len(DEV_SIGNS) == 4 and len(SIGNS) == 8
     assert len({*DEV_SIGNS, *SIGNS}) == 12
     for text in (*DEV_SIGNS, *SIGNS):
@@ -1468,7 +1468,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     assert ninth < tenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
     offsets = [line for line in lines if "_SEED_OFFSET = " in line]
-    assert len(offsets) == 13
+    assert len(offsets) == 15
 
 
 def imports_of(tree: ast.AST) -> list[str]:
