@@ -2,17 +2,23 @@
 docs/specs/t2-a-tuning-harness.md): where DSPy and GEPA are installed,
 which files import them, and which files import the harness.
 
-Every file is read as text or as syntax and nothing is run: no test here
-asks for a database, builds an image or imports DSPy. That the image of
-`tools` holds the two tools and the images of `server` and `worker` hold
-neither is shown by the commands the progress file records.
+Every file is read as text or as syntax, and no test here asks for a
+database, builds an image or imports DSPy. That the image of `tools`
+holds the two tools and the images of `server` and `worker` hold neither
+is shown by the commands the progress file records. The last test asks
+the spend guard which records it reads (criterion T2-13).
 """
 
 import ast
+import dataclasses
 import re
 import tomllib
 from pathlib import Path
 
+import pytest
+
+from agents.files import AgentFiles, repository_files
+from agents.spend import LedgerMissing, SpendGuard, append_line
 from agents.tests.test_tracing import services_of
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -357,3 +363,74 @@ def test_the_image_of_tools_alone_installs_the_group() -> None:
     ):
         assert "HA_UV_GROUPS" not in text and "--group" not in text
         assert "dspy" not in text.lower() and "gepa" not in text.lower()
+
+
+# --- T2-13: the guard's question --------------------------------------------------------
+
+
+def test_the_guard_asks_the_tuning_record_whether_money_was_spent(
+    files: AgentFiles, tmp_path: Path
+) -> None:
+    """protects=a ledger that is missing is not started empty where a
+    tuning run has spent money: the guard asks the harness's tracked
+    record with the five agents', and a place that builds the agents'
+    files without the harness's three is as it was (T2-13);
+    fails_when=with the tuning record set and holding a line a guard
+    whose ledger is missing starts one, or raises another error than
+    `LedgerMissing` that names the record; where the record is not set
+    `AgentFiles.spend` gives another list than the five it gave; the
+    three fields have another default than none or do not stand last; or
+    the checkout's own files name another record, page or folder;
+    no_claim=the records are a test's own files, and no line of the
+    checkout's tracked record is read or written here.
+    """
+    five = (
+        files.runs_record,
+        files.lender_runs_record,
+        files.report_runs_record,
+        files.inspection_runs_record,
+        files.owner_reply_runs_record,
+    )
+    # The agents' tests hand in files that name none of the three.
+    assert files.tuning_runs_record is None and files.tuning_runs_document is None
+    assert files.tuning_runs is None
+    assert files.spend.runs_records == five
+    names = [one.name for one in dataclasses.fields(AgentFiles)]
+    assert names[-3:] == ["tuning_runs_record", "tuning_runs_document", "tuning_runs"]
+    assert [one.default for one in dataclasses.fields(AgentFiles)[-3:]] == [None] * 3
+
+    record = tmp_path / "docs" / "tuning-runs.jsonl"
+    with_tuning = dataclasses.replace(files, tuning_runs_record=record)
+    assert with_tuning.spend.runs_records == (*five, record)
+    assert with_tuning.spend.ledger == files.spend.ledger
+    assert with_tuning.spend.lock == files.spend.lock
+
+    # No line anywhere: a ledger is started, empty.
+    guard = SpendGuard(with_tuning.spend)
+    with guard:
+        assert guard.ready().attempts == {}
+    files.spend_ledger.unlink()
+    # A line of a tuning run, and no ledger: money was spent that this
+    # checkout's ledger does not know of.
+    append_line(record, {"kind": "opened", "run": "20261203T100000000000Z"})
+    with guard, pytest.raises(LedgerMissing) as missing:
+        guard.ready()
+    assert str(record) in missing.value.reason
+    assert not files.spend_ledger.exists()
+    # Where the record is not set, the same folder starts a ledger.
+    with SpendGuard(files.spend) as without:
+        assert without.ready().attempts == {}
+
+    tracked = repository_files()
+    assert tracked.tuning_runs_record == REPO_ROOT / "docs/evals/tuning-runs.jsonl"
+    assert tracked.tuning_runs_document == REPO_ROOT / "docs/evals/tuning.md"
+    assert tracked.tuning_runs == REPO_ROOT / "var" / "tune"
+    assert tracked.spend.runs_records[-1] == tracked.tuning_runs_record
+    assert len(tracked.spend.runs_records) == len(set(tracked.spend.runs_records))
+    assert tracked.spend.runs_records[:5] == (
+        tracked.runs_record,
+        tracked.lender_runs_record,
+        tracked.report_runs_record,
+        tracked.inspection_runs_record,
+        tracked.owner_reply_runs_record,
+    )
