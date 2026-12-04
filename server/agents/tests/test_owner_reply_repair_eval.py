@@ -1498,14 +1498,17 @@ def test_the_sets_of_128_open_in_their_order(
     `repair-holdout`: the second opens only after the measurement on the
     first is closed as failed, and only for a changed repair: the pair of
     fixed texts whose measurement on `repair-test` failed is not run on
-    `repair-holdout`, so that one pair has one try at the bar; a measured
-    run that misses a row of the bar is closed as failed and exits 1; and
-    no repair call of `repair-holdout` is larger than the model sends,
-    read where the requests leave (criteria 19 and 22; the founder's
-    session's decision of the round after the build's end);
+    `repair-holdout`, so that one pair has one try at the bar, neither
+    while that set is unspent nor, as a rerun, once a changed repair's
+    measurement has spent it; a measured run that misses a row of the bar
+    is closed as failed and exits 1; and no repair call of
+    `repair-holdout` is larger than the model sends, read where the
+    requests leave (criteria 19 and 22; the founder's session's decision
+    of the round after the build's end);
     fails_when=`repair-holdout` opens before `repair-test` was measured;
-    it opens for the pair that failed on `repair-test`, or such a run
-    marks the set, makes its folder or sends a request; it does not open
+    it opens for the pair that failed on `repair-test`, while it is
+    unspent or as a rerun once it is spent, or such a run marks the set,
+    makes a folder, writes the page or sends a request; it does not open
     for another repair after a measurement that failed; a failed run is
     closed as passed; or a request's body of `repair-holdout` comes to
     more than half the bytes a request may hold, or a repair of that set
@@ -1544,14 +1547,15 @@ def test_the_sets_of_128_open_in_their_order(
     # The pair that failed on `repair-test` is not run on
     # `repair-holdout`: refused before anything is marked.
     before = record_of(files)
-    again = run_repair_eval(golden, REPAIR_HOLDOUT, **{"--max-usd": "12"})
-    assert again.exit_code == 1
-    assert again.output == (
+    the_pairs_own_reason = (
         f"the pair of fixed texts {PAIR} ({PAIR_SHA256}) had its measurement on "
         f"repair-test, run {run_id_of(failed)}: repair-holdout is for a changed "
         "repair, and no run is made on it with a pair that was measured on "
         "repair-test"
     )
+    again = run_repair_eval(golden, REPAIR_HOLDOUT, **{"--max-usd": "12"})
+    assert again.exit_code == 1
+    assert again.output == the_pairs_own_reason
     assert record_of(files) == before and len(api.requests) == 128
     assert sorted(
         path.name for path in files.owner_reply_repair_eval_runs.iterdir()
@@ -1598,6 +1602,23 @@ def test_the_sets_of_128_open_in_their_order(
     assert reached_ids == [case["id"] for case in holdout]
     endings = {line["ending"] for line in lines}
     assert endings == {"mended", "no_part"}
+    # A rerun as well: `repair-holdout` is spent now, by the changed
+    # repair's measurement, and the pair that failed on `repair-test` is
+    # still refused there, by the same reason, with nothing written.
+    before = record_of(files)
+    page = files.owner_reply_repair_runs_document.read_text()
+    folders = sorted(path.name for path in files.owner_reply_repair_eval_runs.iterdir())
+    assert len(folders) == 2
+    rerun = run_repair_eval(
+        golden, REPAIR_HOLDOUT, **{"--max-usd": "12", "--repair": "r1"}
+    )
+    assert rerun.exit_code == 1
+    assert rerun.output == the_pairs_own_reason
+    assert record_of(files) == before and len(api.requests) == 256
+    assert files.owner_reply_repair_runs_document.read_text() == page
+    assert folders == sorted(
+        path.name for path in files.owner_reply_repair_eval_runs.iterdir()
+    )
 
 
 def test_a_measurement_that_passed_ends_the_measuring(
