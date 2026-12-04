@@ -191,8 +191,9 @@ def test_a_repair_that_fails_leaves_the_first_answer_as_it_was_listed(
     a reply of none, or a reply that was refused, cut short or could not
     be read is used, changes a usable part, is not named by its ending, or
     leaves the first part listed with another rule than the one it broke
-    in the first reply, with another place or another point; or the
-    repair is not counted as one that was sent;
+    in the first reply, with another place or another point; the repair
+    is not counted as one that was sent; or the draft's call is made a
+    second time after a repair that failed;
     no_claim=the model is scripted; that nothing of such a repair is
     stored is the runner's test.
     """
@@ -202,6 +203,9 @@ def test_a_repair_that_fails_leaves_the_first_answer_as_it_was_listed(
     done = run(model, asked, R1, no_pause)
 
     assert model.places == [2]
+    # One draft call, whatever the repair came to: the scripted model
+    # would give its one answer again and say nothing.
+    assert len(model.requests) == 1
     checked = the_checked(done)
     assert done.reply is not None
     assert checked == check_reply(done.reply, asked)

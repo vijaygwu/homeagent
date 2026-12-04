@@ -26,7 +26,7 @@ from actions.models import Agent, CommandResult, Proposal
 from actions.tests.world import World
 from agents import model as model_module
 from agents import owner_reply as runner
-from agents import owner_reply_repair
+from agents import owner_reply_graph, owner_reply_repair
 from agents.files import AgentFiles
 from agents.invoice import RunStopped
 from agents.management.commands.draft_owner_replies import drafted_line
@@ -39,9 +39,10 @@ from agents.owner_reply import (
     THROWN_AWAY,
     Drafted,
     draft_replies,
+    emails_to_draft,
 )
-from agents.owner_reply_model import AnthropicOwnerReplyModel
-from agents.owner_reply_repair import REPAIRS, RepairRequest
+from agents.owner_reply_model import AnthropicOwnerReplyModel, OwnerReplyRequest
+from agents.owner_reply_repair import REPAIRS, Ended, RepairRequest
 from agents.spend import SpendError, SpendRefused
 from agents.tests.owner_reply_repair_support import came, no_parts
 from agents.tests.owner_reply_runner_support import (
@@ -70,7 +71,16 @@ from agents.tests.owner_reply_runner_support import (
     the_proposal,
 )
 from agents.tests.owner_reply_support import figure, part, quoted, section
-from agents.tests.support import USAGE, CannedTransport, held, jsonl, manage, message
+from agents.tests.support import (
+    USAGE,
+    CannedTransport,
+    Ran,
+    api_error,
+    held,
+    jsonl,
+    manage,
+    message,
+)
 from audit.models import AuditEntry
 from conftest import executed
 from correspondence.models import OwnerReplyDraft as DraftRow
@@ -144,6 +154,13 @@ def everything_stored(company_id: UUID) -> str:
     for row in DraftRow.objects.all():
         kept.append([row.reason, row.unusable, row.left_open, row.repair_version])
     return json.dumps(kept, default=str)
+
+
+def reserved_for(files: AgentFiles) -> list[Json]:
+    """What each reservation of the spend ledger was made for, in order."""
+    return [
+        line["for"] for line in jsonl(files.spend_ledger) if line["type"] == "reserved"
+    ]
 
 
 # --- A mended part (criterion 3) -------------------------------------------------------
@@ -387,8 +404,9 @@ def test_a_repair_call_that_stops_the_run_leaves_the_email_recorded_first(
     earlier repair of the same email kept, and the repair that stopped
     counted nowhere; `on_drafted` was called for it, with the error held;
     the run then raises that error; the first email is as it was
-    recorded; the third was not reached; and a second run passes the
-    email over as `gone`;
+    recorded, its row with no repair counted and its proposal waiting
+    with the part it held; the third was not reached; and a second run
+    passes the email over as `gone`;
     no_claim=the model is scripted, and the guard's refusal is an error
     the script raises: the next test makes the guard itself refuse.
     """
@@ -417,6 +435,13 @@ def test_a_repair_call_that_stops_the_run_leaves_the_email_recorded_first(
         None,
     )
     assert repairs_of(first) == (0, 0, None)
+    # Its proposal stands as the run made it: the one of its email, still
+    # waiting, with the one part, and its row names it.
+    (earlier,) = proposals_of(first)
+    assert (earlier.id, earlier.status) == (before.proposal_id, "pending")
+    assert [one["point"] for one in earlier.payload["parts"]] == [NAME_POINT]
+    assert the_draft(before).proposal_id == earlier.id
+    assert status_of(first) == "drafted"
 
     # The email in hand: recorded, with the usable part and the mended
     # one proposed, the two other parts listed, the earlier repair kept
@@ -629,6 +654,130 @@ def test_what_moves_while_a_repair_call_is_made_leaves_nothing_written(
     )
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("node", ["draft", "repair"])
+def test_a_run_made_inside_a_node_of_another_asks_again_and_both_end_as_runs_do(
+    post: Post, node: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=a run made from inside the scripted model of another
+    run, both with the loop on, is a graph invoked inside another graph's
+    node. Each of the two holds its own state for its own `invoke`, so
+    each asks again for its own left-out answers, and the two end as two
+    runs that overlap do: one draft and one proposal, the inner run's
+    (criterion 9; owner reply rule 20 as the merge words it);
+    fails_when=with the inner run made from inside the outer run's draft
+    call, or from inside its first repair's call, the graph's `run` is
+    not entered twice, the second time before the first has ended; the
+    inner run does not ask again for its one left-out answer, mend it and
+    record the email; the outer run does not ask again for its own three,
+    in the order of the parts, whatever the inner run asked for, or does
+    not end with its first part listed and its two others mended; the
+    outer run writes a second draft or a second proposal, changes the
+    inner run's, or stops; or the outer run's reply is not thrown away as
+    `gone`;
+    no_claim=the inner run is made in the test's one session and thread,
+    so the outer run meets the other's draft at its second look; two runs
+    in two connections are test_owner_reply_runner_real_commit.py's. The
+    graph's `run` is counted by a function of the test that calls it and
+    hands back what it gave, so what runs is what ran. The same scene
+    with no answer left out is the runner's own test of two runs that
+    overlap, under its parameter for the loop on.
+    """
+    email_id = post.email()
+    real = owner_reply_graph.run
+    running = 0
+    entered: list[int] = []
+    ended: list[tuple[int, Ended]] = []
+
+    def counted(*arguments: Any) -> Ended:
+        nonlocal running
+        running += 1
+        depth = running
+        entered.append(depth)
+        try:
+            result = real(*arguments)
+        finally:
+            running -= 1
+        ended.append((depth, result))
+        return result
+
+    monkeypatch.setattr(owner_reply_graph, "run", counted)
+
+    # The inner run: its second part is left out, and its repair mends it.
+    inner: list[Drafted] = []
+    inner_model = ScriptedOwnerReplyModel(
+        drafted(ahead_part(), LEFT_NAME), repairs=[name_part()]
+    )
+
+    def the_inner_run() -> None:
+        inner.extend(post.run(inner_model, email_id))
+
+    # The outer run: all three parts are left out. Its first repair comes
+    # back with no part, and the two after it mend theirs.
+    first_reply = drafted(LEFT_NAME, LEFT_PETS, LEFT_AHEAD)
+
+    def drafts_after_a_run(request: OwnerReplyRequest) -> Any:
+        the_inner_run()
+        return first_reply
+
+    def fails_after_a_run(request: RepairRequest) -> Any:
+        the_inner_run()
+        return came()
+
+    if node == "draft":
+        outer_model = ScriptedOwnerReplyModel(
+            drafts_after_a_run, repairs=[came(), pets_part(), ahead_part()]
+        )
+    else:
+        outer_model = ScriptedOwnerReplyModel(
+            first_reply, repairs=[fails_after_a_run, pets_part(), ahead_part()]
+        )
+    (outer,) = post.run(outer_model, email_id)
+
+    # The graph's `run` was entered twice: the inner one while the outer
+    # had not ended, and it ended first.
+    assert entered == [1, 2]
+    assert [depth for depth, _ in ended] == [2, 1]
+    (_, inner_ended), (_, outer_ended) = ended
+
+    # The inner run asked again for its one left-out answer, and recorded
+    # the email with it mended.
+    assert (len(inner_model.requests), inner_model.places) == (1, [2])
+    assert [(made.place, made.ending) for made in inner_ended.repairs] == [
+        (2, "mended")
+    ]
+    (first,) = inner
+    assert (first.state, first.outcome) == (RECORDED, "proposed")
+    assert (first.repair_calls, first.repaired, first.stopped) == (1, 1, None)
+
+    # The outer run asked again for its own three, in the order of the
+    # parts, whatever place the inner run had asked for meanwhile.
+    assert (len(outer_model.requests), outer_model.places) == (1, [1, 2, 3])
+    assert [(made.place, made.ending) for made in outer_ended.repairs] == [
+        (1, "no_part"),
+        (2, "mended"),
+        (3, "mended"),
+    ]
+    assert outer_ended.checked is not None and outer_ended.stopped is None
+    assert [one.place for one in outer_ended.checked.parts] == [2, 3]
+    assert [(entry.part, entry.rule) for entry in outer_ended.checked.unusable] == [
+        (1, "unpaired_quotation")
+    ]
+
+    # One draft and one proposal, the inner run's: the outer run's reply
+    # was thrown away at its second look.
+    assert (outer.state, outer.why, outer.stopped) == (THROWN_AWAY, GONE, None)
+    assert DraftRow.objects.filter(email_id=email_id).count() == 1
+    (proposal,) = proposals_of(email_id)
+    assert proposal.id == first.proposal_id
+    assert [one["point"] for one in proposal.payload["parts"]] == [
+        AHEAD_POINT,
+        NAME_POINT,
+    ]
+    assert the_draft(first).proposal_id == proposal.id
+    assert repairs_of(email_id) == (1, 1, "r1")
+
+
 # --- A request that is too large (criterion 7) -----------------------------------------
 
 
@@ -677,6 +826,92 @@ def test_repairs_whose_requests_are_too_large_make_no_call_and_are_not_counted(
     assert len(the_draft(done).unusable) == 12
     assert {entry["rule"] for entry in the_draft(done).unusable} == {"unusable_text"}
     assert repairs_of(email_id) == (0, 0, None)
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_three_repairs_too_large_to_send_keep_a_later_answer_from_being_asked(
+    world: World, files: AgentFiles
+) -> None:
+    """protects=a repair whose request is too large to send was entered
+    and counts toward the three, as the spec has it, and is not passed
+    over: after three of them no later answer is asked for again, though
+    its own request could be sent (criterion 7; "Which answers are asked
+    again", its last sentence);
+    fails_when=with the real model's class behind a transport, a reply
+    whose first three left-out parts each make a repair request over the
+    limit of bytes, and whose fourth makes one that fits, sends a second
+    request, reserves for one, counts a repair in the row or does not
+    list the four; or the control, the same reply with two such parts
+    before the one that fits, does not send that part's repair, mend it
+    and count it, which would mean that the fourth could not have been
+    sent anyway;
+    no_claim=the transport stands in the provider's place. With every
+    left-out part too large, as in the test above, three repairs entered
+    and none entered read the same: this scene tells them apart. Each
+    long answer is longer than a request may be, which no reply of a
+    model that kept its limit of tokens could hold.
+    """
+    too_long: Json = {"point": "Too long", "answer": "x" * 200_001, "sources": []}
+    post = Post(world, repair=R1)
+    guard = held(files)
+
+    # Three parts whose repairs are too large to send, and then one whose
+    # repair fits: the three were entered, so the fourth is not asked.
+    email_id = post.email()
+    transport = CannedTransport(
+        message(
+            {"parts": [too_long] * 3 + [LEFT_PETS.model_dump()], "left_open": []},
+            usage=USAGE,
+        )
+    )
+    model = AnthropicOwnerReplyModel(MODEL, guard, transport)
+    (done,) = post.run(model, email_id)
+    assert len(transport.requests) == 1
+    assert reserved_for(files) == [{"email": str(email_id)}]
+    assert (done.state, done.outcome, done.disposition) == (
+        RECORDED,
+        "needs_person",
+        "nothing_usable",
+    )
+    assert (done.repair_calls, done.repaired, done.stopped) == (0, 0, None)
+    assert [(entry["part"], entry["rule"]) for entry in the_draft(done).unusable] == [
+        (1, "unusable_text"),
+        (2, "unusable_text"),
+        (3, "unusable_text"),
+        (4, "unquoted_section"),
+    ]
+    assert repairs_of(email_id) == (0, 0, None)
+
+    # The control: with two such parts before it, the third part's repair
+    # is the third that is entered, and it is sent.
+    other = post.email()
+    sent = CannedTransport(
+        message(
+            {"parts": [too_long] * 2 + [LEFT_PETS.model_dump()], "left_open": []},
+            usage=USAGE,
+        ),
+        message({"parts": [pets_part().model_dump()]}, usage=USAGE),
+    )
+    (asked,) = post.run(AnthropicOwnerReplyModel(MODEL, guard, sent), other)
+    assert len(sent.requests) == 2
+    assert reserved_for(files)[1:] == [
+        {"email": str(other)},
+        {"email": str(other), "repair": "3"},
+    ]
+    assert (asked.state, asked.outcome, asked.disposition) == (
+        RECORDED,
+        "proposed",
+        "drafted",
+    )
+    assert [one["point"] for one in the_proposal(asked).payload["parts"]] == [
+        PETS_POINT
+    ]
+    assert [(entry["part"], entry["rule"]) for entry in the_draft(asked).unusable] == [
+        (1, "unusable_text"),
+        (2, "unusable_text"),
+    ]
+    assert repairs_of(other) == (1, 1, "r1")
 
 
 # --- Through the command, with the switch on ------------------------------------------
@@ -759,3 +994,209 @@ def test_the_command_with_the_loop_on_sends_a_repair_and_says_the_counts(
     (done,) = draft_replies(post.company_id, [other], model, pause=no_pause)
     assert model.places == [2] and repairs_of(other) == (1, 0, "r1")
     assert done.repair_calls == 1
+
+
+def the_command_with_the_switch_on(
+    post: Post, transport: CannedTransport, monkeypatch: pytest.MonkeyPatch
+) -> Ran:
+    """`draft_owner_replies` on the fixture's company, as a person and the
+    worker run it, with the switch naming `r1` for the test's length, the
+    transport in the provider's place and no wait between two attempts."""
+    monkeypatch.setattr(model_module, "testing_transport", transport)
+    monkeypatch.setattr(runner, "wait_between_attempts", lambda seconds: None)
+    monkeypatch.setattr(owner_reply_repair, "CURRENT_REPAIR", R1)
+    return manage(
+        "draft_owner_replies", "--company", str(post.company_id), "--max-usd", "3"
+    )
+
+
+@pytest.mark.django_db
+def test_the_command_says_the_counts_of_a_draft_that_needs_a_person(
+    world: World,
+    files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=the line the command prints for an email says the two
+    counts whatever the draft came to: also for an email that needs a
+    person after its answers were asked for again (criterion 12; "The
+    runner", point 5);
+    fails_when=`draft_owner_replies` with the switch naming `r1`, on an
+    email whose first reply holds two parts that each break a rule and
+    whose two repairs mend neither, does not send three requests, each
+    repair's reserved under the email's purpose with its place; does not
+    record the email as needing a person, as `nothing_usable`, with both
+    parts listed, two answers asked again and none passed; leaves a
+    proposal; stores a word of the repair that broke a rule; or its line
+    does not end "asked again for 2 answers, 0 then passed the checks",
+    or the run's totals do not count the email among those that need a
+    person;
+    no_claim=the switch is set for the test's length, and the transport
+    stands in the provider's place. Of the three dispositions a repair
+    may be counted under, `nothing_usable` is the one that needs a person
+    and that the model's replies alone bring about, so it is the one a
+    run of the command meets; `blocked` after a repair needs the proposal
+    refused between the model's call and the writing, and the runner's
+    test above holds its counts and not its line.
+    """
+    post = Post(world)
+    email_id = post.email()
+    transport = CannedTransport(
+        message(
+            {
+                "parts": [LEFT_NAME.model_dump(), LEFT_PETS.model_dump()],
+                "left_open": [],
+            },
+            usage=USAGE,
+        ),
+        # The first repair returns no part, and the second a part that
+        # breaks a rule.
+        message({"parts": []}, usage=USAGE),
+        message({"parts": [WOMBATISH.model_dump()]}, usage=USAGE),
+    )
+    ran = the_command_with_the_switch_on(post, transport, monkeypatch)
+    assert ran.exit_code == 0, ran.output
+    assert ran.output == (
+        f"{email_id}: needs a person (nothing_usable): no answer of the reply "
+        "could be used; asked again for 2 answers, 0 then passed the checks\n"
+        "1 email: 0 drafted, 1 need a person (nothing_usable 1), 0 passed over, "
+        "0 left with no draft, 0 with nothing kept, 0 skipped\n"
+    )
+    assert len(transport.requests) == 3
+    assert reserved_for(files) == [
+        {"email": str(email_id)},
+        {"email": str(email_id), "repair": "1"},
+        {"email": str(email_id), "repair": "2"},
+    ]
+    assert proposals_of(email_id) == []
+    row = draft_of(email_id)
+    assert row is not None
+    assert (row.outcome, row.disposition) == ("needs_person", "nothing_usable")
+    assert row.unusable == listed(NAME_POINT, PETS_POINT, places=(1, 2))
+    assert repairs_of(email_id) == (2, 0, "r1")
+    assert status_of(email_id) == "needs_person"
+    assert "wombatish" not in everything_stored(post.company_id).lower()
+
+
+@pytest.mark.django_db
+def test_the_command_exits_1_where_a_repairs_call_stops_the_run(
+    world: World,
+    files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=where a repair's call stops the run, the command a
+    person and the worker run ends as the runner does: the email in hand
+    is recorded and its line printed, with the counts of the repair that
+    came before, and the command then exits 1 with the reason; and the
+    line it appended to the agent's record before its first request
+    stands as it was written (criterion 5; "The runner", point 4);
+    fails_when=`draft_owner_replies` with the switch naming `r1`, on two
+    emails the first of whose replies leaves two parts out, where the
+    first repair mends its part and the API refuses the second repair's
+    request, does not exit 1; does not print the first email's line, with
+    one part left out and "asked again for 1 answer, 1 then passed the
+    checks", and after it the API's refusal and nothing else, the totals
+    of a run that ended among it; does not record the first email with
+    the mended part proposed and the other part listed; counts the repair
+    that stopped; reaches the second email; holds anything in the agent's
+    record but the run's one `replies` line, with the model, the draft's
+    version and the repair's, which stood there as each of the three
+    requests was sent; has written no page; or leaves the guard's lock
+    taken, so that the next run of the command does not draft the second
+    email;
+    no_claim=the switch is set for the test's length, and the transport
+    stands in the provider's place. By the command's code a run writes
+    one line to the agent's record, before its first request, and none as
+    it ends, however it ends: so the record is as it should be where it
+    holds that one line, unchanged by the stop.
+    """
+    assert settings.OWNER_REPLY_AGENT_MODEL == MODEL
+    post = Post(world)
+    first, second = post.email(), post.email()
+    record = files.owner_reply_runs_record
+    lines_when_sent: list[int] = []
+
+    def answering(reply: Any) -> Any:
+        """A reply of the transport that notes, as its request arrives,
+        how many lines the agent's record holds."""
+
+        def answer(request: Any) -> Any:
+            lines_when_sent.append(len(jsonl(record)))
+            return reply
+
+        return answer
+
+    transport = CannedTransport(
+        answering(
+            message(
+                {
+                    "parts": [
+                        name_part().model_dump(),
+                        LEFT_PETS.model_dump(),
+                        LEFT_AHEAD.model_dump(),
+                    ],
+                    "left_open": [],
+                },
+                usage=USAGE,
+            )
+        ),
+        answering(message({"parts": [pets_part().model_dump()]}, usage=USAGE)),
+        answering(api_error(400, "invalid_request_error")),
+    )
+    ran = the_command_with_the_switch_on(post, transport, monkeypatch)
+    assert ran.exit_code == 1, ran.output
+    (proposal,) = proposals_of(first)
+    assert ran.output == (
+        f"{first}: drafted, proposal {proposal.id}, 1 part left out; asked again "
+        "for 1 answer, 1 then passed the checks\n"
+        "the API answered 400 (invalid_request_error)"
+    )
+
+    # Three requests were sent: the draft's, the repair that mended and
+    # the one the API refused, each reserved by the guard as it was made.
+    assert len(transport.requests) == 3
+    assert reserved_for(files) == [
+        {"email": str(first)},
+        {"email": str(first), "repair": "2"},
+        {"email": str(first), "repair": "3"},
+    ]
+
+    # The agent's record holds the run's one line, which stood there as
+    # each request was sent, and its page was written from it.
+    assert lines_when_sent == [1, 1, 1]
+    (line,) = jsonl(record)
+    assert sorted(line) == ["at", "kind", "model", "prompt_version", "repair_version"]
+    assert (line["kind"], line["model"]) == ("replies", MODEL)
+    assert (line["prompt_version"], line["repair_version"]) == ("v2", "r1")
+    assert files.owner_reply_runs_document.exists()
+
+    # The email in hand is recorded with the draft as it stood: the usable
+    # part and the mended one proposed, the third part listed, and the
+    # repair that stopped counted nowhere.
+    assert [one["point"] for one in proposal.payload["parts"]] == [
+        NAME_POINT,
+        PETS_POINT,
+    ]
+    row = draft_of(first)
+    assert row is not None
+    assert row.unusable == listed(AHEAD_POINT, places=(3,))
+    assert repairs_of(first) == (1, 1, "r1")
+    assert status_of(first) == "drafted"
+
+    # The second email was not reached, and a later run takes it up: the
+    # stop left the guard's lock free.
+    assert nothing_of(second) and status_of(second) == "new"
+    assert emails_to_draft(post.company_id) == [second]
+    transport.replies = [
+        message({"parts": [name_part().model_dump()], "left_open": []}, usage=USAGE)
+    ]
+    later = the_command_with_the_switch_on(post, transport, monkeypatch)
+    assert later.exit_code == 0, later.output
+    (other,) = proposals_of(second)
+    assert later.output == (
+        f"{second}: drafted, proposal {other.id}\n"
+        "1 email: 1 drafted, 0 need a person, 0 passed over, 0 left with no "
+        "draft, 0 with nothing kept, 0 skipped\n"
+    )
+    assert len(jsonl(record)) == 2
