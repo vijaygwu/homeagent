@@ -1,7 +1,9 @@
 """The check of a run's candidate (criterion T2-14 of
 docs/specs/t2-a-tuning-harness.md): the starting text and the candidate
 of one run, each asked once for every case of the set that is held back,
-under the run's own model and under an id of the check's own.
+under the run's own model and under an id of the check's own. And the two
+commands that start a run and a check (criterion T2-15): what a hosted
+copy and an image without DSPy are told, and how each command ends.
 
 Every request goes to a scripted transport in the provider's place:
 nothing is sent, and no model is called. No test of this file asks for a
@@ -9,7 +11,9 @@ database.
 """
 
 import dataclasses
+import json
 import re
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -17,6 +21,7 @@ from typing import Any
 import pytest
 from django.conf import settings
 
+from agents import model as model_module
 from agents.evalrun import EvalError, spent_by
 from agents.files import AgentFiles
 from agents.inspection_grading import CLASSES, grade_case
@@ -27,7 +32,7 @@ from agents.inspection_model import (
 )
 from agents.spend import SpendLocked, read_ledger
 from agents.tests.inspection_eval_support import CALL_MICRO, MODEL, USAGE
-from agents.tests.support import held, message
+from agents.tests.support import api_error, held, jsonl, manage, message
 from agents.tests.tune_support import (
     Checked,
     Ran,
@@ -395,6 +400,8 @@ def test_a_check_that_reaches_its_own_limit_stops_and_says_why(
     assert files.tuning_runs_document is not None
     page = files.tuning_runs_document.read_text()
     assert f"- Result: stopped ({stopped['why']}) after {settled + 1} rollouts" in page
+    # A stop with a reason of the project's own keeps no error.
+    assert not list(ran.folder.glob("check-*-stopped.txt"))
     a_second_check_runs(world, files, ran)
 
 
@@ -412,7 +419,8 @@ def test_a_check_that_an_error_of_no_known_class_stops_says_its_class(
     text is a marked sentence, at its third rollout, raises out of the
     command, writes no `check_stopped` line with the reason `KeyError`,
     ends with status 0, sends a request after it, writes a word of the
-    sentence to a terminal or to the record, keeps the lock, or a second
+    sentence to a terminal or to the record, does not write the error
+    whole to a file of the run's folder, keeps the lock, or a second
     check of the run cannot be made under an id of its own;
     no_claim=the grading is made to raise for the length of the first
     check.
@@ -446,6 +454,197 @@ def test_a_check_that_an_error_of_no_known_class_stops_says_its_class(
         + files.tuning_runs_record.read_text()
     )
     assert not [word for word in MARKED.split() if len(word) > 4 and word in everywhere]
+    # The error whole, for a person to open, in the run's folder.
+    kept = ran.folder / f"check-{checked.check_id}-stopped.txt"
+    assert f"the error that stopped the check is in {kept}" in checked.said
+    whole = json.loads(kept.read_text(encoding="ascii"))
+    assert MARKED in whole and "Traceback" in whole and "KeyError" in whole
     lines = checked.lines
     assert [line["class"] for line in lines] == [lines[0]["class"], "right", None]
     a_second_check_runs(world, files, ran)
+
+
+# --- T2-15: the two commands ------------------------------------------------------------
+
+HOSTED = "tune: a hosted copy tunes nothing"
+NO_DSPY = "tune: DSPy is not installed here; the harness runs in the `tools` service"
+
+
+def nothing_marked(files: AgentFiles) -> bool:
+    """Whether no lock was taken, no ledger made, no line of the tracked
+    record written and no folder of a run made."""
+    assert files.tuning_runs_record is not None and files.tuning_runs is not None
+    return not (
+        files.spend_lock.exists()
+        or files.spend_ledger.exists()
+        or files.tuning_runs_record.exists()
+        or files.tuning_runs.exists()
+    )
+
+
+@pytest.mark.parametrize(
+    ("command", "arguments"),
+    [
+        ("tune_inspection_agent", ()),
+        # Arguments that would be refused: none is looked at.
+        (
+            "tune_inspection_agent",
+            ("--from", "v9", "--budget", "many", "--max-usd", "0", "--dir", "/none"),
+        ),
+        ("tune_check_inspection_agent", ()),
+        ("tune_check_inspection_agent", ("--run", "none", "--max-usd", "0")),
+    ],
+)
+def test_a_hosted_copy_tunes_nothing(
+    tuning_files: AgentFiles,
+    monkeypatch: pytest.MonkeyPatch,
+    command: str,
+    arguments: tuple[str, ...],
+) -> None:
+    """protects=a hosted copy, which holds no key and no DSPy, starts no
+    run and no check, and is told so in one line before anything of the
+    harness is loaded (T2-15);
+    fails_when=with `SESSION_COOKIE_SECURE` set, which is how a hosted
+    copy is told, either command goes on, looks at an argument first and
+    refuses that one, imports `tuning.gepa_run` or `tuning.run` before it
+    refuses, takes the lock, or writes a line or a folder;
+    no_claim=the setting is set by the test; the two modules are made
+    impossible to import for its length, so that an import before the
+    refusal would raise.
+    """
+    files = tuning_files
+    monkeypatch.setattr(settings, "SESSION_COOKIE_SECURE", True)
+    monkeypatch.setitem(sys.modules, "tuning.gepa_run", None)
+    monkeypatch.setitem(sys.modules, "tuning.run", None)
+    ran = manage(command, *arguments)
+    assert (ran.exit_code, ran.output) == (1, HOSTED)
+    assert nothing_marked(files)
+
+
+def without_dspy(patch: pytest.MonkeyPatch) -> None:
+    """Make the import of DSPy and of GEPA fail, and have the harness's
+    one module that imports them be imported anew."""
+    patch.setitem(sys.modules, "dspy", None)
+    patch.setitem(sys.modules, "gepa", None)
+    patch.delitem(sys.modules, "tuning.gepa_run", raising=False)
+
+
+def test_where_dspy_is_not_installed_a_run_is_refused_and_a_check_runs(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=in an image without DSPy a run is refused in one line
+    that names the service to use, before the lock, the ledger and any
+    line of the record; and a check, which needs no DSPy, runs there as
+    it does anywhere (T2-15);
+    fails_when=where the import of `dspy` fails `tune_inspection_agent`
+    exits otherwise than 1 with that line, takes the lock, makes a
+    ledger, writes a line or a folder, or sends a request; the same
+    command, where the import works, does not run; or
+    `tune_check_inspection_agent`, where the import fails, does not ask
+    both texts and exit 0;
+    no_claim=the import is made to fail in this interpreter, for the
+    length of each of the two calls.
+    """
+    files = tuning_files
+    arguments = ("--dir", str(world.folder), "--fixture", "--max-usd")
+    a_run = (*arguments, "12", "--from", "v1", "--budget", "66")
+    transport = Scripted(world)
+    model_module.testing_transport = transport
+    with monkeypatch.context() as patch:
+        without_dspy(patch)
+        refused = manage("tune_inspection_agent", *a_run)
+    assert (refused.exit_code, refused.output) == (1, NO_DSPY)
+    assert nothing_marked(files) and transport.got == []
+    # Where the import works, the same command runs.
+    ran = manage("tune_inspection_agent", *a_run)
+    assert ran.exit_code == 0, ran.output
+    assert "ended: nothing_to_tune\n" in ran.output and len(transport.got) == 60
+
+    of_t2_6 = the_run(world, files)
+    asked = Scripted(world, photographs=lawn_only_with(world))
+    model_module.testing_transport = asked
+    with monkeypatch.context() as patch:
+        without_dspy(patch)
+        checked = manage(
+            "tune_check_inspection_agent", *arguments, "3", "--run", of_t2_6.run_id
+        )
+    assert checked.exit_code == 0, checked.output
+    assert f"{SENTENCE}\n" in checked.output and len(asked.photographed) == 120
+
+
+def test_the_commands_hand_their_options_on_and_exit_as_the_run_ended(
+    world: TuneWorld, tuning_files: AgentFiles, marker_key: str
+) -> None:
+    """protects=a run that stopped, a check that stopped and a run that
+    was refused each end with status 1 and say why in the project's own
+    words, and each option reaches the run as it was typed (T2-15);
+    fails_when=`tune_inspection_agent` exits 0 for a run that stopped,
+    does not print the reason of a refusal, does not hand `--from`,
+    `--budget`, `--max-usd`, `--model` or `--reflection-model` on, or
+    takes the stand-in for one model alone; or
+    `tune_check_inspection_agent` does not print the reason of a
+    refusal;
+    no_claim=a scripted transport stands in for the provider.
+    """
+    files = tuning_files
+    arguments = ("--dir", str(world.folder), "--fixture")
+    a_run = (*arguments, "--from", "v1", "--budget", "66", "--max-usd", "12")
+    model_module.testing_transport = Scripted(
+        world, photographs=lambda case, text: api_error(401, "authentication_error")
+    )
+    stopped = manage("tune_inspection_agent", *a_run)
+    assert stopped.exit_code == 1
+    assert "ended: stopped (the API answered 401 (authentication_error))\n" in (
+        stopped.output
+    )
+    assert stopped.output.endswith("\nthe run stopped, and put nothing forward")
+    assert files.tuning_runs_record is not None
+    assert [line["kind"] for line in jsonl(files.tuning_runs_record)] == [
+        "opened",
+        "closed",
+    ]
+
+    def refused(command: str, *more: str) -> str:
+        ran = manage(command, *arguments, *more)
+        assert ran.exit_code == 1, ran.output
+        return ran.output
+
+    tune = "tune_inspection_agent"
+    assert refused(tune, "--from", "v9", "--budget", "66", "--max-usd", "12") == (
+        "--from: 'v9' is no version of the fixed text; the versions are v1, v2, v3"
+    )
+    assert refused(tune, "--from", "v1", "--max-usd", "12") == (
+        "--budget: None is not a whole number from 66 to 2,000"
+    )
+    assert refused(tune, "--from", "v1", "--budget", "66") == (
+        "--max-usd is needed: every run has a limit of its own"
+    )
+    assert refused(tune, "--from", "v1", "--budget", "66", "--max-usd", "0.00") == (
+        "--max-usd: the limit of a run is an amount above zero"
+    )
+    for models in (
+        ("--reflection-model", "stand-in"),
+        ("--model", "stand-in", "--reflection-model", MODEL),
+    ):
+        assert "the stand-in is taken for both models or for neither" in refused(
+            tune, "--from", "v1", "--budget", "66", "--max-usd", "12", *models
+        )
+    assert refused(
+        tune, "--from", "v1", "--budget", "66", "--max-usd", "12", "--model", "none"
+    ) == ("none cannot be called: the price table has no row for this model")
+    # With the stand-in for the model, it is the model that proposes too.
+    stand_in = manage(tune, *a_run, "--model", "stand-in")
+    assert stand_in.exit_code == 0, stand_in.output
+    assert "model stand-in, proposing model stand-in, budget 66 rollouts, " in (
+        stand_in.output
+    )
+
+    check = "tune_check_inspection_agent"
+    assert "--run is needed" in refused(check, "--max-usd", "3")
+    assert refused(check, "--run", "20260101T000000000000Z", "--max-usd", "3") == (
+        "the record of the tuning runs holds no run 20260101T000000000000Z"
+    )
+    assert len(jsonl(files.tuning_runs_record)) == 2

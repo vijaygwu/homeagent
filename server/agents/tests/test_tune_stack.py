@@ -3,26 +3,38 @@ docs/specs/t2-a-tuning-harness.md): where DSPy and GEPA are installed,
 which files import them, and which files import the harness.
 
 Every file is read as text or as syntax, and no test here asks for a
-database, builds an image or imports DSPy. That the image of `tools`
-holds the two tools and the images of `server` and `worker` hold neither
-is shown by the commands the progress file records. The last test asks
-the spend guard which records it reads (criterion T2-13).
+database, builds an image or imports DSPy itself: one test asks two
+interpreters of their own what they hold after their imports. That the
+image of `tools` holds the two tools and the images of `server` and
+`worker` hold neither is shown by the commands the progress file records.
+Two tests hold the four targets, the gate's two lines and the options of
+the two commands (criteria T2-12 and T2-16), and the last asks the spend
+guard which records it reads (criterion T2-13).
 """
 
 import ast
 import dataclasses
+import os
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
 import pytest
+from django.conf import settings
+from django.core.management import load_command_class
+from django.core.management.base import BaseCommand, CommandError
 
 from agents.files import AgentFiles, repository_files
+from agents.inspection_eval import DEFAULT_WORLD_DIR
 from agents.spend import LedgerMissing, SpendGuard, append_line
 from agents.tests.test_tracing import services_of
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SERVER = REPO_ROOT / "server"
+# The most a child process of a test may take, in seconds.
+CHILD_LIMIT = 120
 
 # The two tools, as the one group names them, and the wheels PyPI serves
 # for them, by the SHA-256 the spec read them under on 2026-12-03.
@@ -363,6 +375,227 @@ def test_the_image_of_tools_alone_installs_the_group() -> None:
     ):
         assert "HA_UV_GROUPS" not in text and "--group" not in text
         assert "dspy" not in text.lower() and "gepa" not in text.lower()
+
+
+def loaded_after(imports: str) -> str:
+    """What an interpreter of its own holds of the two tools, and of the
+    two packages that are never installed, after Django is set up and
+    `imports` are made: the names, in order, as it prints them."""
+    script = (
+        "import sys, django; django.setup(); "
+        f"{imports}; "
+        "print(sorted({name.split('.')[0] for name in sys.modules} "
+        "& {'dspy', 'gepa', 'litellm', 'openai'}))"
+    )
+    child = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=SERVER,
+        env={**os.environ, "DJANGO_SETTINGS_MODULE": "homeagent.settings"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=CHILD_LIMIT,
+    )
+    assert child.returncode == 0, child.stderr[-2000:]
+    return child.stdout
+
+
+def test_the_app_and_the_harness_load_neither_tool_until_the_search() -> None:
+    """protects=the product, both commands and every module of the
+    harness but one can be loaded where DSPy is not installed, as in the
+    images of `server` and `worker` and in the production image, and the
+    one module that does load the two tools loads no LiteLLM (T2-3);
+    fails_when=an interpreter of its own that sets Django up and imports
+    `homeagent.urls`, `homeagent.wsgi`, the three commands' modules and
+    every module of `tuning` but `gepa_run` holds a module of `dspy` or
+    of `gepa`; or one that imports `tuning.gepa_run` holds neither, holds
+    a module of `litellm` or of `openai`, or has not set
+    `LITELLM_LOCAL_MODEL_COST_MAP`;
+    no_claim=two child processes, in the image of `tools`, which holds
+    both tools; that the other images hold neither is shown by the
+    commands the progress file records. A child that has not ended after
+    two minutes fails the test.
+    """
+    modules = sorted(path.stem for path in (SERVER / HARNESS).glob("*.py"))
+    assert modules == ["__init__", "gepa_run", "inspection", "record", "reflection"] + [
+        "run"
+    ]
+    without = [
+        "homeagent.urls",
+        "homeagent.wsgi",
+        *(name.removesuffix(".py").replace("/", ".") for name in COMMANDS),
+        "world.management.commands.build_inspection_tune_sets",
+        HARNESS,
+        *(f"{HARNESS}.{name}" for name in modules[2:]),
+    ]
+    assert len(without) == 10
+    assert loaded_after("import " + ", ".join(without)) == "[]\n"
+    with_the_search = loaded_after(
+        "import os, tuning.gepa_run; "
+        "print(os.environ.get('LITELLM_LOCAL_MODEL_COST_MAP'))"
+    )
+    assert with_the_search == "true\n['dspy', 'gepa']\n"
+
+
+def recipe_of(makefile: str, target: str) -> list[str]:
+    """The recipe of a target of the Makefile that is built first: the
+    lines under it that begin with a tab."""
+    lines = makefile.split("\n")
+    start = lines.index(f"{target}: build")
+    assert lines[start - 1] == f".PHONY: {target}"
+    recipe = []
+    for line in lines[start + 1 :]:
+        if not line.startswith("\t"):
+            break
+        recipe.append(line)
+    return recipe
+
+
+def test_the_targets_and_the_gates_two_lines() -> None:
+    """protects=a paid run, which loads DSPy and the packages it brings,
+    holds the model key and not the owner role's database password; no
+    target gives a run a version, a budget or a limit a person did not
+    name; and the gate writes the two files of the tuning sets and starts
+    no run (T2-3, T2-16);
+    fails_when=the recipe of `tune-inspection-agent` or of
+    `tune-check-inspection-agent` is another than the one line written
+    here, which runs the command in `tools` with `HA_DB_OWNER_PASSWORD`
+    handed in empty; the Makefile sets a default for `FROM`, `BUDGET`,
+    `RUN` or `MAX_USD`; the two targets of the sets run another command
+    or in another service than `server`; a script of the gate lacks its
+    line directly after the golden file's; or a script, or another line
+    of the Makefile, starts the harness;
+    no_claim=the files are read as text and no target is run here: the
+    gate runs the two targets of the sets, and the progress file records
+    the stand-in run of `tune-inspection-agent`.
+    """
+    makefile = (REPO_ROOT / "Makefile").read_text()
+    in_tools = "\t$(COMPOSE) run --rm -e HA_DB_OWNER_PASSWORD= tools uv run manage.py "
+    world = "--dir /repo/var/world/seed-1-full"
+    a_run = (
+        f"{in_tools}tune_inspection_agent {world} --from $(FROM) --budget $(BUDGET) "
+        "--max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) "
+        "$(if $(REFLECTION_MODEL),--reflection-model $(REFLECTION_MODEL))"
+    )
+    a_check = (
+        f"{in_tools}tune_check_inspection_agent {world} --run $(RUN) "
+        "--max-usd $(MAX_USD)"
+    )
+    assert recipe_of(makefile, "tune-inspection-agent") == [a_run]
+    assert recipe_of(makefile, "tune-check-inspection-agent") == [a_check]
+    sets = (
+        "\t$(COMPOSE) run --rm server uv run manage.py build_inspection_tune_sets "
+        "--dir /repo/var/world/seed-$(SEED)-$(SCALE)"
+    )
+    assert recipe_of(makefile, "inspection-tune") == [sets]
+    assert recipe_of(makefile, "inspection-tune-2") == [f"{sets} --second"]
+    for name in ("FROM", "BUDGET", "RUN", "MAX_USD", "MODEL", "REFLECTION_MODEL"):
+        assert not re.search(rf"^{name}\s*[:?+]?=", makefile, re.MULTILINE), name
+    # Each command stands in one recipe, and the owner's password is
+    # handed in empty by those two recipes and by no other line.
+    recipes = [line for line in makefile.split("\n") if line.startswith("\t")]
+    for command, times in (
+        ("tune_inspection_agent", 1),
+        ("tune_check_inspection_agent", 1),
+        ("build_inspection_tune_sets", 2),
+    ):
+        assert len([line for line in recipes if f" {command} " in line]) == times
+    assert len([line for line in recipes if "HA_DB_OWNER_PASSWORD=" in line]) == 2
+    # No recipe runs one of the four targets: the gate's scripts run two.
+    assert not [line for line in recipes if "tune" in line and "$(MAKE)" in line]
+    assert not [line for line in recipes if re.search(r"\bmake \S*tune", line)]
+
+    scripts = {
+        path.name: path.read_text().split("\n")
+        for path in sorted((REPO_ROOT / "scripts").glob("*.sh"))
+    }
+    for script, golden, tune in (
+        ("check_inspections.sh", "inspection-golden", "inspection-tune"),
+        ("check_more_kinds.sh", "inspection-golden-2", "inspection-tune-2"),
+    ):
+        lines = scripts[script]
+        at = lines.index(f"make {golden} SEED=1 SCALE=full")
+        assert lines[at + 1] == f"make {tune} SEED=1 SCALE=full", script
+    commands = [
+        (name, line)
+        for name, lines in scripts.items()
+        for line in lines
+        if not line.lstrip().startswith("#") and "tune" in line
+    ]
+    assert commands == [
+        ("check_inspections.sh", "make inspection-tune SEED=1 SCALE=full"),
+        ("check_more_kinds.sh", "make inspection-tune-2 SEED=1 SCALE=full"),
+    ]
+
+
+def own_options(name: str) -> dict[str, object]:
+    """The options a command of the agents' app adds to those every
+    command has, each with its default."""
+    parser = load_command_class("agents", name).create_parser("manage.py", name)
+    every = vars(BaseCommand().create_parser("manage.py", "any").parse_args([]))
+    return {
+        option: default
+        for option, default in vars(parser.parse_args([])).items()
+        if option not in every
+    }
+
+
+def test_no_option_of_either_command_names_a_set_or_a_file_of_cases() -> None:
+    """protects=a search can spend no measured set and a check compares
+    under the run's own model: which cases are read follows from the
+    starting version alone, and no option says otherwise (T2-12, T2-14);
+    fails_when=`tune_inspection_agent` or `tune_check_inspection_agent`
+    takes another option than those written here, an option for a set, a
+    golden file or a file of cases, or the check one for a model; an
+    option but the folder, the model and `--fixture` has a default; or an
+    option is held to a type or a choice as it is read, so that a hosted
+    copy would be told of an argument before it is refused;
+    no_claim=the parsers are asked; what a run does with each option is
+    the tests' of the run and of the check.
+    """
+    tune = own_options("tune_inspection_agent")
+    assert tune == {
+        "dir": str(DEFAULT_WORLD_DIR),
+        "start": None,
+        "budget": None,
+        "max_usd": None,
+        "model": settings.INSPECTION_AGENT_MODEL,
+        "reflection_model": None,
+        "fixture": False,
+    }
+    check = own_options("tune_check_inspection_agent")
+    assert check == {
+        "dir": str(DEFAULT_WORLD_DIR),
+        "run": None,
+        "max_usd": None,
+        "fixture": False,
+    }
+    no_such = ("--golden", "--tune", "--cases", "--file", "--val", "--check")
+    for name, refused in (
+        ("tune_inspection_agent", no_such),
+        ("tune_check_inspection_agent", (*no_such, "--model", "--from")),
+    ):
+        parser = load_command_class("agents", name).create_parser("manage.py", name)
+        for option in refused:
+            with pytest.raises(CommandError, match="unrecognized arguments"):
+                parser.parse_args([option, "test"])
+        # `--set` is read as the start of `--settings`, which every command
+        # of Django has, and names no set.
+        as_settings = vars(parser.parse_args(["--set", "test"]))
+        assert as_settings["settings"] == "test"
+        assert {
+            option: value
+            for option, value in as_settings.items()
+            if option in (tune if name == "tune_inspection_agent" else check)
+        } == (tune if name == "tune_inspection_agent" else check)
+        # Every value is taken as text, whatever it is.
+        taken = parser.parse_args(["--max-usd", "not an amount", "--dir", "nowhere"])
+        assert (taken.max_usd, taken.dir) == ("not an amount", "nowhere")
+    parser = load_command_class("agents", "tune_inspection_agent").create_parser(
+        "manage.py", "tune_inspection_agent"
+    )
+    taken = parser.parse_args(["--budget", "many", "--from", "v9"])
+    assert (taken.budget, taken.start) == ("many", "v9")
 
 
 # --- T2-13: the guard's question --------------------------------------------------------
