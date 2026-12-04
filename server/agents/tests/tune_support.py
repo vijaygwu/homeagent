@@ -14,6 +14,7 @@ import base64
 import dataclasses
 import hashlib
 import json
+import logging
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -91,6 +92,28 @@ def with_tuning_files(files: AgentFiles, tmp_path: Path) -> Iterator[AgentFiles]
     use_files(handed_in)
     yield handed_in
     use_files(files)
+
+
+# The two tools' loggers, and levels of a test's own for them: a run sets
+# both above CRITICAL while it searches, and leaves each as it found it.
+LEVELS = {"dspy": logging.WARNING, "gepa": logging.DEBUG}
+
+
+def levels_now() -> dict[str, int]:
+    """The level each of the two tools' loggers has now."""
+    return {name: logging.getLogger(name).level for name in LEVELS}
+
+
+def with_loggers() -> Iterator[dict[str, int]]:
+    """The body of the fixture `loggers`, which a test file of the
+    harness defines by it: the two tools' loggers at levels of the test's
+    own, and put back after it as they were found."""
+    found = levels_now()
+    for name, level in LEVELS.items():
+        logging.getLogger(name).setLevel(level)
+    yield dict(LEVELS)
+    for name, level in found.items():
+        logging.getLogger(name).setLevel(level)
 
 
 # --- The made-up world, with its tune file ------------------------------------------
@@ -398,6 +421,35 @@ def by_place(
     return answer
 
 
+def kept_by(
+    said: list[str], write: Callable[[str], None] | None
+) -> Callable[[str], None]:
+    """What a run's lines are written to in a test: each line is handed
+    to `write`, where a test gives one, and kept as said once that has
+    taken it."""
+
+    def kept(line: str) -> None:
+        if write is not None:
+            write(line)
+        said.append(line)
+
+    return kept
+
+
+def closed_after(lines: int, text: str) -> Callable[[str], None]:
+    """A terminal that takes so many lines and is then closed: every
+    line after them raises `BrokenPipeError`, with a text of the test's
+    own."""
+    taken: list[str] = []
+
+    def write(line: str) -> None:
+        if len(taken) >= lines:
+            raise BrokenPipeError(text)
+        taken.append(line)
+
+    return write
+
+
 @dataclass
 class Ran:
     """How a run of the harness ended: the status, every line it printed,
@@ -451,10 +503,13 @@ def run_tune(
     fixture: bool = True,
     clock: Clock | None = None,
     pause: Callable[[float], None] | None = None,
+    write: Callable[[str], None] | None = None,
 ) -> Ran:
     """Run the harness on a folder, as its command runs it, with
     `transport` in the provider's place. No wait is made between two
-    attempts of one call unless a test hands one in."""
+    attempts of one call unless a test hands one in. Where a test hands
+    in what the run's lines are written to, a line that it raises for is
+    not kept as said."""
     model_module.testing_transport = transport
     said: list[str] = []
     status = tune_inspection_agent(
@@ -465,7 +520,7 @@ def run_tune(
         model_id=model,
         reflection_model_id=reflection,
         fixture=fixture,
-        write=said.append,
+        write=kept_by(said, write),
         clock=utc_now if clock is None else clock,
         pause=(lambda seconds: None) if pause is None else pause,
     )
@@ -522,6 +577,7 @@ def run_check(
     fixture: bool = True,
     clock: Clock | None = None,
     pause: Callable[[float], None] | None = None,
+    write: Callable[[str], None] | None = None,
 ) -> Checked:
     """Check the candidate of a run on a folder, as the command checks
     it, with `transport` in the provider's place."""
@@ -532,7 +588,7 @@ def run_check(
         run_id=run_id,
         max_usd=max_usd,
         fixture=fixture,
-        write=said.append,
+        write=kept_by(said, write),
         clock=utc_now if clock is None else clock,
         pause=(lambda seconds: None) if pause is None else pause,
     )

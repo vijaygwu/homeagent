@@ -9,9 +9,19 @@ can be imported.
 
 **The order is the eval's**, so that nothing is marked by a run that
 cannot start or cannot be paid for: the version and its sets, with every
-file held to its pin; the lock, the ledger, the models and the money; and
-only then the opening line of the tracked record and the run's folder.
-From there on, whatever goes wrong closes the run as `stopped`.
+file held to its pin; the lock, the ledger, the tracked record read whole,
+the models and the money; and only then the opening line of the tracked
+record. From that line on, whatever this module raises closes the run as
+`stopped`, by its reason or its class: the page, the run's folder, the
+search and the close all stand where an error is caught.
+
+**The close writes before it speaks.** Once the search has returned, the
+run's files are written, `texts.jsonl`, `candidate.txt` and `stopped.txt`,
+then the record's closing line and the page, and only then is a word of
+the close printed. An error of printing leaves them as written, and the
+status is 1. An error in writing a file of the run closes the run as
+`stopped`, by its class, and nothing is put forward. A check closes in
+the same order.
 
 **A run changes nothing.** What comes out is a candidate text in a file
 under var/tune/, for a person to read. A run is never resumed, and a run
@@ -60,7 +70,6 @@ from agents.spend import (
     Ledger,
     SpendError,
     SpendGuard,
-    append_line,
     read_ledger,
     utc_now,
 )
@@ -345,9 +354,11 @@ def tune_inspection_agent(
     """Search for a better text than a version of the Inspection agent's
     fixed text, and return the status `manage.py` exits with: 0 for a run
     that ended as `nothing_to_tune`, `full_score` or `budget`, and 1 for
-    one that stopped. `pause` waits between two attempts of one call;
-    left out, it sleeps. Raises `EvalError`, `SpendError` or `ModelError`
-    for a run that cannot start: nothing is written for it."""
+    one that stopped, and for one whose close could not be written or
+    printed whole. `pause` waits between two attempts of one call; left
+    out, it sleeps. Raises `EvalError`, `RecordError`, `SpendError` or
+    `ModelError` for a run that cannot start: nothing is written for
+    it."""
     # 1. The version and its sets. Nothing is called and nothing is
     # written for a file that is not the pinned one.
     prompt = version_of(version)
@@ -386,6 +397,10 @@ def tune_inspection_agent(
         if guard is not None:
             guard.lock()
             ledger = guard.ready()
+            # The record is read whole before a line is added to it: one
+            # that does not parse is a person's to repair, and the run is
+            # refused with no line and no folder.
+            read_record(runs_record)
         try:
             model = build_inspection_model(model_id, guard, known=known)
             reflection_model = build_reflection_model(proposing_id, guard)
@@ -420,10 +435,12 @@ def tune_inspection_agent(
             rollouts=folder / ROLLOUTS_FILE,
         )
 
-        # 3. The opening line and the page; then the run's folder.
+        # 3. The opening line; then the page and the run's folder.
         dspy_version = metadata.version("dspy")
         gepa_version = metadata.version("gepa")
+        at = clock().isoformat()
         opened = {
+            "at": at,
             "run": run_id,
             "agent": AGENT,
             "version": prompt.version,
@@ -443,7 +460,7 @@ def tune_inspection_agent(
         if live:
             record.append_opened(
                 runs_record,
-                at=clock().isoformat(),
+                at=at,
                 run_id=run_id,
                 agent=AGENT,
                 version=prompt.version,
@@ -460,10 +477,13 @@ def tune_inspection_agent(
                 dspy=dspy_version,
                 gepa=gepa_version,
             )
-            record.write_document(runs_record, runs_document)
-        folder.mkdir(parents=True, exist_ok=False)
-        # From here on, whatever goes wrong closes the run as stopped.
+        # The opening line stands. From here on whatever this function
+        # raises closes the run as stopped: the page, the run's folder,
+        # the search and the close each stand in a block that catches it.
         with Steps(task.stop):
+            if live:
+                record.write_document(runs_record, runs_document)
+            folder.mkdir(parents=True, exist_ok=False)
             (folder / RUN_FILE).write_text(
                 json.dumps(
                     {**opened, "additional_sha256": sha256_of(ADDITIONAL)},
@@ -483,114 +503,225 @@ def tune_inspection_agent(
                 held = _search(task, reflection_model, rollouts_budget)
             task.account.returned(held)
 
-        # 5. How it ended, and the candidate.
+        # 5. How it ended, and the candidate. The search has returned: from
+        # here to the closing line nothing is printed.
         with Steps(task.stop):
             task.close()
-        ended = _how_it_ended(task)
-        account = task.account
-        best = account.best()
-        start_right = account.count_of(task.start_text)
-        candidate: str | None = None
-        if (
-            ended in (record.FULL_SCORE, record.BUDGET)
-            and best is not None
-            and best[0] != task.start_text
-        ):
-            candidate = best[0]
-        candidate_sha256 = (
-            None
-            if candidate is None
-            else fixed_text_sha256(
-                dataclasses.replace(prompt, instructions=candidate, version=CANDIDATE)
-            )
-        )
+        spent = _spent(files, run_id, task.stop)
+        close = _close_of(task, prompt, read, folder)
 
-        # 6. The run's folder, what is printed, the closing line.
-        texts: list[Json] = [
-            {
-                "start": True,
-                "text": task.start_text,
-                "sha256": sha256_of(task.start_text),
-                "length": len(task.start_text),
-                "right": start_right,
-            }
-        ]
-        say(
-            f"text 1, the starting text {prompt.version}: sha256 "
-            f"{sha256_of(task.start_text)}, {_count_said(start_right, read)}"
-        )
-        no_text: dict[str, int] = {}
-        met = 1
-        for place, proposal in enumerate(account.proposals, start=1):
-            if proposal.reason is None and proposal.text is not None:
-                met += 1
-                right = account.count_of(proposal.text)
-                texts.append(
-                    {
-                        "proposal": place,
-                        "text": proposal.text,
-                        "sha256": sha256_of(proposal.text),
-                        "length": len(proposal.text),
-                        "right": right,
-                    }
-                )
-                say(
-                    f"text {met}, of proposal {place}: sha256 "
-                    f"{sha256_of(proposal.text)}, {_count_said(right, read)}"
-                )
-            else:
-                reason = str(proposal.reason)
-                no_text[reason] = no_text.get(reason, 0) + 1
-                texts.append(
-                    {"proposal": place, "reason": reason, "text": proposal.text}
-                )
-                say(f"proposal {place}: no text ({reason})")
-        for line in texts:
-            append_line(folder / TEXTS_FILE, line)
-        if ended == record.STOPPED:
-            say(f"ended: stopped ({task.stop.reason})")
-            if task.stop.error is not None:
-                # One JSON text, so that no character of it is raw.
-                (folder / STOPPED_FILE).write_text(
-                    json.dumps(task.stop.error) + "\n", encoding="ascii"
-                )
-                say(f"the error that stopped the run is in {folder / STOPPED_FILE}")
-        else:
-            say(f"ended: {ended}")
-        if candidate is None:
-            say(f"no candidate beat {prompt.version} on {read.sets.val}")
-        else:
-            (folder / CANDIDATE_FILE).write_bytes(candidate.encode("utf-8"))
-            say(
-                f"candidate: {folder / CANDIDATE_FILE}, sha256 "
-                f"{sha256_of(candidate)}; it is a text for a person to read, and "
-                "changes nothing"
-            )
-        spent = spent_by(_ledger(files), run_id)
-        say(cost_line(spent))
+        # 6. The run's files first: every text, the candidate, and the
+        # error that stopped the run.
+        _write_folder(folder, close, task.stop)
+        if task.stop.is_set and close.ended != record.STOPPED:
+            # A file of the run could not be written. The run closes as
+            # stopped, by the error's class, and puts nothing forward;
+            # what can still be written of its folder is.
+            close = _close_of(task, prompt, read, folder)
+            with Steps(task.stop):
+                (folder / CANDIDATE_FILE).unlink(missing_ok=True)
+            _write_folder(folder, close, task.stop)
+
+        # 7. The closing line and the page, and what the run says, kept in
+        # the run's folder. Only then is a word of the close printed.
+        lines = [*close.lines]
+        kept = folder / STOPPED_FILE
+        if kept.exists():
+            lines.append(f"the error that stopped the run is in {kept}")
+        lines += [close.last, cost_line(spent)]
         if live:
-            record.append_closed(
-                runs_record,
-                at=clock().isoformat(),
-                run_id=run_id,
-                ended=ended,
-                why=task.stop.reason if ended == record.STOPPED else None,
-                rollouts=task.made,
-                sent=task.sent,
-                proposals=len(account.proposals),
-                no_text=no_text,
-                start_right=start_right,
-                best_right=None if best is None else best[1],
-                candidate_fixed_text_sha256=candidate_sha256,
-                tokens=spent.tokens,
-                cost_microusd=spent.cost_micro,
+            with Steps(task.stop):
+                record.append_closed(
+                    runs_record,
+                    at=clock().isoformat(),
+                    run_id=run_id,
+                    ended=close.ended,
+                    why=close.why,
+                    rollouts=task.made,
+                    sent=task.sent,
+                    proposals=close.proposals,
+                    no_text=close.no_text,
+                    start_right=close.start_right,
+                    best_right=close.best_right,
+                    candidate_fixed_text_sha256=close.candidate_sha256,
+                    tokens=spent.tokens,
+                    cost_microusd=spent.cost_micro,
+                )
+                record.write_document(runs_record, runs_document)
+        if task.stop.is_set and close.ended != record.STOPPED:
+            lines.append(
+                f"the close of the run was not written whole: {task.stop.reason}"
             )
-            record.write_document(runs_record, runs_document)
-        (folder / REPORT_FILE).write_text("\n".join(said) + "\n", encoding="utf-8")
-        return 1 if ended == record.STOPPED else 0
+        with Steps(task.stop):
+            (folder / REPORT_FILE).write_text(
+                "\n".join([*said, *lines]) + "\n", encoding="utf-8"
+            )
+        # An error of printing leaves everything above as it was written.
+        with Steps(task.stop):
+            for line in lines:
+                write(line)
+        return 1 if task.stop.is_set else 0
     finally:
         if guard is not None:
             guard.unlock()
+
+
+@dataclasses.dataclass(frozen=True)
+class Close:
+    """How a run closes, worked out from the run's own account once the
+    search has returned: how it ended and, for a run that stopped, why;
+    the two counts; the candidate, where one is put forward, with the hash
+    of its fixed text; the proposals and those that gave no text, by
+    reason; the lines of `texts.jsonl`; and what the run says of it all:
+    a line for each text and how it ended, and last where the candidate
+    is, or that there is none."""
+
+    ended: str
+    why: str | None
+    start_right: int | None
+    best_right: int | None
+    candidate: str | None
+    candidate_sha256: str | None
+    proposals: int
+    no_text: dict[str, int]
+    texts: list[Json]
+    lines: list[str]
+    last: str
+
+
+def _close_of(task: Task, prompt: InspectionPrompt, read: Read, folder: Path) -> Close:
+    """Work out how a run closes. It writes nothing and prints nothing: a
+    run whose stop is set after it was asked is asked again."""
+    ended = _how_it_ended(task)
+    account = task.account
+    best = account.best()
+    start_right = account.count_of(task.start_text)
+    candidate: str | None = None
+    if (
+        ended in (record.FULL_SCORE, record.BUDGET)
+        and best is not None
+        and best[0] != task.start_text
+    ):
+        candidate = best[0]
+    candidate_sha256 = (
+        None
+        if candidate is None
+        else fixed_text_sha256(
+            dataclasses.replace(prompt, instructions=candidate, version=CANDIDATE)
+        )
+    )
+    texts: list[Json] = [
+        {
+            "start": True,
+            "text": task.start_text,
+            "sha256": sha256_of(task.start_text),
+            "length": len(task.start_text),
+            "right": start_right,
+        }
+    ]
+    of_the_start = (
+        f"text 1, the starting text {prompt.version}: sha256 "
+        f"{sha256_of(task.start_text)}, {_count_said(start_right, read)}"
+    )
+    lines = [of_the_start]
+    no_text: dict[str, int] = {}
+    met = 1
+    for place, proposal in enumerate(account.proposals, start=1):
+        if proposal.reason is None and proposal.text is not None:
+            met += 1
+            right = account.count_of(proposal.text)
+            texts.append(
+                {
+                    "proposal": place,
+                    "text": proposal.text,
+                    "sha256": sha256_of(proposal.text),
+                    "length": len(proposal.text),
+                    "right": right,
+                }
+            )
+            lines.append(
+                f"text {met}, of proposal {place}: sha256 "
+                f"{sha256_of(proposal.text)}, {_count_said(right, read)}"
+            )
+        else:
+            reason = str(proposal.reason)
+            no_text[reason] = no_text.get(reason, 0) + 1
+            texts.append({"proposal": place, "reason": reason, "text": proposal.text})
+            lines.append(f"proposal {place}: no text ({reason})")
+    if ended == record.STOPPED:
+        lines.append(f"ended: stopped ({task.stop.reason})")
+    else:
+        lines.append(f"ended: {ended}")
+    if candidate is None:
+        last = f"no candidate beat {prompt.version} on {read.sets.val}"
+    else:
+        last = (
+            f"candidate: {folder / CANDIDATE_FILE}, sha256 {sha256_of(candidate)}; "
+            "it is a text for a person to read, and changes nothing"
+        )
+    return Close(
+        ended=ended,
+        why=task.stop.reason if ended == record.STOPPED else None,
+        start_right=start_right,
+        best_right=None if best is None else best[1],
+        candidate=candidate,
+        candidate_sha256=candidate_sha256,
+        proposals=len(account.proposals),
+        no_text=no_text,
+        texts=texts,
+        lines=lines,
+        last=last,
+    )
+
+
+def _write_texts(folder: Path, close: Close, error: str | None) -> None:
+    """`texts.jsonl`: each line as the records' lines are written."""
+    (folder / TEXTS_FILE).write_text(
+        "".join(
+            json.dumps(line, sort_keys=True, separators=(",", ":")) + "\n"
+            for line in close.texts
+        ),
+        encoding="ascii",
+    )
+
+
+def _write_candidate(folder: Path, close: Close, error: str | None) -> None:
+    """`candidate.txt`: the candidate as UTF-8 with nothing added."""
+    if close.candidate is not None:
+        (folder / CANDIDATE_FILE).write_bytes(close.candidate.encode("utf-8"))
+
+
+def _write_stopped(folder: Path, close: Close, error: str | None) -> None:
+    """`stopped.txt`, for a run that an error stopped by its class: that
+    error whole, as one JSON text, so that no character of it is raw."""
+    if close.ended == record.STOPPED and error is not None:
+        (folder / STOPPED_FILE).write_text(json.dumps(error) + "\n", encoding="ascii")
+
+
+def _write_folder(folder: Path, close: Close, stop: Stop) -> None:
+    """Write what a run's folder holds of its close, each file whole and
+    each in a block of its own, so that one that cannot be written keeps
+    no other from being written. Where a file of a run that had not
+    stopped cannot be written, the run's stop is set by the error's class
+    and nothing more is written: the run is then closed again, as
+    stopped."""
+    for write_file in (_write_texts, _write_candidate, _write_stopped):
+        with Steps(stop):
+            write_file(folder, close, stop.error)
+        if stop.is_set and close.ended != record.STOPPED:
+            return
+
+
+def _spent(files: AgentFiles, run_id: str, stop: Stop) -> Spent:
+    """What the ledger holds under a run's id, or a check's. Where the
+    ledger cannot be read, the stop is set as for any other error after
+    the opening line, and nothing is counted."""
+    spent = Spent(
+        tokens=dict.fromkeys(TOKEN_KINDS, 0), cost_micro=0, attempts=0, unsettled=0
+    )
+    with Steps(stop):
+        spent = spent_by(_ledger(files), run_id)
+    return spent
 
 
 def _count_said(right: int | None, read: Read) -> str:
@@ -616,11 +747,12 @@ def check_candidate(
     """Ask the starting text and the candidate of one run, each once, for
     every case of the run's held-back set, which no run scores a text on,
     and return the status `manage.py` exits with: 0 for a check that
-    asked every case, 1 for one that stopped. The model is the run's own,
-    by its opening line, so that the two texts are compared under the
-    model the candidate was chosen with. Raises `EvalError`, `SpendError`
-    or `ModelError` for a check that cannot start: nothing is written for
-    it."""
+    asked every case, 1 for one that stopped and for one whose close
+    could not be written or printed whole. The model is the run's own, by
+    its opening line, so that the two texts are compared under the model
+    the candidate was chosen with. Raises `EvalError`, `RecordError`,
+    `SpendError` or `ModelError` for a check that cannot start: nothing
+    is written for it."""
     files = agent_files()
     runs_record, runs_document, runs = tuning_files(files)
     if run_id is None:
@@ -667,12 +799,6 @@ def check_candidate(
     model_id = str(opening.get("model"))
     check_id = run_id_at(clock)
     known: dict[str, pictures.Scene] = {}
-    said: list[str] = []
-
-    def say(line: str) -> None:
-        said.append(line)
-        write(line)
-
     guard = (
         SpendGuard(files.spend, run_max_micro=max_micro, clock=clock)
         if is_live(model_id)
@@ -721,13 +847,15 @@ def check_candidate(
             candidate_fixed_text_sha256=str(candidate_sha256),
             max_usd=str(max_usd),
         )
-        record.write_document(runs_record, runs_document)
         counts = {
             "start": dict.fromkeys(CLASSES, 0),
             "candidate": dict.fromkeys(CLASSES, 0),
         }
+        # The opening line stands. From here on whatever this function
+        # raises closes the check as stopped.
         with Steps(task.stop):
-            say(
+            record.write_document(runs_record, runs_document)
+            write(
                 f"check {check_id} of run {run_id}: {len(read.check)} cases of "
                 f"{read.sets.check}, model {model_id}, limit {max_usd} dollars"
             )
@@ -745,54 +873,72 @@ def check_candidate(
                     counts[which][rolled.grade] += 1
         with Steps(task.stop):
             task.close()
-        spent = spent_by(_ledger(files), check_id)
-        if task.stop.is_set:
-            say(f"the check stopped: {task.stop.reason}")
+        spent = _spent(files, check_id, task.stop)
+
+        # The close, in a run's order: the error that stopped the check,
+        # kept whole; then the record's line and the page; and only then
+        # a word of it. An error of printing leaves them as written.
+        stopped = task.stop.is_set
+        words: list[str] = []
+        if stopped:
+            words.append(f"the check stopped: {task.stop.reason}")
             if task.stop.error is not None:
                 # As a run's: one JSON text, so that no character is raw.
                 kept = folder / f"check-{check_id}-{STOPPED_FILE}"
-                kept.write_text(json.dumps(task.stop.error) + "\n", encoding="ascii")
-                say(f"the error that stopped the check is in {kept}")
-            say(cost_line(spent))
-            record.append_check_stopped(
-                runs_record,
-                at=clock().isoformat(),
-                check_id=check_id,
-                run_id=run_id,
-                why=str(task.stop.reason),
-                rollouts=task.made,
-                tokens=spent.tokens,
-                cost_microusd=spent.cost_micro,
-            )
-            record.write_document(runs_record, runs_document)
-            return 1
-        for which, name in (
-            ("start", f"the starting text {prompt.version}"),
-            ("candidate", "the candidate"),
-        ):
-            say(
-                f"{name}: "
-                + ", ".join(
-                    f"{grade.replace('_', ' ')} {counts[which][grade]}"
-                    for grade in CLASSES
+                with Steps(task.stop):
+                    kept.write_text(
+                        json.dumps(task.stop.error) + "\n", encoding="ascii"
+                    )
+                if kept.exists():
+                    words.append(f"the error that stopped the check is in {kept}")
+        else:
+            for which, name in (
+                ("start", f"the starting text {prompt.version}"),
+                ("candidate", "the candidate"),
+            ):
+                words.append(
+                    f"{name}: "
+                    + ", ".join(
+                        f"{grade.replace('_', ' ')} {counts[which][grade]}"
+                        for grade in CLASSES
+                    )
+                    + f", of {len(read.check)}"
                 )
-                + f", of {len(read.check)}"
+            words.append(record.ASKED_ONCE)
+        words.append(cost_line(spent))
+        with Steps(task.stop):
+            if stopped:
+                record.append_check_stopped(
+                    runs_record,
+                    at=clock().isoformat(),
+                    check_id=check_id,
+                    run_id=run_id,
+                    why=str(task.stop.reason),
+                    rollouts=task.made,
+                    tokens=spent.tokens,
+                    cost_microusd=spent.cost_micro,
+                )
+            else:
+                record.append_checked(
+                    runs_record,
+                    at=clock().isoformat(),
+                    check_id=check_id,
+                    run_id=run_id,
+                    start=counts["start"],
+                    candidate=counts["candidate"],
+                    sent=task.sent,
+                    tokens=spent.tokens,
+                    cost_microusd=spent.cost_micro,
+                )
+            record.write_document(runs_record, runs_document)
+        if task.stop.is_set and not stopped:
+            words.append(
+                f"the close of the check was not written whole: {task.stop.reason}"
             )
-        say(record.ASKED_ONCE)
-        say(cost_line(spent))
-        record.append_checked(
-            runs_record,
-            at=clock().isoformat(),
-            check_id=check_id,
-            run_id=run_id,
-            start=counts["start"],
-            candidate=counts["candidate"],
-            sent=task.sent,
-            tokens=spent.tokens,
-            cost_microusd=spent.cost_micro,
-        )
-        record.write_document(runs_record, runs_document)
-        return 0
+        with Steps(task.stop):
+            for word in words:
+                write(word)
+        return 1 if task.stop.is_set else 0
     finally:
         if guard is not None:
             guard.unlock()

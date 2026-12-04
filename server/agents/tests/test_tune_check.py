@@ -38,6 +38,7 @@ from agents.tests.tune_support import (
     Ran,
     Scripted,
     TuneWorld,
+    closed_after,
     lawn_only_with,
     mended,
     run_check,
@@ -462,6 +463,88 @@ def test_a_check_that_an_error_of_no_known_class_stops_says_its_class(
     lines = checked.lines
     assert [line["class"] for line in lines] == [lines[0]["class"], "right", None]
     a_second_check_runs(world, files, ran)
+
+
+def but_for_its_check(line: Json) -> Json:
+    """A line of the record without its check's id and its time."""
+    return {
+        name: value for name, value in line.items() if name not in ("check_id", "at")
+    }
+
+
+def test_a_check_whose_close_cannot_be_printed_is_written_before_it_is_said(
+    world: TuneWorld, tuning_files: AgentFiles, marker_key: str
+) -> None:
+    """protects=120 paid calls are not lost at a check's last step: its
+    `checked` line and the page are written before a word of its close is
+    printed, so that a terminal that was closed loses the words alone
+    ("The check of a candidate", in a run's order);
+    fails_when=a check whose printing raises `BrokenPipeError` from the
+    first line of its close lacks its `checked` line, holds another one
+    than the same check holds where it can print, lacks its entry of the
+    page, ends with status 0, raises out of the function, or keeps the
+    lock;
+    no_claim=the terminal is a function of the test's own that raises; a
+    scripted transport stands in for the provider.
+    """
+    files = tuning_files
+    assert files.tuning_runs_document is not None
+    ran = the_run(world, files)
+    answers = lawn_only_with(world)
+    whole = run_check(world, files, Scripted(world, photographs=answers), ran.run_id)
+    assert whole.status == 0, whole.output
+    asked = Scripted(world, photographs=answers)
+    broken = run_check(world, files, asked, ran.run_id, write=closed_after(1, MARKED))
+    assert broken.status == 1
+    # Its first line was printed, and no word of its close.
+    assert len(broken.said) == 1 and broken.said[0].startswith("check ")
+    assert len(asked.photographed) == 120 == len(broken.lines)
+    lines = broken.record
+    assert [line["kind"] for line in lines[2:]] == ["check_opened", "checked"] * 2
+    assert lines[5]["check_id"] == broken.check_id != whole.check_id
+    assert but_for_its_check(lines[5]) == but_for_its_check(lines[3])
+    assert lines[5]["candidate"]["right"] == 60 and lines[5]["sent"] == 120
+    page = files.tuning_runs_document.read_text()
+    assert page == record.render_document(lines)
+    assert page.count("- The candidate: right 60, ") == 2 and "not closed" not in page
+    held(files).unlock()
+
+
+def test_a_check_whose_line_cannot_be_written_says_so_and_ends_with_1(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """protects=a check whose record cannot be written at its close does
+    not end as if it had been: it says what it counted and that its close
+    was not written whole, and its status is 1 ("The check of a
+    candidate");
+    fails_when=a check in which the appending of the `checked` line
+    raises an `OSError` raises out of the function, ends with status 0,
+    does not say that its close was not written whole, writes a word of
+    the error's text to a terminal, or keeps the lock;
+    no_claim=the record's function is made to raise for the length of
+    this test.
+    """
+    files = tuning_files
+    ran = the_run(world, files)
+
+    def raises(*handed: Any, **named: Any) -> None:
+        raise OSError(MARKED)
+
+    monkeypatch.setattr(record, "append_checked", raises)
+    transport = Scripted(world, photographs=lawn_only_with(world))
+    checked = run_check(world, files, transport, ran.run_id)
+    assert checked.status == 1, checked.output
+    assert [line["kind"] for line in checked.record[2:]] == ["check_opened"]
+    assert "the candidate: right 60, false finding 0, missed 0, " in checked.output
+    assert checked.said[-1] == "the close of the check was not written whole: OSError"
+    captured = capfd.readouterr()
+    everywhere = checked.output + captured.out + captured.err
+    assert not [word for word in MARKED.split() if len(word) > 4 and word in everywhere]
+    held(files).unlock()
 
 
 # --- T2-15: the two commands ------------------------------------------------------------

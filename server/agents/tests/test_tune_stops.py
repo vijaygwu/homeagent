@@ -43,27 +43,35 @@ import pytest
 from dspy.adapters.json_adapter import JSONAdapter
 from dspy.teleprompt.gepa.gepa_utils import DspyAdapter
 
+from agents import model as model_module
 from agents.files import AgentFiles
 from agents.inspection_grading import grade_case
 from agents.inspection_model import INSTRUCTIONS_V1, largest_call_micro
 from agents.prices import micro_to_dollars
+from agents.record import RecordError
 from agents.spend import SpendGuard, read_ledger
 from agents.tests.inspection_eval_support import USAGE
-from agents.tests.support import api_error, message
+from agents.tests.support import api_error, held, manage, message
 from agents.tests.tune_support import (
+    LEVELS,
     Photographs,
     Ran,
     Reply,
     Scripted,
     TuneWorld,
     by_place,
+    closed_after,
+    lawn_only_with,
+    levels_now,
     mended,
     proposal,
+    run_check,
     run_tune,
+    with_loggers,
     with_tuning_files,
     write_tune_world,
 )
-from tuning import gepa_run
+from tuning import gepa_run, record
 from tuning import inspection as tuned
 from tuning import run as run_module
 from tuning.inspection import Account, Stop, Task, TuneStopped
@@ -97,6 +105,13 @@ def tuning_files(files: AgentFiles, tmp_path: Path) -> Iterator[AgentFiles]:
 @pytest.fixture
 def world(tmp_path: Path) -> TuneWorld:
     return write_tune_world(tmp_path / "world")
+
+
+@pytest.fixture(autouse=True)
+def loggers() -> Iterator[dict[str, int]]:
+    """Every test of this file meets the two tools' loggers at levels of
+    its own: a run that stops leaves them as it found them."""
+    yield from with_loggers()
 
 
 @pytest.fixture
@@ -140,8 +155,13 @@ def ended_stopped(
     assert not (ran.folder / "candidate.txt").exists()
     assert closed["candidate_fixed_text_sha256"] is None
     assert not [line for line in ran.said if line.startswith("candidate:")]
-    # Once the stop was set, nothing was sent.
+    # Once the stop was set, nothing was sent: the transport watched the
+    # stop of the run's own task, the last one built, which is set.
+    assert transport.tasks and transport.tasks[-1].run_id == ran.run_id
+    assert transport.tasks[-1].stop.is_set
     assert transport.late == 0
+    # The two tools' loggers are as the run found them.
+    assert levels_now() == LEVELS
     # The lock is let go: a second run can take it.
     guard = SpendGuard(files.spend)
     guard.lock()
@@ -837,6 +857,323 @@ def test_a_search_that_raises_stops_the_run_by_the_errors_class(
     assert [line["right"] for line in ran.lines("texts.jsonl")] == [None]
 
 
+# --- The close of a run, and what follows its opening line ------------------------------
+
+
+def put_forward(
+    world: TuneWorld, files: AgentFiles, tasks: list[Task], **named: Any
+) -> tuple[Ran, Watching]:
+    """A run of T2-6's kind: a proposal that mends the starting text is
+    put forward as the candidate."""
+    transport = Watching(
+        world, photographs=lawn_only_with(world), proposals=[GOOD], tasks=tasks
+    )
+    return run_tune(world, files, transport, budget="400", **named), transport
+
+
+def but_for_its_run(line: Json) -> Json:
+    """A line of the record without its run's id and its time."""
+    return {name: value for name, value in line.items() if name not in ("run", "at")}
+
+
+def lock_is_free(files: AgentFiles) -> bool:
+    guard = SpendGuard(files.spend)
+    guard.lock()
+    guard.unlock()
+    return True
+
+
+def test_a_close_that_cannot_be_printed_is_written_before_it_is_said(
+    world: TuneWorld, tuning_files: AgentFiles, marker_key: str, tasks: list[Task]
+) -> None:
+    """protects=a paid search is not lost at its last step: once the
+    search has returned, the run's files, the record's closing line and
+    the page are written before a word of the close is printed, so that
+    a terminal that was closed loses the words and nothing else ("A
+    run", steps 6 and 7);
+    fails_when=a run of T2-6's kind whose printing raises
+    `BrokenPipeError` from the first line of its close lacks
+    `candidate.txt` or `texts.jsonl`, holds another closing line than the
+    same run holds where it can print, lacks its report or its entry of
+    the page, ends with status 0, raises out of the function, or keeps
+    the lock;
+    no_claim=the terminal is a function of the test's own that raises;
+    a scripted transport stands in for both models.
+    """
+    files = tuning_files
+    assert files.tuning_runs_document is not None
+    whole, _ = put_forward(world, files, tasks)
+    assert whole.status == 0 and "ended: full_score" in whole.said
+    broken, _ = put_forward(world, files, tasks, write=closed_after(1, MARKED))
+    assert broken.status == 1
+    # The opening line was printed, and no word of the close.
+    assert len(broken.said) == 1 and broken.said[0].startswith("tune ")
+    assert (broken.folder / "candidate.txt").read_bytes() == GOOD.encode()
+    assert broken.lines("texts.jsonl") == whole.lines("texts.jsonl")
+    assert [line["right"] for line in broken.lines("texts.jsonl")] == [49, 60]
+    _opened, closed_whole, _again, closed = broken.record
+    assert (closed["kind"], closed["run"]) == ("closed", broken.run_id)
+    assert but_for_its_run(closed) == but_for_its_run(closed_whole)
+    assert closed["ended"] == "full_score" and closed["candidate_fixed_text_sha256"]
+    # What the run would have said is kept in its folder.
+    report = (broken.folder / "report.txt").read_text().splitlines()
+    assert report[0] == broken.said[0]
+    assert report[1:] == [
+        line.replace(whole.run_id, broken.run_id) for line in whole.said[1:]
+    ]
+    page = files.tuning_runs_document.read_text()
+    assert page == record.render_document(broken.record)
+    assert page.count("- Ended: full score") == 2 and "not closed" not in page
+    assert not (broken.folder / "stopped.txt").exists()
+    assert lock_is_free(files)
+
+
+@pytest.mark.parametrize("name", ["texts.jsonl", "candidate.txt"])
+def test_a_file_of_the_close_that_cannot_be_written_stops_the_run(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    tasks: list[Task],
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    name: str,
+) -> None:
+    """protects=a run that cannot write a file of its close does not end
+    as if it had: it closes as `stopped`, by the error's class, with its
+    closing line, puts nothing forward, and keeps of its folder what can
+    still be written ("A run", step 3);
+    fails_when=a run of T2-6's kind in which the writing of `texts.jsonl`
+    or of `candidate.txt` raises an `OSError` raises out of the function,
+    lacks its closing line, closes otherwise than `stopped` with the
+    reason `OSError` and status 1, leaves a `candidate.txt`, does not
+    keep the error whole in `stopped.txt`, loses `texts.jsonl` where the
+    candidate alone could not be written, or writes a word of the error's
+    text to a terminal;
+    no_claim=the file's writing is made to raise for the length of this
+    test, each time it is tried.
+    """
+    files = tuning_files
+    as_text, as_bytes = Path.write_text, Path.write_bytes
+
+    def write_text(self: Path, *handed: Any, **named: Any) -> Any:
+        if self.name == name:
+            raise OSError(MARKED)
+        return as_text(self, *handed, **named)
+
+    def write_bytes(self: Path, *handed: Any, **named: Any) -> Any:
+        if self.name == name:
+            raise OSError(MARKED)
+        return as_bytes(self, *handed, **named)
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+    monkeypatch.setattr(Path, "write_bytes", write_bytes)
+    ran, transport = put_forward(world, files, tasks)
+    closed = ended_stopped(ran, transport, files, "OSError")
+    assert (closed["start_right"], closed["best_right"]) == (49, 60)
+    assert closed["proposals"] == 1
+    assert closed["rollouts"] == len(transport.photographed) == 129
+    assert "no candidate beat v1 on tune" in ran.said
+    assert never_said(MARKED, ran, capfd)
+    kept = kept_error(ran)
+    assert MARKED in kept and "OSError" in kept and "Traceback" in kept
+    texts = ran.lines("texts.jsonl")
+    if name == "candidate.txt":
+        # Every text and its count is kept, the one not put forward too.
+        assert [(line["text"], line["right"]) for line in texts] == [
+            (START, 49),
+            (GOOD, 60),
+        ]
+    else:
+        assert not (ran.folder / "texts.jsonl").exists()
+    assert (ran.folder / "report.txt").read_text() == ran.output + "\n"
+
+
+@pytest.mark.parametrize("what", ["the closing line", "the page"])
+def test_a_closing_line_or_a_page_that_cannot_be_written_ends_with_1(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    tasks: list[Task],
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    what: str,
+) -> None:
+    """protects=a run whose record or page cannot be written at its close
+    still keeps its files, says what it found and that its close was not
+    written whole, and does not end with status 0 ("A run", steps 6 and
+    7);
+    fails_when=a run of T2-6's kind in which the appending of the closing
+    line, or the writing of the page after it, raises an `OSError` raises
+    out of the function, lacks `candidate.txt` or `texts.jsonl`, ends
+    with status 0, does not say that its close was not written whole,
+    writes a word of the error's text to a terminal, keeps the lock, or,
+    where the page alone failed, lacks the closing line the run would
+    have had;
+    no_claim=the record's function is made to raise for the length of
+    this test.
+    """
+    files = tuning_files
+    if what == "the closing line":
+
+        def raises(*handed: Any, **named: Any) -> None:
+            raise OSError(MARKED)
+
+        monkeypatch.setattr(record, "append_closed", raises)
+    else:
+        written: list[int] = []
+        real = record.write_document
+
+        def at_the_close(*handed: Any) -> None:
+            written.append(1)
+            if len(written) == 2:
+                raise OSError(MARKED)
+            real(*handed)
+
+        monkeypatch.setattr(record, "write_document", at_the_close)
+    ran, _ = put_forward(world, files, tasks)
+    assert ran.status == 1, ran.output
+    assert (ran.folder / "candidate.txt").read_bytes() == GOOD.encode()
+    assert [line["right"] for line in ran.lines("texts.jsonl")] == [49, 60]
+    assert "ended: full_score" in ran.said
+    assert ran.said[-1] == "the close of the run was not written whole: OSError"
+    assert (ran.folder / "report.txt").read_text() == ran.output + "\n"
+    assert never_said(MARKED, ran, capfd)
+    kinds = [line["kind"] for line in ran.record]
+    if what == "the closing line":
+        assert kinds == ["opened"]
+    else:
+        assert kinds == ["opened", "closed"]
+        closed = ran.record[-1]
+        assert (closed["ended"], closed["best_right"]) == ("full_score", 60)
+        assert closed["candidate_fixed_text_sha256"] is not None
+    assert lock_is_free(files)
+
+
+@pytest.mark.parametrize("what", ["the page", "the run's folder"])
+def test_an_error_after_the_opening_line_closes_the_run(
+    world: TuneWorld,
+    tuning_files: AgentFiles,
+    marker_key: str,
+    tasks: list[Task],
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    what: str,
+) -> None:
+    """protects=no run leaves an opening line with no closing line for an
+    error of its own: the page and the run's folder are made after the
+    opening line, where whatever is raised closes the run as `stopped`,
+    by its class ("A run", step 3);
+    fails_when=a run in which the writing of the page at the opening, or
+    the making of the run's folder, raises raises out of the function,
+    lacks its closing line, closes otherwise than `stopped` with the
+    error's class and status 1, sends a request, writes a word of the
+    error's text to a terminal, or keeps the lock;
+    no_claim=the page's writing, or the folder's making, is made to raise
+    for the length of this test.
+    """
+    files = tuning_files
+    assert files.tuning_runs is not None
+    if what == "the page":
+        written: list[int] = []
+        real = record.write_document
+
+        def at_the_opening(*handed: Any) -> None:
+            written.append(1)
+            if len(written) == 1:
+                raise OSError(MARKED)
+            real(*handed)
+
+        monkeypatch.setattr(record, "write_document", at_the_opening)
+        reason = "OSError"
+    else:
+        make = Path.mkdir
+
+        def mkdir(self: Path, *handed: Any, **named: Any) -> None:
+            if self.parent.name == "inspection-agent":
+                raise FileExistsError(MARKED)
+            make(self, *handed, **named)
+
+        monkeypatch.setattr(Path, "mkdir", mkdir)
+        reason = "FileExistsError"
+    transport = Watching(world, tasks=tasks)
+    ran = run_tune(world, files, transport, budget="400")
+    assert ran.status == 1, ran.output
+    assert transport.got == [] and len(tasks) == 1
+    opened, closed = ran.record
+    assert (opened["kind"], closed["kind"]) == ("opened", "closed")
+    assert closed["run"] == opened["run"]
+    assert (closed["ended"], closed["why"]) == ("stopped", reason)
+    assert (closed["rollouts"], closed["start_right"]) == (0, None)
+    assert f"ended: stopped ({reason})" in ran.said
+    assert "no candidate beat v1 on tune" in ran.said
+    # The search was never begun, and its opening line never printed.
+    assert not [line for line in ran.said if line.startswith("tune ")]
+    assert not (files.tuning_runs / "inspection-agent" / opened["run"]).exists()
+    assert never_said(MARKED, ran, capfd)
+    assert lock_is_free(files)
+
+
+def test_a_record_that_does_not_parse_is_added_to_by_no_run_and_no_check(
+    world: TuneWorld, tuning_files: AgentFiles, marker_key: str, tasks: list[Task]
+) -> None:
+    """protects=a record that a person must repair gains no line: a run
+    reads the tracked record whole before its opening line, and a run
+    and a check whose record does not parse are refused as every other
+    refusal is made, with no line, no page and no folder ("A run", the
+    order);
+    fails_when=with an earlier line of the tracked record that does not
+    parse, a run or a check adds a line to it, writes the page, makes a
+    folder, builds a task, sends a request, is refused with another
+    error than the record's own, or keeps the lock; or either command
+    exits otherwise than 1 with the record's reason;
+    no_claim=the record is a test's own file; a run with the stand-in,
+    which writes no line, does not read it.
+    """
+    files = tuning_files
+    assert files.tuning_runs_record is not None and files.tuning_runs is not None
+    assert files.tuning_runs_document is not None
+    # A ledger first, as a checkout that has spent money has one.
+    held(files).unlock()
+    run_id = "20261203T100000000000Z"
+    damaged = b'{"kind":"opened","run":"' + run_id.encode() + b'"}\nno line at all\n'
+    files.tuning_runs_record.parent.mkdir(parents=True, exist_ok=True)
+    files.tuning_runs_record.write_bytes(damaged)
+    transport = Watching(world, tasks=tasks)
+
+    def nothing_was_done() -> bool:
+        assert files.tuning_runs_record is not None and files.tuning_runs is not None
+        assert files.tuning_runs_document is not None
+        return (
+            files.tuning_runs_record.read_bytes() == damaged
+            and not files.tuning_runs.exists()
+            and not files.tuning_runs_document.exists()
+            and transport.got == []
+            and tasks == []
+            and lock_is_free(files)
+        )
+
+    with pytest.raises(RecordError) as refused:
+        run_tune(world, files, transport, budget="66")
+    reason = refused.value.reason
+    assert reason.startswith(f"{files.tuning_runs_record} does not parse at line 2")
+    assert nothing_was_done()
+    with pytest.raises(RecordError) as refused:
+        run_check(world, files, transport, run_id)
+    assert refused.value.reason == reason and nothing_was_done()
+    # As each command says it.
+    arguments = ("--dir", str(world.folder), "--fixture", "--max-usd", "12")
+    model_module.testing_transport = transport
+    for_a_run = (*arguments, "--from", "v1", "--budget", "66")
+    a_run = manage("tune_inspection_agent", *for_a_run)
+    assert (a_run.exit_code, a_run.output) == (1, reason) and nothing_was_done()
+    a_check = manage("tune_check_inspection_agent", *arguments, "--run", run_id)
+    assert (a_check.exit_code, a_check.output) == (1, reason) and nothing_was_done()
+    # A run with the stand-in writes no line of the record, and runs.
+    stand_in = run_tune(world, files, None, model="stand-in", budget="66")
+    assert stand_in.status == 0 and "ended: nothing_to_tune" in stand_in.said
+    assert files.tuning_runs_record.read_bytes() == damaged
+
+
 # --- An interrupt -----------------------------------------------------------------------
 
 
@@ -855,56 +1192,76 @@ def handler_of_the_test(handler: Any) -> Iterator[None]:
         )
 
 
+# What happens around a second interrupt, in the order it must happen.
+STOP_SET = "the stop is set"
+SECOND_SENT = "the second signal is sent"
+REACHED = "an interrupt reaches the call"
+
+
 @dataclass
 class Interrupting:
     """What a test of an interrupt holds: an event the transport sets
-    when it has the request the test waits for, an event that is set when
+    when it has the request the test waits for; an event that is set when
     an interrupt was handled, by the run's stop being set or by the
-    test's own handler, and the thread that sends."""
+    test's own handler; an event the transport sets once the first
+    interrupt was handled and nothing was raised in the call for it,
+    which is what a second signal waits for; the order of what happened;
+    and the thread that sends."""
 
     in_call: threading.Event = field(default_factory=threading.Event)
     handled: threading.Event = field(default_factory=threading.Event)
+    go_on: threading.Event = field(default_factory=threading.Event)
     called_off: threading.Event = field(default_factory=threading.Event)
     sent: list[int] = field(default_factory=list)
+    order: list[str] = field(default_factory=list)
     sender: threading.Thread | None = None
 
     def tell_of_the_stop(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Have every setting of a run's stop set the event."""
+        """Have every setting of a run's stop set the event, and note
+        the first."""
         real = Stop.set
-        handled = self.handled
 
         def set_and_tell(
             stop: Stop, reason: str, error: BaseException | None = None
         ) -> None:
             real(stop, reason, error)
-            handled.set()
+            if not self.handled.is_set():
+                self.order.append(STOP_SET)
+            self.handled.set()
 
         monkeypatch.setattr(Stop, "set", set_and_tell)
 
     def send(self, times: int) -> None:
         """Start the thread that sends SIGINT to the main thread, once
-        the transport holds the request: once, or a second time when the
-        first was handled."""
+        the transport holds the request: once, or a second time once the
+        transport says to go on. Each sending is noted before it is
+        made."""
         main = threading.main_thread().ident
         assert main is not None
 
         def sending() -> None:
             if not self.in_call.wait(WAIT) or self.called_off.is_set():
                 return
-            signal.pthread_kill(main, signal.SIGINT)
             self.sent.append(1)
-            if times == 2 and self.handled.wait(WAIT):
-                signal.pthread_kill(main, signal.SIGINT)
+            signal.pthread_kill(main, signal.SIGINT)
+            if times == 2:
+                self.go_on.wait(WAIT)
+                if self.called_off.is_set() or not self.go_on.is_set():
+                    return
+                self.order.append(SECOND_SENT)
                 self.sent.append(2)
+                signal.pthread_kill(main, signal.SIGINT)
 
         self.sender = threading.Thread(target=sending)
         self.sender.start()
 
     def end(self) -> None:
         """Let the sending thread end, and wait for it: after this no
-        signal of the test is on its way."""
+        signal of the test is on its way. A second signal that was not
+        yet sent is called off, and is not sent."""
         self.called_off.set()
         self.in_call.set()
+        self.go_on.set()
         assert self.sender is not None
         self.sender.join(WAIT)
         assert not self.sender.is_alive()
@@ -1007,8 +1364,9 @@ def test_a_second_interrupt_reaches_the_run_and_ends_it(
     `SIG_DFL` or `SIG_IGN`, a second SIGINT sent while the main thread is
     in a call of the first pass does not reach that call as a
     `KeyboardInterrupt`, or is caught by a guard or by one of the two
-    tools before it leaves the search; a function that stood before is
-    not the one called; the run ends otherwise than `stopped` with "interrupted" and
+    tools before it leaves the search; the first interrupt already raises
+    in the call, before the second signal is sent; a function that stood
+    before is not the one called; the run ends otherwise than `stopped` with "interrupted" and
     status 1; a request is sent after it; or the handler that stood
     before the run is not put back;
     no_claim=the signals are sent to this process's own main thread, by
@@ -1037,8 +1395,14 @@ def test_a_second_interrupt_reaches_the_run_and_ends_it(
             assert signal.getsignal(signal.SIGINT) is not before, NO_HANDLER
             held.in_call.set()
             try:
-                never.wait(WAIT)
+                # The first interrupt is handled in this thread, inside
+                # this wait: its handler sets the stop and returns. Only
+                # then is the second signal let go.
+                if held.handled.wait(WAIT):
+                    held.go_on.set()
+                    never.wait(WAIT)
             except BaseException as error:
+                held.order.append(REACHED)
                 reached.append(type(error))
                 raise
             raise AssertionError("no second interrupt reached the call")
@@ -1064,6 +1428,10 @@ def test_a_second_interrupt_reaches_the_run_and_ends_it(
         finally:
             held.end()
         put_back = signal.getsignal(signal.SIGINT)
+    # The first interrupt set the stop and raised nothing in the call:
+    # the second signal was sent after it, and only then was anything
+    # raised there.
+    assert held.order == [STOP_SET, SECOND_SENT, REACHED]
     assert held.sent == [1, 2] and on_the_main_thread == [True]
     # It reached the call, and no guard and neither tool caught it: it
     # left the search as it was raised.
