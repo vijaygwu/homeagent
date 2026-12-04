@@ -748,6 +748,11 @@ def check_candidate(
         spent = spent_by(_ledger(files), check_id)
         if task.stop.is_set:
             say(f"the check stopped: {task.stop.reason}")
+            if task.stop.error is not None:
+                # As a run's: one JSON text, so that no character is raw.
+                kept = folder / f"check-{check_id}-{STOPPED_FILE}"
+                kept.write_text(json.dumps(task.stop.error) + "\n", encoding="ascii")
+                say(f"the error that stopped the check is in {kept}")
             say(cost_line(spent))
             record.append_check_stopped(
                 runs_record,

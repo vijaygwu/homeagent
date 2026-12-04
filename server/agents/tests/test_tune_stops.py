@@ -19,7 +19,8 @@ thread, from a thread of the test's own. Each is held so that the signal
 reaches the run's handler and nothing else: the test sets a handler of
 its own for its length and puts back the one it found; the signal is sent
 only once the transport holds a request of the run, which is inside the
-search, where the run's handler stands; the transport holds that request
+search, and has seen that another handler than the test's own stands
+there; the transport holds that request
 until the handler has run, by an event the handler's own work sets; and
 the sending thread has ended before the test's handler is taken off. No
 test waits to see that something has not happened.
@@ -85,6 +86,7 @@ ANSWERED_401 = "the API answered 401 (authentication_error)"
 # The longest a test waits on an event it holds, in seconds. Nothing waits
 # so long unless a test is about to fail.
 WAIT = 30.0
+NO_HANDLER = "the run set no handler of its own for SIGINT"
 
 
 @pytest.fixture
@@ -946,6 +948,9 @@ def test_an_interrupt_ends_the_call_in_flight_and_begins_no_other(
         if case["set"] == "dev" and not in_flight:
             in_flight.append(case["id"])
             on_the_main_thread.append(on_main())
+            # No signal is sent unless another handler than the test's
+            # own stands, as it does inside the search.
+            assert signal.getsignal(signal.SIGINT) is not earlier, NO_HANDLER
             held.in_call.set()
             # Held until an interrupt was handled, and not only sent.
             assert held.handled.wait(WAIT), "no interrupt was handled"
@@ -1001,8 +1006,9 @@ def test_a_second_interrupt_reaches_the_run_and_ends_it(
     fails_when=with the handler that stood before the run a function,
     `SIG_DFL` or `SIG_IGN`, a second SIGINT sent while the main thread is
     in a call of the first pass does not reach that call as a
-    `KeyboardInterrupt`; a function that stood before is not the one
-    called; the run ends otherwise than `stopped` with "interrupted" and
+    `KeyboardInterrupt`, or is caught by a guard or by one of the two
+    tools before it leaves the search; a function that stood before is
+    not the one called; the run ends otherwise than `stopped` with "interrupted" and
     status 1; a request is sent after it; or the handler that stood
     before the run is not put back;
     no_claim=the signals are sent to this process's own main thread, by
@@ -1026,6 +1032,9 @@ def test_a_second_interrupt_reaches_the_run_and_ends_it(
     def provider(case: Json, instructions: str) -> Reply | None:
         if case["id"] == fifth:
             on_the_main_thread.append(on_main())
+            # No signal is sent unless another handler than the test's
+            # own stands, as it does inside the search.
+            assert signal.getsignal(signal.SIGINT) is not before, NO_HANDLER
             held.in_call.set()
             try:
                 never.wait(WAIT)
@@ -1035,6 +1044,18 @@ def test_a_second_interrupt_reaches_the_run_and_ends_it(
             raise AssertionError("no second interrupt reached the call")
         return None
 
+    # What the search itself raised, as the run's own steps were handed it.
+    left: list[type[BaseException]] = []
+    search = vars(run_module)["_search"]
+
+    def noted(*handed: Any) -> Any:
+        try:
+            return search(*handed)
+        except BaseException as error:
+            left.append(type(error))
+            raise
+
+    monkeypatch.setattr(run_module, "_search", noted)
     transport = Watching(world, photographs=provider, tasks=tasks)
     with handler_of_the_test(before):
         held.send(times=2)
@@ -1044,7 +1065,9 @@ def test_a_second_interrupt_reaches_the_run_and_ends_it(
             held.end()
         put_back = signal.getsignal(signal.SIGINT)
     assert held.sent == [1, 2] and on_the_main_thread == [True]
-    assert reached == [KeyboardInterrupt]
+    # It reached the call, and no guard and neither tool caught it: it
+    # left the search as it was raised.
+    assert reached == [KeyboardInterrupt] == left
     assert called == ([signal.SIGINT] if earlier == "a function" else [])
     assert put_back is before
     closed = ended_stopped(ran, transport, files, "interrupted")

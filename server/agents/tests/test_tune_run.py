@@ -13,13 +13,16 @@ without the mark fails where anything opens a connection.
 
 import ast
 import dataclasses
+import json
 import socket
 import urllib.request
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from dspy.lm15 import Message, Request
 
 from agents import inspection_eval
 from agents import model as model_module
@@ -35,6 +38,7 @@ from agents.tests.inspection_eval_support import MODEL, USAGE
 from agents.tests.support import api_error, held, jsonl, message
 from agents.tests.tune_support import (
     MARK,
+    PROPOSER_BEGINS,
     PROPOSING_USAGE,
     Ran,
     Reply,
@@ -56,10 +60,12 @@ from tuning.inspection import (
     ADDITIONAL,
     SENTENCE_WITH_A_SIGN,
     SIGN_LISTS,
+    TuneStopped,
     holds_sign,
     read_sets,
     sha256_of,
 )
+from tuning.reflection import build_reflection_model
 from world.inspection_cases import DEV_SIGNS, SET_NAMES, SET_NAMES_2
 
 Json = dict[str, Any]
@@ -263,6 +269,70 @@ def test_one_place_builds_the_one_lm_and_no_file_names_a_set_of_200() -> None:
             "dspy.BaseLM(model=model_id, cache=False, num_retries=0, engine=engine)",
         )
     ]
+
+
+def test_the_engine_answers_the_proposers_own_request_and_no_other(
+    world: TuneWorld, tuning_files: AgentFiles, marker_key: str
+) -> None:
+    """protects=the one call DSPy makes is the proposer's request as this
+    project read it, a system text and one message of the user's text,
+    sent as it was written by the project's own client; anything else is
+    a request no run was read with, and stops the run before it is sent
+    (T2-10);
+    fails_when=the engine is handed the proposer's own request and sends
+    another system text or another user text than it holds, sends it
+    twice, or hands back another text than the reply's; a request with no
+    system text, with no message or with two, with a message that is not
+    the user's, or with a tool is read as the proposer's; or such a
+    request is sent, or does not stop the run with the harness's own
+    reason;
+    no_claim=the requests are built by the test from DSPy's own types; a
+    scripted transport stands in for the provider.
+    """
+    files = tuning_files
+    proposed = mended(START)
+    transport = Scripted(world, proposals=[proposed])
+    task = task_for(world, files, transport)
+    assert task.guard is not None
+    engine = gepa_run.ProposalEngine(task, build_reflection_model(MODEL, task.guard))
+    system = f"{PROPOSER_BEGINS} a text of the test's own."
+    user = "What the proposer is shown."
+    asked = Request(model=MODEL, messages=(Message.user(user),), system=system)
+    assert gepa_run.texts_of(asked) == (system, user)
+    others = {
+        "no system text": dataclasses.replace(asked, system=None),
+        # DSPy's own type refuses a request with no message, and a tool
+        # that is none: each is handed in as a plain object.
+        "no message": SimpleNamespace(system=system, messages=(), tools=()),
+        "a tool": SimpleNamespace(
+            system=system, messages=asked.messages, tools=("a tool",)
+        ),
+        "two messages": dataclasses.replace(
+            asked, messages=(*asked.messages, Message.user("More."))
+        ),
+        "a message that is not the user's": dataclasses.replace(
+            asked, messages=(Message.assistant("Said."),)
+        ),
+    }
+    # The plain object is read as the type is, where it holds the same.
+    assert gepa_run.texts_of(
+        SimpleNamespace(system=system, messages=asked.messages, tools=())
+    ) == (system, user)
+    for name, other in others.items():
+        assert gepa_run.texts_of(other) is None, name
+
+    answered = engine.complete(asked)
+    (got,) = transport.proposing
+    assert [block["text"] for block in got.sent["system"]] == [system]
+    assert got.sent["messages"] == [{"role": "user", "content": user}]
+    assert "tools" not in got.sent
+    assert json.loads(answered.message.text) == {"new_instruction": proposed}
+    assert not task.stop.is_set
+
+    with pytest.raises(TuneStopped) as stopped:
+        engine.complete(others["two messages"])
+    assert stopped.value.reason == gepa_run.ANOTHER_SHAPE == task.stop.reason
+    assert len(transport.got) == 1
 
 
 # --- T2-4, T2-5: what a run sends, and what its proposer is shown -----------------------
