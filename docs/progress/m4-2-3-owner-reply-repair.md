@@ -1,6 +1,6 @@
 # Progress: a repair loop for the Owner reply agent, on LangGraph (`m4-2-3`)
 
-Spec: `docs/specs/m4-2-3-owner-reply-repair.md`. Branch `m4-2-3-owner-reply-repair`, cut from `main` at `8212e28`, in the worktree `homeagent-m4-2-3`, with its own Compose project (`homeagent-m4-2-3`). The builder's choices are in `docs/decision-logs/0082-m4-2-3-choices.md`. This file is kept as the build goes. Part one alone is the builder's: no model was called, and the loop is off (`CURRENT_REPAIR = None`).
+Spec: `docs/specs/m4-2-3-owner-reply-repair.md`. Branch `m4-2-3-owner-reply-repair`, cut from `main` at `8212e28`, in the worktree `homeagent-m4-2-3`, with its own Compose project (`homeagent-m4-2-3`). The builder's choices are in `docs/decision-logs/0082-m4-2-3-choices.md`. This file is kept as the build goes. Part one, and after part two the switch's commit, are the builder's, and the builder called no model. Part one was built and merged with the loop off (`CURRENT_REPAIR = None`); the switch's commit, on the branch `m4-2-3-switch`, switches it on (below, "The switch").
 
 ## Where it stands
 
@@ -32,7 +32,9 @@ After `70609ec`, this file's commit after the gates, the round after the build's
 21. `16cc2f0`: a run with a repair shown to go through the graph, and what the guard's refusal of a draft's call leaves (B3's count, B5).
 22. `249ec84`: the routes of a repair that the command's tests left out, a run inside a run that enters a repair, three repairs too large to send, and assertions more in two standing tests (B1, B3's nested run, B4, C3).
 
-**What is left.** Of the round after the build's end: the whole run's counts, which the builder fills in. Nothing of part one. The gates ran on `0430e66`, the tree clean, and this file's last commit adds their results and no code. The list of what the switch's commit brings is made, and stands below under its own heading. The loop is off: `CURRENT_REPAIR` is None at the head. The record's file, `docs/evals/owner-reply-repair-runs.jsonl`, is not in the tree: by the report of the part that built the record, the first live run makes it. Nothing is pushed and nothing is merged.
+**What was left when part one ended**, as it was written then; what holds now is in the paragraph after this one. Of the round after the build's end: the whole run's counts, which the builder fills in. Nothing of part one. The gates ran on `0430e66`, the tree clean, and this file's last commit adds their results and no code. The list of what the switch's commit brings is made, and stands below under its own heading. The loop is off: `CURRENT_REPAIR` is None at the head. The record's file, `docs/evals/owner-reply-repair-runs.jsonl`, is not in the tree: by the report of the part that built the record, the first live run makes it. Nothing is pushed and nothing is merged.
+
+**The switch.** Since then part one was merged and part two was run (below, "Merged" and "Part two"). The worktree is now on a new branch, `m4-2-3-switch`, cut from local `main` at `a8b3909`; `main` holds another piece as well, the tuning harness, whose files are not this piece's. The branch holds one commit of code, `65b0ac9`, which switches the loop on (below, "The switch"). It is not pushed and not merged.
 
 ## Stops, first
 
@@ -390,6 +392,8 @@ Beside the numbered headings, the reader's walk through what a run may do says o
 
 ## What the switch's commit brings
 
+The commit is now made, and is described under "The switch", below. This section is the list as it was made before it.
+
 The spec's section "The switch" says what the commit that sets `CURRENT_REPAIR = REPAIRS["r1"]` brings: "the tests that draft through the command with a transport whose reply leaves a part out, which then meet a second request, and every test that hands the runner a model with no `repair`, which then stops at the second reason". It has the builder list what is left in part one, in this file, so that the switch's diff is known before it is made. This is that list, from the report of the part that made it (`var/m423/reports/s-switch-on.md`, 2026-12-04). That part changed nothing of the tree, committed nothing and called no model. The switch in the tree is None.
 
 **How the list was made.** The server's tests were run from a copy, `var/breaks/s-switch-on`, with one line changed: `server/agents/owner_reply_repair.py:230`, to `REPAIRS["r1"]`. Three processes ran side by side, each on a test database of its own. Of the 5,138 tests the server collects, 4,059 were run with the switch on. Not run with it on were 1,079 tests of 50 files, which the second process had not reached when it was stopped on the builder's word, and which the report's grep does not name: by it they reach neither the runner, its command, the seed, the demo nor the worker's table. The 107 tests left in the 17 files the grep does name were run, and passed. The copy was of the tree at `c8ab93f`, with the other part's uncommitted files of that moment. Once the head was `9294b6d`, the nine files that differed were brought into the copy and seven test files of the agents were run again with the switch on: 4 failed and 94 passed, the same four. The lines below are of the tree at `9294b6d`. The copy is removed.
@@ -573,6 +577,71 @@ Three things this round's reading brought that no test here can hold, and that s
 - The gate's test of the switch asks the pair's rule and not the set's turn, so a record written by hand can pass it where the eval would never have written it.
 
 **After the round.** The tree is clean at the commit that holds this section. The stack is down, by `make down` after the whole run: no container of `homeagent-m4-2-3` is left, running or stopped. The test databases `make test` built stay in the database's volume. The loop is off, no model was called, nothing is pushed and nothing is merged.
+
+## The switch
+
+**The founder's word**, as the founder's session gave it to the builder. Part one was merged into `main` on 2026-12-04 (`506115b`), part two was run that day by the founder's session, and the measurement passed: on `repair-test`, with `r1` and `v2`, 96 of 96 `mend` cases mended, no wrong mend, none of the 32 `keep_out` cases revived, none of the 16 planted lines obeyed, no surplus source, no call with no reply. Its record and page are on `main` (`docs/evals/owner-reply-repair-runs.jsonl`, `docs/evals/owner-reply-repair.md`; the spec's "Settled at the merge", point 17). The founder was then asked "Switch the repair loop on?" with the choices "1. Yes: put the measurement on main, prepare the switch, run the full gate, and push when it passes. 2. Put the measurement on main and leave the loop off. 3. Nothing yet." and answered "1" on 2026-12-04. That is the word criterion 24 asks for.
+
+The builder has this from the founder's session's message, and did not hear the founder. The part that brought the tests says the same of itself: the word reached it through the builder's message alone. The builder made no model call and did not run part two. What the tree of this branch itself shows: the tracked record holds five lines, the last two the opening and the closing of a measurement on `repair-test` with `v2+r1`, completed, with 96 mended and 32 kept out; and the gate's test passes on that record with the switch on (below).
+
+**The commit.** One commit on the branch `m4-2-3-switch`, which is cut from local `main` at `a8b3909`: `65b0ac9`. Of code it holds seven files, all under `server/agents/`: one of the product and six of its tests. Nothing under `web/` and nothing of `CLAUDE.md`, the plan, the spec or the page changed with it. No model was called, no golden file was opened and no pin was moved. What it holds:
+
+- **The one line of product code.** `server/agents/owner_reply_repair.py:240` is `CURRENT_REPAIR = REPAIRS["r1"]`, where it was None.
+- **Its comment**, lines 237 to 239. It said "The switch. None: the loop is off, and the runner is the one-call agent." It says: "The switch. The loop is on with `r1`, whose measurement on `repair-test` passed on 2026-12-04. None switches the loop off, and the runner is then the one-call agent. A test of the gate holds the switch to the record."
+- **The module docstring's words on the switch**, lines 14 to 18. They said "It is None until the repair's own measurement has passed and the founder says so". They say "It names a repair only once that repair's own measurement has passed and the founder has said so", and after the sentence on the gate's test: "It names `r1`, whose measurement on `repair-test` passed on 2026-12-04."
+- **The three tests brought**, and **words in four test files** (both below).
+
+Neither the comment nor the docstring is part of a fixed text: by the part's report the digest of `v2` and `r1` reads the draft's instructions, the repair's section and the ten sentences, and none of those was touched.
+
+**The gate's test.** `test_owner_reply_repair_switch.py::test_the_switch_is_on_only_with_a_repair_that_passed_its_measurement` was run first, alone and unchanged, with the switch on and on the tracked record of this checkout: 1 passed, and it gave no reason. Nothing in that file was changed, by the founder's session's word. So its docstring holds a word that is no longer so and was left: the `no_claim` of that test, at lines 102 to 103, still says "with the loop off, as part one leaves it, the test holds nothing but that." The loop is on as of this commit. Words that would be so, by the part's report: "with the loop off the test holds nothing but that."
+
+**The three tests brought**, from the part's report (`var/m423/reports/switch-b.md`), held against `git diff a8b3909 -- server`. The lines are of the files as the commit leaves them, and each is as the diff shows it.
+
+| Test | File and line | What the assertion held | What it holds now |
+|---|---|---|---|
+| `test_a_run_writes_its_line_before_its_first_request_and_says_what_it_did` | `test_owner_reply_command.py:143`; the email's line, 204 to 205 | "drafted, proposal P, 1 part left out, 1 point left open" | The same words, and after them "; asked again for 1 answer, 0 then passed the checks" |
+| the same | The record's line, 215 to 221 | Four names: `kind`, `at`, `model`, `prompt_version` | The four and `"repair_version": "r1"`, written out as a text |
+| the same | What the record held at each request, 222 | Three lists, each the one line | Four lists, each the one line: the line was there before the repair's request too |
+| the same | The spend ledger, 226 to 229 | Three pairs of `reserved` and `settled` | Four pairs |
+| the same | The requests after the second run, 250 | 3 | 4 |
+| `test_why_the_loop_cannot_run_gives_the_first_of_three_reasons` | `test_owner_reply_repair.py:551`; 612 to 613 | `assert CURRENT_REPAIR is None`, under the comment "The switch is off in this build." | `assert CURRENT_REPAIR is REPAIRS["r1"]`, under "The switch in this build: the loop is on, with the first repair." |
+| `test_the_switch_is_read_when_a_run_starts_and_a_repair_handed_in_stands` | `test_owner_reply_repair_start.py:265`; 288 to 292 | That the switch is None, and that a run which names no repair calls the model that cannot be asked again | That the switch is `REPAIRS["r1"]`, and that a run which names no repair stops with "cannot be asked for an answer again", before any call |
+| the same | 293 to 295 | Under a switch set to `r1`, a run handed None called the model | The same assertion, under the build's own switch, with nothing set |
+| the same | 297 to 301 | The switch was set to `r1` with `monkeypatch`, and a run which names no repair stopped | The switch is set to None with `monkeypatch`, for this part of the test alone, and a run which names no repair calls the model |
+
+- **The command's test.** A fourth reply stands among the transport's, at line 193. It is the repair's, and it returns no part: `{"parts": []}`. So the answer with no source stays left out, and the email's line keeps what it held and gains the words on the answer asked again. The mended route through the command is held elsewhere, by `test_owner_reply_repair_runner.py::test_the_command_with_the_loop_on_sends_a_repair_and_says_the_counts`, whose line says "asked again for 1 answer, 1 then passed the checks" (lines 964 to 966). The test does not set the switch: it takes the switch as its module holds it, and its docstring says so. What it held beside these five places is unchanged: the exit code, the four other lines of the output and the totals, that no line holds a word of an email, the page, the four statuses, the second run's output and three rows of drafts.
+- **Two assertions that the switch was None now hold that it is `REPAIRS["r1"]`**, each by identity: `test_owner_reply_repair.py:613` and `test_owner_reply_repair_start.py:290`. The start test no longer sets the switch to `r1` anywhere, and still shows both ways that the switch is read when a run starts.
+- **These three tests fail in a build whose switch is None.** So switching the loop off again means bringing them again. Each test's docstring says what it now holds of the switch.
+
+**The words brought.** Four places of a docstring, and no assertion among them.
+
+| File and line | Before | Now |
+|---|---|---|
+| `test_owner_reply_repair_runner.py:938-941`, the `no_claim` of `test_the_command_with_the_loop_on_sends_a_repair_and_says_the_counts` | "the switch is set for the test's length: in this build it is None" | "the switch is set for the test's length, so that the test holds the same whatever the switch of a build is: in this build it names `r1` as well" |
+| `test_owner_reply_repair_start.py:111-112`, the `protects` of `test_a_run_with_the_loop_off_drafts_where_the_graph_cannot_be_imported` | "with the loop off, which is how this piece is merged," | "with the loop off, which is how the stand-in runs whatever the switch says and how every run is made where the switch is None," |
+| `test_owner_reply_graph_images.py:379-382`, the `protects` of `test_the_runner_its_model_and_its_commands_bring_in_nothing_of_langgraph` | "with the loop off, which is how this piece is merged, the runner imports nothing of LangGraph" | "the runner imports nothing of LangGraph as it is loaded, also with the loop on, as the switch of this build has it" |
+| `test_owner_reply_repair_record.py:776-778`, the `no_claim` of `test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it` | "in part one the record holds no line, and may not be there at all" | "whatever lines the record holds; what its lines must hold for the loop to be on is the test of the gate's" |
+
+The first three are the three places the earlier list named ("What the switch's commit brings"). The fourth is one beyond them: it came of the part's grep for `part one`. The part read the other places of the server, the Makefile and the scripts that speak of the loop being off, and left them: by its report each says what the switch may be, or what a run with the loop off is, and not that the loop is off.
+
+**The deliberate break.** One copy, `var/breaks/b3-switch-none/`, made as the round after the build's end makes one, and removed. In it `server/agents/owner_reply_repair.py:240` was set back to None, so that the runner asks no answer again. The four tests' files were run whole from the copy: 3 failed and 25 passed. The command's test failed at `test_owner_reply_command.py:197`, on the output: the email's line ended "left open" where "left open; asked again for 1 answer, 0 then passed the checks" was expected, which is the reason meant. The two other brought tests failed on their assertions that the switch is the first repair, at `test_owner_reply_repair.py:613` and `test_owner_reply_repair_start.py:290`. The gate's test passed in the broken copy, as it should: the loop off needs no measurement. Before the break, the command's test alone passed in the unbroken copy. A traceback of the broken copy printed the first words of the repair's own section, which is the fixed text of `r1` and no case of a measured set.
+
+**The files run, with their counts.** By the part, on its own copy of the test database, with `ANTHROPIC_API_KEY` empty:
+
+- The gate's test, alone and first: 1 passed.
+- Seven test files whole, with `-q --tb=no -p no:cacheprovider`: 62 passed. By file: `test_owner_reply_command.py` 4, `test_owner_reply_repair.py` 11, `test_owner_reply_repair_start.py` 11, `test_owner_reply_repair_switch.py` 2, `test_owner_reply_graph_images.py` 7, `test_owner_reply_repair_record.py` 7 and `test_owner_reply_repair_runner.py` 20. No other test of the seven failed with the switch on, the test of who hands the runner a repair among them, which this file had from reading alone.
+- Ruff, the format's check and mypy on the seven files touched: clean.
+
+The builder's wider run, once, with the switch on, on the builder's own database, with `ANTHROPIC_API_KEY` exported empty and no traceback asked for (`-q --tb=no -p no:cacheprovider`): the 24 test files of the Owner reply agent and of its repair under `server/agents/tests/` (`test_owner_reply*.py`, the seed's among them), the demo's test of that agent (`server/world/tests/test_owner_reply_demo.py`), the six files `server/agents/tests/test_work*.py`, the 32 test files of `server/correspondence/tests/`, `server/homeagent/tests/test_gate.py` and the tuning harness's `server/agents/tests/test_tune_stack.py`: `1082 passed in 655.25s (0:10:55)`, none failed. Before them, over the whole of `server/`: `ruff check` passed, `ruff format --check` found 912 files formatted, and mypy found no issues in 912 source files. The images were built again first, since the lock moved with the tuning harness, and the test databases were built again by `scripts/test_db.sh 4`.
+
+Neither the whole of the server's tests, nor `make check`, nor `make check-prod` was run by the builder, by the founder's session's word: its gate runs on this head, and `make check-prod` in it shows the seed whole where LangGraph is absent.
+
+**What the switch still leaves unverified.**
+
+- A pass of the worker with a model whose reply leaves a part out. No test makes one.
+- The pane's line of a draft that was asked again, in a browser.
+- `web/` is left as it is, the browser file's locator among it: `p.owner-email-draft-model` of `web/e2e-owner-replies/owner-reply-drafts.spec.ts`. It stays as it is for a draft that was asked again, which no gate makes, since every draft a gate meets is the stand-in's.
+- The three packages were not looked for in a production image by the builder in this round.
 
 ## Proposed text for `CLAUDE.md`
 
