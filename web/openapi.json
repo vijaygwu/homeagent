@@ -10453,6 +10453,33 @@
             ],
             "title": "Reason"
           },
+          "repair_calls": {
+            "default": 0,
+            "maximum": 3,
+            "minimum": 0,
+            "title": "Repair Calls",
+            "type": "integer"
+          },
+          "repair_version": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Version"
+          },
+          "repaired": {
+            "default": 0,
+            "maximum": 3,
+            "minimum": 0,
+            "title": "Repaired",
+            "type": "integer"
+          },
           "sections_sent": {
             "maximum": 32767,
             "minimum": 0,
@@ -11916,6 +11943,14 @@
             ],
             "title": "Reason"
           },
+          "repair_calls": {
+            "title": "Repair Calls",
+            "type": "integer"
+          },
+          "repaired": {
+            "title": "Repaired",
+            "type": "integer"
+          },
           "sections_sent": {
             "title": "Sections Sent",
             "type": "integer"
@@ -11965,6 +12000,8 @@
           "unit_label",
           "sections_sent",
           "documents_recorded_since",
+          "repair_calls",
+          "repaired",
           "proposal"
         ],
         "title": "OwnerReplyDraftOut",

@@ -272,6 +272,9 @@ def test_the_system_records_a_draft_that_waits_as_its_proposal(desk: Desk) -> No
         "output_tokens": 340,
         "cache_read_tokens": 900,
         "cache_write_tokens": 50,
+        "repair_calls": 0,
+        "repaired": 0,
+        "repair_version": None,
     }
     assert table_counts() == {
         **before,
@@ -352,6 +355,9 @@ def test_the_system_records_a_draft_that_needs_a_person(desk: Desk) -> None:
             "output_tokens": 80 if sent else 0,
             "cache_read_tokens": 0,
             "cache_write_tokens": 0,
+            "repair_calls": 0,
+            "repaired": 0,
+            "repair_version": None,
         }, disposition
     assert OwnerReplyDraft.objects.count() == 9
     assert not OwnerReplyDraft.objects.filter(proposal__isnull=False).exists()
