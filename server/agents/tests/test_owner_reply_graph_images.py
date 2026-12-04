@@ -443,7 +443,8 @@ def test_the_graphs_file_alone_imports_langgraph_and_one_name_of_langsmith() -> 
     imports anything of `django.db`, `temporalio` or `actions`; the
     graph's module is imported at the top of the runner's file or in a
     second place of it, or by a file outside the tests that is neither
-    the runner's nor the repair eval's;
+    the runner's nor the repair eval's; or the repair eval does not
+    import it, and so runs another thing than the runner's graph;
     no_claim=the files are read as text and their imports as syntax: an
     import that is put together at run time is not seen. That a process
     holds none of the packages is the tests of this file that start an
@@ -496,9 +497,9 @@ def test_the_graphs_file_alone_imports_langgraph_and_one_name_of_langsmith() -> 
         assert one.function is None, one.module
 
     # Who imports the graph's module: the runner, in the one function,
-    # once; and the repair eval, where it is there.
+    # once; and the repair eval, which runs the same graph.
     assert RUNNER in graph_importers
-    assert set(graph_importers) <= {RUNNER, REPAIR_EVAL}
+    assert set(graph_importers) == {RUNNER, REPAIR_EVAL}
     in_the_runner = graph_importers[RUNNER]
     assert [(one.module, one.names, one.function) for one in in_the_runner] == [
         ("agents.owner_reply_graph", (), "_draft_one")
