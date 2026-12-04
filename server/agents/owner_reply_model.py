@@ -48,7 +48,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 import httpx2
 from django.conf import settings
@@ -62,11 +62,17 @@ from agents.model import (
     ModelUnavailable,
     NoOutput,
     marked_blocks,
+    text_block,
 )
 from agents.prices import micro_to_dollars, price_of, worst_case_micro
 from agents.spend import RESERVABLE_TENTHS, Ledger, SpendGuard
 from agents.tracing import TracedAgent, Tracer
 from correspondence.sheet import Figure
+
+if TYPE_CHECKING:
+    # The repair's classes, for types alone: that module imports this one,
+    # and the one method that needs it imports it when it is called.
+    from agents.owner_reply_repair import RepairReply, RepairRequest
 
 # What the API is asked for and how long it is waited for, as the invoice
 # agent's are. No sampling parameter is sent.
@@ -700,6 +706,56 @@ class AnthropicOwnerReplyModel(AnthropicStructuredModel):
             no_draft=no_draft,
             model=self.model_id,
             prompt_version=request.prompt.version,
+            input_tokens=parsed.input_tokens,
+            output_tokens=parsed.output_tokens,
+            cache_read_tokens=parsed.cache_read_tokens,
+            cache_write_tokens=parsed.cache_write_tokens,
+        )
+
+    def repair(self, request: "RepairRequest") -> "RepairReply":
+        """One more call for one answer of a draft that code left out
+        (docs/specs/m4-2-3-owner-reply-repair.md, "What a repair call is
+        sent"). The system prompt is three blocks: the draft call's own
+        two, byte for byte and marked for the cache as the draft's are,
+        and the repair's section, with no mark. The user message is the
+        draft call's own, and after it the left-out answer and the
+        sentence of the rule it broke, each between its tags. The most
+        tokens of the reply, the effort, the timeout and the limit of
+        bytes are the draft call's, so one repair call of the largest size
+        costs what `largest_call_micro` says."""
+        # Imported here and nowhere else in this module: that module
+        # imports this one.
+        from agents import owner_reply_repair as repairs
+
+        draft, section = (
+            repairs.repair_system_texts(request)[:2],
+            request.repair.section,
+        )
+        parsed = self._parse(
+            purpose=repairs.repair_purpose(request),
+            max_tokens=MAX_TOKENS,
+            system=[*marked_blocks(draft), text_block(section)],
+            user=repairs.repair_user_text(request),
+            effort=request.request.prompt.effort,
+            output_format=repairs.RepairedPart,
+            traced=lambda: TracedAgent(
+                AGENT_NAME,
+                repairs.pair_version(request.request.prompt, request.repair),
+                repairs.repair_fixed_text_sha256(
+                    request.request.prompt, request.repair
+                ),
+            ),
+        )
+        output = (
+            parsed.output if isinstance(parsed.output, repairs.RepairedPart) else None
+        )
+        no_parts = parsed.no_output
+        if output is None and no_parts is None:
+            no_parts = "unparsed"
+        return repairs.RepairReply(
+            parts=None if output is None else tuple(output.parts),
+            no_parts=no_parts,
+            model=self.model_id,
             input_tokens=parsed.input_tokens,
             output_tokens=parsed.output_tokens,
             cache_read_tokens=parsed.cache_read_tokens,
