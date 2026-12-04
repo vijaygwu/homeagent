@@ -1,13 +1,16 @@
 """Where the agents keep what they write outside the database.
 
-Twelve of these files are under docs/evals/, which git tracks: for each of
-the five agents that call a model, and for the eval of the Owner reply
+Fourteen of these files are under docs/evals/, which git tracks: for each
+of the five agents that call a model, and for the eval of the Owner reply
 agent's repair, the record of every run that spent money or a set, for the
-command and for a person. Eleven of the twelve are there today: the repair
-eval's record of its runs is written by its first live run, and is tracked
-from then. The rest are under var/, which git ignores: the
-spend ledger and its lock, which are one for all the agents, and the
-results of each run of each eval.
+command and for a person; and the record of the tuning harness's runs, for
+its two commands and for a person (docs/specs/t2-a-tuning-harness.md).
+Eleven of the fourteen are there today: the repair eval's record of its
+runs, and the tuning harness's record and its page, are each written by a
+first live run, and are tracked from then. The rest are under var/, which
+git ignores: the spend ledger and its lock, which are one for all the
+agents and the harness, the results of each run of each eval, and the
+folder of each run of the harness.
 
 Under HA_TESTING none of them can be reached: a test hands in files of its
 own with `use_files`, so that no test writes to the tracked record or to
@@ -68,24 +71,36 @@ class AgentFiles:
     owner_reply_repair_runs_record: Path
     owner_reply_repair_runs_document: Path
     owner_reply_repair_eval_runs: Path
+    # The tuning harness's three: docs/evals/tuning-runs.jsonl, only ever
+    # appended to, and only by the harness's two commands;
+    # docs/evals/tuning.md, the same record for a person to read; and
+    # var/tune/, one folder per run under the folder of its agent. Each
+    # has a default of None, and they stand last, so that no place that
+    # builds these files without them changes.
+    tuning_runs_record: Path | None = None
+    tuning_runs_document: Path | None = None
+    tuning_runs: Path | None = None
 
     @property
     def spend(self) -> SpendFiles:
         """The guard's files: one ledger, one lock, and the one list of the
-        tracked records: every agent's, and the repair eval's, the sixth.
-        Whichever command builds a guard, it asks all six records whether
-        money was ever spent."""
+        tracked records: every agent's, the repair eval's, the sixth, and
+        the tuning harness's after it where it is set. Whichever command
+        builds a guard, it asks every one of them whether money was ever
+        spent: a ledger that is missing is not started empty where a
+        tuning run has spent money."""
+        records: tuple[Path, ...] = (
+            self.runs_record,
+            self.lender_runs_record,
+            self.report_runs_record,
+            self.inspection_runs_record,
+            self.owner_reply_runs_record,
+            self.owner_reply_repair_runs_record,
+        )
+        if self.tuning_runs_record is not None:
+            records = (*records, self.tuning_runs_record)
         return SpendFiles(
-            ledger=self.spend_ledger,
-            lock=self.spend_lock,
-            runs_records=(
-                self.runs_record,
-                self.lender_runs_record,
-                self.report_runs_record,
-                self.inspection_runs_record,
-                self.owner_reply_runs_record,
-                self.owner_reply_repair_runs_record,
-            ),
+            ledger=self.spend_ledger, lock=self.spend_lock, runs_records=records
         )
 
 
@@ -122,6 +137,9 @@ def repository_files() -> AgentFiles:
             REPO_ROOT / "docs" / "evals" / "owner-reply-repair.md"
         ),
         owner_reply_repair_eval_runs=REPO_ROOT / "var" / "evals" / "owner-reply-repair",
+        tuning_runs_record=REPO_ROOT / "docs" / "evals" / "tuning-runs.jsonl",
+        tuning_runs_document=REPO_ROOT / "docs" / "evals" / "tuning.md",
+        tuning_runs=REPO_ROOT / "var" / "tune",
     )
 
 

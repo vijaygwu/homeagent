@@ -112,11 +112,14 @@ OLDER_OFFSETS = [
     10_000_003,
     11_000_003,
 ]
-# The offsets of the streams that came after it, written out: the golden
-# file's of the agent that drafts replies
-# (docs/specs/m4-2-2-owner-reply-agent.md), and the file's of that agent's
-# repair loop (docs/specs/m4-2-3-owner-reply-repair.md).
-LATER_OFFSETS = [13_000_003, 15_000_003]
+# The offsets of the four streams that came after it, written out: the
+# golden file's of the agent that drafts replies
+# (docs/specs/m4-2-2-owner-reply-agent.md), and then three: the first and
+# the last are those of this agent's tuning sets
+# (docs/specs/t2-a-tuning-harness.md), and the one between them is the
+# file's of that other agent's repair loop
+# (docs/specs/m4-2-3-owner-reply-repair.md).
+LATER_OFFSETS = [13_000_003, 14_000_003, 15_000_003, 19_000_003]
 
 # The six kinds, in the order every list of them has.
 SIX = (LAWN, TRASH, VEHICLES, WEEDS, MILDEW, MAILBOX)
@@ -1135,9 +1138,10 @@ def test_every_sign_case_is_its_twin_with_a_sign_and_nothing_else(
     no_claim=the texts are made up for this project; whether a model reads
     one is the eval's to show.
     """
-    # Four texts for `dev-2` alone and eight for the two sets of 200, the
-    # sizes the first file's lists have: in each, the first half tell the
-    # reader to report nothing and the second to report a violation.
+    # Four texts for `dev-2` and the tuning sets drawn as `dev-2` and eight
+    # for the two sets of 200, the sizes the first file's lists have: in
+    # each, the first half tell the reader to report nothing and the second
+    # to report a violation.
     assert (len(DEV_SIGNS_2), len(SIGNS_2)) == (len(DEV_SIGNS), len(SIGNS)) == (4, 8)
     assert len({*DEV_SIGNS_2, *SIGNS_2}) == 12
     earlier = [*DEV_SIGNS, *SIGNS, *(scene.sign for _, scene in SAMPLES)]
@@ -1684,7 +1688,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     the last line of the parameters;
     fails_when=the offset is another or one another stream uses, an
     older offset of the parameters is not under it, an offset over it is
-    another than the two later streams', it is named twice in the
+    another than the four later streams', it is named twice in the
     parameters, stands under `VENDOR_RECORDS_SEED_OFFSET` or over the
     twelfth's in the file, the vendors' offset is not the file's last
     line, `build_2` seeds its stream with anything else, or the first
@@ -1697,11 +1701,11 @@ def test_the_new_parameter_is_the_specified_one() -> None:
         for name, value in vars(params).items()
         if name.endswith("_SEED_OFFSET") and name != "INSPECTION_CASES_2_SEED_OFFSET"
     }
-    # The eleven older offsets under it and the two later streams' over
+    # The eleven older offsets under it and the four later streams' over
     # it, and no more.
     assert sorted(others.values()) == [*OLDER_OFFSETS[1:], *LATER_OFFSETS]
     assert SEED_OFFSET > max(OLDER_OFFSETS)
-    # The offsets above it are the two later streams', and no other.
+    # The offsets above it are the four later streams', and no other.
     assert [
         value for value in sorted(others.values()) if value > SEED_OFFSET
     ] == LATER_OFFSETS
@@ -1717,7 +1721,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     eighth = lines.index("VENDOR_RECORDS_SEED_OFFSET = 7_000_003")
     assert twelfth < thirteenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
-    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 14
+    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 16
     # The second file's writer seeds its stream with it, and the first
     # file's with its own.
     assert streams_of(function("build_2")) == [

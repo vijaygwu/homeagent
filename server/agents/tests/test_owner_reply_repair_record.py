@@ -771,7 +771,8 @@ def test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it() -> No
     (criterion 22);
     fails_when=the page was edited by hand, or a line was added to the
     record and the page was not written again; or the guard's one list of
-    records lacks the repair eval's, or holds it anywhere but last;
+    records lacks the repair eval's, or holds it anywhere but after the
+    five agents', with the tuning harness's record after it, the last;
     no_claim=the two tracked files of this checkout, read as they stand;
     in part one the record holds no line, and may not be there at all.
     """
@@ -792,8 +793,9 @@ def test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it() -> No
         "evals",
         "owner-reply-repair",
     )
-    # The guard's one list of records: the five agents', and the repair
-    # eval's after them, the sixth.
+    # The guard's one list of records: the five agents', the repair
+    # eval's after them, the sixth, and then the tuning harness's, which
+    # this checkout's files name (docs/specs/t2-a-tuning-harness.md).
     assert tracked.spend.runs_records == (
         tracked.runs_record,
         tracked.lender_runs_record,
@@ -801,6 +803,7 @@ def test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it() -> No
         tracked.inspection_runs_record,
         tracked.owner_reply_runs_record,
         tracked.owner_reply_repair_runs_record,
+        tracked.tuning_runs_record,
     )
     lines = read_record(tracked.owner_reply_repair_runs_record)
     page = tracked.owner_reply_repair_runs_document.read_text(encoding="utf-8")

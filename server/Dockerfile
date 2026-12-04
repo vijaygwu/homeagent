@@ -24,7 +24,14 @@ COPY pyproject.toml uv.lock .python-version ./
 # With the group `graph`: LangGraph, for the Owner reply agent's repair loop
 # (docs/specs/m4-2-3-owner-reply-repair.md). The production Dockerfile
 # installs no group, so a hosted copy holds none of its packages.
-RUN uv sync --frozen --group graph
+#
+# And with the dependency groups a build names beside it: none, unless a
+# build names some. docker-compose.yml hands the build of `tools`, and of
+# no other service, `--group tune`, the tuning harness's two tools
+# (docs/specs/t2-a-tuning-harness.md), so the images of `server` and
+# `worker` hold neither.
+ARG HA_UV_GROUPS=""
+RUN uv sync --frozen --group graph ${HA_UV_GROUPS}
 
 # From here on `uv run` uses the environment as built: no re-lock, no re-install.
 ENV UV_FROZEN=1 \

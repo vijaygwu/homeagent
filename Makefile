@@ -246,6 +246,36 @@ eval-owner-reply-agent: build
 eval-owner-reply-repair: build
 	$(COMPOSE) run --rm server uv run manage.py eval_owner_reply_repair --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(REPAIR),--repair $(REPAIR)) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
 
+# Calls the model and spends money, from the same key, the same spend
+# ledger and under the same limit as the six targets above
+# (docs/specs/t2-a-tuning-harness.md). It searches, with DSPy's GEPA, for a
+# candidate text for the Inspection agent's fixed text: FROM names the
+# version to start from, v1, v2 or v3, whose kinds say which sets are
+# read, the tuning sets `make inspection-tune` or `make inspection-tune-2`
+# wrote; BUDGET is the number of rollouts and MAX_USD the most the run may
+# reserve. Every call is made by the project's own model class, one at a
+# time. What comes out is a text in a file under var/tune/, for a person
+# to read: it changes no fixed text and nothing the product runs. A live
+# run appends to docs/evals/tuning-runs.jsonl; with MODEL=stand-in nothing
+# is spent and no line is written. It runs in `tools`, the one image that
+# holds DSPy, and is not handed the owner role's database password. The
+# target sets no default for FROM, BUDGET or MAX_USD. Nothing in `make
+# check` runs it.
+.PHONY: tune-inspection-agent
+tune-inspection-agent: build
+	$(COMPOSE) run --rm -e HA_DB_OWNER_PASSWORD= tools uv run manage.py tune_inspection_agent --dir /repo/var/world/seed-1-full --from $(FROM) --budget $(BUDGET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(REFLECTION_MODEL),--reflection-model $(REFLECTION_MODEL))
+
+# Calls the model and spends money, as the target above does. It asks the
+# starting text and the candidate of one tuning run, RUN, each once for
+# every case of the set that was held back, check or check-2, under the
+# run's own model, and prints each text's counts. Each text is asked once
+# for a case, so a difference of a few cases may be chance. It appends to
+# docs/evals/tuning-runs.jsonl and changes nothing else. The target sets
+# no default for RUN or MAX_USD. Nothing in `make check` runs it.
+.PHONY: tune-check-inspection-agent
+tune-check-inspection-agent: build
+	$(COMPOSE) run --rm -e HA_DB_OWNER_PASSWORD= tools uv run manage.py tune_check_inspection_agent --dir /repo/var/world/seed-1-full --run $(RUN) --max-usd $(MAX_USD)
+
 # Prepares the books for the board report agent's eval
 # (docs/specs/m4-4-board-report-agent.md). It is not part of `make check`.
 # It runs what `make prepare-lender-eval` runs, which wipes the development
@@ -360,6 +390,26 @@ inspection-golden: build
 .PHONY: inspection-golden-2
 inspection-golden-2: build
 	$(COMPOSE) run --rm server uv run manage.py build_inspection_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE) --second
+
+# Writes the tuning sets of that agent beside world.json, as
+# inspection-tune.jsonl: 120 cases in the sets tune and check, 60 each,
+# drawn as dev of the first golden file is drawn, from a stream of their
+# own, with no case that file holds (docs/specs/t2-a-tuning-harness.md). A
+# tuning run scores its texts on tune and a check compares on check. It
+# reads what the target of the first golden file reads, changes none of
+# it, draws no picture, and calls no model.
+.PHONY: inspection-tune
+inspection-tune: build
+	$(COMPOSE) run --rm server uv run manage.py build_inspection_tune_sets --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes the tuning sets of the second golden file beside world.json, as
+# inspection-tune-2.jsonl: 120 cases in the sets tune-2 and check-2, 60
+# each, drawn as dev-2 is drawn, of the second drawing and the six kinds.
+# It reads what the target of the second golden file reads, changes none
+# of it, draws no picture, and calls no model.
+.PHONY: inspection-tune-2
+inspection-tune-2: build
+	$(COMPOSE) run --rm server uv run manage.py build_inspection_tune_sets --dir /repo/var/world/seed-$(SEED)-$(SCALE) --second
 
 # Writes the golden file of the agent that drafts replies to owners'
 # emails beside world.json: 400 made-up emails in the sets test, dev,

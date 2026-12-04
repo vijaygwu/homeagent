@@ -32,7 +32,12 @@
 # round of 2025-05-12, started by the system actor, with its 50
 # photographs, each with its bytes and none withdrawn. The fifth writes
 # the second golden file of the agent that reads the photographs, which
-# fails unless it is the pinned one. The sixth has that agent read the
+# fails unless it is the pinned one. After it, and given no number, the
+# tuning sets of that file are written beside it, inspection-tune-2.jsonl
+# (docs/specs/t2-a-tuning-harness.md): 120 cases in the sets tune-2 and
+# check-2, drawn as dev-2 is drawn, which fails unless the file is the
+# pinned one; a run of the tuning harness reads it, and nothing here
+# starts one. The sixth has that agent read the
 # round with the stand-in and then has code propose closings: it makes 62
 # calls, 50 readings and 12 proposals of a finding. The seventh runs the
 # same command again, which must add no entry. The last reads in the
@@ -54,10 +59,10 @@
 #
 # protects=the world's second files are the pinned ones and are in the
 # database exactly once, each picture held to its SHA-256, on a copy a
-# person has used; the second golden file is the pinned one; and the
-# agent's reading of the new round goes through the action layer, with no
-# model call and no key, once, with nothing of it carried out before a
-# person decides;
+# person has used; the second golden file and the file of its tuning sets
+# are the pinned ones; and the agent's reading of the new round goes
+# through the action layer, with no model call and no key, once, with
+# nothing of it carried out before a person decides;
 # fails_when=a file's hash differs, a line is refused, the first load
 # makes another number of calls than 181 or the second executes a command,
 # the company does not hold exactly those documents, rule lines, round and
@@ -167,6 +172,7 @@ assert withdrawn == 0, withdrawn
 print('the company holds the world\'s second files: 35 standards of upkeep, 95 rule lines, 35 for weeds, 25 for mildew and 35 for the mailbox, and of $ASSOC the round of 2025-05-12 with 50 photographs, each with its bytes')
 "
 make inspection-golden-2 SEED=1 SCALE=full
+make inspection-tune-2 SEED=1 SCALE=full
 seed
 before=$(audit_entries)
 calls=$((${before#audit entries: } - ${again#audit entries: }))

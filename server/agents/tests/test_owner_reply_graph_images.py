@@ -71,6 +71,26 @@ GROUP_ALONE = {
     "zstandard",
 }
 
+# The 13 packages the tuning harness's group, `tune`, brought into the lock
+# beside those (docs/specs/t2-a-tuning-harness.md), written out: what that
+# group reaches and the product, the `dev` group and this group do not. The
+# image of `tools` alone installs them.
+TUNE_ALONE = {
+    "attrs",
+    "cachetools",
+    "cloudpickle",
+    "diskcache",
+    "dspy",
+    "gepa",
+    "json-repair",
+    "jsonschema",
+    "jsonschema-specifications",
+    "referencing",
+    "regex",
+    "rpds-py",
+    "tqdm",
+}
+
 
 def _lock() -> dict[str, dict[str, Any]]:
     """The lock's packages by name."""
@@ -111,16 +131,19 @@ def test_the_group_holds_langgraph_alone_and_no_hosted_copy_installs_it() -> Non
     `langgraph==1.2.25`, the lock holds another version of it or names it
     among the project's own dependencies, a package the product installs
     reaches one of the 25 the group brought, the lock's packages are no
-    longer the product's, the `dev` group's and those 25, server/Dockerfile
-    does not install the group, or the production Dockerfile names a group
-    or loses `--no-dev`;
+    longer the product's, the `dev` group's, those 25 and the 13 the
+    tuning harness's group `tune` brought beside them, pyproject.toml
+    holds a group beside `dev`, this one and `tune`, server/Dockerfile
+    does not install the group, or installs with another line than the
+    one that also takes the groups a build names, or the production
+    Dockerfile names a group or loses `--no-dev`;
     no_claim=the files are read as text and no image is built: that the
     production image holds none of the three packages is asked of the
     image itself by scripts/check_prod.sh.
     """
     project = tomllib.loads((SERVER / "pyproject.toml").read_text())
     assert project["dependency-groups"][GROUP] == [PINNED]
-    assert set(project["dependency-groups"]) == {"dev", GROUP}
+    assert set(project["dependency-groups"]) == {"dev", GROUP, "tune"}
     assert not any("lang" in name for name in project["project"]["dependencies"])
 
     packages = _lock()
@@ -132,19 +155,27 @@ def test_the_group_holds_langgraph_alone_and_no_hosted_copy_installs_it() -> Non
     ]
 
     # What the product installs reaches none of the 25, and the lock holds
-    # nothing but the product's, the `dev` group's and those.
+    # nothing but the product's, the `dev` group's, those, and the 13 the
+    # tuning harness's group brought beside them.
     product = _reached(packages, root["dependencies"])
     dev = _reached(packages, root["dev-dependencies"]["dev"])
     graph = _reached(packages, root["dev-dependencies"][GROUP])
+    tune = _reached(packages, root["dev-dependencies"]["tune"])
     assert not product & GROUP_ALONE
     assert not dev & GROUP_ALONE
     assert graph - product - dev == GROUP_ALONE
-    assert set(packages) - {"homeagent-server"} == product | dev | GROUP_ALONE
-    assert len(packages) == 81
+    assert tune - product - dev - graph == TUNE_ALONE
+    assert set(packages) - {"homeagent-server"} == (
+        product | dev | GROUP_ALONE | TUNE_ALONE
+    )
+    assert len(packages) == 94
 
+    # The one install: this group for the three development images, and
+    # after it the groups a build names, which docker-compose.yml sets for
+    # `tools` alone.
     development = (SERVER / "Dockerfile").read_text()
     assert [line for line in development.splitlines() if "uv sync" in line] == [
-        f"RUN uv sync --frozen --group {GROUP}"
+        f"RUN uv sync --frozen --group {GROUP} ${{HA_UV_GROUPS}}"
     ]
     production = (REPOSITORY / "Dockerfile").read_text()
     assert [line for line in production.splitlines() if "uv sync" in line] == [
