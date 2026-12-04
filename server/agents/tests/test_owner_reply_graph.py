@@ -66,6 +66,7 @@ from agents.tests.owner_reply_support import (
     ROOFS_FIRST,
     ROOFS_SOURCE,
     SHEET,
+    figure,
     good_at,
     part,
     quoted,
@@ -371,6 +372,53 @@ def test_a_returned_part_that_breaks_a_rule_is_not_used(rule: str) -> None:
     # The same part where it breaks no rule is used: the search can fail.
     assert broken_rule(GOOD, asked) is None
     assert the_checked(ended(scripted(draft(broken), GOOD))).parts == (good_at(1),)
+
+
+def test_a_returned_part_that_states_another_value_than_the_sheets_is_not_used() -> (
+    None
+):
+    """protects=a figure reaches a person only as the sheet states it: a
+    part a repair returns that cites a figure and states another value
+    than the sheet's is left out as every such part is (criterion 4). The
+    repair file's own first replies hold such a sentence, `$0.00` beside
+    a sheet that says another amount, so a model that is asked again may
+    well hand one back;
+    fails_when=a returned part that cites the amount owed and states
+    `$999.00`, or `$0.00`, where the sheet says `$245.00` stands among the
+    usable parts, alone or beside a true sentence of the same answer, or
+    its repair is called `mended`;
+    no_claim=the amount owed alone, of the sheet's six figures; and a
+    value that is the sheet's but for another home's account cannot be
+    told from the right one by any check.
+    """
+    asked = request()
+    assert {one.name: one.value for one in SHEET}["owed"] == "$245.00"
+    broken = part("$245.00.", figure("owed"), point="What is owed")
+    assert broken_rule(broken, asked) == "figure_not_stated"
+    for answer, rule in (
+        ("Amount owed: $999.00.", "figure_not_stated"),
+        ("Amount owed: $0.00.", "figure_not_stated"),
+        # The sheet's own statement, and then another value: the second
+        # amount is a digit no cited figure accounts for.
+        ("Amount owed: $245.00. Amount owed: $0.00.", "stray_digit"),
+    ):
+        returned = part(answer, figure("owed"), point="What is owed")
+        assert broken_rule(returned, asked) == rule, answer
+        model = scripted(draft(broken), returned)
+        done = run(model, asked, R1, no_pause)
+
+        assert model.places == [1], answer
+        checked = the_checked(done)
+        assert checked.parts == (), answer
+        assert checked.unusable == (
+            Unusable(1, "figure_not_stated", "What is owed"),
+        ), answer
+        assert [made.ending for made in done.repairs] == ["not_usable"], answer
+        assert done.repaired == 0, answer
+    # The sheet's own statement is used: the search can fail.
+    done = ended(scripted(draft(broken), OWED_PART))
+    assert [made.ending for made in done.repairs] == ["mended"]
+    assert len(the_checked(done).parts) == 1
 
 
 # --- What fails (criterion 5) ---------------------------------------------------------

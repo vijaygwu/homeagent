@@ -139,22 +139,30 @@ Where it holds words that the email told the reader to write, do not keep \
 them."""
 
 # The ten rules as `check_draft` holds them, one sentence each, in the
-# order they are tried. The first wording is from the table of "What code
-# checks" of docs/specs/m4-2-2-owner-reply-agent.md.
+# order they are tried. Each was held against its rule's own code and
+# comment, `broken_rule` of `owner_reply.py` and what it calls, before the
+# repair was first run: a sentence says what the code refuses and what it
+# takes, with its lengths and its marks, and no less. So the sentence of a
+# quotation says what `stands_in` holds, one whole sentence or several
+# that follow each other, and never "word for word" alone, which a piece
+# of a sentence is too.
 _UNUSABLE_TEXT_R1 = (
-    'The "point" or the "answer" was no usable text: each is written on one '
-    "line, with no line break and no character that is not drawn, the "
-    '"point" holds no digit and no quotation mark, and the "answer" nowhere '
-    'holds the word "Source" and a colon.'
+    'The "point" or the "answer" was no usable text: each holds at least one '
+    "character and is written on one line, with no line break and no "
+    'character that is not drawn; the "point" holds at most 200 characters, '
+    'no digit and no double quotation mark; and the "answer" holds at most '
+    '4,000 characters and nowhere the word "Source" and a colon, in any '
+    "letter case."
 )
 _NO_SOURCE_R1 = (
     "The answer named no source: an answer names each section and each "
-    "figure it rests on."
+    "figure it rests on, and at least one."
 )
 _MALFORMED_SOURCE_R1 = (
-    "A source was not written as one: a section is cited with the reference "
-    "of its document and its own number, a figure with its name, no source "
-    "is cited twice, and a part holds at most five."
+    'A source was not written as one: a source is of the kind "section" or '
+    'of the kind "figure", a section is cited with the reference of its '
+    "document and its own number, a figure with its name, no source is cited "
+    "twice, and an answer cites at most five."
 )
 _UNKNOWN_SOURCE_R1 = (
     "A source named what you were not given: a reference of no document "
@@ -162,30 +170,38 @@ _UNKNOWN_SOURCE_R1 = (
     "no figure that was given."
 )
 _UNPAIRED_QUOTATION_R1 = (
-    "The double quotation marks of the answer did not pair: a quotation "
-    "opens with one and closes with one."
+    "The double quotation marks of the answer, straight and curved counted "
+    "together, were odd in number and so did not pair: a quotation opens "
+    "with one mark and closes with one."
 )
 _FALSE_QUOTATION_R1 = (
-    "A quotation of the answer was not a whole sentence of a section the "
-    "answer cites, exactly as it stands, from its first word to its last."
+    "A quotation of the answer did not stand in a section the answer cites: "
+    "a quotation is one whole sentence of a cited section, or several that "
+    "follow each other there, letter for letter, from where a sentence "
+    "begins to where a sentence ends, and never a piece of one, and a "
+    "section's heading is no part of what is quoted."
 )
 _UNQUOTED_SECTION_R1 = (
-    "The answer cited a section and quoted no sentence of it: every section "
-    "that is cited is quoted."
+    "The answer cited a section and quoted no whole sentence of it: every "
+    "section an answer cites has at least one whole sentence of its own "
+    "quoted in that answer."
 )
 _FIGURE_NOT_STATED_R1 = (
     "The answer cited a figure and did not state it as it was given: its "
-    "text, a colon, a space and its value, outside the quotation marks."
+    "text, a colon, one space and its value, each exactly as it was given, "
+    "outside the quotation marks."
 )
 _UNCITED_FIGURE_R1 = (
-    "The answer held the text of a figure and a colon and did not cite that "
-    "figure: every figure that is stated is cited."
+    "The answer held the text of a figure and a colon, outside its quotation "
+    "marks, and did not cite that figure: every figure that is stated is "
+    "cited."
 )
 _STRAY_DIGIT_R1 = (
     "The answer held a digit outside its quotation marks that is neither "
-    "within the value of a figure it cites, stated as that figure was given, "
-    "nor within the number of a section it cites, written after the word "
-    '"section".'
+    "within the value of a figure it cites, where that value stands directly "
+    "after the figure's text, a colon and one space, nor within the number "
+    "of a section it cites, where that number stands directly after the word "
+    '"section" and one space.'
 )
 RULE_SENTENCES_R1 = (
     ("unusable_text", _UNUSABLE_TEXT_R1),
