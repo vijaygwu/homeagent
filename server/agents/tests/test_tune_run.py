@@ -396,23 +396,25 @@ def test_gepa_is_built_with_what_the_run_rests_on(
         return real(**named)
 
     monkeypatch.setattr(dspy, "GEPA", recorded)
-    # Both caches on before the search, in a folder of the test's own, so
-    # that finding them off is the search's doing.
-    dspy.configure_cache(
-        enable_disk_cache=True,
-        enable_memory_cache=True,
-        disk_cache_dir=str(tmp_path / "dspy-cache"),
-    )
-    assert dspy.cache.enable_disk_cache and dspy.cache.enable_memory_cache
     caches: list[tuple[bool, bool]] = []
 
     def provider(case: Json, instructions: str) -> None:
         caches.append((dspy.cache.enable_disk_cache, dspy.cache.enable_memory_cache))
 
-    transport = Scripted(world, photographs=provider)
-    task = task_for(world, files, transport)
-    assert task.guard is not None
+    # Both caches on before the search, in a folder of the test's own, so
+    # that finding them off is the search's doing; and off again whatever
+    # becomes of the test from here on, so that no later test of this
+    # worker meets a cache.
     try:
+        dspy.configure_cache(
+            enable_disk_cache=True,
+            enable_memory_cache=True,
+            disk_cache_dir=str(tmp_path / "dspy-cache"),
+        )
+        assert dspy.cache.enable_disk_cache and dspy.cache.enable_memory_cache
+        transport = Scripted(world, photographs=provider)
+        task = task_for(world, files, transport)
+        assert task.guard is not None
         held_by_gepa = gepa_run.optimize(
             task, build_reflection_model(MODEL, task.guard), 77
         )
