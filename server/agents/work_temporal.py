@@ -11,11 +11,20 @@ of its company left, and makes the schedule anew for its own queue; a
 worker that is told to stop ends its own pass and, where the schedule
 still names its queue, the schedule.
 
-Temporal is handed the names of the agents, a code for each step and the
-number of a timeout, and nothing else. A command's lines and an error's
-text go to the worker's output alone, and the activity raises nothing: an
-exception that left it would be written into the history with its text
-and its traceback.
+For a pass Temporal is handed the names of the agents, a code for each
+step and the number of a timeout, and nothing else. A command's lines and
+an error's text go to the worker's output alone, and the activity raises
+nothing: an exception that left it would be written into the history with
+its text and its traceback.
+
+A worker that runs on a schedule also follows its company's violations
+(docs/specs/s3-a-violation-followed.md): its follower, of
+`agents/follow_temporal.py`, begins once the schedule is made and is
+ended where the passes' worker has been shut down, before the worker's
+last line. A violation's course stands on a queue of the company's and
+not of this process, is handed the violation's id alone, and is ended by
+no worker: what a worker ends as it starts and as it stops are passes,
+and never a course.
 
 `manage.py work` imports this module only once it has refused a hosted
 copy: the app, and a hosted copy, import nothing of `temporalio`.
@@ -50,6 +59,13 @@ from temporalio.client import (
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
 
+from agents.follow_temporal import (
+    COURSES_WORKER_NOT_STARTED,
+    NOT_FOLLOWING,
+    Follower,
+    Kept,
+    raised_as_text,
+)
 from agents.work import ENDINGS, TROUBLE, Work, call_agent
 from agents.work_pass import (
     ACTIVITY,
@@ -226,8 +242,9 @@ def _queue_of(description: ScheduleDescription) -> str | None:
 class Carrier:
     """One worker process's dealings with Temporal: it connects, ends
     what an earlier worker of its company left, starts its worker, makes
-    the schedule or one pass, and at the sign to stop ends what is its
-    own.
+    the schedule or one pass, has its follower begin where it has one,
+    and at the sign to stop ends what is its own, which no course of a
+    violation is.
 
     The sign to stop, the wait between two askings of Temporal, what
     connects, what builds the SDK's worker, the activities' timeout and
@@ -247,6 +264,10 @@ class Carrier:
     task_queue: str = ""
     # The runs of the passes of which this worker carried out a step.
     passes: set[str] = field(default_factory=set)
+    # What follows the company's violations beside the passes
+    # (docs/specs/s3-a-violation-followed.md, "The worker"); None with
+    # `--once`. A worker with no follower is in every line what it was.
+    follower: Follower | None = None
 
     def __post_init__(self) -> None:
         if not self.task_queue:
@@ -331,8 +352,12 @@ class Carrier:
                 # However the passes ended, by a fault of this code among
                 # it, the SDK's worker is shut down and not left to be
                 # cancelled with the event loop: a second shutdown of a
-                # worker that has ended is nothing.
-                await self._shut_down(worker, running)
+                # worker that has ended is nothing. So is the follower's
+                # worker, whose second end is nothing either.
+                try:
+                    await self._shut_down(worker, running)
+                finally:
+                    await self._end_following()
         finally:
             # The command in hand is finished, whatever else went wrong.
             executor.shutdown(wait=True)
@@ -406,6 +431,26 @@ class Carrier:
             self._says_it_stopped()
             raise CommandError(STOPPING) from None
 
+        # Once the schedule is made, the company's violations are
+        # followed. A follower that cannot begin has ended what it
+        # started, and ends the worker: the schedule is left for the next
+        # worker. What was raised is said, with its class and its text,
+        # on the worker's output alone, before the worker's last line,
+        # and the worker ends with the line of what happened, which is
+        # not that Temporal gave no answer.
+        if self.follower is not None:
+            began = Kept()
+            with began:
+                await self.follower.begin(client)
+            if began.raised is not None:
+                await self._shut_down(worker, running)
+                with contextlib.suppress(Exception):
+                    self.work.say(
+                        f"{COURSES_WORKER_NOT_STARTED}: {raised_as_text(began.raised)}"
+                    )
+                self._says_it_stopped()
+                raise CommandError(NOT_FOLLOWING)
+
         stopped = asyncio.ensure_future(self.stop.wait())
         either: set[asyncio.Future[Any]] = {running, stopped}
         await asyncio.wait(either, return_when=asyncio.FIRST_COMPLETED)
@@ -414,6 +459,7 @@ class Carrier:
             # it raises. It has waited for the command in hand.
             stopped.cancel()
             await self._shut_down(worker, running)
+            await self._end_following()
             self._says_it_stopped()
             raise CommandError(STOPPING)
 
@@ -428,6 +474,10 @@ class Carrier:
         # other; and once the worker asks for no task, the open pass
         # cannot reach its next step.
         ran_well = await self._shut_down(worker, running)
+        # The courses' worker is shut down with it, which finishes the
+        # look in hand and takes no other. It ends no course: a course
+        # lasts longer than a worker.
+        await self._end_following()
         reached = True
         try:
             # 2. The schedule is read. Where it names this worker's own
@@ -526,6 +576,12 @@ class Carrier:
         await worker.shutdown()
         (ended,) = await asyncio.gather(running, return_exceptions=True)
         return not isinstance(ended, BaseException)
+
+    async def _end_following(self) -> None:
+        """End the follower, where this worker has one: its rounds of
+        starting and its SDK worker, and no course."""
+        if self.follower is not None:
+            await self.follower.end()
 
     async def _end_own_queue(self, client: Client) -> None:
         """Terminate every workflow the server's list names as running on

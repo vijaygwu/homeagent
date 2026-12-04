@@ -75,6 +75,7 @@ from inspections.models import (
 from inspections.status import (
     CLOSING_COMMAND,
     FINDING_COMMAND,
+    NOTICE_COMMAND,
     NOTICED,
     PHOTOGRAPH_HOLDS_A_FINDING_SQL,
     PHOTOGRAPH_STATE_SQL,
@@ -1455,6 +1456,33 @@ class ProposedClosingOut(Schema):
     proposed_at: str
 
 
+class ProposedNoticeOut(Schema):
+    """A proposal of the violation's next notice that waits
+    (docs/specs/s3-a-violation-followed.md, "What a person sees"): the two
+    days it was proposed for, and the notice `make_violation_notice` would
+    make for them as things stand, so that a person approves the letter
+    they read. Where the command would refuse the approval, `refusal`
+    holds its code, and the proposal can only be rejected."""
+
+    proposal_id: UUID
+    # The two days the proposal's stored payload holds.
+    notice_date: datetime.date
+    cure_by: datetime.date
+    proposed_by: str
+    proposed_at: str
+    # The notice as it would be made for the two days as things stand: its
+    # number, its letter and the photograph of the latest sighting. Null,
+    # all three, where `why_no_notice` gives a code for the two days.
+    number: int | None
+    letter: str | None
+    photograph: InspectionPictureOut | None
+    # The code the command would refuse the approval with, or null: a code
+    # of `why_no_notice`, or `draft_changed` where the letter above is not
+    # the one that was proposed, by the digest the proposal stored, a
+    # proposal that stored none among them.
+    refusal: str | None
+
+
 class ViolationOut(Schema):
     id: UUID
     association_id: UUID
@@ -1481,6 +1509,10 @@ class ViolationOut(Schema):
     # of the violation's kind waits, to be decided first, or null. While
     # there is one, a cure is refused as `finding_waits`.
     finding_waits_on: InspectionPictureOut | None
+    # The proposals of the violation's next notice that wait, whoever made
+    # them, the earliest first, whether the violation is closed or not: a
+    # proposal that waits must be decided somewhere.
+    notice_proposals: list[ProposedNoticeOut]
 
 
 def _violation(violation_id: UUID) -> Violation | None:
@@ -1542,6 +1574,10 @@ def read_violation(request: StaffRequest, violation_id: UUID) -> Status[dict[str
             ):
                 if not rules.is_withdrawn(photograph.id):
                     proposed_from[photograph.id] = photograph
+    # The proposals of the violation's next notice that wait, whoever made
+    # them, read for a closed violation too: one that waits is decided
+    # here, and where the violation is closed it can only be rejected.
+    proposed_notices = waiting_proposals(NOTICE_COMMAND, violation_id=violation.id)
     recorded = [
         *(
             _Recorded(finding.id, finding.recorded_by_type, finding.recorded_by_id)
@@ -1552,6 +1588,10 @@ def read_violation(request: StaffRequest, violation_id: UUID) -> Status[dict[str
             for notice in notices
         ),
         *(_Recorded(proposal.id, "agent", proposal.agent_id) for proposal in closings),
+        *(
+            _Recorded(proposal.id, "agent", proposal.agent_id)
+            for proposal in proposed_notices
+        ),
     ]
     if closing is not None:
         recorded.append(
@@ -1648,8 +1688,82 @@ def read_violation(request: StaffRequest, violation_id: UUID) -> Status[dict[str
                 ),
                 None,
             ),
+            # In the order they were proposed in, as they were read.
+            "notice_proposals": [
+                shown
+                for proposal in proposed_notices
+                if (shown := _proposed_notice(violation, proposal, labels[proposal.id]))
+                is not None
+            ],
         },
     )
+
+
+def _proposed_notice(
+    violation: Violation, proposal: WaitingProposal, proposed_by: str
+) -> dict[str, Any] | None:
+    """A proposal of a notice that waits, as the violation's reading sends
+    it: the two days its stored payload holds, and for them what
+    `make_violation_notice` would say as things stand, by the command's
+    own two functions. Where `why_no_notice` gives a code, that code and
+    no notice. Otherwise the draft's number and letter, with the picture
+    of its photograph; and `draft_changed`, as the command says it, where
+    the digest the proposal stored is not the draft's, a proposal that
+    stored none among them.
+
+    None for a proposal whose stored payload holds no two days. The action
+    layer stores a payload only once the command's own schema has taken
+    it, so every proposal of a notice holds both; one that held none
+    could be drafted for no day, and is left out so that the reading still
+    answers."""
+    notice_date = _day_named(proposal, "notice_date")
+    cure_by = _day_named(proposal, "cure_by")
+    if notice_date is None or cure_by is None:
+        return None
+    proposed = {
+        "proposal_id": proposal.id,
+        "notice_date": notice_date,
+        "cure_by": cure_by,
+        "proposed_by": proposed_by,
+        "proposed_at": audit_api.iso_utc(proposal.created_at),
+    }
+    refusal = rules.why_no_notice(violation, notice_date, cure_by)
+    if refusal is not None:
+        return {
+            **proposed,
+            "number": None,
+            "letter": None,
+            "photograph": None,
+            "refusal": refusal,
+        }
+    draft = rules.notice_draft(violation, notice_date, cure_by)
+    # The draft's photograph is read by its id, and not looked for among
+    # the sightings read above: a finding recorded between the two
+    # readings would be the draft's and not theirs.
+    photograph = InspectionPhotograph.objects.select_related("round").get(
+        pk=draft.photograph_id
+    )
+    return {
+        **proposed,
+        "number": draft.number,
+        "letter": draft.letter,
+        "photograph": _picture(photograph),
+        "refusal": (
+            None
+            if proposal.payload.get("letter_sha256") == draft.letter_sha256
+            else "draft_changed"
+        ),
+    }
+
+
+def _day_named(proposal: WaitingProposal, name: str) -> datetime.date | None:
+    """The day a proposal's stored payload holds under a name, or None
+    where it holds none that is a day."""
+    held = proposal.payload.get(name)
+    try:
+        return datetime.date.fromisoformat(held) if isinstance(held, str) else None
+    except ValueError:
+        return None
 
 
 def _id_named(proposal: WaitingProposal, name: str) -> UUID | None:

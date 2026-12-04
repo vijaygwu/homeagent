@@ -728,12 +728,12 @@ def test_the_widened_readings_ask_the_same_whatever_the_rows(
     sends other than 33, or another number or another text with one more
     proposal that waits and one more that was rejected; or a violation
     with two proposed closings and a proposed finding that waits on a
-    later photograph sends other than 16, or another number or another
+    later photograph sends other than 17, or another number or another
     text with a third proposed closing, by another agent;
     no_claim=the numbers are of this ground and of the readings as they
     are today, written out so that a change is seen; a round with no
     reading sends 6, a photograph nothing was read or proposed on 28 and
-    a violation with no proposal 15, which `test_statements.py` holds.
+    a violation with no proposal 16, which `test_statements.py` holds.
     """
     homes = [world.company.unit_ids[0]]
     for number in range(102, 153):
@@ -801,7 +801,7 @@ def test_the_widened_readings_ask_the_same_whatever_the_rows(
     propose_finding(world, later, LAWN)
     set_company(world.company.id)
     sent = _own(statements(client, _violation(violation_id)))
-    assert len(sent) == 16
+    assert len(sent) == 17
     # A third proposed closing, by another agent, costs nothing more.
     _proposed(
         world,

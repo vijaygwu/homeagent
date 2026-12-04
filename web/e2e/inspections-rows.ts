@@ -1385,3 +1385,120 @@ export function upkeepLeftWaiting(): {
     needPerson: round.covered,
   };
 }
+
+// --- A violation that is followed -------------------------------------------
+//
+// docs/specs/s3-a-violation-followed.md, "The gate": after the browser
+// files named above and the one of the agent that drafts replies have
+// run, `scripts/check_violation_follow.sh` runs a worker that follows the
+// violations of the loaded world. It leaves a proposed notice, waiting,
+// for each violation whose condition was recorded again on a round walked
+// after its notice's day to put it right, with no later round of its
+// home. A fourth browser file then changes a row of the inspections:
+// `e2e-violations/proposed-notice.spec.ts`. What follows names that row,
+// from the world's files and from nothing the product answers.
+
+/** The violation the violations' own browser file changes, as the world's
+ * file has it. */
+export type FollowedViolation = {
+  home: Home;
+  kind: RuleKind;
+  /** Its two sightings, the earlier first: the day the round was walked,
+   * and what the world's company wrote of it. */
+  sightings: [
+    { walkedOn: string; observation: string },
+    { walkedOn: string; observation: string },
+  ];
+  /** The two days of its first notice, the one notice the file gives it. */
+  firstNotice: { noticeDate: string; cureBy: string };
+};
+
+/**
+ * The one row `e2e-violations/proposed-notice.spec.ts` changes: the
+ * violation the world's file records again in its second round and gives
+ * no second notice. The file holds exactly one, and for seed 1 it is the
+ * one the spec names, the violation of vehicles of the home `0032`: the
+ * helper fails where it is another. It has a sighting in each of the two
+ * rounds and the world's first notice, whose day to put it right had
+ * passed when the second round was walked; the file leaves it open; and
+ * no browser file before this one changes a row of its home, so a page
+ * shows both sightings as the file has them.
+ *
+ * That browser file approves the notice the worker proposed for it: the
+ * violation gains notice 2, and its proposal no longer waits. Nothing
+ * can change that back.
+ *
+ * It leaves every other row alone: it records no finding, no photograph
+ * and no closing, makes no other notice and decides no other proposal.
+ * The script proposes a notice as well for a violation an earlier
+ * browser file added a sighting of the second round to: this file opens
+ * none of those, and what was proposed for them still waits after it. A
+ * browser file that reads this page after it reads those, and a file
+ * that decides one of them names it here (inspection rule 16).
+ */
+export function followedViolation(): FollowedViolation {
+  const held = read();
+  const [earlier, later] = held.rounds;
+  const noticesOf = (violation: string) =>
+    held.notices.filter((line) => line.violation === violation);
+  // Recorded again: a finding of round 2 that names the violation a
+  // finding of round 1 on the same home opened. And no second notice.
+  const again = held.walked.flatMap((home) =>
+    home.secondFindings.flatMap((second) =>
+      home.firstFindings
+        .filter((first) => first.violation === second.violation)
+        .map((first) => ({ home: home.home, first, second })),
+    ),
+  );
+  const { home, first, second } = only(
+    again.filter(
+      (one) => !noticesOf(one.second.violation).some((line) => line.number > 1),
+    ),
+    "violations recorded again in round 2 with no second notice",
+  );
+  const notice = only(
+    noticesOf(second.violation),
+    `notices of ${second.violation}`,
+  );
+  if (home.label !== "0032" || first.kind !== "vehicles") {
+    throw new Error(
+      `the violation recorded again with no second notice is ${second.violation}, not the one the spec names`,
+    );
+  }
+  if (
+    second.kind !== first.kind ||
+    notice.number !== 1 ||
+    later.walked_on <= notice.cure_by ||
+    held.closings.some((line) => line.violation === second.violation)
+  ) {
+    throw new Error(
+      `${second.violation} is not open with one notice whose day had passed in round 2`,
+    );
+  }
+  // No browser file before this one changes a row of the home.
+  const rows = chooseRows();
+  const readings = chooseReadingRows();
+  const changed = [
+    rows.newLawn.key,
+    rows.stillThere.home.key,
+    rows.putRight.home.key,
+    rows.clean.home.key,
+    readings.approvedFinding.home.key,
+    readings.rejectedFinding.home.key,
+    readings.lookedAt.key,
+    readings.approvedClosing.home.key,
+    readings.refusedClosing.home.key,
+  ];
+  if (changed.includes(home.key)) {
+    throw new Error(`an earlier browser file changes a row of ${home.key}`);
+  }
+  return {
+    home,
+    kind: first.kind,
+    sightings: [
+      { walkedOn: earlier.walked_on, observation: first.observation },
+      { walkedOn: later.walked_on, observation: second.observation },
+    ],
+    firstNotice: { noticeDate: notice.notice_date, cureBy: notice.cure_by },
+  };
+}

@@ -87,6 +87,7 @@ from inspections.models import NEEDS_PERSON
 from inspections.status import (
     CLOSING_COMMAND,
     FINDING_COMMAND,
+    NOTICE_COMMAND,
     PHOTOGRAPH_WAITING_SQL,
     TO_NOTICE,
     VIOLATION_STATUS_JOINS,
@@ -139,10 +140,11 @@ _BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
 # photographs stands by its association's name and then by the day its
 # round was walked.
 LINE_KINDS = (*_BILL_KINDS, VIOLATION_TO_NOTICE, PHOTOGRAPH_TO_LOOK_AT)
-# The two commands whose proposals are decided on the Inspections page,
+# The three commands whose proposals are decided on the Inspections page,
 # whoever made them: a proposed finding on its photograph, and a proposed
-# closing on its violation.
-_INSPECTION_COMMANDS = (FINDING_COMMAND, CLOSING_COMMAND)
+# closing and a proposed notice on their violation
+# (docs/specs/s3-a-violation-followed.md).
+_INSPECTION_COMMANDS = (FINDING_COMMAND, CLOSING_COMMAND, NOTICE_COMMAND)
 # The email statuses that wait for a person. An email whose coding has a
 # pending proposal is `proposed`: it is the item of that proposal and not
 # an item of its own.
@@ -213,7 +215,8 @@ class Item:
     due: datetime.date | None = None
     # For the page `inspections`: the round a line of photographs leads to,
     # the photograph in its round a proposed finding is decided on, or the
-    # violation a proposed closing is decided on. None for every other item.
+    # violation a proposed closing or a proposed notice is decided on. None
+    # for every other item.
     round_id: UUID | None = None
     photograph_id: UUID | None = None
     violation_id: UUID | None = None
@@ -380,8 +383,8 @@ def _first_proposals(scope: Scope) -> list[Item]:
             return "close"
         if proposal.id in owner_emails:
             return "owner_email"
-        # A proposed finding and a proposed closing are known by their
-        # command, whoever made them: no agent's row is asked.
+        # A proposed finding, a proposed closing and a proposed notice are
+        # known by their command, whoever made them: no agent's row is asked.
         if proposal.command_name in _INSPECTION_COMMANDS:
             return "inspections"
         return "audit"

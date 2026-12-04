@@ -539,6 +539,9 @@ def test_one_violation(world: World, clients: dict[str, ApiClient]) -> None:
             # (docs/specs/m4-7-2-photograph-reading.md).
             "closing_proposals": [],
             "finding_waits_on": None,
+            # Nor does a notice wait as a proposal
+            # (docs/specs/s3-a-violation-followed.md).
+            "notice_proposals": [],
         }
 
     def notices(name: str) -> list[ViolationNotice]:

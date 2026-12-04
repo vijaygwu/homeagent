@@ -4952,6 +4952,24 @@ h1 + .list-note {
   align-items: start;
 }
 
+/* A proposal of the violation's next notice that waits
+   (docs/specs/s3-a-violation-followed.md): what it says, the letter as it
+   would be made, the picture it is made with, and its buttons, one under
+   the other as a proposed closing's parts are, in one column that is no
+   wider than the pane. */
+.inspections-page .inspection-proposed-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* Its letter stands off by a rule at its side, as the draft does in the
+   form that makes a notice. */
+.inspections-page .inspection-proposed-notice .inspection-letter-text {
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
 /* end of w2 */
 
 /* --- Owner emails: the list, beside it the email that is open, and above

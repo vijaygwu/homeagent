@@ -1393,7 +1393,7 @@ def test_no_other_code_of_the_piece_reads_a_stored_result() -> None:
         for path in files
         if "CommandResult" in path.read_text() or "command_result" in path.read_text()
     )
-    assert reading == ["agents/handling.py"]
+    assert reading == ["agents/follow.py", "agents/handling.py"]
     # And it is read there by the one function alone.
     assert (SERVER / "agents" / "handling.py").read_text().count(
         "CommandResult.objects"

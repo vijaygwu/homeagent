@@ -14110,6 +14110,90 @@
         "title": "ProposedFindingOut",
         "type": "object"
       },
+      "ProposedNoticeOut": {
+        "description": "A proposal of the violation's next notice that waits\n(docs/specs/s3-a-violation-followed.md, \"What a person sees\"): the two\ndays it was proposed for, and the notice `make_violation_notice` would\nmake for them as things stand, so that a person approves the letter\nthey read. Where the command would refuse the approval, `refusal`\nholds its code, and the proposal can only be rejected.",
+        "properties": {
+          "cure_by": {
+            "format": "date",
+            "title": "Cure By",
+            "type": "string"
+          },
+          "letter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter"
+          },
+          "notice_date": {
+            "format": "date",
+            "title": "Notice Date",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "photograph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InspectionPictureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "proposed_at": {
+            "title": "Proposed At",
+            "type": "string"
+          },
+          "proposed_by": {
+            "title": "Proposed By",
+            "type": "string"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "notice_date",
+          "cure_by",
+          "proposed_by",
+          "proposed_at",
+          "number",
+          "letter",
+          "photograph",
+          "refusal"
+        ],
+        "title": "ProposedNoticeOut",
+        "type": "object"
+      },
       "QuestionnaireContactOut": {
         "description": "The lender's contact, as it was stored. Each of the three is null\nwhere it did not come with the questionnaire. A page shows each as\ntext and never sets one as HTML.",
         "properties": {
@@ -20859,6 +20943,13 @@
             "title": "Later Photographs",
             "type": "array"
           },
+          "notice_proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedNoticeOut"
+            },
+            "title": "Notice Proposals",
+            "type": "array"
+          },
           "notices": {
             "items": {
               "$ref": "#/components/schemas/ViolationNoticeOut"
@@ -20909,7 +21000,8 @@
           "closing",
           "later_photographs",
           "closing_proposals",
-          "finding_waits_on"
+          "finding_waits_on",
+          "notice_proposals"
         ],
         "title": "ViolationOut",
         "type": "object"

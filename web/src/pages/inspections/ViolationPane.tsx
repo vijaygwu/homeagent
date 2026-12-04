@@ -16,9 +16,15 @@
 // and a cure is offered for rejection alone: that finding is decided
 // first.
 //
+// While a proposal of its next notice waits
+// (docs/specs/s3-a-violation-followed.md, "What a person sees"), the pane
+// shows it under the proposed closings, with the letter as it would be
+// made, for a person to approve or reject, also where the violation is
+// closed: a proposal that waits must be decided somewhere.
+//
 // The pane asks one reading, the violation's own, which the view of a
 // letter asks too. Everything a person typed or a proposal holds, an
-// observation and a note, is shown as text.
+// observation, a note and a letter, is shown as text.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -29,6 +35,7 @@ import { Time } from "../../times";
 import { CloseForm } from "./CloseViolation";
 import { Decide } from "./Decide";
 import { useKeyboardPlace } from "./forms";
+import { LetterText } from "./LetterText";
 import { NoticeForm } from "./MakeNotice";
 import { Picture } from "./Picture";
 import { RuleText } from "./Rules";
@@ -36,9 +43,11 @@ import {
   type FrameProps,
   letterAddress,
   type ProposedClosing,
+  type ProposedNotice,
   roundAddress,
   type Violation,
 } from "./reading";
+import { NO_LONGER, refusalWords } from "./refusals";
 
 /** What the pane says of a proposal to close the violation that rests on
  * the agent's readings of the home's later photographs. */
@@ -238,6 +247,91 @@ function ProposedClosingOf({
   );
 }
 
+/**
+ * One proposal of the violation's next notice that waits, under its
+ * heading: who proposed it, with the notice's number and its two days in
+ * words; the letter as it would be made for those days as things stand,
+ * as text, under "The letter"; the picture that letter is made with,
+ * under "Last seen"; and **Approve** and **Reject** for a person who may
+ * act.
+ *
+ * Where the reading says that the command would refuse the approval, the
+ * refusal's words stand above the buttons, under them that the proposal
+ * can only be rejected, and **Approve** is not offered: a person approves
+ * the letter they read, and a letter that would be another by then can
+ * only be rejected. Where the command would make no notice at all, the
+ * reading holds no number, no letter and no picture, and the sentence
+ * says "a notice".
+ */
+function ProposedNoticeOf({
+  violation,
+  proposal,
+  userId,
+  mayAct,
+  readAgain,
+  onDecided,
+}: {
+  violation: Violation;
+  proposal: ProposedNotice;
+  userId: string;
+  mayAct: boolean;
+  readAgain: () => Promise<boolean>;
+  onDecided: () => Promise<void>;
+}) {
+  return (
+    <>
+      <h3 className="inspection-violation-part">Proposed notice</h3>
+      <div className="inspection-proposed-notice">
+        <p className="inspection-proposed-words">
+          Proposed by {proposal.proposed_by}:{" "}
+          {proposal.number === null ? "a notice" : `notice ${proposal.number}`},
+          dated {dayInWords(proposal.notice_date)}, to put right by{" "}
+          {dayInWords(proposal.cure_by)}.
+        </p>
+        {proposal.letter !== null && (
+          <figure className="inspection-compared">
+            <figcaption className="inspection-compared-words">
+              The letter
+            </figcaption>
+            <LetterText text={proposal.letter} />
+          </figure>
+        )}
+        {proposal.photograph !== null && (
+          <figure className="inspection-compared">
+            <figcaption className="inspection-compared-words">
+              Last seen
+            </figcaption>
+            <Picture picture={proposal.photograph} home={violation.unit} />
+          </figure>
+        )}
+        {proposal.refusal !== null && (
+          <>
+            {/* What the command would say of an approval, in the page's own
+                words: the reading's code is one the command refuses with. */}
+            <p className="inspection-proposed-words">
+              {refusalWords({ status: 409, code: proposal.refusal })}
+            </p>
+            <p className="inspection-proposed-words">{NO_LONGER}</p>
+          </>
+        )}
+        {mayAct && (
+          <Decide
+            // The buttons begin anew when the reading comes to say that the
+            // command would refuse, or no longer says so: what an earlier
+            // press was answered is then the reading's to say, once.
+            key={proposal.refusal === null ? "to-decide" : "to-reject"}
+            userId={userId}
+            proposalId={proposal.proposal_id}
+            mayApprove={proposal.refusal === null}
+            readAgain={readAgain}
+            onDecided={onDecided}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
 export function ViolationPane({
   associationId,
   violationId,
@@ -422,6 +516,20 @@ export function ViolationPane({
             onDecided={decided}
           />
         ))}
+      {/* The proposals of the next notice that wait, whoever made them, in
+          the reading's order: also where the violation is closed, since a
+          proposal that waits must be decided somewhere. */}
+      {held.notice_proposals.map((proposal) => (
+        <ProposedNoticeOf
+          key={proposal.proposal_id}
+          violation={held}
+          proposal={proposal}
+          userId={user?.id ?? ""}
+          mayAct={mayAct}
+          readAgain={readAllAgain}
+          onDecided={decided}
+        />
+      ))}
 
       {/* The server decides who may carry a command out; this only chooses
           who is offered a button, and a closed violation offers none. */}

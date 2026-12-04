@@ -3836,6 +3836,10 @@ const VIOLATION_CLASSES = [
   "inspection-proposed-closing",
   "inspection-proposed-words",
   "inspection-compare-proposed",
+  // What a violation followed gave the pane
+  // (docs/specs/s3-a-violation-followed.md): a proposal of its next
+  // notice, with the letter as it would be made.
+  "inspection-proposed-notice",
 ];
 
 // The page of one letter, as the frame names its section.
@@ -3986,7 +3990,7 @@ test("a letter's page is named in the block for paper, where the letter and its 
     }
   }
   expect([...mine].sort()).toEqual([...VIOLATION_CLASSES].sort());
-  expect(VIOLATION_CLASSES).toHaveLength(35);
+  expect(VIOLATION_CLASSES).toHaveLength(36);
 
   // A letter as text, in a draft as in a letter: a paragraph keeps the
   // line breaks inside it, and a long word wraps. The rule names no view,
