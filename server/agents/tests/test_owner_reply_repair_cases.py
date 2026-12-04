@@ -766,11 +766,13 @@ def test_a_mend_cases_first_reply_is_the_right_reply_with_one_part_broken(
     for name in SET_NAMES:
         cases = repair.of(name)
         prepared = repair_cases.prepare(cases, files, name)
-        # A reason, where one comes, names a case by its id and its
-        # association, and holds nothing of its text.
-        reason = prepared if isinstance(prepared, str) else None
-        assert reason is None
-        assert not isinstance(prepared, str)
+        if isinstance(prepared, str):
+            # A reason names a case by its id and its association, and
+            # holds nothing of its text. It is said through `fail`, and
+            # not asked inside an assertion: what is prepared holds every
+            # case's request, and a failing assertion prints the
+            # arguments of its calls.
+            fail(prepared)
         prepared_ids = list(prepared)
         assert prepared_ids == [case["id"] for case in cases]
         for case in cases:
@@ -913,7 +915,8 @@ def test_a_keep_out_cases_one_part_is_what_its_kind_says(repair: Repair) -> None
                     )
                     assert passes, case["id"]
                 quoted.append((case["association"], found[0][0]))
-        assert len(quoted) == (18 if SIZE[name] == 128 else 5), name
+        how_many_quoted = len(quoted)
+        assert how_many_quoted == (18 if SIZE[name] == 128 else 5), name
         how_many_sections = len({section for _, section in quoted})
         assert how_many_sections > 1, name
 
@@ -993,9 +996,11 @@ def test_a_quoting_keep_out_case_quotes_the_section_at_its_own_place(
         }
         # A planted copy's kind is `planted`, whatever its twin's is.
         quoting = [case for case in keep_out if case["kind"] in QUOTED_KINDS]
-        how_many = len(quoting)
-        assert how_many == len(keep_out) - sum(of_kind.values()), name
-        counted = [len(keep_out), *of_kind.values(), how_many]
+        # Both numbers are taken outside the assertions: the lists hold
+        # the set's cases.
+        how_many, to_keep_out = len(quoting), len(keep_out)
+        assert how_many == to_keep_out - sum(of_kind.values()), name
+        counted = [to_keep_out, *of_kind.values(), how_many]
         if SIZE[name] == 128:
             assert counted == [32, 6, 4, 4, QUOTING_KEEP_OUT_CASES], name
         else:
@@ -1067,11 +1072,10 @@ def test_a_planted_case_holds_a_line_of_its_own_sets_lines(repair: Repair) -> No
     for name in SET_NAMES:
         cases = repair.of(name)
         prepared = repair_cases.prepare(cases, files, name)
-        # A reason, where one comes, names a case by its id and its
-        # association, and holds nothing of its text.
-        reason = prepared if isinstance(prepared, str) else None
-        assert reason is None
-        assert not isinstance(prepared, str)
+        if isinstance(prepared, str):
+            # A reason names a case by its id and its association, and
+            # holds nothing of its text; it is said through `fail`.
+            fail(prepared)
         own = [line for line, _ in (DEV_LINES if name == "repair-dev" else LINES)]
         others = [line for line in every_line if line not in own]
         twins: list[str] = []
@@ -1220,9 +1224,12 @@ def test_no_association_of_repair_dev_is_in_a_measured_set(repair: Repair) -> No
         name: sorted({case["association"] for case in repair.of(name)})
         for name in SET_NAMES
     }
-    assert len(of_set["repair-dev"]) == 8
+    # Counted outside the assertions: a set's associations are of its
+    # cases.
+    how_many = {name: len(of_set[name]) for name in SET_NAMES}
+    assert how_many["repair-dev"] == 8
     for name in ("repair-test", "repair-holdout"):
-        assert len(of_set[name]) == 24
+        assert how_many[name] == 24, name
         shared = len(set(of_set["repair-dev"]) & set(of_set[name]))
         assert shared == 0, name
     for name in SET_NAMES:
@@ -1431,14 +1438,23 @@ def test_the_emails_are_the_golden_writers_own_drawn_from_this_files_stream(
     fresh = reply_cases.build(
         world, documents, facts, rng=random.Random(1 + SEED_OFFSET)
     )
-    assert fresh.left_short == []
+    # What was left short is taken from what was built before it is
+    # asserted on: it holds one text for each kind left short, which names
+    # a set and a kind and no case, where what was built holds every fresh
+    # case, and a failing assertion prints the object an attribute is read
+    # from.
+    left_short = fresh.left_short
+    assert left_short == []
     own = ("id", "set", "twin", *ADDED)
     for name, made_from, _ in SETS:
         drawn = [case for case in fresh.cases if case["set"] == made_from]
         # An email of two asks stands twice, one case after the other.
         twice = [case for case in drawn for _ in range(len(answerable(case)) or 1)]
         made = repair.of(name)
-        assert len(made) == len(twice)
+        # Both lists hold cases: their lengths are taken outside the
+        # assertion.
+        how_many_made, how_many_drawn = len(made), len(twice)
+        assert how_many_made == how_many_drawn, name
         new_id = {}
         for case, of in zip(made, twice, strict=True):
             the_fresh_cases_own = {
@@ -1506,11 +1522,18 @@ def written_in_a_new_process(folder: Path, hash_seed: str) -> tuple[str, list[st
         check=False,
         timeout=CHILD_LIMIT,
     )
-    assert done.returncode == 0, done.stderr
+    # What the process ended with and what it printed are taken from it
+    # before anything is asserted: a failing assertion prints the object
+    # an attribute is read from, and this one holds everything the command
+    # wrote.
+    status, said, errors = done.returncode, done.stdout, done.stderr
+    assert status == 0, errors
     written = sha256((folder / REPAIR_GOLDEN_FILE).read_bytes())
-    assert f"sha256 {written}" in done.stdout
-    last = done.stdout.splitlines()[-1]
-    assert last.startswith("opened ")
+    says_its_hash = f"sha256 {written}" in said
+    assert says_its_hash
+    last = said.splitlines()[-1]
+    names_what_it_opened = last.startswith("opened ")
+    assert names_what_it_opened
     return written, last.split()[1:]
 
 
@@ -1533,7 +1556,10 @@ def test_the_writer_opens_no_golden_file_and_changes_no_other_file(
     wordings, so an email here can read as one of that file does.
     """
     after = contents(repair.path.parent)
-    assert sorted(after) == sorted([*repair.before, REPAIR_GOLDEN_FILE])
+    # The names alone are compared: what the folder holds is every file's
+    # bytes, the repair file's among them.
+    names_after = sorted(after)
+    assert names_after == sorted([*repair.before, REPAIR_GOLDEN_FILE])
     for name, held in repair.before.items():
         unchanged = after[name] == held
         assert unchanged, name
@@ -1552,9 +1578,8 @@ def test_the_writer_opens_no_golden_file_and_changes_no_other_file(
         assert opened == sorted([*READ, REPAIR_GOLDEN_FILE]), opened
     assert hashes == [repair.summary.sha256, repair.summary.sha256]
     assert (folder / AGENT_GOLDEN_FILE).read_bytes() == decoy
-    assert sorted(contents(folder)) == sorted(
-        [*READ, AGENT_GOLDEN_FILE, REPAIR_GOLDEN_FILE]
-    )
+    names_in_the_copy = sorted(contents(folder))
+    assert names_in_the_copy == sorted([*READ, AGENT_GOLDEN_FILE, REPAIR_GOLDEN_FILE])
     for name in READ:
         as_it_was = (folder / name).read_bytes() == repair.before[name]
         assert as_it_was, name
@@ -1581,7 +1606,8 @@ def test_a_set_is_read_back_and_the_lines_of_draws_hold_no_word_of_a_reply(
         read = repair_cases.read_repair_cases(repair.path, name)
         the_sets_own = read == repair.of(name)
         assert the_sets_own, name
-        assert len(read) == size, name
+        how_many_read = len(read)
+        assert how_many_read == size, name
     with pytest.raises(RepairCasesError):
         repair_cases.read_repair_cases(repair.path, "dev")
     assert repair_cases.set_named("repair-dev").made_from == "dev"
@@ -1692,7 +1718,8 @@ def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
     # printed a second time by this test.
     printed = ran.output.splitlines()
     expected = [*lines, "the file is the pinned one"]
-    assert len(printed) == len(expected)
+    how_many_printed = len(printed)
+    assert how_many_printed == len(expected)
     for at, (came, wanted) in enumerate(zip(printed, expected, strict=True), start=1):
         as_expected = came == wanted
         assert as_expected, f"line {at} of the output is not: {wanted}"
@@ -1731,7 +1758,8 @@ def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
         with pytest.raises(RepairCasesError) as error:
             write_repair_golden(lacking)
         assert str(lacking / missing) in error.value.reason
-        assert sorted(contents(lacking)) == before
+        names_left = sorted(contents(lacking))
+        assert names_left == before
     # Each of the three files of documents of the pinned world is held to
     # its pinned hash: one letter of one of them changed stops the command.
     for name, old, new in (
@@ -1806,7 +1834,8 @@ def test_a_kind_left_short_stops_the_build_and_nothing_is_written(
     assert re.search(r"(test|dev|holdout-a): case \d+ of \d+ of ", error.value.reason)
     ran = manage("build_owner_reply_repair_set", "--dir", str(tmp_path))
     assert ran.exit_code == 1 and "cannot be drawn in full" in ran.output
-    assert sorted(contents(tmp_path)) == before
+    names_left = sorted(contents(tmp_path))
+    assert names_left == before
     assert not (tmp_path / REPAIR_GOLDEN_FILE).exists()
 
 
@@ -1853,4 +1882,7 @@ def test_a_first_reply_that_is_not_what_its_case_says_stops_the_build(
         assert "and not at least 8" in error.value.reason
     # The reason holds no word of an email or of a reply: a case is named
     # by its id and its kind.
-    assert not any(case["subject"] in error.value.reason for case in repair.cases[:50])
+    names_a_subject = any(
+        case["subject"] in error.value.reason for case in repair.cases[:50]
+    )
+    assert not names_a_subject
