@@ -8,6 +8,8 @@ Spec: `docs/specs/t2-a-tuning-harness.md`. Branch `t2-a-tuning-harness`, cut fro
 
 **A round of repairs followed the same day**, asked for by the founder's session from its readings of `d7ed17f`: the close of a run and of a check now writes before it speaks, the tracked record is read before the opening line, `run.json` holds the opening line's time, and eleven of the tests hold more than they did ("The round after the build's end"). Its code and tests are `660ff11`, `bcd6a4e` and `de250dc`. **A second, small round followed it**, seven items from the founder's session's reading of the first: every failure of a close is said, the commands tell a run that stopped from a close that is not whole, and four more things ("The second round"). Its code and tests are `3b70376` and `5c62ce2`. The two gates were not run on them by the build, as asked; the server's whole test run was, once. The tree is clean and the stack is down.
 
+**And it was brought to where both pieces stand**, on a branch of its own, `t2-on-m4-2-3`, cut from `99a097f`, where `t2-a-tuning-harness` stays: the fourth piece's head, `537e93c`, is merged into it (`dcbb159`), the ten files both pieces change are settled as the two specs say, three tests that failed only because both now stand hold both (`06be0d8`), the images are built again, and the server's whole test run and the pages' checks were made once on the result ("Where both pieces stand"). The two gates were not run there either, as asked.
+
 ## Stops, first
 
 One stop was met, and the founder's session settled it the same day.
@@ -339,6 +341,93 @@ Asked for by the founder's session on 2026-12-04, from its reading of the first 
 
 **The whole of the server's tests**, once, side by side, on `5c62ce2`, after `scripts/test_db.sh 4`, with ruff, the format check and mypy before it: exit 0 at its first try, `server tests: 5058 collected, 5007 passed side by side, 51 passed one after another`, `test_server: 1897 seconds`. That is 170 tests more than `main`'s 4,888, all side by side: the build's 149, the first round's 14 and this round's 7. The harness's own files alone, side by side: 170 passed, three times.
 
+## Where both pieces stand
+
+Asked for by the founder's session on 2026-12-04, as the last job before the gate. The fourth piece, the Owner reply agent's repair loop (`docs/specs/m4-2-3-owner-reply-repair.md`), is merged into `main` first, so this piece is the one merged second, and both specs say what holds then: this spec under "Files the fourth piece changes too", and that spec in the second item of its head and in the rows of its table of edits that say "where both pieces stand". The branch `t2-a-tuning-harness` stays at `99a097f`. The work is on a branch cut from it, `t2-on-m4-2-3`, in the same worktree. Neither gate was run, as asked: the founder's session merges `main` into this branch once the fourth piece is there, and runs both on the result.
+
+**The merge** is `dcbb159`, `git merge --no-ff 537e93c`, the head of `m4-2-3-owner-reply-repair`. That piece's worktree was not touched: its files were read with `git show` and, after the merge, in this tree. The two branches part at `8212e28`, the commit of `main` before this piece's spec. The fourth piece changes 67 paths against it and this piece 37; ten are changed by both, and each of the ten was a conflict. The other 57 paths of the fourth piece were taken as they are. At the branch's head 55 of its 67 paths are the bytes of `537e93c`: the ten shared files, and two of its tests ("Edits to tests", below), are not.
+
+| Shared file | What was settled |
+|---|---|
+| `server/pyproject.toml` | `[dependency-groups]` holds `dev`, then `graph = ["langgraph==1.2.25"]`, then `tune = ["dspy==3.5.0", "gepa==0.1.4"]`, each under its piece's comment. `addopts = "-p no:langsmith_plugin"`, with its comment, is the fourth piece's, and the two overrides for mypy are this piece's; neither was in the conflict |
+| `server/uv.lock` | Made again from that file ("The lock", below) |
+| `server/Dockerfile` | `ARG HA_UV_GROUPS=""` and `RUN uv sync --frozen --group graph ${HA_UV_GROUPS}`, under one comment: first what the group `graph` is, in the fourth piece's words, and then what the argument is, in this piece's. `docker-compose.yml` was in no conflict and is as this piece has it: the build of `tools` alone is given `--group tune` |
+| `Makefile` | Both pieces' targets, each with its comment. `eval-owner-reply-repair` stands directly after the five evals, where its comment's "as the five targets above do" is true, and `tune-inspection-agent` and `tune-check-inspection-agent` after it. The first of those says "the six targets above" where it said five: the one word of this piece's comments that moved. `owner-reply-repair-golden`, `inspection-tune` and `inspection-tune-2` were in no conflict |
+| `server/world/params.py` | After the Owner reply agent's offset, in the order of their numbers: `INSPECTION_TUNE_SEED_OFFSET = 14_000_003`, `OWNER_REPLY_REPAIR_CASES_SEED_OFFSET = 15_000_003` and `INSPECTION_TUNE_2_SEED_OFFSET = 19_000_003`, and then the vendors' records' block, whose offset is the file's last line. The fourth piece's comment is as it wrote it, and names the two others already. This piece's two were brought: the first says that the three stand in the order of their numbers, and the second that 15,000,003 is the repair cases', above it, where it said the fourth piece's. No test holds the order, as both specs say |
+| `server/agents/files.py` | The fourth piece's three fields, with no default, after the Owner reply agent's; then this piece's three, each with a default of None, the last. `spend` asks the five agents' records, the repair eval's, and then the tuning record where it is set. `repository_files` names all six paths. The docstring counts fourteen files under `docs/evals/`, eleven of them there today |
+| The four tests of the offsets | "Edits to tests", below |
+
+**The lock.** `server/uv.lock` was made by `uv lock` with no `--upgrade`, in the uv image the laptop holds, as the build made it before (uv 0.9.30, by `docker run`, with `--pull never`), from the merged `pyproject.toml` and the fourth piece's lock, the side of the conflict that `main` will hold: "Resolved 94 packages", and 13 lines "Added", each at the version this piece's own lock held it. The lock holds **94 packages**: the 56 of `main`, 25 the group `graph` brought and 19 the group `tune` brought, of which 6 are the same package at the same version (`certifi`, `charset-normalizer`, `orjson`, `pyyaml`, `requests` and `urllib3`), so `tune` alone brings 13. **None moved.** Against this piece's lock (`git diff 99a097f -- server/uv.lock`) 316 lines are added and none removed; against the fourth piece's (`git diff 537e93c -- server/uv.lock`) 173 are added and none removed. So no line of either parent's lock is gone, a version's or any other. It holds `langgraph` 1.2.25, `dspy` 3.5.0 and `gepa` 0.1.4, and holds the letters `litellm` and `openai` nowhere.
+
+**The images**, built again with `docker compose --profile tools --profile work build`, 44 seconds with the cache, and read with `docker image inspect`:
+
+| Image | Bytes | On `99a097f`, before the merge | More |
+|---|---|---|---|
+| `tools` | 1,353,310,062 | 1,257,026,158 | 96.3 MB |
+| `server` and `worker`, each | 1,321,972,612 | 1,211,260,894 | 110.7 MB |
+
+`tools` holds both groups, and `server` and `worker` the group `graph` alone: `tools` is 31.3 MB over the two others, where it was 45.8 MB over them, since six of the packages DSPy asks for are now in all three. Asked of each image with `docker compose run --rm --no-deps <service> uv run python -c "import …"`: `import dspy` and `import gepa` each end `ModuleNotFoundError: No module named …` with exit 1 in `server` and in `worker`, and exit 0 in `tools` (DSPy 3.5.0, GEPA 0.1.4); `import langgraph` exits 0 in all three (LangGraph 1.2.25, with LangSmith 0.16.7).
+
+**The single files**, side by side with the gate's own options, 432 tests: this piece's eight files of tests; of the fourth piece's, `test_owner_reply_graph_images.py`, `test_owner_reply_repair_record.py`, `test_owner_reply_repair_eval.py`, `test_owner_reply_repair_switch.py` and `test_owner_reply_repair_cases.py`, which read `pyproject.toml`, the lock, the two Dockerfiles, the `Makefile`, the checkout's own files or its offset; `server/homeagent/tests/test_gate.py`; the four tests of the offsets; `test_lender_model.py`, `test_report_model.py`, `test_owner_reply_model.py` and `test_work.py`, which hold the guard's records; and `test_work_stack.py`, which reads the `Makefile`'s rules. On the merge's commit 428 passed and 4 failed, each only because both pieces now stand. After the edits below all 432 passed, and Ruff, the format check and mypy, on 912 files, passed.
+
+**Edits to tests, in the merge's commit**: the four tests of the offsets, where both pieces had edited the same lines of `server/world/tests/`.
+
+| File | Line | This piece alone held | The fourth piece alone held | It holds |
+|---|---|---|---|---|
+| `test_owner_mail.py` | 82 to 98, `LATER_OFFSETS` and its comment | Five later streams: `11_000_003`, `12_000_003`, `13_000_003`, `14_000_003`, `19_000_003` | Four: `11_000_003`, `12_000_003`, `13_000_003`, `15_000_003` | Six: `11_000_003`, `12_000_003`, `13_000_003`, `14_000_003`, `15_000_003`, `19_000_003`; the comment names both specs |
+| | 686, the docstring; 702, a comment | "the five later streams'" | "the four later streams'" | "the six later streams'" |
+| | 700, the count that holds all of them | 16 | 15 | 17 |
+| | 712, the lines of `params.py` that name an offset | 15 | 14 | 16 |
+| `test_inspection_cases_2.py` | 115 to 122, `LATER_OFFSETS` and its comment | Three: `13_000_003`, `14_000_003`, `19_000_003` | Two: `13_000_003`, `15_000_003` | Four: `13_000_003`, `14_000_003`, `15_000_003`, `19_000_003` |
+| | 1691, the docstring; 1704 and 1708, comments | "the three later streams'" | "the two later streams'" | "the four later streams'" |
+| | 1724, the lines that name an offset | 15 | 14 | 16 |
+| `test_reply_cases.py` | 91 to 96, `LATER_OFFSETS` and its comment | Two: `14_000_003`, `19_000_003` | One: `15_000_003` | Three: `14_000_003`, `15_000_003`, `19_000_003` |
+| | 2004, the docstring; 2017 and 2021, comments | "the two later streams'" | "the one later stream's" | "the three later streams'" |
+| | 2035, the lines that name an offset | 15 | 14 | 16 |
+| `test_inspection_cases.py` | 1471, the lines that name an offset | 15 | 14 | 16 |
+
+Where the specs write `16_000_003` for this piece's second offset the tests hold `19_000_003`, by the founder's session's word ("Stops, first").
+
+**Edits to tests, in `06be0d8`**: three tests of `server/agents/tests/` that the merge left as one piece had them, and that failed for it. The fourth failure, `test_a_pytest_of_its_own_ends_holding_nothing_of_langsmith`, runs the first test of its file in a pytest of its own and passes once that one does: it was not edited.
+
+| File and test | Line | It held | It holds |
+|---|---|---|---|
+| `test_tune_stack.py`, `test_the_guard_asks_the_tuning_record_whether_money_was_spent` (this piece's) | 609 to 618, the docstring | The guard asks the tuning record "with the five agents'"; `spend` gives "another list than the five it gave" | "with the five agents' and the repair eval's"; "another list than the six it gave, the five agents' and then the repair eval's" |
+| | 622 to 629 | `five`, the five agents' records | `six`, those and `files.owner_reply_repair_runs_record` |
+| | 633 and 640 | `files.spend.runs_records == five`; with a tuning record, `(*five, record)` | `== six`; `(*six, record)` |
+| | 666 to 673 | `tracked.spend.runs_records[:5]` is the checkout's five | `tracked.spend.runs_records[:-1]` is the checkout's six: with line 664, which holds the last to be the tuning record, the checkout's list is held whole, seven |
+| `test_owner_reply_graph_images.py`, `test_the_group_holds_langgraph_alone_and_no_hosted_copy_installs_it` (the fourth piece's) | 74 to 92 | nothing | `TUNE_ALONE`, the 13 packages the group `tune` alone brought, written out |
+| | 133 to 139, the docstring | "the lock's packages are no longer the product's, the `dev` group's and those 25, server/Dockerfile does not install the group" | The same with "and the 13 the tuning harness's group `tune` brought beside them", a group beside `dev`, `graph` and `tune`, and an install by another line than the one that also takes the groups a build names |
+| | 146 | The groups are `{"dev", "graph"}` | `{"dev", "graph", "tune"}` |
+| | 163 and 167 | nothing | What `tune` reaches and the product, `dev` and `graph` do not is `TUNE_ALONE` |
+| | 168 to 171 | The lock's packages are `product \| dev \| GROUP_ALONE`, and 81 | `product \| dev \| GROUP_ALONE \| TUNE_ALONE`, and 94 |
+| | 178 | The one line of `server/Dockerfile` with `uv sync` is `RUN uv sync --frozen --group graph` | `RUN uv sync --frozen --group graph ${HA_UV_GROUPS}` |
+| `test_owner_reply_repair_record.py`, `test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it` (the fourth piece's) | 773 to 775, the docstring | The guard's list "lacks the repair eval's, or holds it anywhere but last" | "or holds it anywhere but after the five agents', with the tuning harness's record after it, the last" |
+| | 796 to 807 | The checkout's `spend.runs_records` is six, the repair eval's the last | Seven: those six and then `tracked.tuning_runs_record` |
+
+Nothing else of the fourth piece was changed. This piece's own `test_the_image_of_tools_alone_installs_the_group` and `test_the_two_tools_are_pinned_in_the_group_tune_alone` passed as they stood and were not edited: the first holds the install to begin `RUN uv sync --frozen ` and to end with the argument, and the fourth piece's test holds the group between them.
+
+**The tuples of the guard's records** in `test_lender_model.py` (line 654), `test_report_model.py` (885) and `test_owner_reply_model.py` (829), and the line of `test_work.py` (380), stay as the fourth piece has them, six with the repair eval's the last: each reads the tests' fixture, `server/agents/tests/conftest.py`, which names no tuning record, and each passed. It is what the founder's session expected to find.
+
+**Four deliberate breaks**, none asked for, each in a copy of the tree under `var/`, deleted after, to see that the edited lines hold what they say:
+
+| The break | What it gave |
+|---|---|
+| `spend` of `server/agents/files.py` put the tuning record before the repair eval's | `test_tune_stack.py:640` and `test_owner_reply_repair_record.py:799` fail; the three tests of the tuples pass, since their files name no tuning record |
+| `server/Dockerfile` installed with `RUN uv sync --frozen ${HA_UV_GROUPS}`, the group `graph` gone | `test_owner_reply_graph_images.py:177` fails, and with it the child pytest of that file; this piece's tests of the stack pass, as said above |
+| A fourth group, `more = []`, in `server/pyproject.toml` | `test_owner_reply_graph_images.py:146` fails, and the child with it |
+| `OWNER_REPLY_REPAIR_CASES_SEED_OFFSET = 17_000_003` in `server/world/params.py` | The tests of the offsets in `test_owner_mail.py`, `test_inspection_cases_2.py` and `test_reply_cases.py` fail at their lists; `test_inspection_cases.py`, which holds the count of lines alone, passes |
+
+**The whole of the server's tests**, once, side by side, on `06be0d8`, with nothing in the tree changed but this file and the decision log, after `scripts/test_db.sh 4`, with Ruff, the format check and mypy, on 912 files, before it: exit 0 at its first try, `server tests: 5324 collected, 5273 passed side by side, 51 passed one after another`, side by side in 2,075.95 seconds as pytest timed it, `test_server: 2162 seconds`. `main` has 4,888: the two pieces' new tests together are **436**, all side by side, this piece's 170 and the fourth piece's 266, which is what each piece's own whole run holds over `main` (5,058 here on `5c62ce2`, and 5,154 there by that piece's progress file). The merge added no test and took none away.
+
+The run was not started while a container of `homeagent-m4-2-3` other than its `db` was up. The running containers were listed every three minutes from 09:21: that project's were up at ten looks, and once more within a minute of the first look that showed none, at 09:45. At 09:54 none was up, nor at three looks a minute apart after it, and the run began at 09:57. From about 10:09 a container of the project `homeagent` ran its own tests beside it.
+
+**The pages' checks**, once, after the server's run: Biome checked 278 files, `tsc --noEmit` passed, and Vitest ended 1,518 passed of 1,518, in 101 files. That is the fourth piece's count, five tests and one file over `main`'s 1,513 in 100; this piece adds none.
+
+**Proposed for `CLAUDE.md`**, brought to both pieces in the section of that name: the stack's line names the one install and both groups, and the lock's 94 packages; one sentence says how the lock is made again; the sentence on which targets call a model is written whole, with the fourth piece's target and this piece's two; and the three places that name the guard's records name the repair eval's.
+
+No model was called, nothing was pushed, and `ANTHROPIC_API_KEY` was exported empty before every command.
+
 ## How the tests of an interrupt are held
 
 Four tests of `stops` send SIGINT, three of them twice: `test_an_interrupt_ends_the_call_in_flight_and_begins_no_other` and the three of `test_a_second_interrupt_reaches_the_run_and_ends_it`. Each sends it to its own process's main thread, with `signal.pthread_kill`, from a thread of the test's own, and is held so that the signal can reach neither another test nor the runner:
@@ -363,7 +452,13 @@ Four tests of `stops` send SIGINT, three of them twice: `test_an_interrupt_ends_
 8. **Two commands were run on the host that only read the tree**: `rsync` and `cp`, to make and to restore the copies of the tree for the deliberate breaks, under `var/t2/breaks/`, which git ignores.
 9. **The first copy of the tree held a copy of `docs/research/`**, which the task says not to open: it was made by a plain copy of the whole tree. No file under it was opened, in the tree or in the copy. One listing of the copy's `docs/` folder, made at the end to see whether it was there, showed the names of two of its files and nothing of them. The copies were deleted after the gates.
 
-No test was weakened, skipped or deleted, no check was silenced, no file outside the spec's list was changed, and nothing of `web/` or of the two generated files moved.
+10. **In the merge the lock was made on the fourth piece's side of the conflict**, taken with `git checkout --theirs`, by `docker run` in the uv image as in 7, with `--pull never`. No image was pulled (decision 66).
+11. **The merge's commit, `dcbb159`, fails four tests by itself**: the three that hold both pieces are edited in the commit after it, `06be0d8`, so that each can be read alone (decision 65).
+12. **The images of this project were built again while the founder's session's own containers were running its checks of `99a097f` in them.** It was told before the build and said to go on (decision 75). None of its containers was stopped.
+13. **Two tests of the fourth piece were edited, and one docstring of this piece's code**, `server/tuning/record.py`: the tests as the job asks, each line listed under "Where both pieces stand"; the docstring so that its words stay true (decision 73).
+14. **Both specs write `16_000_003` for this piece's second offset where both pieces stand**; the code and the four tests hold `19_000_003`, as in 1. And this spec's "17 at `test_owner_mail.py:689`" is line 700 of the file as it stands.
+
+No test was weakened, skipped or deleted, no check was silenced, no file outside the two specs' lists was changed, and nothing of `web/` or of the two generated files moved by this piece's hand: what moved under `web/` in the merge is the fourth piece's, taken as it is.
 
 ## Known limits, beside the spec's
 
@@ -402,11 +497,17 @@ The founder's session edits `CLAUDE.md` at the merge. What follows is the text t
 
 **Under "Stack"**, a line after the worker's:
 
-> - A tuning harness, in the image of `tools` alone: DSPy 3.5.0 and GEPA 0.1.4, each pinned exactly, in the dependency group `tune`, which the build of `tools` alone installs. One module imports them, `server/tuning/gepa_run.py`. The images of `server` and `worker` and the production image hold neither, and LiteLLM is not installed.
+> - A tuning harness, in the image of `tools` alone: DSPy 3.5.0 and GEPA 0.1.4, each pinned exactly, in the dependency group `tune` of `server/pyproject.toml`. The one install of `server/Dockerfile` is `RUN uv sync --frozen --group graph ${HA_UV_GROUPS}`: the group `graph` for the `server`, `tools` and `worker` images, and after it the groups a build names, which `docker-compose.yml` sets to `--group tune` for the build of `tools` and for no other. `tune` brings 19 packages to the lock, 6 of which `graph` brings too, so the lock holds 94: the 56 before the two groups, the 25 of `graph` and 13 more. One module imports the two tools, `server/tuning/gepa_run.py`. The images of `server` and `worker` and the production image hold neither, and LiteLLM is not installed.
 
-**In the paragraph on `.env`**, where it says when `ANTHROPIC_API_KEY` is set: "…unless the eval of one of the five agents is to be run, a worker is to run with each agent's own model, **or a tuning run or its check is to be made**".
+It stands after the fourth piece's line on the group `graph`, which it rests on, and that line's "It brings 25 packages to the lock" stays true. One sentence more belongs with the two lines, wherever the founder's session puts it:
 
-**In the row of `make eval-invoice-agent`**, the sentence that says which targets call a model gains `make tune-inspection-agent` and `make tune-check-inspection-agent`.
+> Whoever changes a dependency group makes `server/uv.lock` again from `server/pyproject.toml` without `--upgrade`, by the command `docs/specs/m0-1-skeleton-signin-tenancy.md` gives, and holds that no line of the lock that names a version is removed; where two branches each changed the lock, it is made again from the merged `pyproject.toml` on the lock `main` holds, and not merged by hand.
+
+**In the paragraph on `.env`**, where it says when `ANTHROPIC_API_KEY` is set: "…unless the eval of one of the five agents **or of the Owner reply agent's repair** is to be run, a worker is to run with each agent's own model, **or a tuning run or its check is to be made**". The words on the repair's eval are the fourth piece's to give; they are written here so that the sentence is whole where both stand.
+
+**In the row of `make eval-invoice-agent`**, the sentence that says which targets call a model. The fourth piece proposes it with `make eval-owner-reply-repair`; where both pieces stand it reads:
+
+> Only this target, `make eval-lender-agent`, `make eval-report-agent`, `make eval-inspection-agent`, `make eval-owner-reply-agent`, `make eval-owner-reply-repair`, `make tune-inspection-agent` and `make tune-check-inspection-agent` call a model.
 
 **Four rows of the table of targets**, after `make inspection-golden-2`:
 
@@ -417,7 +518,7 @@ The founder's session edits `CLAUDE.md` at the merge. What follows is the text t
 
 **In the row of `make check`**, two sentences. After "It then writes the Inspection agent's golden file beside the world, which fails unless the file is the pinned one.": "And then the file of that agent's tuning sets, `inspection-tune.jsonl`, which fails unless it is the pinned one; nothing in the gate starts the tuning harness." And in the sentence on `scripts/check_more_kinds.sh`, after "writes the second golden file, which fails unless it is the pinned one,": "and the second file of the tuning sets, `inspection-tune-2.jsonl`, which fails unless it is the pinned one,".
 
-**In the paragraph on the tracked records**, after the Owner reply agent's: "`docs/evals/tuning-runs.jsonl` and `docs/evals/tuning.md` are the tuning harness's, written only by `manage.py tune_inspection_agent` and `tune_check_inspection_agent`; the guard asks the first, with the five agents' records, whether money was ever spent."
+**In the paragraph on the tracked records**, after the Owner reply agent's: "`docs/evals/tuning-runs.jsonl` and `docs/evals/tuning.md` are the tuning harness's, written only by `manage.py tune_inspection_agent` and `tune_check_inspection_agent`; the guard asks the first, after the five agents' records and the repair eval's, whether money was ever spent." It stands after the fourth piece's sentence on `docs/evals/owner-reply-repair-runs.jsonl`.
 
 **Inspection rule 25**, its first sentence and one after it:
 
@@ -426,7 +527,7 @@ The founder's session edits `CLAUDE.md` at the merge. What follows is the text t
 **A new section, "Tuning rules"**, the spec's eleven and two the build adds:
 
 > 1. The harness proposes a text and no more. A run writes a file under `var/tune/`, and a candidate becomes a version only by a person's change to the code, with that agent's own tests of its fixed text and a live run of its tuning set.
-> 2. DSPy and GEPA are pinned exactly and installed in the image of `tools` alone. One module imports them, `server/tuning/gepa_run.py`, and the product imports nothing of `server/tuning/`. LiteLLM is not installed, and neither tool holds a key or opens a connection. A paid run is not handed the owner role's password.
+> 2. DSPy and GEPA are pinned exactly and installed in the image of `tools` alone, by the group `tune`, which that image's build alone names after the group `graph` that all three development images install. One module imports them, `server/tuning/gepa_run.py`, and the product imports nothing of `server/tuning/`. LiteLLM is not installed, and neither tool holds a key or opens a connection. A paid run is not handed the owner role's password.
 > 3. Every call of a run, a photograph's and a proposal's, is made by the project's own model class behind the spend guard, one at a time, under a `MAX_USD` that is always given. DSPy's cache and its retries are off.
 > 4. A rollout sends the request the eval sends for the same case and text. Whoever changes `build_request`, `answer_for` or `grade_case` changes no line of the harness: it calls them.
 > 5. A run reads the tuning sets of its version's file and no other set, and no option names a set. A text is shown `dev`, scored on `tune` and compared on `check`, or the three of the second file. A tuning set is drawn as `dev` is drawn, so the tuning signs are for `dev` and the sets drawn as `dev`, and never for a set of 200.
@@ -434,7 +535,7 @@ The founder's session edits `CLAUDE.md` at the merge. What follows is the text t
 > 7. A text is handed on as DSPy will read it back, cleaned. A text that is over 12,000 characters, holds a character that is not drawn, holds a sign's letters and digits as one run or four of its words in a row, or holds 40 characters of a rule's body is sent to no model and is handed to neither tool. Nor is a text the run has met before: one text has one count.
 > 8. An error the harness's own code raises or catches stops the run, by its reason or its class, before DSPy or GEPA can score it and go on; so does an interrupt, which no guard catches. And the run holds the two tools to its own account, of the passes of three, the proposals asked for, the scores read and GEPA's own scores, and stops where they differ. A run that stops puts nothing forward and is not resumed. A proposal that gives no text ends its step; the third in a row that is no proposal at all stops the run. A tie goes to the starting text.
 > 9. A run writes to a terminal nothing a model wrote and nothing of the text of an error of no known class: the tools' loggers are silent while they search, the harness's own errors hold its own words and carry no other error, and an error that stopped a run or a check is written to a file in the run's folder.
-> 10. The tracked record of the runs is written only by the harness's two commands, and the guard asks it, with the agents' records, whether money was ever spent.
+> 10. The tracked record of the runs is written only by the harness's two commands, and the guard asks it, after the agents' records and the repair eval's, whether money was ever spent.
 > 11. Whoever adds a list of signs to `world/inspection_cases.py` adds it to `candidate_problem`; a test holds the lists it reads to the module's.
 > 12. Whatever of the harness DSPy or GEPA calls stands inside the rollout's guard, `task.guarded()`, or looks at the run's stop first: the module's `forward`, the engine's `complete` and the proposer's wrapping do. Whoever adds such a place does the same, and adds its stop to `server/agents/tests/test_tune_stops.py`. The engine answers the proposer's own request, a system text and one message of the user's text, and refuses any other.
 > 13. A test that sends SIGINT sends it to its own process's main thread, only while another handler than its own stands, holds the request in flight until the handler has run, and puts back the handler it found; `server/agents/tests/test_tune_stops.py` says how. Such a test needs no mark while it holds to that.
