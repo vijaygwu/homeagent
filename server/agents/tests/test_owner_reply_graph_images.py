@@ -10,7 +10,8 @@ configuration keeps it out of every test process.
 
 The tests here read files and start interpreters of their own. None reaches
 a database, and none imports a module of the three packages into the
-process that runs the tests.
+process that runs the tests. The last one reads, from the same files, who
+names a repair: the loop is on where the switch says so and nowhere else.
 """
 
 import ast
@@ -198,17 +199,35 @@ HELD = (
 )
 
 
+# The option every child pytest of this file is given: without it the
+# child would write `.pytest_cache` into the server's folder, which is the
+# tree, when its session ends.
+NO_CACHE = ["-p", "no:cacheprovider"]
+# What a child's own pytest is asked as it ends, and the child then prints:
+# whether it holds pytest's cache plugin, which is what writes that folder.
+ASKED_OF_THE_CACHE = (
+    "class Asked:\n"
+    "    cache = None\n"
+    "    def pytest_unconfigure(self, config):\n"
+    "        self.cache = config.pluginmanager.hasplugin('cacheprovider')\n"
+    "asked = Asked()\n"
+)
+
+
 def _a_pytest_of_its_own(options: list[str]) -> subprocess.CompletedProcess[str]:
     """A pytest in a process of its own, in the server's folder, so that it
     reads the gate's configuration, on the first test of this file, which
-    reads files and imports nothing of the graph."""
+    reads files and imports nothing of the graph. It is told to keep no
+    cache, and prints whether it held the plugin that keeps one."""
     test = (
         "agents/tests/test_owner_reply_graph_images.py::"
         "test_the_group_holds_langgraph_alone_and_no_hosted_copy_installs_it"
     )
     script = (
         "import sys, pytest\n"
-        f"code = pytest.main({[*options, test]!r})\n"
+        f"{ASKED_OF_THE_CACHE}"
+        f"code = pytest.main({[*NO_CACHE, *options, test]!r}, plugins=[asked])\n"
+        "print('cache', asked.cache)\n"
         f"{HELD}\n"
         "sys.exit(int(code))\n"
     )
@@ -228,26 +247,32 @@ def test_a_pytest_of_its_own_ends_holding_nothing_of_langsmith() -> None:
     process altogether: neither its plugin nor any module of it is loaded
     by running a test that imports nothing of the graph (criterion 15);
     fails_when=a pytest started in a process of its own in the server's
-    folder, with no option of its own, on one test that reads files, does
-    not pass that test or ends holding a module of `langsmith`; or the
-    same pytest with `addopts` emptied does not hold
-    `langsmith.pytest_plugin`, which is the control: it shows that the
-    plugin is there to be kept out and that the question can be answered
-    yes;
+    folder, with no option of its own but the one that keeps it from
+    writing a cache, on one test that reads files, does not pass that
+    test or ends holding a module of `langsmith`; or the same pytest with
+    `addopts` emptied does not hold `langsmith.pytest_plugin`, which is
+    the control: it shows that the plugin is there to be kept out and
+    that the question can be answered yes; or either child held pytest's
+    cache plugin, by which it would write `.pytest_cache` into the
+    server's folder;
     no_claim=two child processes, which reach no database; the child reads
     pyproject.toml as the gate's three lines do, and no line of
     scripts/test_server.sh is run. A child that has not ended after four
-    minutes fails the test.
+    minutes fails the test. That a child writes no cache is asked of its
+    own plugin manager: the folder itself is not looked at, since another
+    pytest of the same tree may write there in the same seconds.
     """
     kept_out = _a_pytest_of_its_own([])
     assert kept_out.returncode == 0, kept_out.stdout + kept_out.stderr
     assert kept_out.stdout.splitlines()[-1] == "held []", kept_out.stdout
+    assert kept_out.stdout.splitlines()[-2] == "cache False", kept_out.stdout
 
     # The control: with no `addopts` the plugin is loaded.
     let_in = _a_pytest_of_its_own(["-o", "addopts="])
     assert let_in.returncode == 0, let_in.stdout + let_in.stderr
     last = let_in.stdout.splitlines()[-1]
     assert last.startswith("held [") and f"'{PLUGIN_MODULE}'" in last, let_in.stdout
+    assert let_in.stdout.splitlines()[-2] == "cache False", let_in.stdout
 
 
 # A finder that makes the three packages impossible to import, and what a
@@ -428,6 +453,26 @@ def imports_of(path: Path) -> list[Imported]:
     return found
 
 
+def import_statements_of(path: Path, package: str) -> list[str]:
+    """Every import statement of a file that names a package or a module
+    of it, wherever it stands, each as it is written out again from its
+    syntax: a second statement is a second entry, whatever it takes and
+    under whatever name."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            modules = [node.module]
+        else:
+            continue
+        if any(
+            module == package or module.startswith(f"{package}.") for module in modules
+        ):
+            found.append(ast.unparse(node))
+    return found
+
+
 def test_the_graphs_file_alone_imports_langgraph_and_one_name_of_langsmith() -> None:
     """protects=LangGraph and LangSmith are reached from one file, which
     takes of LangSmith the one name that switches tracing off, and from
@@ -436,7 +481,10 @@ def test_the_graphs_file_alone_imports_langgraph_and_one_name_of_langsmith() -> 
     (criterion 17; owner reply rule 20 as the merge words it);
     fails_when=read from the files: a file of the server outside a tests'
     folder, other than the graph's, imports `langgraph` or `langsmith`;
-    the graph's file takes anything of `langsmith` but `tracing_context`;
+    the graph's file takes anything of `langsmith` but `tracing_context`,
+    or holds a second import of `langsmith` beside that one: the bare
+    package, the package under another name, by which
+    `langsmith.Client` could be reached, or the one name taken twice;
     a file imports `langchain_core` or `temporalio.langgraph`, or names
     `set_debug` or `set_verbose`; a test file other than the tracing
     tests' imports `langsmith` or `langchain_core`; the graph's file
@@ -492,6 +540,12 @@ def test_the_graphs_file_alone_imports_langgraph_and_one_name_of_langsmith() -> 
         "langsmith",
         "langsmith.tracing_context",
     }
+    # And that import is the file's one import of the package: a bare
+    # `import langsmith` beside it, under its own name or another, would
+    # pass the two lines above.
+    assert import_statements_of(SERVER / GRAPH, "langsmith") == [
+        "from langsmith import tracing_context"
+    ]
     for one in graph:
         assert not one.reaches("django.db", "temporalio", "actions"), one.module
         assert one.function is None, one.module
@@ -504,3 +558,240 @@ def test_the_graphs_file_alone_imports_langgraph_and_one_name_of_langsmith() -> 
     assert [(one.module, one.names, one.function) for one in in_the_runner] == [
         ("agents.owner_reply_graph", (), "_draft_one")
     ]
+
+
+# --- Who names a repair, read from the files (the switch) ------------------------------
+
+# The module that holds the repairs and the switch, and the two commands
+# that call the runner: the one a person and the worker run, and the
+# seed's.
+REPAIR = "agents/owner_reply_repair.py"
+DRAFT_COMMAND = "agents/management/commands/draft_owner_replies.py"
+SEED_COMMAND = "agents/management/commands/seed_owner_reply_drafts.py"
+# The repair eval's own four files. Its module takes the repair under test
+# from `REPAIRS`, and its command lists their names as the choices of
+# `--repair`; its record and the command that shows a run's failures name
+# none of them.
+REPAIR_EVAL_COMMAND = "agents/management/commands/eval_owner_reply_repair.py"
+REPAIR_EVAL_RECORD = "agents/owner_reply_repair_record.py"
+REPAIR_FAILURES_COMMAND = (
+    "agents/management/commands/show_owner_reply_repair_failures.py"
+)
+# The files outside a tests' folder that name `REPAIRS`, and no other does.
+NAME_THE_REPAIRS = [REPAIR, REPAIR_EVAL, REPAIR_EVAL_COMMAND]
+
+
+def product_files() -> list[tuple[str, ast.Module]]:
+    """Every file of the server outside a tests' folder, by its path from
+    the server's folder, with its syntax."""
+    found: list[tuple[str, ast.Module]] = []
+    for path in sorted(SERVER.rglob("*.py")):
+        inside = path.relative_to(SERVER)
+        relative = inside.as_posix()
+        if relative.startswith(".") or "/." in relative or "tests" in inside.parts:
+            continue
+        found.append((relative, ast.parse(path.read_text(encoding="utf-8"))))
+    return found
+
+
+def named(tree: ast.AST, name: str) -> list[str]:
+    """How a file's syntax names `name`, place by place, by the kind of
+    its node: the name itself, read or bound; an attribute of that name,
+    read off anything or set on it; an import that takes it, under its own
+    name or another; a `global`; and a text that is that name and nothing
+    more, by which `getattr` would reach it. A longer text or a comment
+    that holds the letters is not among them."""
+    kinds: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == name:
+            kinds.append("Name")
+        elif isinstance(node, ast.Attribute) and node.attr == name:
+            kinds.append("Attribute")
+        elif isinstance(node, ast.alias) and name in (node.name, node.asname):
+            kinds.append("alias")
+        elif isinstance(node, (ast.Global, ast.Nonlocal)) and name in node.names:
+            kinds.append("Global")
+        elif isinstance(node, ast.Constant) and node.value == name:
+            kinds.append("Constant")
+    return kinds
+
+
+def bound(tree: ast.AST, name: str) -> list[str]:
+    """Every place of a file's syntax that binds `name`, by the kind of
+    its node: a target of an assignment, of a loop or of a `with`; an
+    argument; an import; a `global`; a definition; and the name of a
+    handler or of a pattern. The keyword of a call, as in `repair=repair`,
+    binds nothing, and neither does an attribute that is set."""
+    kinds: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            if node.id == name and not isinstance(node.ctx, ast.Load):
+                kinds.append("Name")
+        elif isinstance(node, ast.alias):
+            if (node.asname or node.name.split(".")[0]) == name:
+                kinds.append("alias")
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            if name in node.names:
+                kinds.append("Global")
+        elif isinstance(node, ast.keyword):
+            continue
+        elif name in (getattr(node, "name", None), getattr(node, "arg", None)):
+            kinds.append(type(node).__name__)
+    return kinds
+
+
+def called(call: ast.Call) -> str | None:
+    """The last name of what a call calls: `run` of `module.run(...)`."""
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    return None
+
+
+def calls_of(tree: ast.AST, name: str) -> list[ast.Call]:
+    """Every call of a file whose last name is `name`."""
+    return [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and called(node) == name
+    ]
+
+
+def test_no_file_outside_the_tests_hands_the_runner_a_repair_of_its_own() -> None:
+    """protects=the loop is on where the switch says so and nowhere
+    else: outside the tests, the repairs are named, and a repair is made,
+    in the switch's own module and in the repair eval alone, and the
+    command a person and the worker run hands the runner the repair it
+    read from the switch and no other. So `repair=REPAIRS["r1"]` written
+    into that command cannot switch the loop on while the gate's test of
+    the switch says nothing (owner reply rule 19 as the merge words it);
+    fails_when=read from the files as syntax: a file of the server
+    outside a tests' folder, other than `owner_reply_repair.py`, the
+    repair eval's module and the eval's command, names `REPAIRS`: as a
+    name, as an attribute of a module, in an import under whatever name,
+    or as a text that is that name alone; `Repair` is called anywhere but
+    once, in `owner_reply_repair.py`, or is imported under another name;
+    `CURRENT_REPAIR` is bound anywhere but once, at the top of its own
+    module, or is set on a module, deleted, declared `global` or written
+    as a text of its own in any file; `draft_replies` is called by
+    another file than the two commands, or more than once by either; the
+    seed's call names a repair or takes its keywords from a dictionary;
+    the command's call hands on anything but its own name `repair`, or
+    takes its keywords from a dictionary; that name is bound more than
+    once in the command's file, or to anything but
+    `runs_with(owner_reply_repair.CURRENT_REPAIR, model)`; or
+    `owner_reply_repair` or `runs_with` is anything there but what the
+    file's two imports of `agents.owner_reply_repair` give;
+    no_claim=the files are read as text and their syntax alone: a name
+    that is put together at run time is not seen, and neither is a repair
+    made from another by `dataclasses.replace`, which is how a test makes
+    one. What `runs_with` gives, that a run which names no repair takes
+    the switch, and that the switch is None or a repair whose measurement
+    passed are `test_owner_reply_repair_start.py`'s and the gate's test
+    of the switch's.
+    """
+    files = product_files()
+    assert len(files) > 300, len(files)
+    trees = dict(files)
+    for own in (
+        REPAIR,
+        REPAIR_EVAL,
+        REPAIR_EVAL_COMMAND,
+        REPAIR_EVAL_RECORD,
+        REPAIR_FAILURES_COMMAND,
+        DRAFT_COMMAND,
+        SEED_COMMAND,
+    ):
+        assert own in trees, own
+
+    # Who names the repairs, and who makes one.
+    name_the_repairs = [relative for relative, tree in files if named(tree, "REPAIRS")]
+    assert sorted(name_the_repairs) == sorted(NAME_THE_REPAIRS)
+    make_a_repair = [
+        relative for relative, tree in files for _ in calls_of(tree, "Repair")
+    ]
+    assert make_a_repair == [REPAIR]
+    for relative, tree in files:
+        aliases = [node for node in ast.walk(tree) if isinstance(node, ast.alias)]
+        under_another_name = [
+            alias
+            for alias in aliases
+            if alias.name == "Repair" and alias.asname not in (None, "Repair")
+        ]
+        assert not under_another_name, relative
+
+    # The switch is bound once, at the top of its own module; no file sets
+    # it on the module, deletes it, declares it `global` or writes its
+    # name as a text.
+    for relative, tree in files:
+        kinds = named(tree, "CURRENT_REPAIR")
+        assert "Constant" not in kinds and "Global" not in kinds, relative
+        set_or_deleted = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and node.attr == "CURRENT_REPAIR"
+            and not isinstance(node.ctx, ast.Load)
+        ]
+        assert not set_or_deleted, relative
+        expected = ["Name"] if relative == REPAIR else []
+        assert bound(tree, "CURRENT_REPAIR") == expected, relative
+    at_the_top = [
+        statement
+        for statement in trees[REPAIR].body
+        if isinstance(statement, (ast.Assign, ast.AnnAssign))
+        and bound(statement, "CURRENT_REPAIR")
+    ]
+    assert len(at_the_top) == 1
+
+    # Who calls the runner: the two commands, once each. The seed names no
+    # repair, so it takes the switch, and the stand-in runs with none.
+    callers = {
+        relative: calls_of(tree, "draft_replies")
+        for relative, tree in files
+        if calls_of(tree, "draft_replies")
+    }
+    assert sorted(callers) == sorted([DRAFT_COMMAND, SEED_COMMAND])
+    (of_the_seed,) = callers[SEED_COMMAND]
+    (of_the_command,) = callers[DRAFT_COMMAND]
+    seeds_keywords = [keyword.arg for keyword in of_the_seed.keywords]
+    assert "repair" not in seeds_keywords and None not in seeds_keywords
+
+    # The command hands on its own name `repair`, which its file binds
+    # once: to what the switch holds when the command runs, as `runs_with`
+    # gives it for the command's model.
+    commands_keywords = [keyword.arg for keyword in of_the_command.keywords]
+    assert commands_keywords.count("repair") == 1 and None not in commands_keywords
+    handed = [
+        ast.unparse(keyword.value)
+        for keyword in of_the_command.keywords
+        if keyword.arg == "repair"
+    ]
+    assert handed == ["repair"]
+    command = trees[DRAFT_COMMAND]
+    assert bound(command, "repair") == ["Name"]
+    assignments = [
+        ast.unparse(node)
+        for node in ast.walk(command)
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "repair"
+            for target in node.targets
+        )
+    ]
+    assert assignments == [
+        "repair = runs_with(owner_reply_repair.CURRENT_REPAIR, model)"
+    ]
+    imports = [
+        ast.unparse(node)
+        for node in ast.walk(command)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+    assert "from agents import owner_reply_repair" in imports
+    assert (
+        "from agents.owner_reply_repair import runs_with, why_the_loop_cannot_run"
+        in imports
+    )
+    assert bound(command, "owner_reply_repair") == ["alias"]
+    assert bound(command, "runs_with") == ["alias"]
