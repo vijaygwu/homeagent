@@ -287,6 +287,7 @@ docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$P-prod-app
 docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$P-prod-app" | grep -qx 'PYTHONUNBUFFERED=1'
 docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$P-prod-app" | grep -qx 'PGCONNECT_TIMEOUT=5'
 $C run --rm --no-deps prod-app sh -c 'test -f /repo/web/dist/index.html && ls /repo/web/dist/assets | grep -q . && [ "$(ls -A /repo | tr "\n" " ")" = "server var web " ] && [ "$(ls -A /repo/web)" = "dist" ] && test -z "$(find /repo -name node_modules -o -name ".env*" -o -name __pycache__ -o -name .mypy_cache -o -name .pytest_cache -o -name .ruff_cache -o -name .hypothesis -o -name test-results -o -name tests -o -name conftest.py | head -n 1)" && test -z "$(ls -A /repo/var)" && find /opt/venv -name "*.pyc" | head -n 1 | grep -q . && test -w "$HOME" && ! test -w /repo/server && ! test -w /repo/web/dist && ! python -c "import pytest" 2>/dev/null && ! python -c "import ruff" 2>/dev/null && [ "$(id -u)" = 10001 ]'
+$C run --rm --no-deps prod-app python -c 'import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(name) is None for name in ("langgraph", "langchain_core", "langsmith")) else 1)'
 
 # The settings load as a host's service loads them: with the image's own
 # HA_HTTPS=1, which this Compose file turns off, and the variables a host
