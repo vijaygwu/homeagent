@@ -225,8 +225,29 @@ eval-inspection-agent: build
 eval-owner-reply-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_owner_reply_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
 
+# Calls the model and spends money, as the five targets above do, from the
+# same key, the same spend ledger and under the same limit. It runs the
+# repair of the Owner reply agent on one set of the repair file
+# (repair-dev, repair-test or repair-holdout), which `make
+# owner-reply-repair-golden` writes beside the world
+# (docs/specs/m4-2-3-owner-reply-repair.md): for each case it runs the
+# steps of a draft as the runner runs them, with the case's first reply,
+# which this project wrote with one answer broken, stood in for the
+# draft's call, so that one call is made for a case, the repair's; checks
+# what comes back as the runner checks an answer; and grades it. It needs
+# no database. The emails, the documents and the first replies are made
+# up. REPAIR names the repair under test, the last unless given. LIMIT=1,
+# for SET=repair-dev alone, takes the first case of the set and no more:
+# it is how the first live call is tried. MODEL=stand-in, for
+# SET=repair-dev alone, answers each repair with the case's right answer
+# at no cost. The target sets no default for SET or MAX_USD. Nothing in
+# `make check` runs it.
+.PHONY: eval-owner-reply-repair
+eval-owner-reply-repair: build
+	$(COMPOSE) run --rm server uv run manage.py eval_owner_reply_repair --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(REPAIR),--repair $(REPAIR)) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
+
 # Calls the model and spends money, from the same key, the same spend
-# ledger and under the same limit as the five targets above
+# ledger and under the same limit as the six targets above
 # (docs/specs/t2-a-tuning-harness.md). It searches, with DSPy's GEPA, for a
 # candidate text for the Inspection agent's fixed text: FROM names the
 # version to start from, v1, v2 or v3, whose kinds say which sets are
@@ -400,6 +421,20 @@ inspection-tune-2: build
 .PHONY: owner-reply-golden
 owner-reply-golden: build
 	$(COMPOSE) run --rm server uv run manage.py build_owner_reply_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes the repair file of the agent that drafts replies to owners'
+# emails beside world.json: 299 made-up first replies to made-up emails in
+# the sets repair-test, repair-dev and repair-holdout, each the right
+# reply to its email with one answer that breaks one rule of the checks,
+# or one answer that should not be there, with what is right for it
+# (docs/specs/m4-2-3-owner-reply-repair.md). The emails are drawn afresh
+# by the golden file's own writer from a stream of their own. It reads
+# documents.jsonl, document-facts.jsonl and documents-2.jsonl there as
+# well and changes none, and never reads owner-reply-golden.jsonl. Calls
+# no model.
+.PHONY: owner-reply-repair-golden
+owner-reply-repair-golden: build
+	$(COMPOSE) run --rm server uv run manage.py build_owner_reply_repair_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # Writes a picture for each named scene of the world's drawing, a sheet
 # for each of its two versions that sets that version's scenes side by

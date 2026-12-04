@@ -657,6 +657,7 @@ def test_guard_reads_both_records(files: AgentFiles) -> None:
         files.report_runs_record,
         files.inspection_runs_record,
         files.owner_reply_runs_record,
+        files.owner_reply_repair_runs_record,
     )
     line = {"kind": "tuning", "at": "2026-11-27T00:00:00+00:00"}
 

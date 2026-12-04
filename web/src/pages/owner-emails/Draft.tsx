@@ -8,6 +8,11 @@
 // and the parts of the reply that code left out, each with its rule in
 // words. A reader who is offered no form reads the draft's answers here.
 //
+// Where the agent asked again for an answer that broke a rule
+// (docs/specs/m4-2-3-owner-reply-repair.md, "The reading and the page"),
+// one line says for how many and how many then passed the checks, directly
+// above what the draft left out, for both.
+//
 // And what a finished email offers while its draft's proposal still waits:
 // that proposal's rejection.
 //
@@ -22,6 +27,7 @@ import { Notice, useSaid } from "./notice";
 import type { Draft, DraftProposal } from "./reading";
 import {
   AN_ANSWER,
+  askedAgainWords,
   DRAFT_NOT_USED,
   DRAFT_STILL_WAITS,
   DRAFTED_BY,
@@ -34,6 +40,23 @@ import {
   sectionWords,
   UNUSABLE_RULE,
 } from "./words";
+
+/** The line of a draft some answer of which the agent asked for again
+ * (docs/specs/m4-2-3-owner-reply-repair.md, "The reading and the page"):
+ * for how many, and how many then passed the checks, as text, in the class
+ * of the model's line; nothing where no answer was asked for again, which
+ * is every draft of the stand-in. It stands directly above what the draft
+ * left out. */
+function AskedAgain({ draft }: { draft: Draft }) {
+  if (draft.repair_calls <= 0) {
+    return null;
+  }
+  return (
+    <p className="owner-email-draft-model">
+      {askedAgainWords(draft.repair_calls, draft.repaired)}
+    </p>
+  );
+}
 
 /** The points a draft left for a person, and the parts of the reply that
  * code left out, each under its heading; nothing where there is neither. */
@@ -145,6 +168,7 @@ export function DraftNotes({ draft, needsPerson, withAnswers }: NotesProps) {
         {reason !== null && (
           <p className="owner-email-draft-reason">{reason}</p>
         )}
+        <AskedAgain draft={draft} />
         <LeftOut draft={draft} />
       </div>
     );
@@ -162,6 +186,7 @@ export function DraftNotes({ draft, needsPerson, withAnswers }: NotesProps) {
       {draft.documents_recorded_since && (
         <p className="owner-email-draft-recorded">{RECORDED_SINCE}</p>
       )}
+      <AskedAgain draft={draft} />
       <LeftOut draft={draft} />
       {withAnswers && proposal !== null && <Answers proposal={proposal} />}
     </div>

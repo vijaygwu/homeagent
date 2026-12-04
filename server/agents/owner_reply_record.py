@@ -86,13 +86,23 @@ REPLIES = "replies"
 # --- Appending -----------------------------------------------------------------------
 
 
-def append_replies(path: Path, *, at: str, model: str, prompt_version: str) -> None:
+def append_replies(
+    path: Path,
+    *,
+    at: str,
+    model: str,
+    prompt_version: str,
+    repair_version: str | None = None,
+) -> None:
     """`draft_owner_replies` is about to make its first request to a
-    model."""
-    append_line(
-        path,
-        {"kind": REPLIES, "at": at, "model": model, "prompt_version": prompt_version},
-    )
+    model. Where the run is made with a repair, the line holds the
+    repair's version beside the draft's
+    (docs/specs/m4-2-3-owner-reply-repair.md); a run with none writes the
+    line it wrote before there was one."""
+    line = {"kind": REPLIES, "at": at, "model": model, "prompt_version": prompt_version}
+    if repair_version is not None:
+        line["repair_version"] = repair_version
+    append_line(path, line)
 
 
 def append_tuning_opened(

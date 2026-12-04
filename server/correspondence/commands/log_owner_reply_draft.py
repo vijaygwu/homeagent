@@ -13,13 +13,26 @@ person or why none does, the parts of the reply that code left out, each
 with the rule it broke, and the points the reply left for a person. The
 draft's own parts are not here: they are the stored payload of the
 proposal. A stored reason holds no character of an email or of a reply.
+
+Three fields came later (docs/specs/m4-2-3-owner-reply-repair.md, "The
+table and its command"): for how many answers code left out the agent
+asked once more, how many of those then passed the checks, and the name of
+the repair's fixed text. Each is optional, and is left out of what is
+stored and hashed while it is not given, so that a call stored before them
+keeps its hash (due day rule 3).
 """
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from django.db import models
-from pydantic import BaseModel, Field, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from actions.actor import CommandContext
@@ -37,6 +50,8 @@ from correspondence.models import (
     MAX_OPEN_POINT_LENGTH,
     MAX_PARTS,
     MAX_POINT_LENGTH,
+    MAX_REPAIR_CALLS,
+    MAX_REPAIR_VERSION_LENGTH,
     OwnerEmail,
     OwnerEmailHandling,
     OwnerReplyDraft,
@@ -80,6 +95,21 @@ SectionsSent = Annotated[int, Field(strict=True, ge=0, le=32_767)]
 # A point the reply left for a person, in the model's words: 1 to 200
 # characters.
 OpenPoint = Annotated[str, Field(min_length=1, max_length=MAX_OPEN_POINT_LENGTH)]
+# For how many answers the agent asked once more, and how many of those
+# then passed the checks: an integer from 0 to 3.
+RepairCount = Annotated[int, Field(strict=True, ge=0, le=MAX_REPAIR_CALLS)]
+# The name of the repair's fixed text: 1 to 200 characters.
+RepairVersion = Annotated[
+    str, Field(min_length=1, max_length=MAX_REPAIR_VERSION_LENGTH)
+]
+
+# The fields this payload gained after calls of the command were stored.
+# Whoever adds a field here adds its name to this list.
+LATER_FIELDS = ("repair_calls", "repaired", "repair_version")
+# The dispositions of a draft whose reply was a draft with a part that code
+# left out: no other reply is asked about again, and an email that was not
+# sent has no reply.
+REPAIRABLE_DISPOSITIONS = ("drafted", "nothing_usable", "blocked")
 
 
 class UnusablePartPayload(CommandPayload):
@@ -115,6 +145,17 @@ class LogOwnerReplyDraftPayload(CommandPayload):
     output_tokens: DraftTokens
     cache_read_tokens: DraftTokens
     cache_write_tokens: DraftTokens
+    # For how many answers code left out the agent asked once more with a
+    # request that was sent, how many of those then passed the checks, and
+    # the name of the repair's fixed text
+    # (docs/specs/m4-2-3-owner-reply-repair.md). 0, 0 and none where the
+    # payload names none, so that a caller written before the agent asked
+    # again still fits. With a call asked again, the four counts of tokens
+    # are the sums over the draft's call and every repair call that
+    # returned a reply.
+    repair_calls: RepairCount = 0
+    repaired: RepairCount = 0
+    repair_version: RepairVersion | None = None
 
     @model_validator(mode="after")
     def _fields_go_with_the_outcome(self) -> Self:
@@ -122,7 +163,14 @@ class LogOwnerReplyDraftPayload(CommandPayload):
         `drafted`, a proposal is named exactly when the outcome is
         `proposed`, a reason is given exactly when it is `needs_person`,
         and the parts that were left out are listed once each, in the
-        order of the parts."""
+        order of the parts.
+
+        Of the answers asked for again, what the table holds: no more
+        passed than were asked, and the repair's version is named exactly
+        where one was asked. And two things more: an answer is asked for
+        again only of a reply that was a draft with a part left out, which
+        ends `drafted`, `nothing_usable` or `blocked`; and where no answer
+        of the reply could be used, none that was asked again passed."""
         proposed = self.outcome == "proposed"
         if proposed != (self.disposition == "drafted"):
             raise PydanticCustomError(
@@ -145,7 +193,42 @@ class LogOwnerReplyDraftPayload(CommandPayload):
                 "unusable_out_of_order",
                 "the parts left out are listed once each, in the order of the parts",
             )
+        if self.repaired > self.repair_calls:
+            raise PydanticCustomError(
+                "repaired_over_repair_calls",
+                "no more answers passed than were asked for again",
+            )
+        if (self.repair_calls > 0) != (self.repair_version is not None):
+            raise PydanticCustomError(
+                "repair_version_not_of_repair_calls",
+                "the repair's version is named exactly when an answer was asked "
+                "for again",
+            )
+        if self.repair_calls > 0 and self.disposition not in REPAIRABLE_DISPOSITIONS:
+            raise PydanticCustomError(
+                "repair_not_of_disposition",
+                "an answer is asked for again only of a draft that is drafted, "
+                "nothing_usable or blocked",
+            )
+        if self.repaired > 0 and self.disposition == "nothing_usable":
+            raise PydanticCustomError(
+                "repaired_with_nothing_usable",
+                "where no answer could be used, none that was asked again passed",
+            )
         return self
+
+    @model_serializer(mode="wrap")
+    def _as_stored(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """What is stored and hashed. A field this payload gained after
+        calls were stored is left out while it is at its default, 0, 0 and
+        none, so that the hash of an earlier call, and of every call of a
+        run that asks for no answer again, is the one it was (due day rule
+        3)."""
+        dumped: dict[str, Any] = handler(self)
+        for name in LATER_FIELDS:
+            if not dumped.get(name):
+                dumped.pop(name, None)
+        return dumped
 
 
 class LogOwnerReplyDraftResult(BaseModel):
@@ -234,5 +317,8 @@ class LogOwnerReplyDraft(Command):
             output_tokens=payload.output_tokens,
             cache_read_tokens=payload.cache_read_tokens,
             cache_write_tokens=payload.cache_write_tokens,
+            repair_calls=payload.repair_calls,
+            repaired=payload.repaired,
+            repair_version=payload.repair_version,
         )
         return LogOwnerReplyDraftResult(draft_id=draft.id)

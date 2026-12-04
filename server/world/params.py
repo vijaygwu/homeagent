@@ -369,20 +369,35 @@ OWNER_REPLY_CASES_SEED_OFFSET = 13_000_003
 # photographs, of the first golden file's kinds of case and the first
 # drawing (world/inspection_tune.py, docs/specs/t2-a-tuning-harness.md).
 # Every draw there comes from a stream of its own, random.Random(seed +
-# INSPECTION_TUNE_SEED_OFFSET), so that no draw of an older stream moves,
+# INSPECTION_TUNE_SEED_OFFSET), so that no draw of another stream moves,
 # no pinned file gains a line, and the golden files, the world's files and
 # everything else stay what they were. It stands above the eighth stream's
-# offset too.
+# offset too. The three offsets from here on stand in the order of their
+# numbers: this one, the repair cases' of the Owner reply agent, and the
+# second tuning file's.
 INSPECTION_TUNE_SEED_OFFSET = 14_000_003
 
-# The tuning sets `tune-2` and `check-2` of that agent, of the second
-# golden file's kinds of case and the second drawing
-# (world/inspection_tune.py). Every draw there comes from a stream of its
-# own as well, random.Random(seed + INSPECTION_TUNE_2_SEED_OFFSET), so
-# that no draw of another stream moves. The offsets between the two are
-# not taken here: 15,000,003 and 17,000,003 are another piece's, and at
-# 16,000,003 and at 18,000,003 the second file's generator raises for
-# seed 1 at full scale, which the founder's session settled on 2026-12-03
+# The file of made-up first replies of the Owner reply agent's repair loop
+# (agents/owner_reply_repair_cases.py,
+# docs/specs/m4-2-3-owner-reply-repair.md). Its emails are drawn afresh by
+# the golden file's own writer, world/reply_cases.py, from a stream of
+# their own, random.Random(seed + OWNER_REPLY_REPAIR_CASES_SEED_OFFSET), so
+# that no draw of the streams before it moves, and the golden files, the
+# world's files and everything else stay what they were. The number is the
+# spec's: the piece built beside this one takes 14_000_003 and 19_000_003,
+# the second settled on 2026-12-03. It stands above the eighth stream's
+# offset too.
+OWNER_REPLY_REPAIR_CASES_SEED_OFFSET = 15_000_003
+
+# The tuning sets `tune-2` and `check-2` of the agent that reads the
+# photographs, of the second golden file's kinds of case and the second
+# drawing (world/inspection_tune.py). Every draw there comes from a stream
+# of its own as well, random.Random(seed + INSPECTION_TUNE_2_SEED_OFFSET),
+# so that no draw of another stream moves. The offsets between the first
+# tuning file's and this one are not taken here: 15,000,003 is the repair
+# cases', above, and 17,000,003 is kept for that piece; and at 16,000,003
+# and at 18,000,003 the second file's generator raises for seed 1 at full
+# scale, which the founder's session settled on 2026-12-03
 # (docs/decision-logs/0081-t2-choices.md). It stands above the eighth
 # stream's offset too.
 INSPECTION_TUNE_2_SEED_OFFSET = 19_000_003

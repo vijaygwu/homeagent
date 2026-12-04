@@ -274,8 +274,9 @@ def test_the_lines_that_run_pytest_hold_their_options_and_no_other() -> None:
     script runs pytest on a fourth line, a line gains or loses an option,
     `-x` or one that runs a failure again among them, the second phase, a
     record or the count's call is taken out, a file is kept elsewhere, the
-    script works a number out itself, or the pytest configuration gains
-    `addopts` or a second file that could hold it;
+    script works a number out itself, or the pytest configuration's
+    `addopts` is anything but the one option that keeps LangSmith's plugin
+    out, or a second file could hold one;
     no_claim=the three files are read as text and nothing is run, so an
     option that reaches pytest another way, through PYTEST_ADDOPTS or a
     plugin, is not seen; that the lines do what their options say is
@@ -326,7 +327,7 @@ def test_the_lines_that_run_pytest_hold_their_options_and_no_other() -> None:
     ]
 
     options = tomllib.loads((SERVER / "pyproject.toml").read_text())["tool"]["pytest"]
-    assert "addopts" not in options["ini_options"]
+    assert options["ini_options"]["addopts"] == "-p no:langsmith_plugin"
     assert options["ini_options"]["markers"] == [
         "serial: cannot run beside other tests; run after them, one after another"
     ]

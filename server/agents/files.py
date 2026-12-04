@@ -1,13 +1,16 @@
 """Where the agents keep what they write outside the database.
 
-Twelve of these files are tracked by git, under docs/evals/: for each of the
-five agents that call a model, the record of every run that spent money or
-a set, for the command and for a person; and the record of the tuning
-harness's runs, for its two commands and for a person
-(docs/specs/t2-a-tuning-harness.md). The rest are under var/, which git ignores: the
-spend ledger and its lock, which are one for all the agents and the
-harness, the results of each run of each agent's eval, and the folder of
-each run of the harness.
+Fourteen of these files are under docs/evals/, which git tracks: for each
+of the five agents that call a model, and for the eval of the Owner reply
+agent's repair, the record of every run that spent money or a set, for the
+command and for a person; and the record of the tuning harness's runs, for
+its two commands and for a person (docs/specs/t2-a-tuning-harness.md).
+Eleven of the fourteen are there today: the repair eval's record of its
+runs, and the tuning harness's record and its page, are each written by a
+first live run, and are tracked from then. The rest are under var/, which
+git ignores: the spend ledger and its lock, which are one for all the
+agents and the harness, the results of each run of each eval, and the
+folder of each run of the harness.
 
 Under HA_TESTING none of them can be reached: a test hands in files of its
 own with `use_files`, so that no test writes to the tracked record or to
@@ -60,12 +63,20 @@ class AgentFiles:
     owner_reply_runs_record: Path
     owner_reply_runs_document: Path
     owner_reply_eval_runs: Path
+    # The same three for the eval of the Owner reply agent's repair, which
+    # asks once more for an answer code left out
+    # (docs/specs/m4-2-3-owner-reply-repair.md):
+    # docs/evals/owner-reply-repair-runs.jsonl,
+    # docs/evals/owner-reply-repair.md and var/evals/owner-reply-repair/.
+    owner_reply_repair_runs_record: Path
+    owner_reply_repair_runs_document: Path
+    owner_reply_repair_eval_runs: Path
     # The tuning harness's three: docs/evals/tuning-runs.jsonl, only ever
     # appended to, and only by the harness's two commands;
     # docs/evals/tuning.md, the same record for a person to read; and
     # var/tune/, one folder per run under the folder of its agent. Each
-    # has a default of None, so that no place that builds these files
-    # without them changes.
+    # has a default of None, and they stand last, so that no place that
+    # builds these files without them changes.
     tuning_runs_record: Path | None = None
     tuning_runs_document: Path | None = None
     tuning_runs: Path | None = None
@@ -73,16 +84,18 @@ class AgentFiles:
     @property
     def spend(self) -> SpendFiles:
         """The guard's files: one ledger, one lock, and the one list of the
-        tracked records, every agent's, with the tuning harness's where it
-        is set. Whichever command builds a guard, it asks every one of
-        them whether money was ever spent: a ledger that is missing is not
-        started empty where a tuning run has spent money."""
+        tracked records: every agent's, the repair eval's, the sixth, and
+        the tuning harness's after it where it is set. Whichever command
+        builds a guard, it asks every one of them whether money was ever
+        spent: a ledger that is missing is not started empty where a
+        tuning run has spent money."""
         records: tuple[Path, ...] = (
             self.runs_record,
             self.lender_runs_record,
             self.report_runs_record,
             self.inspection_runs_record,
             self.owner_reply_runs_record,
+            self.owner_reply_repair_runs_record,
         )
         if self.tuning_runs_record is not None:
             records = (*records, self.tuning_runs_record)
@@ -117,6 +130,13 @@ def repository_files() -> AgentFiles:
             REPO_ROOT / "docs" / "evals" / "owner-reply-agent.md"
         ),
         owner_reply_eval_runs=REPO_ROOT / "var" / "evals" / "owner-reply-agent",
+        owner_reply_repair_runs_record=(
+            REPO_ROOT / "docs" / "evals" / "owner-reply-repair-runs.jsonl"
+        ),
+        owner_reply_repair_runs_document=(
+            REPO_ROOT / "docs" / "evals" / "owner-reply-repair.md"
+        ),
+        owner_reply_repair_eval_runs=REPO_ROOT / "var" / "evals" / "owner-reply-repair",
         tuning_runs_record=REPO_ROOT / "docs" / "evals" / "tuning-runs.jsonl",
         tuning_runs_document=REPO_ROOT / "docs" / "evals" / "tuning.md",
         tuning_runs=REPO_ROOT / "var" / "tune",

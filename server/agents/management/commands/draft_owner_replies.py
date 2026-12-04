@@ -1,6 +1,7 @@
 """manage.py draft_owner_replies: have the Owner reply agent draft a reply
 to a company's owners' emails that are new."""
 
+import os
 from argparse import ArgumentParser
 from typing import Any
 from uuid import UUID
@@ -8,6 +9,8 @@ from uuid import UUID
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+# The switch is read on its module when the command runs.
+from agents import owner_reply_repair
 from agents.files import agent_files
 from agents.invoice import RunStopped
 from agents.model import ModelError, is_live
@@ -35,6 +38,7 @@ from agents.owner_reply_model import (
     money_problem,
 )
 from agents.owner_reply_record import append_replies, write_owner_reply_document
+from agents.owner_reply_repair import runs_with, why_the_loop_cannot_run
 from agents.prices import UnknownPrice, dollars_to_micro
 from agents.record import RecordError
 from agents.spend import SpendError, SpendGuard
@@ -85,8 +89,26 @@ def drafted_line(drafted: Drafted) -> str:
             if drafted.left_open
             else ""
         )
-        return f"{name}: drafted, proposal {drafted.proposal_id}{left_out}{left_open}"
-    return f"{name}: needs a person ({drafted.disposition}): {drafted.reason}"
+        return (
+            f"{name}: drafted, proposal {drafted.proposal_id}{left_out}{left_open}"
+            f"{_asked_again(drafted)}"
+        )
+    return (
+        f"{name}: needs a person ({drafted.disposition}): {drafted.reason}"
+        f"{_asked_again(drafted)}"
+    )
+
+
+def _asked_again(drafted: Drafted) -> str:
+    """The two counts of a draft for which an answer was asked again: how
+    many were asked, and how many then passed the checks. Nothing for a
+    draft with none."""
+    if not drafted.repair_calls:
+        return ""
+    return (
+        f"; asked again for {_counted(drafted.repair_calls, 'answer')}, "
+        f"{drafted.repaired} then passed the checks"
+    )
 
 
 def _counted(count: int, noun: str) -> str:
@@ -126,7 +148,11 @@ class Command(BaseCommand):
         "Have the Owner reply agent draft a reply to one company's owners' "
         "emails that are new, oldest first, one model call each, and print "
         "one line for each email and the totals, which say how many emails "
-        "were passed over for each reason. An email is drafted only where "
+        "were passed over for each reason. An email takes one call and, with "
+        "the repair loop on, up to three more: one for each answer the "
+        "checks left out, for at most three answers of a reply. The loop is "
+        "off unless CURRENT_REPAIR of agents/owner_reply_repair.py names a "
+        "repair. An email is drafted only where "
         "its sender's homes are all of one association and agents are not "
         "switched off for finalize_owner_reply there: every other email is "
         "passed over, no model is called for it, nothing is written and it "
@@ -195,11 +221,24 @@ class Command(BaseCommand):
             )
             if problem is not None:
                 raise CommandError(problem)
+            # The repair the run is made with, by the switch as it stands
+            # now, and whether the loop can run: asked here, before the
+            # line that says money is about to be spent, so that a run
+            # that is refused writes no line and no page. `draft_replies`
+            # asks again, for whoever else calls it.
+            repair = runs_with(owner_reply_repair.CURRENT_REPAIR, model)
+            if repair is not None:
+                refused = why_the_loop_cannot_run(
+                    repair, CURRENT_OWNER_REPLY_PROMPT, model, os.environ
+                )
+                if refused is not None:
+                    raise CommandError(refused)
             append_replies(
                 files.owner_reply_runs_record,
                 at=guard.clock().isoformat(),
                 model=model_id,
                 prompt_version=CURRENT_OWNER_REPLY_PROMPT.version,
+                repair_version=None if repair is None else repair.version,
             )
             write_owner_reply_document(
                 files.owner_reply_runs_record, files.owner_reply_runs_document
@@ -210,6 +249,7 @@ class Command(BaseCommand):
                 model,
                 limit=limit,
                 on_drafted=lambda drafted: self.stdout.write(drafted_line(drafted)),
+                repair=repair,
             )
         except UnknownPrice as exc:
             raise CommandError(f"{exc.model} cannot be called: {exc.reason}") from None

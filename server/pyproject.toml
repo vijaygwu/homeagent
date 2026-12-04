@@ -25,6 +25,12 @@ dev = [
     "mypy",
     "django-stubs",
 ]
+# The Owner reply agent's repair loop (docs/specs/m4-2-3-owner-reply-repair.md).
+# server/Dockerfile installs this group and the production Dockerfile does
+# not: a hosted copy calls no model and never runs the graph.
+graph = [
+    "langgraph==1.2.25",
+]
 # The tuning harness's two tools (docs/specs/t2-a-tuning-harness.md), each
 # pinned exactly, with no extra of either. The group is no default group:
 # `uv sync` installs it only where it is named, which the image of the
@@ -40,6 +46,11 @@ package = false
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "homeagent.settings"
 python_files = ["test_*.py"]
+# The one option of every pytest of this project: LangSmith, which comes
+# with LangGraph, registers a pytest plugin by entry point, and this keeps
+# it out of every test process. server/homeagent/tests/test_gate.py holds
+# the line to this option and no other.
+addopts = "-p no:langsmith_plugin"
 markers = [
     "serial: cannot run beside other tests; run after them, one after another",
 ]

@@ -7466,6 +7466,18 @@ export interface components {
             proposal_id?: string | null;
             /** Reason */
             reason?: string | null;
+            /**
+             * Repair Calls
+             * @default 0
+             */
+            repair_calls: number;
+            /** Repair Version */
+            repair_version?: string | null;
+            /**
+             * Repaired
+             * @default 0
+             */
+            repaired: number;
             /** Sections Sent */
             sections_sent: number;
             /** Unit Id */
@@ -8052,6 +8064,10 @@ export interface components {
             proposal: components["schemas"]["OwnerDraftProposalOut"] | null;
             /** Reason */
             reason: string | null;
+            /** Repair Calls */
+            repair_calls: number;
+            /** Repaired */
+            repaired: number;
             /** Sections Sent */
             sections_sent: number;
             /** Unit Id */
