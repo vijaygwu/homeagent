@@ -12,6 +12,7 @@ import { expect, test } from "vitest";
 import {
   ALREADY_DECIDED,
   AN_ANSWER,
+  askedAgainWords,
   DISPOSITION,
   DRAFT_FIGURE_CHANGED,
   DRAFT_NOT_USED,
@@ -102,6 +103,64 @@ test("the sentences of a draft are the spec's, letter for letter", () => {
     "email set aside",
     "email already finished",
   ]);
+});
+
+// protects=M4-2-3 criterion 13, "The reading and the page": the line of a draft for which the agent asked again stands in the page's own file of words and holds the spec's two sentences, letter for letter, in each of their forms: "Asked again for 1 answer that broke a rule." for one answer and "Asked again for 2 answers that broke a rule." for several, then "None then passed the checks.", "1 then passed the checks." or "2 then passed the checks.", with one space between the two;
+// fails_when=a sentence differs from the spec's by a letter, one answer reads "answers" or several "answer", none that passed reads as a number, a count is not the one handed in, the two are swapped, or the sentences are joined by anything but one space;
+// no_claim=the words alone, for every pair of counts a draft's row can hold, written out here from the spec; that the page draws the line only where an answer was asked again, and where the spec puts it, is `EmailPaneRepair.test.tsx`'s.
+test("the line of an answer that was asked again is the spec's, in each of its forms", () => {
+  const forms: [number, number, string][] = [
+    [
+      1,
+      0,
+      "Asked again for 1 answer that broke a rule. None then passed the checks.",
+    ],
+    [
+      1,
+      1,
+      "Asked again for 1 answer that broke a rule. 1 then passed the checks.",
+    ],
+    [
+      2,
+      0,
+      "Asked again for 2 answers that broke a rule. None then passed the checks.",
+    ],
+    [
+      2,
+      1,
+      "Asked again for 2 answers that broke a rule. 1 then passed the checks.",
+    ],
+    [
+      2,
+      2,
+      "Asked again for 2 answers that broke a rule. 2 then passed the checks.",
+    ],
+    [
+      3,
+      0,
+      "Asked again for 3 answers that broke a rule. None then passed the checks.",
+    ],
+    [
+      3,
+      1,
+      "Asked again for 3 answers that broke a rule. 1 then passed the checks.",
+    ],
+    [
+      3,
+      2,
+      "Asked again for 3 answers that broke a rule. 2 then passed the checks.",
+    ],
+    [
+      3,
+      3,
+      "Asked again for 3 answers that broke a rule. 3 then passed the checks.",
+    ],
+  ];
+  for (const [asked, passed, words] of forms) {
+    expect(askedAgainWords(asked, passed), `${asked}, ${passed}`).toBe(words);
+  }
+  // Each of the nine is a line of its own.
+  expect(new Set(forms.map(([, , words]) => words)).size).toBe(9);
 });
 
 // protects=M4-2-2, "The page", item 3, and "What becomes of a reply": the table of the ten rules a part of a reply can break stands in the page's file of words and holds a sentence for each of the ten the server's own list writes, in its order, and for no other; and the ten things a draft comes to have a sentence each, by the server's own list; every sentence is words of its own, begins with a capital letter, ends in a full stop and holds no stored name;

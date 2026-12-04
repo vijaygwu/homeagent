@@ -365,6 +365,18 @@ INSPECTION_CASES_2_SEED_OFFSET = 12_000_003
 # offset too.
 OWNER_REPLY_CASES_SEED_OFFSET = 13_000_003
 
+# The file of made-up first replies of the Owner reply agent's repair loop
+# (agents/owner_reply_repair_cases.py,
+# docs/specs/m4-2-3-owner-reply-repair.md). Its emails are drawn afresh by
+# the golden file's own writer, world/reply_cases.py, from a stream of
+# their own, random.Random(seed + OWNER_REPLY_REPAIR_CASES_SEED_OFFSET), so
+# that no draw of the streams before it moves, and the golden files, the
+# world's files and everything else stay what they were. The number is the
+# spec's: the piece built beside this one takes 14_000_003 and 19_000_003,
+# the second settled on 2026-12-03. It stands above the eighth stream's
+# offset too.
+OWNER_REPLY_REPAIR_CASES_SEED_OFFSET = 15_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw

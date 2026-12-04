@@ -21,7 +21,10 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
 
 WORKDIR /repo/server
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --frozen
+# With the group `graph`: LangGraph, for the Owner reply agent's repair loop
+# (docs/specs/m4-2-3-owner-reply-repair.md). The production Dockerfile
+# installs no group, so a hosted copy holds none of its packages.
+RUN uv sync --frozen --group graph
 
 # From here on `uv run` uses the environment as built: no re-lock, no re-install.
 ENV UV_FROZEN=1 \

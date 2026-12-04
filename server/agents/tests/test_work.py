@@ -377,7 +377,9 @@ def test_the_table_holds_the_six_agents_in_the_order_a_pass_calls_them(
         if row.calls_model:
             assert taken["model"].default == getattr(settings, row.setting), row.name
             records.add(getattr(files, row.record))
-    assert records == set(files.spend.runs_records)
+    assert records | {files.owner_reply_repair_runs_record} == set(
+        files.spend.runs_records
+    )
 
 
 # --- What a step calls (criterion 1) ------------------------------------------------

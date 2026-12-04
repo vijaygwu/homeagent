@@ -723,6 +723,9 @@ export function draft(given: Partial<Draft> = {}): Draft {
     unit_label: null,
     sections_sent: 61,
     documents_recorded_since: false,
+    // No answer was asked for again, as for every draft of the stand-in.
+    repair_calls: 0,
+    repaired: 0,
     proposal: proposal(),
     ...given,
   };

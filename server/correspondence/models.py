@@ -27,8 +27,9 @@ association by the key a reply's home is held by.
 """
 
 from django.db import models
-from django.db.models import Q
-from django.db.models.functions import UUID7, Now
+from django.db.models import F, Q
+from django.db.models.functions import UUID7, Length, Now
+from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 
 from accounts.models import Company, StaffUser
 from actions.models import Agent, Proposal
@@ -109,6 +110,12 @@ MAX_OPEN_POINT_LENGTH = 200
 MAX_DRAFT_REASON_LENGTH = 500
 # The model id and the name of the fixed text: each 1 to 200 characters.
 MAX_DRAFT_MODEL_LENGTH = 200
+# For how many answers of one reply a draft's agent asked again, at most
+# (docs/specs/m4-2-3-owner-reply-repair.md, "The table and its command"),
+# and the length of the name of the repair's fixed text: 1 to 200
+# characters, as the draft's own.
+MAX_REPAIR_CALLS = 3
+MAX_REPAIR_VERSION_LENGTH = 200
 
 
 class OwnerEmail(models.Model):
@@ -295,6 +302,18 @@ class OwnerReplyDraft(models.Model):
     output_tokens = models.BigIntegerField()
     cache_read_tokens = models.BigIntegerField()
     cache_write_tokens = models.BigIntegerField()
+    # For how many answers code left out the agent asked once more with a
+    # request that was sent, 0 to 3, and how many of those then passed the
+    # checks (docs/specs/m4-2-3-owner-reply-repair.md). Both are 0 for
+    # every draft written before the third migration, by the column's
+    # default, and for every draft of a run with no repair. With a call
+    # asked again, the four counts of tokens above are the sums over the
+    # draft's call and every repair call that returned a reply.
+    repair_calls = models.SmallIntegerField(db_default=0)
+    repaired = models.SmallIntegerField(db_default=0)
+    # The name of the repair's fixed text, 1 to 200 characters, exactly
+    # where an answer was asked for again.
+    repair_version = models.TextField(null=True)
 
     class Meta:
         db_table = "owner_reply_draft"
@@ -327,5 +346,32 @@ class OwnerReplyDraft(models.Model):
                 & Q(cache_read_tokens__gte=0)
                 & Q(cache_write_tokens__gte=0),
                 name="owner_reply_draft_tokens_check",
+            ),
+            # The three of the app's third migration. No more answers were
+            # asked for again than a run may ask; no more passed than were
+            # asked; and the repair's version is named exactly where one
+            # was asked. The side that could be null says so in so many
+            # words: a check that comes out null passes.
+            models.CheckConstraint(
+                condition=Q(repair_calls__gte=0)
+                & Q(repair_calls__lte=MAX_REPAIR_CALLS),
+                name="owner_reply_draft_repair_calls_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(repaired__gte=0) & Q(repaired__lte=F("repair_calls")),
+                name="owner_reply_draft_repaired_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(repair_calls=0, repair_version__isnull=True)
+                | (
+                    Q(repair_calls__gt=0, repair_version__isnull=False)
+                    & Q(GreaterThanOrEqual(Length("repair_version"), 1))
+                    & Q(
+                        LessThanOrEqual(
+                            Length("repair_version"), MAX_REPAIR_VERSION_LENGTH
+                        )
+                    )
+                ),
+                name="owner_reply_draft_repair_version_check",
             ),
         )

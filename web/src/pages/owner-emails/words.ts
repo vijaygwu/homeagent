@@ -263,6 +263,26 @@ export const NOT_USED = "Drafted and not used";
 export const AN_ANSWER = "An answer";
 
 /**
+ * The line of a draft some answer of which the agent asked for again
+ * (docs/specs/m4-2-3-owner-reply-repair.md, "The reading and the page"):
+ * for how many answers that broke a rule it asked once more, and how many
+ * of those then passed the checks, two sentences with one space between
+ * them. Which answer was a second attempt is not stored, and the line does
+ * not say. The page draws it only where an answer was asked for again.
+ */
+export function askedAgainWords(asked: number, passed: number): string {
+  const first =
+    asked === 1
+      ? "Asked again for 1 answer that broke a rule."
+      : `Asked again for ${asked} answers that broke a rule.`;
+  const second =
+    passed === 0
+      ? "None then passed the checks."
+      : `${passed} then passed the checks.`;
+  return `${first} ${second}`;
+}
+
+/**
  * Why a part of the agent's reply was left out, by the first rule it
  * broke: the ten of `UNUSABLE_PART_RULES`. Each says what the part did, in
  * plain words, and nothing of who is at fault: the part is under "Drafted

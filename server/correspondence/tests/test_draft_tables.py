@@ -78,10 +78,19 @@ COLUMNS = {
     "output_tokens": "bigint",
     "cache_read_tokens": "bigint",
     "cache_write_tokens": "bigint",
+    # The three of the app's third migration
+    # (docs/specs/m4-2-3-owner-reply-repair.md, "The table and its
+    # command").
+    "repair_calls": "smallint",
+    "repaired": "smallint",
+    "repair_version": "text",
 }
-# The columns that may hold no value: the home, the proposal and the
-# reason. Every other column must hold one.
-MAY_BE_EMPTY = {"unit_id", "proposal_id", "reason"}
+# The three columns the third migration added, which the second migration
+# does not create.
+THIRD_MIGRATION = {"repair_calls", "repaired", "repair_version"}
+# The columns that may hold no value: the home, the proposal, the reason
+# and the repair's version. Every other column must hold one.
+MAY_BE_EMPTY = {"unit_id", "proposal_id", "reason", "repair_version"}
 TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 
 # The five references of one column, each to a row of the same company:
@@ -183,6 +192,18 @@ CONSTRAINTS = {
         "CHECK ((((char_length(model) >= 1) AND (char_length(model) <= 200)) AND "
         "((char_length(prompt_version) >= 1) AND "
         "(char_length(prompt_version) <= 200))))"
+    ),
+    # The three checks of the app's third migration.
+    "owner_reply_draft_repair_calls_check": (
+        "CHECK (((repair_calls >= 0) AND (repair_calls <= 3)))"
+    ),
+    "owner_reply_draft_repaired_check": (
+        "CHECK (((repaired >= 0) AND (repaired <= repair_calls)))"
+    ),
+    "owner_reply_draft_repair_version_check": (
+        "CHECK ((((repair_calls = 0) AND (repair_version IS NULL)) OR "
+        "((repair_calls > 0) AND (repair_version IS NOT NULL) AND "
+        "(length(repair_version) >= 1) AND (length(repair_version) <= 200))))"
     ),
 }
 # The two triggers of the table, by their names, with the bits of their
@@ -438,7 +459,7 @@ def test_the_table_is_what_the_migration_gives_it() -> None:
     }
     assert sorted(constraints) == sorted(CONSTRAINTS)
     assert constraints == CONSTRAINTS
-    assert len(CONSTRAINTS) == 26
+    assert len(CONSTRAINTS) == 29
     # The five references to a row of the same company are among them,
     # each under the name of its column, and each beside the reference
     # Django makes for that column alone.
@@ -808,7 +829,7 @@ def test_the_database_refuses_a_draft_that_is_not_well_formed(world: World) -> N
     with pytest.raises(DataError, match="out of range"), transaction.atomic():
         insert(TABLE, row(sections_sent=32_768))
 
-    # --- Every column but the three must hold a value ---------------------------
+    # --- Every column but the four must hold a value ----------------------------
     for column in sorted(set(COLUMNS) - MAY_BE_EMPTY):
         _needs_a_value(row(), column)
 
@@ -1264,8 +1285,9 @@ def test_the_migration_makes_one_table_and_its_reverse_leaves_nothing_of_it() ->
     created, *others = stated.operations
     assert type(created).__name__ == "CreateModel"
     assert (created.name, created.options["db_table"]) == ("OwnerReplyDraft", TABLE)
+    # The columns of the table less the three the third migration added.
     assert {name for name, _ in created.fields} == {"id", "created_at", "company"} | {
-        column.removesuffix("_id") for column in COLUMNS
+        column.removesuffix("_id") for column in set(COLUMNS) - THIRD_MIGRATION
     }
     for operation in others:
         assert type(operation).__name__ == "RunSQL"
@@ -1280,7 +1302,10 @@ def test_the_migration_makes_one_table_and_its_reverse_leaves_nothing_of_it() ->
     assert sorted(added) == sorted(re.findall(r"DROP CONSTRAINT (\w+)", backward))
     assert len(added) == len(set(added)) == 13
     by_the_model = {constraint.name for constraint in OwnerReplyDraft._meta.constraints}
-    assert len(by_the_model) == 6
+    # The six the second migration makes with the table, and the three
+    # checks of the third.
+    assert len(by_the_model) == 9
+    assert {f"{TABLE}_{column}_check" for column in THIRD_MIGRATION} < by_the_model
     assert set(added) | by_the_model == {
         name
         for name, definition in CONSTRAINTS.items()

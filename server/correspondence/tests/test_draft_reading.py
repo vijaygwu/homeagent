@@ -80,6 +80,10 @@ DRAFT_NAMES = {
     "unit_label",
     "sections_sent",
     "documents_recorded_since",
+    # For how many answers the agent asked again, and how many then
+    # passed (docs/specs/m4-2-3-owner-reply-repair.md).
+    "repair_calls",
+    "repaired",
     "proposal",
 }
 PROPOSAL_NAMES = {"id", "status", "unit_id", "parts", "letter_sha256"}
@@ -119,7 +123,7 @@ def test_a_drafted_email_is_read_with_its_draft_and_its_proposal(
     payload, each section source with its document's title and its
     section's heading, read when asked, and each figure source with the
     text the home's sheet has for its name;
-    fails_when=the draft holds another name than its fourteen, or the
+    fails_when=the draft holds another name than its sixteen, or the
     proposal than its five; a value is not the stored row's or the stored
     payload's; a section source has no title or heading, or the stored
     payload holds them; a figure source has no text, or another than
@@ -181,6 +185,8 @@ def test_a_drafted_email_is_read_with_its_draft_and_its_proposal(
         "unit_label": "101",
         "sections_sent": 2,
         "documents_recorded_since": False,
+        "repair_calls": 0,
+        "repaired": 0,
         "proposal": {
             "id": str(made.proposal_id),
             "status": "pending",
@@ -343,6 +349,8 @@ def test_a_draft_that_needs_a_person_is_read_with_its_reason(
         "unit_label": "101",
         "sections_sent": 3,
         "documents_recorded_since": False,
+        "repair_calls": 0,
+        "repaired": 0,
         "proposal": None,
     }
     bare = one_email(client, not_sent)

@@ -77,6 +77,7 @@ audit_entries() {
 }
 
 make owner-reply-golden SEED=1 SCALE=full
+make owner-reply-repair-golden SEED=1 SCALE=full
 start=$(audit_entries)
 seed
 before=$(audit_entries)

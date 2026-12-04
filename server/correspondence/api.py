@@ -234,6 +234,13 @@ class OwnerReplyDraftOut(Schema):
     # Whether any document of the association was recorded after the
     # draft was logged.
     documents_recorded_since: bool
+    # For how many answers code left out the agent asked once more, and
+    # how many of those then passed the checks
+    # (docs/specs/m4-2-3-owner-reply-repair.md). Both are 0 for a draft no
+    # answer of which was asked for again. Which answer of the proposal
+    # was a second attempt is not stored, and is not sent.
+    repair_calls: int
+    repaired: int
     proposal: OwnerDraftProposalOut | None
 
 
@@ -439,6 +446,8 @@ def _draft_out(draft: OwnerReplyDraft) -> dict[str, Any]:
             | Q(created_at=draft.created_at, id__gt=draft.id),
             association_id=draft.association_id,
         ).exists(),
+        "repair_calls": draft.repair_calls,
+        "repaired": draft.repaired,
         "proposal": None
         if proposal is None
         else {
