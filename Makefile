@@ -351,6 +351,20 @@ inspection-golden-2: build
 owner-reply-golden: build
 	$(COMPOSE) run --rm server uv run manage.py build_owner_reply_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
+# Writes the repair file of the agent that drafts replies to owners'
+# emails beside world.json: 299 made-up first replies to made-up emails in
+# the sets repair-test, repair-dev and repair-holdout, each the right
+# reply to its email with one answer that breaks one rule of the checks,
+# or one answer that should not be there, with what is right for it
+# (docs/specs/m4-2-3-owner-reply-repair.md). The emails are drawn afresh
+# by the golden file's own writer from a stream of their own. It reads
+# documents.jsonl, document-facts.jsonl and documents-2.jsonl there as
+# well and changes none, and never reads owner-reply-golden.jsonl. Calls
+# no model.
+.PHONY: owner-reply-repair-golden
+owner-reply-repair-golden: build
+	$(COMPOSE) run --rm server uv run manage.py build_owner_reply_repair_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
 # Writes a picture for each named scene of the world's drawing, a sheet
 # for each of its two versions that sets that version's scenes side by
 # side, and what each scene holds, to var/pictures/, for a person to look

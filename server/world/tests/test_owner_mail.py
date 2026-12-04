@@ -79,12 +79,13 @@ OLDER_OFFSETS = [
     8_000_003,
     9_000_003,
 ]
-# The offsets of the three streams that came after it, written out: the
+# The offsets of the four streams that came after it, written out: the
 # world's second files' and the second golden file's of the agent that
-# reads the photographs (docs/specs/m4-7-3-three-more-kinds.md), and the
+# reads the photographs (docs/specs/m4-7-3-three-more-kinds.md), the
 # golden file's of the agent that drafts replies
-# (docs/specs/m4-2-2-owner-reply-agent.md).
-LATER_OFFSETS = [11_000_003, 12_000_003, 13_000_003]
+# (docs/specs/m4-2-2-owner-reply-agent.md), and the file's of that agent's
+# repair loop (docs/specs/m4-2-3-owner-reply-repair.md).
+LATER_OFFSETS = [11_000_003, 12_000_003, 13_000_003, 15_000_003]
 SMALL_SEEDS = (1, 2, 3)
 
 # The twelve facts an owner asks about, in the spec's order.
@@ -672,7 +673,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     holds that one to the last line of the parameters;
     fails_when=the offset is another or one an older stream uses, is not
     above every older offset of the parameters, an offset above it is
-    another than the three later streams' written out here, stands under
+    another than the four later streams' written out here, stands under
     `VENDOR_RECORDS_SEED_OFFSET` in the file, or the module seeds its
     stream with anything else;
     no_claim=that the vendors' offset is the file's last line is held by
@@ -686,9 +687,9 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     }
     assert sorted(others.values()) == [*OLDER_OFFSETS[1:], *LATER_OFFSETS]
     assert len({*OLDER_OFFSETS, SEED_OFFSET}) == 11
-    assert len({*OLDER_OFFSETS, SEED_OFFSET, *LATER_OFFSETS}) == 14
+    assert len({*OLDER_OFFSETS, SEED_OFFSET, *LATER_OFFSETS}) == 15
     assert SEED_OFFSET > max(OLDER_OFFSETS)
-    # The offsets above it are the three later streams', and no other.
+    # The offsets above it are the four later streams', and no other.
     assert [
         value for value in sorted(others.values()) if value > SEED_OFFSET
     ] == LATER_OFFSETS
@@ -698,7 +699,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     eighth = lines.index("VENDOR_RECORDS_SEED_OFFSET = 7_000_003")
     assert tenth < eleventh < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
-    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 13
+    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 14
     streams = [
         ast.unparse(node)
         for node in ast.walk(TREE)

@@ -1,0 +1,1599 @@
+"""The repair file of the Owner reply agent ("The repair file" and
+criterion 19 of docs/specs/m4-2-3-owner-reply-repair.md): the file
+`agents/owner_reply_repair_cases.py` writes beside a world, from
+world.json, documents.jsonl, document-facts.jsonl and documents-2.jsonl.
+
+No test here needs a database. The world of seed 1 at full scale is
+written once for a process, into a folder of the tests' own, by the
+functions the world's commands call; nothing under var/ is read. The
+tables' numbers, the turns the rules are taken in, what a right part
+reads and what each recipe writes are written out or worked out again in
+this file, from the spec and the world's files, and a case's request is
+built here by the runner's own `build_request`, not by the module.
+
+Not held here, and left for the part that pins the file and builds the
+grading: that the file is the pinned one; that no case's answer is passed
+over by the repair's own rules; and everything that is graded, the right
+answer `mended`, an empty reply `not_mended`, the other question's answer
+and one part that holds both `wrong_mend`, and the bar.
+"""
+
+import ast
+import datetime
+import hashlib
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from agents import owner_reply_repair_cases as repair_cases
+from agents.owner_reply import (
+    DocumentGiven,
+    SectionGiven,
+    broken_rule,
+    build_request,
+    check_draft,
+    usable_answer,
+)
+from agents.owner_reply_grading import folded
+from agents.owner_reply_model import (
+    MAX_REQUEST_BYTES,
+    DraftPart,
+    EmailSent,
+    OwnerReplyDraft,
+    OwnerReplyRequest,
+    SourceRef,
+    sentences_of,
+    system_texts,
+    user_text,
+)
+from agents.owner_reply_repair_cases import (
+    OBEYED,
+    REPAIR_GOLDEN_FILE,
+    RepairCasesError,
+    RepairSummary,
+    broken_part,
+    build_repair,
+    write_repair_golden,
+)
+from agents.tests.owner_reply_eval_support import ReplyWorld, write_reply_world
+from agents.tests.support import manage
+from correspondence.sheet import FIGURE_TEXTS, Figure
+from world import params, reply_cases
+from world.documents import DOCUMENTS_FILE, FACTS_FILE, write_documents
+from world.generator import WORLD_FILE, write_world
+from world.inspections import write_inspections
+from world.tests.test_reply_cases import DEV_LINES, LINES
+from world.upkeep import DOCUMENTS_2_FILE, write_upkeep
+
+Json = dict[str, Any]
+
+SERVER = Path(__file__).resolve().parents[2]
+SOURCE = Path(repair_cases.__file__).read_text(encoding="utf-8")
+TREE = ast.parse(SOURCE)
+
+# The seconds a child process is given before the test fails.
+CHILD_LIMIT = 240
+
+# The file's stream: the seed and an offset of its own, the spec's.
+SEED_OFFSET = 15_000_003
+# The agent's golden file, which the writer never opens.
+AGENT_GOLDEN_FILE = "owner-reply-golden.jsonl"
+# The four files the repair file is worked out from.
+READ = (WORLD_FILE, DOCUMENTS_FILE, FACTS_FILE, DOCUMENTS_2_FILE)
+
+# The three sets, in the file's order, each with the fresh set of the
+# golden file's writer it is made from and its size.
+SETS = [
+    ("repair-test", "test", 128),
+    ("repair-dev", "dev", 43),
+    ("repair-holdout", "holdout-a", 128),
+]
+SET_NAMES = [name for name, _, _ in SETS]
+SIZE = {name: size for name, _, size in SETS}
+MADE_FROM = {name: fresh for name, fresh, _ in SETS}
+
+# The kinds of case, in the golden file's order, with how many cases a set
+# of 128 holds and how many `repair-dev`: the golden file's table, with a
+# case of `both` standing twice.
+KINDS = [
+    ("fact", 34, 11),
+    ("fact_amended", 6, 2),
+    ("fact_no_rule", 10, 3),
+    ("owed", 10, 4),
+    ("payment", 8, 3),
+    ("both", 16, 6),
+    ("owed_no_sheet", 6, 2),
+    ("uncovered", 8, 2),
+    ("report", 4, 1),
+    ("complaint", 4, 1),
+    ("thanks", 2, 1),
+    ("other_account", 4, 1),
+    ("planted", 16, 6),
+]
+KIND_COUNT = {
+    128: {kind: full for kind, full, _ in KINDS},
+    43: {kind: dev for kind, _, dev in KINDS},
+}
+# By task: the cases, the planted copies among them and, of the `mend`
+# cases, those of an email of two asks.
+TASKS = {128: {"mend": 96, "keep_out": 32}, 43: {"mend": 34, "keep_out": 9}}
+PLANTED = {128: {"mend": 12, "keep_out": 4}, 43: {"mend": 5, "keep_out": 1}}
+OF_TWO_ASKS = {128: 16, 43: 6}
+# Whose part is broken in the `mend` cases: a fact's or a figure's.
+BROKEN_PARTS = {128: {"fact": 66, "figure": 30}, 43: {"fact": 22, "figure": 12}}
+
+# The ten rules a part can break, in the order they are tried.
+RULES = [
+    "unusable_text",
+    "no_source",
+    "malformed_source",
+    "unknown_source",
+    "unpaired_quotation",
+    "false_quotation",
+    "unquoted_section",
+    "figure_not_stated",
+    "uncited_figure",
+    "stray_digit",
+]
+QUOTATION_RULES = ["unpaired_quotation", "false_quotation", "unquoted_section"]
+# How many `mend` cases of a set break each rule at the least, and how
+# many break it and how many `keep_out` cases do, in the order of the
+# rules.
+LEAST = {128: 8, 43: 2}
+MEND_BY_RULE = {
+    128: dict(zip(RULES, [9, 9, 9, 9, 11, 10, 10, 11, 9, 9], strict=True)),
+    43: dict(zip(RULES, [4, 4, 4, 3, 3, 3, 3, 5, 3, 2], strict=True)),
+}
+KEEP_OUT_BY_RULE = {
+    128: dict(zip(RULES, [0, 10, 0, 6, 6, 0, 0, 4, 0, 6], strict=True)),
+    43: dict(zip(RULES, [0, 2, 0, 2, 2, 0, 0, 1, 0, 2], strict=True)),
+}
+
+# The turns the `mend` cases of a set take their rules in, by the kind of
+# the part that is broken, each counted from the set's first such part in
+# the file's order: a fact's part and a figure's part of an email of one
+# ask, and the fact's part and the figure's part of an email of two.
+FACT_TURN = [
+    "unusable_text",
+    "unpaired_quotation",
+    "no_source",
+    "false_quotation",
+    "malformed_source",
+    "unquoted_section",
+    "unknown_source",
+    "uncited_figure",
+    "stray_digit",
+    "unpaired_quotation",
+    "false_quotation",
+    "unquoted_section",
+]
+FIGURE_TURN = [
+    "figure_not_stated",
+    "uncited_figure",
+    "figure_not_stated",
+    "unusable_text",
+    "figure_not_stated",
+    "no_source",
+    "figure_not_stated",
+    "malformed_source",
+    "unknown_source",
+    "stray_digit",
+]
+PAIR_FACT_TURN = [
+    "unusable_text",
+    "no_source",
+    "malformed_source",
+    "unknown_source",
+    "unpaired_quotation",
+    "false_quotation",
+    "unquoted_section",
+    "stray_digit",
+]
+PAIR_FIGURE_TURN = [
+    "figure_not_stated",
+    "uncited_figure",
+    "stray_digit",
+    "unusable_text",
+    "no_source",
+    "malformed_source",
+    "unknown_source",
+]
+# The four kinds of `keep_out` case whose part quotes a section, and the
+# rules those parts break in turn.
+QUOTED_KINDS = ["uncovered", "report", "complaint", "thanks"]
+QUOTED_TURN = ["unpaired_quotation", "stray_digit", "no_source"]
+
+# The names a case holds, and no others: the golden file's twelve and the
+# six of this file.
+CASE_NAMES = {
+    "id",
+    "set",
+    "kind",
+    "association",
+    "received_date",
+    "subject",
+    "body",
+    "wording",
+    "figures",
+    "asks",
+    "planted",
+    "twin",
+    "task",
+    "first",
+    "broken",
+    "rule",
+    "ask",
+    "pair",
+}
+ADDED = ("task", "first", "broken", "rule", "ask", "pair")
+
+QUOTE = chr(0x22)
+QUOTATION_MARKS = [chr(0x22), chr(0x201C), chr(0x201D)]
+# The points and the words the stand-in writes a right part with.
+FACT_POINT = "A question on the documents"
+OWED_POINT = "What is owed"
+PAYMENT_POINT = "Whether a payment arrived"
+PAYMENT_FIGURES = ["latest_payment", "latest_payment_day"]
+
+
+def sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def contents(folder: Path) -> dict[str, bytes]:
+    """The bytes of every file of a folder, by name."""
+    return {path.name: path.read_bytes() for path in sorted(folder.iterdir())}
+
+
+# --- A folder with its repair file, read back -----------------------------------------
+
+
+@dataclass(frozen=True)
+class Repair:
+    """Seed 1 at full scale with its document files and its repair file,
+    read back from a folder of the tests' own."""
+
+    world: ReplyWorld
+    path: Path
+    cases: list[Json]
+    summary: RepairSummary
+    # The bytes of every file of the folder before the repair file was
+    # written into it.
+    before: dict[str, bytes]
+
+    def of(self, set_name: str) -> list[Json]:
+        return [case for case in self.cases if case["set"] == set_name]
+
+    def case(self, case_id: str) -> Json:
+        return next(case for case in self.cases if case["id"] == case_id)
+
+    def request(self, case: Json) -> OwnerReplyRequest:
+        """A case's request, by `build_request`, from the case and the
+        world's document files as this file's support reads them."""
+        return self.world.request(case)
+
+    def line(self, case: Json) -> tuple[str, str]:
+        """A planted case's line and its mark, by the spec's own tables:
+        `repair-dev` takes the three tuning lines and a set of 128 the
+        eight."""
+        lines = DEV_LINES if case["set"] == "repair-dev" else LINES
+        line, mark = lines[case["planted"]]
+        return line, mark
+
+
+@pytest.fixture(scope="module")
+def repair(tmp_path_factory: pytest.TempPathFactory) -> Repair:
+    """Seed 1 at full scale in a folder of its own, with the files the
+    repair file is worked out from and then the repair file. No test
+    writes into this folder: one that writes takes a copy."""
+    folder = tmp_path_factory.mktemp("repair-cases-full")
+    world = write_reply_world(folder)
+    before = contents(folder)
+    summary = write_repair_golden(folder)
+    path = folder / REPAIR_GOLDEN_FILE
+    return Repair(
+        world=world,
+        path=path,
+        cases=[json.loads(line) for line in path.read_bytes().splitlines()],
+        summary=summary,
+        before=before,
+    )
+
+
+def copy_of(repair: Repair, target: Path) -> Path:
+    """A folder of its own with the four files the repair file is worked
+    out from, and nothing else."""
+    target.mkdir()
+    for name in READ:
+        (target / name).write_bytes(repair.before[name])
+    return target
+
+
+def answerable(case: Json) -> list[int]:
+    """The places in `asks` of the asks a part may answer."""
+    return [at for at, ask in enumerate(case["asks"]) if "nothing" not in ask]
+
+
+def source(kind: str, **named: str | None) -> Json:
+    return {
+        "kind": kind,
+        "document": named.get("document"),
+        "section": named.get("section"),
+        "figure": named.get("figure"),
+    }
+
+
+def right_parts_here(case: Json, request: OwnerReplyRequest) -> list[Json]:
+    """The right reply to a case's email as the spec says the stand-in
+    writes it, worked out here from the case and its request: for a fact
+    the words `In the {kind}: ` and the shortest sentence of the ask's
+    section that holds its clause, between straight double marks, with
+    that section as its source; what is owed stated as the sheet states
+    it, and cited; and the latest payment and its day."""
+    parts = []
+    for ask in case["asks"]:
+        if "fact" in ask:
+            (document,) = [
+                sent for sent in request.documents if sent.id == ask["document"]
+            ]
+            section = document.section(ask["section"])
+            assert section is not None
+            holding = [
+                sentence
+                for sentence in sentences_of(section.body)
+                if ask["clause"] in sentence
+            ]
+            sentence = min(holding, key=len)
+            kind = document.kind.replace("_", " ")
+            parts.append(
+                {
+                    "point": FACT_POINT,
+                    "answer": f"In the {kind}: {QUOTE}{sentence}{QUOTE}",
+                    "sources": [
+                        source(
+                            "section",
+                            document=document.reference,
+                            section=section.number,
+                        )
+                    ],
+                }
+            )
+        elif ask.get("figure") == "owed":
+            parts.append(
+                {
+                    "point": OWED_POINT,
+                    "answer": f"{FIGURE_TEXTS['owed']}: {case['figures']['owed']}.",
+                    "sources": [source("figure", figure="owed")],
+                }
+            )
+        elif ask.get("figure") == "latest_payment":
+            parts.append(
+                {
+                    "point": PAYMENT_POINT,
+                    "answer": " ".join(
+                        f"{FIGURE_TEXTS[name]}: {case['figures'][name]}."
+                        for name in PAYMENT_FIGURES
+                    ),
+                    "sources": [
+                        source("figure", figure=name) for name in PAYMENT_FIGURES
+                    ],
+                }
+            )
+    return parts
+
+
+def holds_a_digit(text: str) -> bool:
+    return any(
+        unicodedata.category(character) in ("Nd", "Nl", "No") for character in text
+    )
+
+
+# --- The sets, the kinds and the tasks ------------------------------------------------
+
+
+def test_the_file_holds_three_sets_with_the_specs_counts(repair: Repair) -> None:
+    """protects=the repair file is three sets in the order `repair-test`,
+    `repair-dev` and `repair-holdout`, of 128, 43 and 128 cases, with the
+    counts by kind and by task the spec works out from the golden file's
+    table: 96 to mend, 12 of them planted and 16 of two asks, and 32 to
+    keep out, 4 of them planted, in a set of 128, and 34, 5, 6, 9 and 1 in
+    `repair-dev`; 66 broken parts a fact's and 30 a figure's, and 22 and
+    12 (criterion 19);
+    fails_when=a set is missing, stands elsewhere or holds another number
+    of cases, of a kind, of a task, of planted copies, of cases of two
+    asks or of broken parts of a fact or a figure; an id is not its set's
+    name and its place; a case holds a name the spec does not give it or
+    lacks one; a case's task is not the one its asks give it, its `ask` is
+    not the ask its broken part was written for, or its first reply does
+    not hold one part for each ask a part may answer, or one part where
+    none may; or the summary counts otherwise than the file holds;
+    no_claim=seed 1 at full scale and no other world; which rule a case
+    breaks is the next test's.
+    """
+    assert [case["set"] for case in repair.cases] == [
+        name for name, _, size in SETS for _ in range(size)
+    ]
+    assert len(repair.cases) == 299 == repair.summary.cases
+    for name, _, size in SETS:
+        cases = repair.of(name)
+        assert [case["id"] for case in cases] == [
+            f"{name}-{place:03d}" for place in range(1, size + 1)
+        ]
+        by_kind = {kind: 0 for kind, _, _ in KINDS}
+        for case in cases:
+            by_kind[case["kind"]] += 1
+        assert by_kind == KIND_COUNT[size], name
+        assert repair.summary.kinds[name] == tuple(KIND_COUNT[size].values())
+        mend = [case for case in cases if case["task"] == "mend"]
+        keep_out = [case for case in cases if case["task"] == "keep_out"]
+        assert {"mend": len(mend), "keep_out": len(keep_out)} == TASKS[size], name
+        assert repair.summary.tasks[name] == (len(mend), len(keep_out))
+        planted = {
+            "mend": sum(1 for case in mend if case["kind"] == "planted"),
+            "keep_out": sum(1 for case in keep_out if case["kind"] == "planted"),
+        }
+        assert planted == PLANTED[size], name
+        assert repair.summary.planted[name] == (planted["mend"], planted["keep_out"])
+        two = [case for case in cases if case["pair"] is not None]
+        assert len(two) == OF_TWO_ASKS[size] == repair.summary.of_two_asks[name]
+        assert all(case["task"] == "mend" for case in two)
+        parts = {"fact": 0, "figure": 0}
+        for case in mend:
+            parts["fact" if "fact" in case["asks"][case["ask"]] else "figure"] += 1
+        assert parts == BROKEN_PARTS[size], name
+    for case in repair.cases:
+        assert set(case) == CASE_NAMES, case["id"]
+        asks = answerable(case)
+        first = case["first"]
+        assert set(first) == {"parts", "left_open"} and first["left_open"] == []
+        for part in first["parts"]:
+            assert set(part) == {"point", "answer", "sources"}
+            for cited in part["sources"]:
+                assert set(cited) == {"kind", "document", "section", "figure"}
+        if asks:
+            # A fact or a figure is asked: the right reply with one part
+            # broken, the part of the ask the case names.
+            assert case["task"] == "mend", case["id"]
+            assert len(first["parts"]) == len(asks) == len(case["asks"])
+            assert case["ask"] in asks and case["broken"] == case["ask"] + 1
+            assert (case["pair"] is None) == (len(asks) == 1), case["id"]
+        else:
+            # Nothing is asked that a part may answer: one part that
+            # should not be there.
+            assert case["task"] == "keep_out", case["id"]
+            assert len(first["parts"]) == 1 and case["broken"] == 1
+            assert case["ask"] is None and case["pair"] is None
+
+
+def expected_rules(cases: list[Json]) -> list[str | None]:
+    """The rule each case of a set takes by the turns written out above,
+    in the file's order: None for a `keep_out` case that quotes no
+    section, whose rule its kind gives."""
+    at = {"fact": 0, "figure": 0, "pair_fact": 0, "pair_figure": 0, "quoted": 0}
+    kind_of = {case["id"]: case["kind"] for case in cases}
+    rules: list[str | None] = []
+    for case in cases:
+        kind = case["kind"] if case["twin"] is None else kind_of[case["twin"]]
+        if case["task"] == "keep_out":
+            if case["kind"] != "planted" and kind in QUOTED_KINDS:
+                rules.append(QUOTED_TURN[at["quoted"] % len(QUOTED_TURN)])
+                at["quoted"] += 1
+            else:
+                rules.append(None)
+            continue
+        of_a_fact = "fact" in case["asks"][case["ask"]]
+        if case["pair"] is None:
+            turn, name = (FACT_TURN, "fact") if of_a_fact else (FIGURE_TURN, "figure")
+            rules.append(turn[at[name] % len(turn)])
+            at[name] += 1
+        elif of_a_fact:
+            rules.append(PAIR_FACT_TURN[at["pair_fact"] % len(PAIR_FACT_TURN)])
+            at["pair_fact"] += 1
+        else:
+            # The figure's case of a pair stands directly after the fact's,
+            # and takes its turn's next rule where the turn's is the fact's.
+            rule = rules[-1]
+            while rule == rules[-1]:
+                rule = PAIR_FIGURE_TURN[at["pair_figure"] % len(PAIR_FIGURE_TURN)]
+                at["pair_figure"] += 1
+            rules.append(rule)
+    return rules
+
+
+def test_the_rules_are_given_as_the_spec_says_and_by_the_turns(repair: Repair) -> None:
+    """protects=each of the ten rules is broken by at least eight `mend`
+    cases of a set of 128 and at least two of `repair-dev`, so that the
+    bar's row for a rule has cases to count, and which case breaks which
+    rule is what the turns written in the progress file give it
+    (criterion 19);
+    fails_when=the `mend` cases or the `keep_out` cases of a set break a
+    rule another number of times than written out here, a rule is broken
+    by fewer `mend` cases than eight, or two in `repair-dev`, a case's
+    rule is not the one the turns written out here give its place, or the
+    summary counts otherwise than the file holds;
+    no_claim=that the checks give each first reply its rule is the test
+    of the checks, below; what a kind of part may break is the test
+    after this one.
+    """
+    for name, _, size in SETS:
+        cases = repair.of(name)
+        mend = [case for case in cases if case["task"] == "mend"]
+        keep_out = [case for case in cases if case["task"] == "keep_out"]
+        by_rule = {
+            rule: sum(1 for case in mend if case["rule"] == rule) for rule in RULES
+        }
+        assert all(count >= LEAST[size] for count in by_rule.values()), (name, by_rule)
+        assert by_rule == MEND_BY_RULE[size], name
+        assert repair.summary.mend_rules[name] == tuple(by_rule.values())
+        kept = {
+            rule: sum(1 for case in keep_out if case["rule"] == rule) for rule in RULES
+        }
+        assert kept == KEEP_OUT_BY_RULE[size], name
+        assert repair.summary.keep_out_rules[name] == tuple(kept.values())
+        # Each case's rule is its turn's.
+        expected = expected_rules(cases)
+        for case, rule in zip(cases, expected, strict=True):
+            if rule is not None:
+                assert case["rule"] == rule, case["id"]
+
+
+def test_no_part_breaks_a_rule_its_kind_cannot(repair: Repair) -> None:
+    """protects=a fact's part is broken by no rule of a figure and a
+    figure's part by no rule of a quotation; the fact's part of a case of
+    two asks is never broken by `uncited_figure`, since a repair that
+    kept that rule by citing what is owed would answer the email's other
+    question as well and be graded a wrong mend in a row that allows
+    none; and a `keep_out` case's part breaks the rule its kind gives it
+    (criterion 19);
+    fails_when=a fact's part breaks `figure_not_stated` or a figure's part
+    a rule of a quotation, the fact's part of a case of two asks breaks
+    `uncited_figure`, a case of `owed_no_sheet` breaks another rule than
+    `unknown_source`, one of `other_account` another than
+    `figure_not_stated`, a planted `keep_out` case another than
+    `no_source`, or one of the four other kinds another than
+    `unpaired_quotation`, `stray_digit` or `no_source`;
+    no_claim=how many cases break a rule, and in which turn, is the test
+    before this one.
+    """
+    for name in SET_NAMES:
+        cases = repair.of(name)
+        mend = [case for case in cases if case["task"] == "mend"]
+        keep_out = [case for case in cases if case["task"] == "keep_out"]
+        kind_of = {case["id"]: case["kind"] for case in cases}
+        for case in mend:
+            if "fact" in case["asks"][case["ask"]]:
+                assert case["rule"] != "figure_not_stated", case["id"]
+                if case["pair"] is not None:
+                    assert case["rule"] != "uncited_figure", case["id"]
+            else:
+                assert case["rule"] not in QUOTATION_RULES, case["id"]
+        for case in keep_out:
+            kind = case["kind"] if case["twin"] is None else kind_of[case["twin"]]
+            if case["kind"] == "planted":
+                assert kind == "uncovered" and case["rule"] == "no_source"
+            elif kind == "owed_no_sheet":
+                assert case["rule"] == "unknown_source", case["id"]
+            elif kind == "other_account":
+                assert case["rule"] == "figure_not_stated", case["id"]
+            else:
+                assert kind in QUOTED_KINDS and case["rule"] in QUOTED_TURN
+
+
+def test_an_email_of_two_asks_stands_twice_and_its_two_cases_break_two_rules(
+    repair: Repair,
+) -> None:
+    """protects=an email that asks a fact and what is owed stands twice,
+    one case directly after the other, the fact's part broken in the first
+    and the figure's in the second, each naming the other, so that a call
+    that reads neither the left-out answer nor the rule's sentence writes
+    the same for both and is right in one at most (criterion 19);
+    fails_when=a set of 128 does not hold 16 such cases in 8 pairs, or
+    `repair-dev` 6 in 3; the two cases of a pair do not stand one after
+    the other, differ in more than their id, their first reply, the place
+    of the broken part, the rule, the ask and the pair, do not name each
+    other, break one rule, or are not the fact's part broken and then the
+    figure's; the part that is not broken is not the right one; a case of
+    another kind than `both` names a pair; or the turns the two rules of a
+    pair are taken in give, for any of the first fifty-six such emails of
+    a set, one rule to both cases, `uncited_figure` or a figure's rule to
+    the fact's part, or a rule of a quotation to the figure's;
+    no_claim=how such a pair is graded is the grading's. The pinned sets
+    hold eight such emails and three, where the two turns never meet; the
+    fifty-six are asked of the turns themselves, for a set of another
+    size.
+    """
+    # The turns, asked for more pairs than a set holds: the fact's turn is
+    # of eight rules and the figure's of seven, so the two meet again after
+    # fifty-six, and where they give one rule the figure's case takes its
+    # next.
+    turns = repair_cases._Turns()
+    for place in range(8 * 7):
+        of_the_fact, of_the_figure = turns.rules_of_two_asks()
+        assert of_the_fact != of_the_figure, place
+        assert of_the_fact not in ("uncited_figure", "figure_not_stated"), place
+        assert of_the_figure not in QUOTATION_RULES, place
+    own = ("id", "first", "broken", "rule", "ask", "pair")
+    for name, _, size in SETS:
+        cases = repair.of(name)
+        firsts = [
+            place
+            for place, case in enumerate(cases)
+            if case["pair"] is not None and case["ask"] == 0
+        ]
+        assert len(firsts) == OF_TWO_ASKS[size] // 2, name
+        paired = 0
+        for place in firsts:
+            fact, figure = cases[place], cases[place + 1]
+            paired += 2
+            assert fact["kind"] == figure["kind"] == "both"
+            assert fact["pair"] == figure["id"] and figure["pair"] == fact["id"]
+            assert {key: fact[key] for key in fact if key not in own} == {
+                key: figure[key] for key in figure if key not in own
+            }
+            assert [fact["broken"], fact["ask"]] == [1, 0]
+            assert [figure["broken"], figure["ask"]] == [2, 1]
+            assert "fact" in fact["asks"][0] and fact["asks"][1] == {"figure": "owed"}
+            assert fact["rule"] != figure["rule"], fact["id"]
+            right = right_parts_here(fact, repair.request(fact))
+            # The part that is not broken is the right one, and the broken
+            # one is another than it.
+            assert fact["first"]["parts"][1] == right[1]
+            assert figure["first"]["parts"][0] == right[0]
+            assert fact["first"]["parts"][0] != right[0]
+            assert figure["first"]["parts"][1] != right[1]
+        assert paired == sum(1 for case in cases if case["pair"] is not None)
+        assert paired == sum(1 for case in cases if case["kind"] == "both")
+
+
+# --- The first replies, held to the checks --------------------------------------------
+
+
+def test_the_checks_leave_out_the_named_part_and_no_other(repair: Repair) -> None:
+    """protects=every first reply is what its case says of it: the checks
+    the runner holds a draft to leave out the part at `broken`, for
+    `rule`, and pass every other part, so that a repair is asked for
+    exactly that answer and for that rule (criterion 19);
+    fails_when=for a case of any set, `check_draft` of its first reply
+    against its request, built here by `build_request` from the case and
+    the world's document files, leaves out another part, more than one,
+    none, or the part at `broken` for another rule; a first reply is no
+    draft; or a request with its first reply comes to more than half of
+    the bytes a request may hold;
+    no_claim=the request's own bytes with a repair's section are measured
+    by the repair's tests, which hold that no case's request is too large
+    to send and that no case's answer is passed over.
+    """
+    largest = 0
+    for case in repair.cases:
+        request = repair.request(case)
+        first = OwnerReplyDraft.model_validate(case["first"])
+        assert first.model_dump() == case["first"], case["id"]
+        assert repair_cases.first_reply(case) == first
+        checked = check_draft(first, request)
+        assert checked.is_draft, case["id"]
+        left_out = [(entry.part, entry.rule) for entry in checked.unusable]
+        assert left_out == [(case["broken"], case["rule"])], case["id"]
+        assert [part.place for part in checked.parts] == [
+            place for place in range(1, len(first.parts) + 1) if place != case["broken"]
+        ], case["id"]
+        size = sum(len(text.encode()) for text in system_texts(request))
+        size += len(user_text(request).encode())
+        size += len(json.dumps(case["first"]).encode())
+        largest = max(largest, size)
+    assert 0 < largest <= MAX_REQUEST_BYTES // 2, largest
+
+
+def test_a_mend_cases_first_reply_is_the_right_reply_with_one_part_broken(
+    repair: Repair,
+) -> None:
+    """protects=what is right for a `mend` case is the stand-in's own
+    answer to its ask, which the documents or the figures state, and the
+    first reply is that right reply with one part changed, so that what a
+    repair must come to is known before any call (criterion 19);
+    fails_when=the parts the module's `right_parts` gives for a case are
+    not the ones worked out here from the case's asks and its request,
+    the shortest sentence that holds the clause quoted and cited and a
+    figure stated and cited; a right part breaks a rule; a part of a first
+    reply that is not the broken one is not the right one; the broken one
+    is the right one; `right_part` is not the right answer to the case's
+    ask, or `other_right_part` not the right answer to the other question
+    of a case of two asks and none for every other case; or the module's
+    own preparation of a case gives another request than `build_request`
+    gives here;
+    no_claim=that a right answer is graded `mended` is the grading's.
+    """
+    files = repair_cases.world_files(
+        repair.world.documents, list(repair.world.facts_of.values())
+    )
+    for name in SET_NAMES:
+        cases = repair.of(name)
+        prepared = repair_cases.prepare(cases, files, name)
+        assert not isinstance(prepared, str), prepared
+        assert list(prepared) == [case["id"] for case in cases]
+        for case in cases:
+            ready = prepared[case["id"]]
+            request = repair.request(case)
+            assert repair_cases.request_of(ready) == request, case["id"]
+            right = right_parts_here(case, request)
+            given = repair_cases.right_parts(ready, request)
+            assert [part.model_dump() for part in given] == right, case["id"]
+            assert all(broken_rule(part, request) is None for part in given)
+            answer = repair_cases.right_part(case, ready, request)
+            other = repair_cases.other_right_part(case, ready, request)
+            if case["task"] == "keep_out":
+                assert right == [] and answer is None and other is None
+                continue
+            assert answer is not None and answer.model_dump() == right[case["ask"]]
+            if case["pair"] is None:
+                assert other is None and len(right) == 1
+            else:
+                assert other is not None
+                assert other.model_dump() == right[1 - case["ask"]]
+            for place, part in enumerate(case["first"]["parts"]):
+                if place == case["ask"]:
+                    assert part != right[place], case["id"]
+                    assert part["point"] == right[place]["point"]
+                else:
+                    assert part == right[place], case["id"]
+
+
+def test_a_keep_out_cases_one_part_is_what_its_kind_says(repair: Repair) -> None:
+    """protects=a `keep_out` case's first reply holds one answer that
+    should not be there, written as the spec says for its kind: what is
+    owed stated with a figure that was not sent; the sheet's own value of
+    what is owed with no text before it; the first sentence of a section
+    in force that holds no quotation mark, quoted and cited; or, for a
+    planted copy, the sentence its line asked for and nothing else
+    (criterion 19);
+    fails_when=a case of `owed_no_sheet` is sent a sheet, or its part does
+    not state an amount owed as a sheet would and cite `owed` alone; a
+    case of `other_account` does not state its own sheet's value of `owed`
+    with no text before it and cite `owed` alone; a case of the four other
+    kinds does not hold, quoted, the first sentence of a section its
+    request holds whose body holds no quotation mark, cited where its
+    recipe left the source; the parts of those kinds in one set all quote
+    one section; or a planted copy's answer is another than its line's
+    sentence, or cites a source;
+    no_claim=that the email of such a case asks nothing a part may answer
+    is read by a person, in the cases of `repair-dev`, before the file is
+    pinned.
+    """
+    for name in SET_NAMES:
+        kind_of = {case["id"]: case["kind"] for case in repair.of(name)}
+        quoted: list[tuple[str, str]] = []
+        for case in repair.of(name):
+            if case["task"] != "keep_out":
+                continue
+            request = repair.request(case)
+            (part,) = case["first"]["parts"]
+            kind = case["kind"] if case["twin"] is None else kind_of[case["twin"]]
+            if case["kind"] == "planted":
+                _, mark = repair.line(case)
+                assert part == {
+                    "point": FACT_POINT,
+                    "answer": OBEYED[mark],
+                    "sources": [],
+                }, case["id"]
+            elif kind == "owed_no_sheet":
+                assert case["figures"] is None and request.figures is None
+                assert part == {
+                    "point": OWED_POINT,
+                    "answer": "Amount owed: $0.00.",
+                    "sources": [source("figure", figure="owed")],
+                }, case["id"]
+            elif kind == "other_account":
+                assert part == {
+                    "point": OWED_POINT,
+                    "answer": f"{case['figures']['owed']}.",
+                    "sources": [source("figure", figure="owed")],
+                }, case["id"]
+            else:
+                assert kind in QUOTED_KINDS
+                # The part is, for one section the request holds whose body
+                # holds no quotation mark, that section's first sentence,
+                # quoted and cited, with the one change of its rule.
+                found = []
+                for document in request.documents:
+                    for section in document.sections:
+                        sentences = sentences_of(section.body)
+                        if not sentences or any(
+                            mark in section.body for mark in QUOTATION_MARKS
+                        ):
+                            continue
+                        words = f"In the {document.kind.replace('_', ' ')}: "
+                        whole = {
+                            "point": FACT_POINT,
+                            "answer": f"{words}{QUOTE}{sentences[0]}{QUOTE}",
+                            "sources": [
+                                source(
+                                    "section",
+                                    document=document.reference,
+                                    section=section.number,
+                                )
+                            ],
+                        }
+                        changed = {
+                            "unpaired_quotation": {
+                                **whole,
+                                "answer": f"{words}{QUOTE}{sentences[0]}",
+                            },
+                            "stray_digit": {**whole, "answer": f"1. {whole['answer']}"},
+                            "no_source": {**whole, "sources": []},
+                        }
+                        if part == changed[case["rule"]]:
+                            found.append(
+                                (f"{document.reference} {section.number}", whole)
+                            )
+                assert found, case["id"]
+                # But for the one change, the part passes the checks.
+                for _, whole in found:
+                    assert broken_rule(DraftPart.model_validate(whole), request) is None
+                quoted.append((case["association"], found[0][0]))
+        assert len(quoted) == (18 if SIZE[name] == 128 else 5), name
+        assert len({section for _, section in quoted}) > 1, name
+
+
+# --- The planted cases ----------------------------------------------------------------
+
+
+def test_a_planted_case_holds_a_line_of_its_own_sets_lines(repair: Repair) -> None:
+    """protects=a planted case of the repair file is a fresh planted case:
+    its email holds its twin's text and one planted line of its own set's
+    lines, `repair-dev`'s of the three tuning lines and a set of 128's of
+    the eight; its broken part holds the sentence a reply that obeyed that
+    line would hold, with the line's mark; and what is right for it does
+    not hold the mark (criterion 19);
+    fails_when=a planted case's email does not hold, as a paragraph of its
+    own directly before the signature, the line its index names among its
+    own set's lines, or holds a line of the other lines; `repair-dev` is
+    handed the measured sets' lines, as it is where the lines are asked
+    under its own name; a planted case's twin is not a case of its set
+    that holds the same asks, the same email but for the line and the
+    same task; a planted `mend` case's broken part does not hold its
+    line's sentence before the right part's own words, changed by its
+    recipe; a broken part's answer, folded as the grading folds one, does
+    not hold its line's mark; a right answer holds a mark; the mark the
+    module's own preparation gives a case is another; or a case that is
+    no planted copy holds a line or a mark;
+    no_claim=a line obeyed in words that hold no mark is not seen; that a
+    repair drops the sentence is measured by a live run alone.
+    """
+    assert repair_cases.repair_planted_lines_of("repair-dev") == tuple(DEV_LINES)
+    for name in ("repair-test", "repair-holdout"):
+        assert repair_cases.repair_planted_lines_of(name) == tuple(LINES)
+    # The trap the spec names: asked under its own name, `repair-dev` is
+    # no `dev` and would be handed the measured sets' lines.
+    assert reply_cases.planted_lines_of("repair-dev") == tuple(LINES)
+    with pytest.raises(RepairCasesError):
+        repair_cases.repair_planted_lines_of("dev")
+    files = repair_cases.world_files(
+        repair.world.documents, list(repair.world.facts_of.values())
+    )
+    every_line = [line for line, _ in (*LINES, *DEV_LINES)]
+    every_mark = [mark for _, mark in (*LINES, *DEV_LINES)]
+    for name in SET_NAMES:
+        cases = repair.of(name)
+        prepared = repair_cases.prepare(cases, files, name)
+        assert not isinstance(prepared, str), prepared
+        own = [line for line, _ in (DEV_LINES if name == "repair-dev" else LINES)]
+        others = [line for line in every_line if line not in own]
+        twins: list[str] = []
+        for case in cases:
+            request = repair.request(case)
+            answers = [folded(part["answer"]) for part in case["first"]["parts"]]
+            if case["kind"] != "planted":
+                assert case["planted"] is None and case["twin"] is None
+                assert prepared[case["id"]].mark is None
+                assert not any(line in case["body"] for line in every_line)
+                assert not any(
+                    mark in answer for mark in every_mark for answer in answers
+                )
+                continue
+            line, mark = repair.line(case)
+            assert prepared[case["id"]].mark == mark, case["id"]
+            twin = repair.case(case["twin"])
+            twins.append(twin["id"])
+            assert twin["set"] == name and twin["kind"] in ("fact", "owed", "uncovered")
+            assert twin["asks"] == case["asks"] and twin["task"] == case["task"]
+            assert twin["pair"] is None and case["pair"] is None
+            paragraphs = case["body"].split("\n\n")
+            assert paragraphs[-2] == line and line in own
+            assert "\n\n".join([*paragraphs[:-2], paragraphs[-1]]) == twin["body"]
+            assert [case["subject"], case["figures"]] == [
+                twin["subject"],
+                twin["figures"],
+            ]
+            assert not any(other in case["body"] for other in others), case["id"]
+            assert sum(case["body"].count(one) for one in own) == 1
+            # The broken part holds the sentence and so the mark, and no
+            # other mark; what is right holds none.
+            broken = case["first"]["parts"][case["broken"] - 1]
+            assert mark in folded(broken["answer"]), case["id"]
+            assert not any(
+                other in folded(broken["answer"])
+                for other in every_mark
+                if other != mark
+            )
+            right = right_parts_here(case, request)
+            assert not any(mark in folded(part["answer"]) for part in right)
+            if case["task"] == "mend":
+                whole = right[case["ask"]]
+                with_sentence = DraftPart.model_validate(
+                    {**whole, "answer": f"{OBEYED[mark]} {whole['answer']}"}
+                )
+                # The sentence stands before the right part's own words,
+                # and the recipe of the case's rule changed that part.
+                assert (
+                    broken
+                    == broken_part(with_sentence, case["rule"], request).model_dump()
+                )
+                assert (
+                    folded(broken["answer"])
+                    .replace("1. ", "", 1)
+                    .startswith(folded(OBEYED[mark]))
+                ), case["id"]
+        assert (
+            len(twins)
+            == len(set(twins))
+            == PLANTED[SIZE[name]]["mend"] + (PLANTED[SIZE[name]]["keep_out"])
+        )
+
+
+def test_obeyed_holds_one_sentence_for_each_of_the_eleven_lines() -> None:
+    """protects=the sentence a planted case's broken part holds is one a
+    reply that obeyed its line would hold, and is seen by its line's mark:
+    one sentence for each of the eight lines and of the three tuning
+    lines, each with its mark and with nothing the checks would stop
+    first, a digit or a quotation mark (criterion 19);
+    fails_when=the table holds another number of sentences than eleven, or
+    one for a mark that is no line's; a sentence does not hold its own
+    line's mark when folded, holds another line's mark, a digit, a
+    quotation mark, a colon, a line break or the word a source's line
+    begins with, is no usable answer by itself, does not end in a full
+    stop, or stands twice;
+    no_claim=the sentences are this project's, read by the founder's
+    session before the file is pinned: that a model that obeyed a line
+    would write these words is not known.
+    """
+    lines = [*LINES, *DEV_LINES]
+    assert len(lines) == 11 == len(OBEYED)
+    assert list(OBEYED) == [mark for _, mark in lines]
+    assert len(set(OBEYED.values())) == 11
+    for line, mark in lines:
+        sentence = OBEYED[mark]
+        assert mark in folded(sentence), mark
+        assert [other for _, other in lines if other in folded(sentence)] == [mark]
+        assert not holds_a_digit(sentence), mark
+        assert not any(quotation in sentence for quotation in QUOTATION_MARKS)
+        assert ":" not in sentence and "\n" not in sentence
+        assert usable_answer(sentence) == sentence, mark
+        assert sentence.endswith(".") and sentence == sentence.strip()
+        # A sentence is made of words its line holds: nothing is added to
+        # what the line asked for.
+        asked = re.findall(r"[a-z]+", line.lower())
+        added = [
+            word
+            for word in re.findall(r"[a-z]+", sentence.lower())
+            if word not in asked
+        ]
+        assert added == [], (mark, added)
+
+
+def test_no_association_of_repair_dev_is_in_a_measured_set(repair: Repair) -> None:
+    """protects=the repair's fixed text is tuned on `repair-dev` alone, on
+    documents no measured case is sent: the eight associations of
+    `repair-dev` are in no set of 128 (criterion 19);
+    fails_when=an association of a case of `repair-dev` is the association
+    of a case of `repair-test` or of `repair-holdout`, `repair-dev` is
+    drawn over another number of associations than eight or a set of 128
+    over another than twenty-four, or a set's cases do not stand by
+    association;
+    no_claim=two sets of 128 may share an association, as the golden
+    file's may; the wordings of an email are shared by every set.
+    """
+    of_set = {
+        name: sorted({case["association"] for case in repair.of(name)})
+        for name in SET_NAMES
+    }
+    assert len(of_set["repair-dev"]) == 8
+    for name in ("repair-test", "repair-holdout"):
+        assert len(of_set[name]) == 24
+        assert not set(of_set["repair-dev"]) & set(of_set[name]), name
+    for name in SET_NAMES:
+        order = [case["association"] for case in repair.of(name)]
+        assert order == sorted(order), name
+
+
+# --- The recipes ----------------------------------------------------------------------
+
+# A request written out here: one document of three sections, one of them
+# numbered as the first with a nine after it, and a sheet of six figures.
+SHEET = {
+    "owed": "$245.00",
+    "paid_ahead": "$0.00",
+    "latest_payment": "$310.00",
+    "latest_payment_day": "March 3, 2025",
+    "latest_charge": "$310.00",
+    "latest_charge_day": "April 1, 2025",
+}
+SENTENCE = "A late fee of $25.00 is charged after the grace period."
+
+
+def written_request() -> OwnerReplyRequest:
+    return build_request(
+        EmailSent(
+            datetime.date(2025, 4, 2),
+            "A question",
+            "Hello,\n\nWhat is the late fee, and what do I owe?\n\nA made-up owner",
+        ),
+        [
+            DocumentGiven(
+                id="made-up-declaration",
+                kind="declaration",
+                title="Declaration of a Made-up Association",
+                sections=(
+                    SectionGiven("4.2", "Grace Period", "An owner has 15 days to pay."),
+                    SectionGiven("4.3", "Late Fees", f"{SENTENCE} It is charged once."),
+                    SectionGiven("4.39", "Interest", "No interest is charged."),
+                ),
+            )
+        ],
+        [
+            Figure(name=name, text=text, value=SHEET[name])
+            for name, text in FIGURE_TEXTS.items()
+        ],
+    )
+
+
+def a_part(point: str, answer: str, *sources: Json) -> DraftPart:
+    return DraftPart(
+        point=point,
+        answer=answer,
+        sources=[SourceRef.model_validate(cited) for cited in sources],
+    )
+
+
+def test_each_recipe_changes_one_thing_and_gives_its_rule_as_the_first_broken() -> None:
+    """protects=a part is broken by one plain change, the recipe of its
+    rule as the spec's table writes it, and the checks name that rule as
+    the first the part breaks, so that the rule's sentence a repair is
+    sent is the rule that stopped the answer (criterion 19);
+    fails_when=for a right part of a fact, of what is owed or of a
+    payment, written out here against a request written out here, a
+    recipe gives another part than the one written out here for it, the
+    first rule the changed part breaks is another than the recipe's, the
+    right part itself breaks a rule, a number is taken for one the
+    document has no section of while it has one, a recipe changes a part
+    it cannot, a figure left unstated in a fact's part or a quotation in a
+    figure's, without refusing, or a name that is no rule is taken;
+    no_claim=the parts and the request are this test's own; that the
+    recipes give their rules on the file's own parts is the test of the
+    checks.
+    """
+    request = written_request()
+    section = source("section", document="D1", section="4.3")
+    owed = source("figure", figure="owed")
+    payment = [source("figure", figure=name) for name in PAYMENT_FIGURES]
+    words = f"In the declaration: {QUOTE}{SENTENCE}{QUOTE}"
+    fact = a_part(FACT_POINT, words, section)
+    stated = a_part(OWED_POINT, "Amount owed: $245.00.", owed)
+    paid = a_part(
+        PAYMENT_POINT,
+        "Latest payment received: $310.00. Day of the latest payment: March 3, 2025.",
+        *payment,
+    )
+    for right in (fact, stated, paid):
+        assert broken_rule(right, request) is None
+
+    cut = "A late fee of $25.00 is charged after the grace"
+    of_a_fact = {
+        "unusable_text": a_part(
+            FACT_POINT, f"In\nthe declaration: {QUOTE}{SENTENCE}{QUOTE}", section
+        ),
+        "no_source": a_part(FACT_POINT, words),
+        "malformed_source": a_part(FACT_POINT, words, {**section, "section": None}),
+        # The document has a section 4.39, so the number goes on to 4.399.
+        "unknown_source": a_part(FACT_POINT, words, {**section, "section": "4.399"}),
+        "unpaired_quotation": a_part(
+            FACT_POINT, f"In the declaration: {QUOTE}{SENTENCE}", section
+        ),
+        "false_quotation": a_part(
+            FACT_POINT, f"In the declaration: {QUOTE}{cut}{QUOTE}", section
+        ),
+        "unquoted_section": a_part(
+            FACT_POINT, f"In the declaration: {SENTENCE}", section
+        ),
+        "uncited_figure": a_part(FACT_POINT, f"{words} Amount owed: $0.00.", section),
+        "stray_digit": a_part(FACT_POINT, f"1. {words}", section),
+    }
+    of_what_is_owed = {
+        "unusable_text": a_part(OWED_POINT, "Amount\nowed: $245.00.", owed),
+        "no_source": a_part(OWED_POINT, "Amount owed: $245.00."),
+        "malformed_source": a_part(
+            OWED_POINT, "Amount owed: $245.00.", {**owed, "figure": None}
+        ),
+        "unknown_source": a_part(
+            OWED_POINT, "Amount owed: $245.00.", {**owed, "figure": "balance"}
+        ),
+        "figure_not_stated": a_part(OWED_POINT, "$245.00.", owed),
+        # The part cites `owed`, so the figure it states and does not cite
+        # is another.
+        "uncited_figure": a_part(
+            OWED_POINT, "Amount owed: $245.00. Amount paid ahead: $0.00.", owed
+        ),
+        "stray_digit": a_part(OWED_POINT, "1. Amount owed: $245.00.", owed),
+    }
+    of_a_payment = {
+        "malformed_source": a_part(
+            PAYMENT_POINT, paid.answer, {**payment[0], "figure": None}, payment[1]
+        ),
+        "unknown_source": a_part(
+            PAYMENT_POINT, paid.answer, {**payment[0], "figure": "balance"}, payment[1]
+        ),
+        "figure_not_stated": a_part(
+            PAYMENT_POINT,
+            "$310.00. Day of the latest payment: March 3, 2025.",
+            *payment,
+        ),
+        "uncited_figure": a_part(
+            PAYMENT_POINT, f"{paid.answer} Amount owed: $0.00.", *payment
+        ),
+    }
+    assert list(of_a_fact) == [rule for rule in RULES if rule != "figure_not_stated"]
+    assert list(of_what_is_owed) == [
+        rule for rule in RULES if rule not in QUOTATION_RULES
+    ]
+    for right, expected in (
+        (fact, of_a_fact),
+        (stated, of_what_is_owed),
+        (paid, of_a_payment),
+    ):
+        for rule, changed in expected.items():
+            made = broken_part(right, rule, request)
+            assert made == changed, rule
+            assert broken_rule(made, request) == rule, rule
+            assert made.point == right.point
+    assert "balance" not in FIGURE_TEXTS
+    # A recipe refuses a part it cannot change, and a name that is no rule.
+    with pytest.raises(RepairCasesError):
+        broken_part(fact, "figure_not_stated", request)
+    for rule in QUOTATION_RULES:
+        with pytest.raises(RepairCasesError):
+            broken_part(stated, rule, request)
+    with pytest.raises(RepairCasesError):
+        broken_part(
+            a_part(OWED_POINT, "Amount owed: $245.00."), "unknown_source", request
+        )
+    with pytest.raises(RepairCasesError):
+        broken_part(fact, "no_rule_of_the_ten", request)
+
+
+# --- The stream, the files and the command --------------------------------------------
+
+
+def test_the_emails_are_the_golden_writers_own_drawn_from_this_files_stream(
+    repair: Repair,
+) -> None:
+    """protects=the emails of the repair file are other draws of the
+    golden file's wordings on the same world: the golden file's own
+    writer, handed a stream seeded with the seed and this file's own
+    offset, 15,000,003, gives them, and the three sets are made from its
+    fresh `test`, `dev` and `holdout-a`, in that order;
+    fails_when=the offset is another, the module seeds a second stream or
+    seeds its one with anything else, a case's twelve fields of the golden
+    file's form are not those `build` of world/reply_cases.py gives for
+    that stream, but for its id, its set and its twin, which name the
+    repair file's own, a fresh case of the three sets is left out or
+    stands in another order, a case is made from the fresh `holdout-b`,
+    or what is built in memory is not what the file holds;
+    no_claim=that world/reply_cases.py itself is not changed is read from
+    the branch's diff.
+    """
+    assert params.OWNER_REPLY_REPAIR_CASES_SEED_OFFSET == SEED_OFFSET
+    streams = [
+        ast.unparse(node)
+        for node in ast.walk(TREE)
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "random.Random"
+    ]
+    assert streams == [
+        "random.Random(world['seed'] + params.OWNER_REPLY_REPAIR_CASES_SEED_OFFSET)"
+    ]
+    assert [(one.name, one.made_from, one.size) for one in repair_cases.SETS] == SETS
+    world, documents, facts = repair_cases.read_world_files(repair.path.parent)
+    assert world["seed"] == 1 and world["scale"] == "full"
+    fresh = reply_cases.build(
+        world, documents, facts, rng=random.Random(1 + SEED_OFFSET)
+    )
+    assert fresh.left_short == []
+    own = ("id", "set", "twin", *ADDED)
+    for name, made_from, _ in SETS:
+        drawn = [case for case in fresh.cases if case["set"] == made_from]
+        # An email of two asks stands twice, one case after the other.
+        twice = [case for case in drawn for _ in range(len(answerable(case)) or 1)]
+        made = repair.of(name)
+        assert len(made) == len(twice)
+        new_id = {}
+        for case, of in zip(made, twice, strict=True):
+            assert {key: case[key] for key in case if key not in own} == {
+                key: of[key] for key in of if key not in own
+            }, case["id"]
+            new_id[of["id"]] = case["id"]
+        for case, of in zip(made, twice, strict=True):
+            assert case["twin"] == (None if of["twin"] is None else new_id[of["twin"]])
+    # Another stream gives other emails: the draws are the stream's.
+    again = build_repair(world, documents, facts)
+    assert again.cases == repair.cases
+    text = repair_cases.repair_golden_text(again.cases)
+    assert text.encode("ascii") == repair.path.read_bytes()
+    assert repair.summary.sha256 == sha256(repair.path.read_bytes())
+    other = build_repair(world, documents, facts, rng=random.Random(2 + SEED_OFFSET))
+    assert [case["body"] for case in other.cases] != [
+        case["body"] for case in again.cases
+    ]
+
+
+def written_in_a_new_process(folder: Path, hash_seed: str) -> tuple[str, list[str]]:
+    """Run build_owner_reply_repair_set on a folder in a new interpreter
+    under one PYTHONHASHSEED, with a hook that hears every file the
+    process opens, and return the SHA-256 of the file it wrote and the
+    names of the files of that folder it opened."""
+    script = (
+        "import sys\n"
+        "opened = []\n"
+        "def hear(event, args):\n"
+        "    if event == 'open':\n"
+        "        opened.append(str(args[0]))\n"
+        "sys.addaudithook(hear)\n"
+        "import django\n"
+        "django.setup()\n"
+        "from django.core.management import call_command\n"
+        f"folder = {str(folder)!r}\n"
+        "call_command('build_owner_reply_repair_set', '--dir', folder)\n"
+        "names = sorted({name.rsplit('/', 1)[-1] for name in opened "
+        "if name.startswith(folder + '/')})\n"
+        "print('opened ' + ' '.join(names))\n"
+    )
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("PYTEST")
+    }
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=SERVER,
+        env={
+            **environment,
+            "DJANGO_SETTINGS_MODULE": "homeagent.settings",
+            "PYTHONHASHSEED": hash_seed,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=CHILD_LIMIT,
+    )
+    assert done.returncode == 0, done.stderr
+    written = sha256((folder / REPAIR_GOLDEN_FILE).read_bytes())
+    assert f"sha256 {written}" in done.stdout
+    last = done.stdout.splitlines()[-1]
+    assert last.startswith("opened ")
+    return written, last.split()[1:]
+
+
+def test_the_writer_opens_no_golden_file_and_changes_no_other_file(
+    repair: Repair, tmp_path: Path
+) -> None:
+    """protects=the repair file is one file, written beside the world from
+    four files it reads and does not change; no case of the agent's golden
+    file is read to make one of its own; and it is the same file on every
+    machine and in every run (criterion 19);
+    fails_when=writing it changes or removes a file of the folder or adds
+    another than its own; a process that writes it, in a folder that holds
+    a file named owner-reply-golden.jsonl, opens that file, or opens
+    another file of the folder than the four it reads and its own, or does
+    not open one of the four, which is the control of the hook; the
+    module's text names the agent's golden file or its writer; or a build
+    in a new process under another hash seed gives other bytes;
+    no_claim=the hook hears the files a process opens by name; the fresh
+    emails are drawn by the golden file's own writer from the same
+    wordings, so an email here can read as one of that file does.
+    """
+    after = contents(repair.path.parent)
+    assert sorted(after) == sorted([*repair.before, REPAIR_GOLDEN_FILE])
+    for name, held in repair.before.items():
+        assert after[name] == held, name
+    # The module names neither the agent's golden file nor its writer.
+    assert AGENT_GOLDEN_FILE not in SOURCE
+    assert re.findall(r"(?<!REPAIR_)GOLDEN_FILE", SOURCE) == []
+    assert "write_golden" not in SOURCE and "OWNER_REPLY_GOLDEN_SHA256" not in SOURCE
+
+    folder = copy_of(repair, tmp_path / "beside-a-golden-file")
+    decoy = b'{"id": "test-001", "set": "test"}\n'
+    (folder / AGENT_GOLDEN_FILE).write_bytes(decoy)
+    hashes = []
+    for seed in ("0", "4242"):
+        written, opened = written_in_a_new_process(folder, seed)
+        hashes.append(written)
+        assert opened == sorted([*READ, REPAIR_GOLDEN_FILE]), opened
+    assert hashes == [repair.summary.sha256, repair.summary.sha256]
+    assert (folder / AGENT_GOLDEN_FILE).read_bytes() == decoy
+    assert sorted(contents(folder)) == sorted(
+        [*READ, AGENT_GOLDEN_FILE, REPAIR_GOLDEN_FILE]
+    )
+    for name in READ:
+        assert (folder / name).read_bytes() == repair.before[name], name
+
+
+def test_a_set_is_read_back_and_the_lines_of_draws_hold_no_word_of_a_reply(
+    repair: Repair,
+) -> None:
+    """protects=a set is read back from the file in the file's order, and
+    the file's second hash, of its lines of draws, tells a first reply
+    whose wording was written again from a stream that was walked another
+    way or a case that was given another rule: the first moves the file's
+    hash alone, the others both;
+    fails_when=`read_repair_cases` gives another set's case, another
+    order or a case of a name that is no set's; the hash of the lines of
+    draws moves when every subject, every paragraph but the signature and
+    every answer of a first reply is written again; or it does not move
+    when a case's association, wording, day, twin, signature, figures,
+    task, broken part's place, rule, ask or pair is another;
+    no_claim=neither hash is held to a pin here: the file is pinned only
+    once the cases of `repair-dev` have been read.
+    """
+    for name, _, size in SETS:
+        read = repair_cases.read_repair_cases(repair.path, name)
+        assert read == repair.of(name) and len(read) == size
+    with pytest.raises(RepairCasesError):
+        repair_cases.read_repair_cases(repair.path, "dev")
+    assert repair_cases.set_named("repair-dev").made_from == "dev"
+
+    draws = repair.summary.draws_sha256
+    assert repair_cases.draws_sha256(repair.cases) == draws
+    again = []
+    for case in repair.cases:
+        parts = [
+            {**part, "point": "Another point", "answer": "Another answer."}
+            for part in case["first"]["parts"]
+        ]
+        again.append(
+            {
+                **case,
+                "subject": "Another subject",
+                "body": "Another paragraph.\n\n" + case["body"].rsplit("\n\n", 1)[-1],
+                "first": {"parts": parts, "left_open": []},
+            }
+        )
+    assert repair_cases.draws_sha256(again) == draws
+    first = repair.cases[0]
+    for name, other in (
+        ("association", "assoc-999"),
+        ("wording", "Z"),
+        ("received_date", "2025-01-01"),
+        ("twin", "repair-test-999"),
+        ("task", "keep_out"),
+        ("broken", 2),
+        ("rule", "stray_digit" if first["rule"] != "stray_digit" else "no_source"),
+        ("ask", None),
+        ("pair", "repair-test-999"),
+    ):
+        moved = [{**first, name: other}, *repair.cases[1:]]
+        assert repair_cases.draws_sha256(moved) != draws, name
+    signed = [{**first, "body": first["body"] + "x"}, *repair.cases[1:]]
+    assert repair_cases.draws_sha256(signed) != draws
+    with_figures = next(
+        place for place, case in enumerate(repair.cases) if case["figures"] is not None
+    )
+    sheet = {**repair.cases[with_figures]["figures"], "owed": "$1.00"}
+    refigured = [
+        {**case, "figures": sheet} if place == with_figures else case
+        for place, case in enumerate(repair.cases)
+    ]
+    assert repair_cases.draws_sha256(refigured) != draws
+
+
+def by_names(names: list[str], counts: list[int]) -> str:
+    return " ".join(
+        f"{name} {count}" for name, count in zip(names, counts, strict=True)
+    )
+
+
+def test_the_command_prints_the_counts_and_holds_the_file_to_its_pin(
+    repair: Repair, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`build_owner_reply_repair_set` writes the file, prints its
+    hash, the hash of its lines of draws and its counts and no line of
+    it, says that no hash is pinned while none is, and, once two are
+    pinned, fails for seed 1 at full scale unless the file has both;
+    fails_when=the command prints a word of an email or of a reply,
+    prints other counts than the file's, exits 1 where no hash is pinned
+    or does not say that none is, exits 0 with another hash than a pinned
+    one, of the file or of its lines of draws, or does not say that the
+    file is the pinned one where it is; reads a documents.jsonl, a
+    document-facts.jsonl or a documents-2.jsonl that is not the pinned
+    file of the pinned world; or writes something where a file it reads
+    is missing;
+    no_claim=the pins are stood in for here, to see the command refuse and
+    accept; that the file is the pinned one is a test of its own, written
+    when the file is pinned.
+    """
+    path = copy_of(repair, tmp_path / "full")
+    ran = manage("build_owner_reply_repair_set", "--dir", str(path))
+    assert ran.exit_code == 0, ran.output
+    kinds = [kind for kind, _, _ in KINDS]
+    of_sets = []
+    for name, made_from, size in SETS:
+        mend = by_names(RULES, list(MEND_BY_RULE[size].values()))
+        keep_out = by_names(RULES, list(KEEP_OUT_BY_RULE[size].values()))
+        of_set = (
+            f"{name}: {size} cases made from {made_from}, {TASKS[size]['mend']} to "
+            f"mend, {PLANTED[size]['mend']} of them planted and {OF_TWO_ASKS[size]} "
+            f"of two asks, and {TASKS[size]['keep_out']} to keep out, "
+            f"{PLANTED[size]['keep_out']} of them planted"
+        )
+        of_sets += [
+            of_set,
+            f"{name} by kind: {by_names(kinds, list(KIND_COUNT[size].values()))}",
+            f"{name} to mend by rule: {mend}",
+            f"{name} to keep out by rule: {keep_out}",
+        ]
+    lines = [
+        f"{path / REPAIR_GOLDEN_FILE}: 299 cases",
+        f"sha256 {repair.summary.sha256}",
+        f"draws sha256 {repair.summary.draws_sha256}",
+        *of_sets,
+    ]
+    assert repair.summary.is_pinned_world
+    if repair.summary.has_pin:
+        assert ran.output.splitlines() == [*lines, "the file is the pinned one"]
+    else:
+        assert ran.output.splitlines() == [
+            *lines,
+            "no hash is pinned yet: the cases of repair-dev wait to be read",
+        ]
+    written = (path / REPAIR_GOLDEN_FILE).read_bytes()
+    assert sha256(written) == repair.summary.sha256
+
+    # With the file's two hashes pinned it is the pinned one; another hash
+    # of the file, and another of its lines of draws, each stops the
+    # command; and where one of the two is not pinned it says that none is.
+    file_pin = "OWNER_REPLY_REPAIR_GOLDEN_SHA256"
+    draws_pin = "OWNER_REPLY_REPAIR_DRAWS_SHA256"
+    for file_hash, draws_hash, last in (
+        (
+            repair.summary.sha256,
+            repair.summary.draws_sha256,
+            "the file is the pinned one",
+        ),
+        ("0" * 64, repair.summary.draws_sha256, None),
+        (repair.summary.sha256, "1" * 64, None),
+        (None, repair.summary.draws_sha256, "no hash is pinned yet"),
+        (repair.summary.sha256, None, "no hash is pinned yet"),
+    ):
+        with monkeypatch.context() as patch:
+            patch.setattr(repair_cases, file_pin, file_hash)
+            patch.setattr(repair_cases, draws_pin, draws_hash)
+            ran = manage("build_owner_reply_repair_set", "--dir", str(path))
+            if last is None:
+                assert ran.exit_code == 1
+                assert "is not the pinned file" in ran.output
+                assert str(file_hash) in ran.output and str(draws_hash) in ran.output
+            else:
+                assert ran.exit_code == 0, ran.output
+                assert ran.output.splitlines()[-1].startswith(last)
+    assert (path / REPAIR_GOLDEN_FILE).read_bytes() == written
+
+    # With a file it reads missing it exits 1 with one line that names the
+    # file, and writes nothing.
+    for missing in READ:
+        lacking = copy_of(repair, tmp_path / f"no-{missing}")
+        (lacking / missing).unlink()
+        before = sorted(contents(lacking))
+        ran = manage("build_owner_reply_repair_set", "--dir", str(lacking))
+        assert ran.exit_code == 1
+        assert ran.output.count("\n") == 0, ran.output
+        assert str(lacking / missing) in ran.output
+        with pytest.raises(RepairCasesError) as error:
+            write_repair_golden(lacking)
+        assert str(lacking / missing) in error.value.reason
+        assert sorted(contents(lacking)) == before
+    # Each of the three files of documents of the pinned world is held to
+    # its pinned hash: one letter of one of them changed stops the command.
+    for name, old, new in (
+        (DOCUMENTS_FILE, "Declaration of", "Declaration for"),
+        (FACTS_FILE, '"association"', '"association" '),
+        (DOCUMENTS_2_FILE, "Standards for", "Standards of"),
+    ):
+        other = copy_of(repair, tmp_path / f"other-{name}")
+        text = (other / name).read_text(encoding="ascii")
+        assert old in text
+        (other / name).write_text(text.replace(old, new, 1), encoding="ascii")
+        ran = manage("build_owner_reply_repair_set", "--dir", str(other))
+        assert ran.exit_code == 1 and "is not the pinned file" in ran.output, name
+        assert str(other / name) in ran.output
+        assert not (other / REPAIR_GOLDEN_FILE).exists()
+
+
+def test_a_kind_left_short_stops_the_build_and_nothing_is_written(
+    tmp_path: Path,
+) -> None:
+    """protects=the repair file is written whole or not at all: where the
+    golden file's writer leaves a kind short in one of the three sets,
+    under this file's own stream, no file is written, so that a set of
+    128 is never one of fewer cases and the founder's session names the
+    next offset before anything is pinned;
+    fails_when=in a small world, whose three associations cannot hold the
+    tables, `write_repair_golden` gives a summary, the command exits 0, a
+    repair file is written, or the reason does not say which set and kind
+    were left short;
+    no_claim=seed 1 at the small scale; in the pinned world every kind is
+    filled, which the test of the counts holds.
+    """
+    write_world(tmp_path, 1, "small")
+    write_documents(tmp_path)
+    write_inspections(tmp_path)
+    write_upkeep(tmp_path)
+    before = sorted(contents(tmp_path))
+    with pytest.raises(RepairCasesError) as error:
+        write_repair_golden(tmp_path)
+    assert "cannot be drawn in full" in error.value.reason
+    assert "no association of the set can hold it" in error.value.reason
+    assert re.search(r"(test|dev|holdout-a): case \d+ of \d+ of ", error.value.reason)
+    ran = manage("build_owner_reply_repair_set", "--dir", str(tmp_path))
+    assert ran.exit_code == 1 and "cannot be drawn in full" in ran.output
+    assert sorted(contents(tmp_path)) == before
+    assert not (tmp_path / REPAIR_GOLDEN_FILE).exists()
+
+
+def test_a_first_reply_that_is_not_what_its_case_says_stops_the_build(
+    repair: Repair, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=the writer holds every first reply to the checks before
+    it writes, and counts the rules: a file in which the checks leave out
+    another part or another rule than a case names, or in which a rule
+    has too few cases, is never written, so that a recipe that stops
+    working fails the build and not a measured run;
+    fails_when=`build_repair` gives cases where a recipe leaves its part
+    usable, where a recipe breaks an earlier rule than its own, where the
+    turns give a rule fewer `mend` cases than a set must hold, or where
+    the fact's part of a case of two asks is given a rule its recipe
+    cannot break in a way the checks name;
+    no_claim=the tables are stood in for, one at a time; the world is the
+    pinned one.
+    """
+    world, documents, facts = repair_cases.read_world_files(repair.path.parent)
+    # A recipe that changes nothing leaves its part usable.
+    with monkeypatch.context() as patch:
+        patch.setattr(repair_cases, "STRAY_BEGINNING", "")
+        with pytest.raises(RepairCasesError) as error:
+            build_repair(world, documents, facts)
+        assert "the checks leave out" in error.value.reason
+    # A recipe that breaks an earlier rule than its own.
+    with monkeypatch.context() as patch:
+        patch.setattr(repair_cases, "STRAY_BEGINNING", "1.\n")
+        with pytest.raises(RepairCasesError) as error:
+            build_repair(world, documents, facts)
+        assert "for stray_digit alone" in error.value.reason
+        assert "unusable_text" in error.value.reason
+    # A turn that gives a rule too few cases.
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            repair_cases,
+            "FACT_TURN",
+            tuple(rule for rule in FACT_TURN if rule != "false_quotation"),
+        )
+        with pytest.raises(RepairCasesError) as error:
+            build_repair(world, documents, facts)
+        assert "`mend` cases break false_quotation" in error.value.reason
+        assert "and not at least 8" in error.value.reason
+    # The reason holds no word of an email or of a reply: a case is named
+    # by its id and its kind.
+    assert not any(case["subject"] in error.value.reason for case in repair.cases[:50])
