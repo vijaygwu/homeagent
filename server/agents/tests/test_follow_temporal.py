@@ -582,6 +582,9 @@ def test_a_look_that_is_lost_is_made_again_after_the_wait_for_a_lost_look(
     play_following(scene)
 
 
+# serial: a course is handed one second for every look here, the looks that are
+# meant to succeed among them, and a look made beside other tests can take longer
+@pytest.mark.serial
 def test_a_look_that_times_out_is_lost_and_tried_once(server: str) -> None:
     """protects=a look whose activity fails all the same, by its timeout,
     which the server says and no function of the product, is `lost`: the
@@ -1760,6 +1763,9 @@ def with_a_follower(one: Any, **handed_in: Any) -> Following:
     return found
 
 
+# serial: waits one second and then holds that the worker has not ended, which a
+# worker starved by other tests would pass as well
+@pytest.mark.serial
 def test_a_stop_leaves_the_courses_and_the_next_worker_carries_them_on(
     server: str,
 ) -> None:
@@ -1794,16 +1800,18 @@ def test_a_stop_leaves_the_courses_and_the_next_worker_carries_them_on(
 
         # A look is held in hand, and the worker is told to stop. That
         # look gives another code than the last, so that it is printed
-        # when it ends.
+        # when it ends. What it gives is set only once it is held: a held
+        # look reads what it gives after its release, and a look that
+        # was begun before the holding gives what the looks gave before,
+        # which prints no line.
         release = threading.Event()
         found.looks.held[str(two[0])] = release
-        found.looks.codes[str(two[0])] = ["later_round"]
-        before = found.looks.at(two[0])
 
         async def in_hand() -> bool:
-            return found.looks.at(two[0]) > before
+            return str(two[0]) in found.looks.holding
 
         await until(in_hand, "a look to be in hand")
+        found.looks.codes[str(two[0])] = ["later_round"]
         one.stop.set()
         done, _ = await asyncio.wait({running}, timeout=1)
         assert not done, "the worker ended while a look was in hand"
@@ -1989,6 +1997,9 @@ class RaisesAsItRuns:
         self.shut_down += 1
 
 
+# serial: waits one second and then holds that the worker has not ended, which a
+# worker starved by other tests would pass as well
+@pytest.mark.serial
 def test_a_courses_worker_that_stops_by_itself_is_said_once_and_the_passes_go_on(
     server: str,
 ) -> None:
@@ -2111,6 +2122,9 @@ def test_a_worker_is_built_to_make_one_look_at_a_time(server: str) -> None:
     play_following(scene)
 
 
+# serial: a course is handed one second for every look and for the proposing
+# here, and a look made beside other tests can take longer
+@pytest.mark.serial
 def test_a_proposing_that_times_out_decides_nothing_and_the_course_goes_on(
     server: str,
 ) -> None:
@@ -2253,6 +2267,9 @@ class RaisesWhenTold:
         self.told.set()
 
 
+# serial: waits one second and then holds that the worker has not ended, which a
+# worker starved by other tests would pass as well
+@pytest.mark.serial
 def test_a_passes_worker_that_ends_by_itself_ends_the_follower_before_the_last_line(
     server: str,
 ) -> None:
@@ -2282,16 +2299,18 @@ def test_a_passes_worker_that_ends_by_itself_ends_the_follower_before_the_last_l
 
         # A look is held in hand, which gives another code than the last,
         # so that it is printed when it ends; and the passes' worker ends
-        # by itself.
+        # by itself. What the look gives is set only once it is held: a
+        # held look reads what it gives after its release, and a look
+        # that was begun before the holding gives what the looks gave
+        # before, which prints no line.
         release = threading.Event()
         found.looks.held[str(violation)] = release
-        found.looks.codes[str(violation)] = ["later_round"]
-        before = found.looks.at(violation)
 
         async def in_hand() -> bool:
-            return found.looks.at(violation) > before
+            return str(violation) in found.looks.holding
 
         await until(in_hand, "a look to be in hand")
+        found.looks.codes[str(violation)] = ["later_round"]
         (of_the_passes,) = RaisesWhenTold.built
         of_the_passes.told.set()
         done, _ = await asyncio.wait({running}, timeout=1)

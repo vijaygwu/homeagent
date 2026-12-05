@@ -230,3 +230,32 @@ Each is in its row of the spec's table.
 
 **Seen and left** (R5): at `test_proposed_notices.py:417` the docstring quotes criterion 15 of `docs/specs/s3-a-violation-followed.md`, and with the name brought, as the table says, the quoted words are no longer that spec's word for word. The old name still stands in five files under `docs/` (the specs and progress files of S3 and M4-7-1, and decision log 0080), which record what was built then; C2-20 speaks of `server/`.
 
+## R6. The follower's tests that rest on a second
+
+Built by the helper agent as R5 was, and read and run again by the builder.
+
+**What "Current State" says was read against the code** and is so: the two tests that hand a course one second (lines 607 and 2142), the three that wait one second with `asyncio.wait` and hold that the worker has not ended (1808, 2021 and 2297), the set-up of the two that hold a look (from 1798 and 2286), `Looks` of `follow_support.py`, which counts a look, then reads whether it is held, and only later reads what it gives, with no lock, and keeps the looks that wait in `holding`; `ONE_SECOND` (line 351), `LEFT_OUT` and the hold by file of the gate's test; the file's 36 test functions; and that the three uses of `asyncio.wait` with a timeout of one in the tree are those three tests.
+
+**The gate's second check first, against the marks as they were** (`var/c2/r6-01b-gate-check-on-old-marks-vv.log`): `test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker` failed, and named exactly the three tests that wait one second.
+
+**The code.** Five marks in `test_follow_temporal.py`, each `@pytest.mark.serial` directly under a comment that begins `# serial:` with its reason. In the third and the fifth of those tests the set-up holds the violation's looks, waits until the violation's key is in `found.looks.holding`, and only then sets what those looks give; the count of looks begun is read there no longer. No assertion of the five changed. In `test_gate.py` a helper, `_waits_one_second`, the second check and the docstring; `ONE_SECOND`, `LEFT_OUT` and the lines of the hold by file are as they were.
+
+**With the code.** The gate's file, 5 passed; the five tests, 5 passed in 16 seconds; the whole of `test_follow_temporal.py`, 47 passed in 60 seconds (`var/c2/r6-06-…`, `var/c2/r5r6-10-final.log`).
+
+**The counts** (`var/c2/r6-00-collect-old.log`, `var/c2/r5r6-09-lint-types-counts.log`, by `pytest --collect-only`): the server's tests are 5,331, where they were 5,324: seven more, all of `test_one_asking.py`. The serial ones are 56, where they were 51: the five named, and no serial test of the piece's own.
+
+**Deliberate breaks**: the mark taken from each of the three tests that wait one second, in turn, the comment left. Each failed the gate's test with `Left contains one more item: 'agents/tests/test_follow_temporal.py::<that test>'` (`var/c2/r6-03-…`, `r6-04-…`, `r6-05-…`), and was put back.
+
+**C2-23, what was read and run and not shown by a test.**
+
+- The two set-ups, read against `Looks`: a look appends its key to `holding` only after it found `held` set, so the wait is no longer met by a look that began unheld; and what the looks give is set only once a held look waits, which is a later look than any that read "not held", since a course looks, waits and looks again and the worker makes one look at a time. So neither window is left.
+- The two marks of the tests that hand a course one second (`test_a_look_that_times_out_is_lost_and_tried_once`, `test_a_proposing_that_times_out_decides_nothing_and_the_course_goes_on`) were read in the file and are among the 56 that `pytest -m serial` collects. No test holds them.
+- That a look beside other tests can take over a second was not shown, and a pass of the five alone shows nothing of a busy machine.
+
+### Edits to existing tests (R6), lines as on `6963d08`
+
+- `server/agents/tests/test_follow_temporal.py`, above lines 585, 1763, 1992, 2114 and 2256: the comment and the mark, three lines each.
+- `server/agents/tests/test_follow_temporal.py:1795` to 1806 and `:2283` to 2294: the set-up in the order R6.2 gives; the line `before = found.looks.at(…)` is gone and `in_hand` asks `holding`.
+- `server/homeagent/tests/test_gate.py`: the helper before line 392; the docstring of the test, in its three parts; `may_wait` and the `continue` of line 419, which now also passes over no file that may hold the wait; the second check after line 447 and `assert wait_unmarked == []` after line 450.
+
+Each is in its row of the spec's table.

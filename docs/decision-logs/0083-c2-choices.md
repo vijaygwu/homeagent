@@ -62,3 +62,7 @@ The list is kept as the build goes. Items are added at the end and never renumbe
 41. **C2-20's first half reads every file under `server/` as bytes**, but the test's own file, folders whose name begins with a full stop and the interpreter's folders of compiled files, which hold the old name until they are made again; and it holds that over a thousand files were read.
 42. **In the four places the one answer is bound to `draft`, and a code is told by `isinstance(draft, str)`**, under a one-line comment.
 
+## R6, the marks
+
+43. **The gate's second check takes "the number 1" as a whole number or a decimal equal to 1, and not `True`**, and walks the functions written inside a test function, where all three waits are. It reads only the files of tests whose text holds `asyncio`, collects the tests that wait unmarked and asserts once, so that a failure names all of them.
+44. **A probe inside the gate's test, which the spec does not name**: four made-up functions, as a text, hold the check to seeing `asyncio.wait(…, timeout=1)`, in a function inside a test as well, and not `timeout=LIMIT`, `timeout=10` or `asyncio.wait_for`.

@@ -389,22 +389,79 @@ def _tests(text: str) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
     }
 
 
+def _waits_one_second(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether a test function's syntax tree, the functions written inside
+    it among it, holds a call of `asyncio.wait` with the keyword `timeout`
+    given as the number 1."""
+    for node in ast.walk(function):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "wait"
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "asyncio"
+        ):
+            continue
+        for keyword in node.keywords:
+            if keyword.arg != "timeout" or not isinstance(keyword.value, ast.Constant):
+                continue
+            given = keyword.value.value
+            if (
+                isinstance(given, int | float)
+                and not isinstance(given, bool)
+                and given == 1
+            ):
+                return True
+    return False
+
+
 def test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker() -> None:
     """protects=a test is taken out of the side-by-side run only in the open,
     by a decorator a reader finds, with its reason above it, and no test
     that asserts that a thread is still blocked after one second runs
     beside other workers, where a starved thread would pass it as well;
+    nor does a test that waits one second with `asyncio.wait` and then
+    holds that something has not ended, which a starved worker passes the
+    same way;
     fails_when=a marker is written another way than as that decorator on a
     test function, stands under no comment that begins with `# serial:`
     and a reason, or a test function of a file under a `tests/` folder
     that names the constant or one of the six helpers carries no marker,
-    but for the four named here;
+    but for the four named here; or, test by test and whatever its file
+    names, a test function of a file under a `tests/` folder other than
+    this one whose syntax tree holds a call of `asyncio.wait` with the
+    keyword `timeout` given as the number 1 carries no marker;
     no_claim=the files are read as text; a new test that starts a race with
     a helper and a constant of its own is not found, and only a reader
     holds it to the marker; a marker set by code that does not write its
-    name after `mark.` is not found either.
+    name after `mark.` is not found either. The second check reads a
+    test's syntax and sees that one call, written with the keyword and the
+    number 1, in the test function or in a function written inside it: a
+    wait of a second written another way, by a helper, by a name for the
+    number or by another function than `asyncio.wait`, is not found, and
+    only a reader holds it to the marker. That check holds a test and not
+    its file: the other tests of such a file need no marker for it.
     """
+    # The second check sees the wait it is for, in a function inside the
+    # test as well, and no wait of another length.
+    probes = _tests(
+        "async def test_one_second():\n"
+        "    async def scene():\n"
+        "        await asyncio.wait({running}, timeout=1)\n"
+        "async def test_the_limit():\n"
+        "    await asyncio.wait({running}, timeout=LIMIT)\n"
+        "async def test_ten_seconds():\n"
+        "    await asyncio.wait({running}, timeout=10)\n"
+        "async def test_another_wait():\n"
+        "    await asyncio.wait_for(running, timeout=1)\n"
+    )
+    assert [test for test in probes if _waits_one_second(probes[test])] == [
+        "test_one_second"
+    ]
+
     held: set[str] = set()
+    # The tests that wait one second and carry no marker, by file and name.
+    wait_unmarked: list[str] = []
     for path in sorted(SERVER.rglob("*.py")):
         name = path.relative_to(SERVER).as_posix()
         text = path.read_text()
@@ -416,7 +473,14 @@ def test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker() -> No
             and not path.samefile(__file__)
             and ONE_SECOND.search(text) is not None
         )
-        if not named and not makes_the_check:
+        # The second check is of every other file of tests. Only a file
+        # that names the module can hold a call of its wait.
+        may_wait = (
+            "tests" in path.relative_to(SERVER).parts[:-1]
+            and not path.samefile(__file__)
+            and "asyncio" in text
+        )
+        if not named and not makes_the_check and not may_wait:
             continue
         tests = _tests(text)
         marked = {
@@ -446,8 +510,17 @@ def test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker() -> No
                 if test not in left_out:
                     assert test in marked, f"{name}::{test}"
 
+        if may_wait:
+            wait_unmarked.extend(
+                f"{name}::{test}"
+                for test, function in tests.items()
+                if _waits_one_second(function) and test not in marked
+            )
+
     # The four that are left out are tests of files that were read.
     assert set(LEFT_OUT) <= held
+    # Test by test: none waits one second with `asyncio.wait` unmarked.
+    assert wait_unmarked == []
 
 
 # --- One kind of test in a file ----------------------------------------------
