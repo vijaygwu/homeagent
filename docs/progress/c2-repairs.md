@@ -453,3 +453,9 @@ It holds as the tests run today. Each `tabs.test.tsx` gains one test, before its
 - `scripts/check_owner_emails.sh`, and then the owners' emails' browser file whole: 8 passed.
 
 **Not run in this round**, by the founder's session's word that its own gate follows: a second full gate, the server's tests beyond the gate's file, `make check-prod`, and the browser runs of the close desk, the Inspection agent, the three more kinds, the Owner reply agent, the violations and the inbox, none of whose files or pages the round changed.
+
+## Merged
+
+The piece was merged into `main` on 2026-12-05, as `b7bff19`, by the founder's session, on the founder's own word of that day. Before it, the founder's session's checks, on the branch's head `8eb11ad`: its own gate from a clean state, each step exit 0; twenty deliberate breaks of its own, each of which failed the test it was made for; two fresh readings of the first build's head `2226e1e`, one of the code and one of the tests, which led to round 2; its own reading of the round's whole diff and of every edit to a test that stood on `main`; the changed files held to the spec's table; and a look by eye at the line of a failed sign-out in both portals and at the list of the owners' emails, at 1440 by 960 and at 390 by 844.
+
+What the founder's session settled is in the section "Settled at the merge" of the spec: the cause of the scroll fault, C2-6 as a browser can show it, the line inside the bar, the session a line is said of, the limits the readings found, and the text taken into `CLAUDE.md`.
