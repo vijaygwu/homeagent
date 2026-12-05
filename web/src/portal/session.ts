@@ -25,9 +25,26 @@ export function forgetCached(queryClient: QueryClient): void {
   });
 }
 
-/** Get a CSRF cookie, then ask who is signed in to the portal. */
+/**
+ * Get a CSRF cookie, then ask who is signed in to the portal.
+ *
+ * `asking` holds the asking's own signal, which the cache aborts where the
+ * asking is cancelled: by a sign-in or a sign-out that was answered while
+ * it was on its way, or by a later asking. A cancelled asking still runs
+ * to its end, and its answer is taken by nobody; so it forgets nothing
+ * either, or an older asking that is answered 401 after a sign-in would
+ * take away the readings the new login's page has begun.
+ *
+ * The signal is read where it is looked at and not before. The cache
+ * takes an asking whose signal was read for one it may cancel when its
+ * last listener leaves, and React's strict mode, in development, takes
+ * every listener away for a moment as the app is mounted: read at the
+ * start, the signal would have the portal ask twice at every page load
+ * there.
+ */
 async function startPortalSession(
   queryClient: QueryClient,
+  asking: { readonly signal: AbortSignal },
 ): Promise<PortalMe | null> {
   await portalApi.GET("/api/auth/csrf");
   const { data, response } = await portalApi.GET("/api/portal/me");
@@ -35,8 +52,10 @@ async function startPortalSession(
     return data;
   }
   if (response.status === 401) {
-    // Nobody is signed in: nothing cached is anybody's to see.
-    forgetCached(queryClient);
+    if (!asking.signal.aborted) {
+      // Nobody is signed in: nothing cached is anybody's to see.
+      forgetCached(queryClient);
+    }
     return null;
   }
   throw new Error(`GET /api/portal/me answered ${response.status}`);
@@ -51,7 +70,7 @@ export function usePortalSession() {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: PORTAL_SESSION_KEY,
-    queryFn: () => startPortalSession(queryClient),
+    queryFn: (asking) => startPortalSession(queryClient, asking),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
   });

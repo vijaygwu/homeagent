@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router";
 import { type VendorMe, vendorApi } from "./client";
 import { rememberCompany } from "./company";
 import { forgetCached, useVendorSession, VENDOR_SESSION_KEY } from "./session";
+import { tellTabsOnce } from "./tabs";
 
 const DEAD_LINK =
   "This link has expired or has already been used. Ask the management company for a new one.";
@@ -106,6 +107,11 @@ export function VendorActivate() {
     // Kept in this browser, so that the vendor can be led back to the
     // company's sign-in address when the session is over.
     rememberCompany(vendor.company.id);
+    // The browser's other tabs of this portal are told that who is signed
+    // in has changed. This page does not listen, so it holds no channel:
+    // one is made for the word and closed, before the portal's first page
+    // opens its own, which so does not hear it.
+    tellTabsOnce();
     navigate("/vendor-portal");
   }
 

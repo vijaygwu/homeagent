@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Activate } from "./Activate";
 import { type PortalMe, portalApi } from "./client";
@@ -9,6 +9,7 @@ import type { SignOut } from "./PortalHeader";
 import { PortalHome } from "./PortalHome";
 import { NoSignInAddress, PortalSignIn } from "./PortalSignIn";
 import { forgetCached, PORTAL_SESSION_KEY, usePortalSession } from "./session";
+import { closeTabs, openTabs, tellTabs } from "./tabs";
 import { FAILED, LOADING } from "./texts";
 
 /**
@@ -38,6 +39,29 @@ function SignedPages() {
   // whether one is away, and whether the last one failed.
   const [signOutAway, setSignOutAway] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  // The channel to the browser's other tabs of this portal: open while
+  // these pages are mounted, and closed when they are not. The tab listens
+  // on it and posts its own words on it, so that it never hears itself.
+  const tabs = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    const channel = openTabs(() => {
+      // Another tab says that who is signed in may have changed. Nothing
+      // this tab cached is known to be the signed-in login's any more, and
+      // the line of a failed sign-out was said of the session before. The
+      // session's query is reset, so that the app draws what it draws
+      // while it first asks who is signed in, and reads nothing else until
+      // that is answered. The tab goes nowhere by itself: the routes below
+      // say what its address then shows.
+      forgetCached(queryClient);
+      setSignOutFailed(false);
+      void queryClient.resetQueries({ queryKey: PORTAL_SESSION_KEY });
+    });
+    tabs.current = channel;
+    return () => {
+      tabs.current = null;
+      closeTabs(channel);
+    };
+  }, [queryClient]);
 
   if (session.isPending) {
     return <p className="status">{LOADING}</p>;
@@ -51,7 +75,10 @@ function SignedPages() {
   }
   const owner = session.data;
 
-  function signedIn(signedInOwner: PortalMe) {
+  async function signedIn(signedInOwner: PortalMe) {
+    // An asking that a word of another tab started may be on its way: its
+    // answer is older than this sign-in's, and is not to take its place.
+    await queryClient.cancelQueries({ queryKey: PORTAL_SESSION_KEY });
     // Nothing that was loaded for whoever used this browser before is
     // drawn for this person, not even until their own answers arrive.
     forgetCached(queryClient);
@@ -61,13 +88,19 @@ function SignedPages() {
     queryClient.setQueryData(PORTAL_SESSION_KEY, signedInOwner);
     // The line of a failed sign-out was said of another session.
     setSignOutFailed(false);
+    // The browser's other tabs of this portal show another login's page,
+    // or a sign-in page.
+    tellTabs(tabs.current);
     navigate("/portal");
   }
 
   /** Forget the owner and everything loaded for them, and go to the
    * sign-in address of the company this browser remembers: the portal's
    * own, never the staff one. */
-  function leave() {
+  async function leave() {
+    // As in `signedIn`: an older asking's answer is not to sign anybody in
+    // again.
+    await queryClient.cancelQueries({ queryKey: PORTAL_SESSION_KEY });
     forgetCached(queryClient);
     queryClient.setQueryData(PORTAL_SESSION_KEY, null);
     // The line of a failed sign-out was said of the session that is over.
@@ -97,7 +130,10 @@ function SignedPages() {
       // No answer at all.
     }
     if (ended) {
-      leave();
+      // The session is over in every tab of this browser: the others are
+      // told before this one leaves.
+      tellTabs(tabs.current);
+      await leave();
     } else {
       try {
         // Whatever it answers, and whether or not it answers.

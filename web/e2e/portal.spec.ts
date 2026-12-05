@@ -900,11 +900,27 @@ async function inviteAndRead(
   // From the home to the page of where the assessments go, and back.
   await readWhereTheAssessmentsGo(page, home, dues);
 
+  // A second tab of the same browser, which shares the owner's session
+  // and shows the owner's home (C2-16). It is opened at the portal's own
+  // address: it is shown no link and handed no password.
+  const otherTab = await context.newPage();
+  await otherTab.goto("/portal");
+  await expectHome(otherTab, home);
+  await expect(otherTab.getByRole("banner")).toContainText(home.fullName);
+
   // Signed out, the page shown is the sign-in page of that company, and
   // /portal leads to it too.
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(signInAddress);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  // The second tab was told, and arrives at that sign-in page by itself:
+  // nothing was pressed in it.
+  await expect(otherTab).toHaveURL(signInAddress);
+  await expect(
+    otherTab.getByRole("heading", { name: "Sign in" }),
+  ).toBeVisible();
+  await expect(otherTab.getByRole("banner")).toHaveCount(0);
+  await otherTab.close();
   await page.goto("/portal");
   await expect(page).toHaveURL(signInAddress);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -956,9 +972,9 @@ function expectAssessmentsAsBilled(
   expect(held("Reserve fund", "Reserve assessments")).toBe(reserve);
 }
 
-// protects=a manager can invite an owner and the owner can set a password, sign in and read the right balance, in a real browser; and (criterion 12 of docs/specs/m3-4-where-the-assessments-go.md) each owner follows the link of their home to the page of where the assessments go, reads the budget of 2025 line by line, what the books hold so far through February 2025 and what was billed to their home, finds no year before, is refused the page of an association they own no home in, and returns to their home;
-// fails_when=any step of P1-24 fails; or the home's section lacks the link, or it leads elsewhere; the page lacks its heading, the association's name or one of its sentences, or says another; a table's rows are not the chart's accounts by name and in order, a line's budget is not twelve times the monthly figure of the world's rule or a total not the sum of its lines, a line's or a total's So far is not the staff's income statement's year-to-date figure of February 2025, or that statement's two assessment lines are not what the world's events billed; a sentence of what was billed differs from the home's assessments in the world's events, or says since when; a table has a column Change or Budget 2024, or the page a navigation Year; the page of an association the owner owns no home in shows anything but "This page is not available." and the link back, also with a year named; a year their own association has no budget of is not told so, or its link does not lead to the page of 2025; or the link back does not lead to the home;
-// no_claim=Chromium only; two owners; one association. The budget's figures and what was billed are worked out here from world.json and events.jsonl, by the world's rule written out a second time. The column So far is held to the product's own figure, the staff's income statement, which this test does not work out again but for the two assessment lines: scripts/check_month_close.sh holds that statement to the world's files. The database has one budget for the association, so a year before, a change and the choice of a year are not met here: the photographs' file draws them from made-up values. An owner who came inside the year or after it, a home with nothing billed and a year with no closed month are not met either.
+// protects=a manager can invite an owner and the owner can set a password, sign in and read the right balance, in a real browser; and (criterion 12 of docs/specs/m3-4-where-the-assessments-go.md) each owner follows the link of their home to the page of where the assessments go, reads the budget of 2025 line by line, what the books hold so far through February 2025 and what was billed to their home, finds no year before, is refused the page of an association they own no home in, and returns to their home; and (C2-16 of docs/specs/c2-a-second-round-of-repairs.md) a second tab of the owner's browser that shows the home arrives at the company's sign-in page by itself when Sign out is pressed in the first;
+// fails_when=any step of P1-24 fails; or the home's section lacks the link, or it leads elsewhere; the page lacks its heading, the association's name or one of its sentences, or says another; a table's rows are not the chart's accounts by name and in order, a line's budget is not twelve times the monthly figure of the world's rule or a total not the sum of its lines, a line's or a total's So far is not the staff's income statement's year-to-date figure of February 2025, or that statement's two assessment lines are not what the world's events billed; a sentence of what was billed differs from the home's assessments in the world's events, or says since when; a table has a column Change or Budget 2024, or the page a navigation Year; the page of an association the owner owns no home in shows anything but "This page is not available." and the link back, also with a year named; a year their own association has no budget of is not told so, or its link does not lead to the page of 2025; or the link back does not lead to the home; or the second tab still shows the owner's home, or stands at another address than the company's sign-in page, after the first tab signed out;
+// no_claim=Chromium only; two owners; one association. The budget's figures and what was billed are worked out here from world.json and events.jsonl, by the world's rule written out a second time. The column So far is held to the product's own figure, the staff's income statement, which this test does not work out again but for the two assessment lines: scripts/check_month_close.sh holds that statement to the world's files. The database has one budget for the association, so a year before, a change and the choice of a year are not met here: the photographs' file draws them from made-up values. An owner who came inside the year or after it, a home with nothing billed and a year with no closed month are not met either. The second tab is a second page of one browser context, opened at the portal's own address and closed before the step ends: a sign-in in another tab, and a browser with no BroadcastChannel, are the page tests'.
 test("a manager invites two owners, who set a password and read their balance", async ({
   browser,
 }) => {

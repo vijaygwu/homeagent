@@ -1,0 +1,794 @@
+// A sign-in or a sign-out in another tab, in the vendor's portal
+// (docs/specs/c2-a-second-round-of-repairs.md, R4). The tabs of a browser
+// share one session, and no answer of the portal names a login, so the
+// tabs tell each other: a word with no data on a `BroadcastChannel`, from
+// the tab where a sign-in, a password set by a link or a sign-out was
+// answered. A tab that hears it forgets what it cached and asks who is
+// signed in before it draws anything, and goes nowhere by itself.
+//
+// A second tab is, in these tests, a second channel object of the
+// portal's name: Vitest runs this file in a process of its own, and the
+// process's `BroadcastChannel` hands a word to every other open object of
+// that name and never to the one that posted it, as a browser's does.
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { queryClient } from "../api/client";
+import { Root } from "../Root";
+import {
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+  stubLocation,
+} from "../test/helpers";
+import type {
+  VendorInvoice,
+  VendorInvoicePage,
+  VendorMe,
+  VendorSummary,
+} from "./client";
+import { VENDOR_DATA_KEY, VENDOR_SESSION_KEY } from "./session";
+
+// What the browser remembers is each test's own.
+beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+});
+
+// The channel's name and its one word, as the spec writes them.
+const CHANNEL = "homeagent.vendor-portal.session";
+const WORD = "changed";
+
+// Made up for these tests: two logins of one company, and a second company.
+const VENDOR: VendorMe = {
+  vendor: { name: "Birch Landscaping" },
+  email: "billing@example.com",
+  company: {
+    id: "01960000-0000-7000-8000-00000000000a",
+    name: "Alder Management",
+  },
+};
+const SECOND: VendorMe = {
+  ...VENDOR,
+  vendor: { name: "Cedar Plumbing" },
+  email: "cedar@example.com",
+};
+const OTHER_COMPANY = "01960000-0000-7000-8000-00000000000b";
+// Made up: no token and no password of any server.
+const TOKEN = "made-up:for-the:test";
+const A_PASSWORD = "made-up-pass-for-test";
+
+const HOME = "/vendor-portal";
+const ACTIVATE_PAGE = "/vendor-portal/activate";
+const SIGN_IN = `/vendor-portal/signin/${VENDOR.company.id}`;
+const OTHER_SIGN_IN = `/vendor-portal/signin/${OTHER_COMPANY}`;
+const REMEMBERED = "vendor-portal.company";
+
+const CSRF = "GET /api/auth/csrf";
+const ME = "GET /api/vendor-portal/me";
+const INVOICES = "GET /api/vendor-portal/invoices";
+const LOGIN = "POST /api/vendor-portal/login";
+const LOGOUT = "POST /api/vendor-portal/logout";
+const INVITE = "POST /api/vendor-portal/invite";
+const ACTIVATE = "POST /api/vendor-portal/activate";
+
+const LOADING = "Loading…";
+const NOT_LOADED = "Could not load. Reload the page to try again.";
+const NOT_SIGNED_OUT =
+  "Could not sign out. You may still be signed in. Try again.";
+
+// The key the page reads its invoices under, as it opens.
+const READING = [VENDOR_DATA_KEY, "invoices", "waiting"];
+
+type Answer = Response | Promise<Response>;
+type Routes = Record<string, (request: Request) => Answer>;
+
+function summaryOf(count: number, cents: number): VendorSummary {
+  return {
+    received: { count, cents },
+    approved: { count: 0, cents: 0 },
+    paid: { count: 0, cents: 0 },
+    days_to_pay: null,
+  };
+}
+
+function invoice(number: string, cents: number): VendorInvoice {
+  return {
+    association_name: "Alder Association 1",
+    invoice_number: number,
+    invoice_date: "2025-02-20",
+    amount_cents: cents,
+    status: "received",
+    approved_on: null,
+    payment: null,
+  };
+}
+
+function pageOf(items: VendorInvoice[]): VendorInvoicePage {
+  return {
+    summary: summaryOf(
+      items.length,
+      items.reduce((sum, item) => sum + item.amount_cents, 0),
+    ),
+    items,
+    next_cursor: null,
+  };
+}
+
+// One invoice of each login.
+const FIRST_BILL = invoice("INV-FIRST-1", 34700);
+const SECOND_BILL = invoice("INV-SECOND-2", 5000);
+
+/** The invoices of a login, as the server answers them. */
+function invoicesOf(who: VendorMe): Response {
+  return json(200, pageOf([who === VENDOR ? FIRST_BILL : SECOND_BILL]));
+}
+
+const UNAUTHORIZED = () => json(401, { detail: "Unauthorized" });
+
+/** An answer the test gives when it chooses to. */
+function heldBack() {
+  const waiting: ((response: Response) => void)[] = [];
+  return {
+    route: () =>
+      new Promise<Response>((resolve) => {
+        waiting.push(resolve);
+      }),
+    /** How many requests wait for their answer. */
+    count: () => waiting.length,
+    /** Answer the request that has waited longest. */
+    answer: (response: Response) => {
+      const first = waiting.shift();
+      if (first === undefined) {
+        throw new Error("no request waits for an answer");
+      }
+      first(response);
+    },
+  };
+}
+
+/** Shows the address the router is at, so that a test can read it. */
+function Where() {
+  const { pathname, search, hash } = useLocation();
+  return <output data-testid="where">{`${pathname}${search}${hash}`}</output>;
+}
+
+function where(): string {
+  return screen.getByTestId("where").textContent ?? "";
+}
+
+/** The whole web app, as main.tsx mounts it, at an address. */
+function renderRoot(path: string) {
+  return renderAt(
+    path,
+    <>
+      <Root />
+      <Where />
+    </>,
+  );
+}
+
+/** The invoice numbers the table holds, from the top. */
+function numbers(): string[] {
+  const [, ...body] = within(screen.getByRole("main")).getAllByRole("row");
+  return body.map(
+    (row) => within(row).getAllByRole("cell")[0]?.textContent ?? "",
+  );
+}
+
+/** A request as "METHOD /path", without what follows a `?`. */
+function plain(call: string): string {
+  return call.split("?")[0] ?? call;
+}
+
+/** The keys of everything the cache holds. */
+function cached(): unknown[] {
+  return queryClient
+    .getQueryCache()
+    .getAll()
+    .map((query) => query.queryKey);
+}
+
+/** Long enough for a request that was going to be made to have been made,
+ * and for a word that was posted to have been handed on. */
+function settled(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 25);
+  });
+}
+
+/** A second tab of the browser, as far as the portal can tell: another
+ * channel object of the portal's name, which keeps what it hears and can
+ * say the word. It is closed when the test ends. */
+function secondTab() {
+  const channel = new BroadcastChannel(CHANNEL);
+  const heard: unknown[] = [];
+  channel.onmessage = (event: MessageEvent) => {
+    heard.push(event.data);
+  };
+  onTestFinished(() => channel.close());
+  return { heard, say: () => channel.postMessage(WORD) };
+}
+
+/** What the browser's two storages hold: the names of their keys. */
+function stored(): { local: string[]; session: string[] } {
+  const names = (storage: Storage) =>
+    Array.from({ length: storage.length }, (_, at) => storage.key(at) ?? "");
+  return {
+    local: names(window.localStorage),
+    session: names(window.sessionStorage),
+  };
+}
+
+async function signIn(email: string) {
+  await userEvent.type(screen.getByLabelText("Email"), email);
+  await userEvent.type(screen.getByLabelText("Password"), A_PASSWORD);
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+async function setPassword() {
+  await userEvent.type(screen.getByLabelText("Password"), A_PASSWORD);
+  await userEvent.type(screen.getByLabelText("Repeat password"), A_PASSWORD);
+  await userEvent.click(screen.getByRole("button", { name: "Set password" }));
+}
+
+/** The first login's page, drawn and read, in a browser that remembers the
+ * company. `routes` are the test's own answers. */
+async function firstLoginsPage(routes: Routes) {
+  window.localStorage.setItem(REMEMBERED, VENDOR.company.id);
+  const assign = stubLocation(HOME);
+  const stub = stubFetch({ [CSRF]: () => noContent(), ...routes });
+  renderRoot(HOME);
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-FIRST-1"]));
+  expect(screen.getByText("Birch Landscaping")).toBeTruthy();
+  return { ...stub, assign };
+}
+
+// protects=C2-11: where a second login signs in in another tab, a tab that shows the first login's page hears the word, forgets what it cached and asks who is signed in before it reads or draws anything else, and then draws the second login's name with the second login's rows, at the address it stood at; at no moment does a row of the second login stand under the first login's name;
+// fails_when=the tab asks nothing when a word is posted, as before this piece; it reads the invoices before it knows who is signed in; it keeps the first login's page, a cached reading or the first login's name on the screen while it asks; a row of the second login is drawn while the first login's name is in the page; or the tab goes to another address;
+// no_claim=requests are stubbed, and the second tab is a second channel object in this file's own process: that a browser hands a word from one page to another is the browser file's (C2-16). Between the server's sign-in and the word a press in the first tab still reads the second login's rows under the first name: a known limit.
+test("a word of another tab draws the page anew under the login then signed in, and asks who that is first", async () => {
+  let who = VENDOR;
+  const me = heldBack();
+  let holdMe = false;
+  const { seen } = await firstLoginsPage({
+    [ME]: () => (holdMe ? me.route() : json(200, who)),
+    [INVOICES]: () => invoicesOf(who),
+  });
+  // Everything the page draws from here on is watched: a row of the
+  // second login under the first login's name.
+  const wrong: string[] = [];
+  const observer = new MutationObserver(() => {
+    const text = document.body.textContent ?? "";
+    if (text.includes("INV-SECOND-2") && text.includes("Birch Landscaping")) {
+      wrong.push(text);
+    }
+  });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+  onTestFinished(() => observer.disconnect());
+  const tab = secondTab();
+  const before = seen().length;
+
+  // The second login signs in in the other tab, which says so.
+  who = SECOND;
+  holdMe = true;
+  tab.say();
+  await vi.waitFor(() => expect(me.count()).toBe(1));
+  // Who is signed in is asked, and until that is answered nothing else is
+  // read, nothing of the first login is drawn and nothing is cached.
+  await settled();
+  expect(seen().slice(before)).toEqual([CSRF, ME]);
+  expect(screen.getByText(LOADING)).toBeTruthy();
+  expect(screen.queryByRole("banner")).toBeNull();
+  expect(screen.queryByText("Birch Landscaping")).toBeNull();
+  expect(screen.queryByText("INV-FIRST-1")).toBeNull();
+  expect(cached()).toEqual([VENDOR_SESSION_KEY]);
+  expect(where()).toBe(HOME);
+
+  me.answer(json(200, SECOND));
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-SECOND-2"]));
+  expect(screen.getByText("Cedar Plumbing")).toBeTruthy();
+  expect(screen.queryByText("Birch Landscaping")).toBeNull();
+  expect(where()).toBe(HOME);
+  expect(seen().slice(before).map(plain)).toEqual([CSRF, ME, INVOICES]);
+  expect(wrong).toEqual([]);
+  // The tab said nothing itself: it heard, and did not sign anybody in.
+  expect(tab.heard).toEqual([]);
+});
+
+// protects=C2-12, its first half: where the session was ended in another tab, a tab that shows a login's page hears the word, asks who is signed in, is answered that nobody is, and stands at the sign-in page of the company the browser remembers, with nothing cached;
+// fails_when=the tab keeps the login's page after the word, keeps a reading in its cache, or is led to another sign-in page than the remembered company's;
+// no_claim=requests are stubbed, and the second tab is a second channel object in this file's own process.
+test("a word with nobody signed in leads to the sign-in page of the remembered company, with nothing cached", async () => {
+  let who: VendorMe | null = VENDOR;
+  const { seen } = await firstLoginsPage({
+    [ME]: () => (who ? json(200, who) : UNAUTHORIZED()),
+    [INVOICES]: () => (who ? invoicesOf(who) : UNAUTHORIZED()),
+  });
+  queryClient.setQueryData(["left-by-someone"], "anything");
+  const tab = secondTab();
+  const before = seen().length;
+
+  who = null;
+  tab.say();
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(where()).toBe(SIGN_IN);
+  expect(screen.queryByText("Birch Landscaping")).toBeNull();
+  expect(queryClient.getQueryData(VENDOR_SESSION_KEY)).toBeNull();
+  expect(cached()).toEqual([VENDOR_SESSION_KEY]);
+  await settled();
+  expect(seen().slice(before)).toEqual([CSRF, ME]);
+  expect(tab.heard).toEqual([]);
+});
+
+// protects=C2-12, its second half: a word sends a tab nowhere by itself: a tab that stands at the sign-in page of one company, in a browser that remembers another, stays at that address when it hears a word and nobody is signed in;
+// fails_when=a tab that hears a word goes to the portal's first page, from where a visitor with no session is led to the remembered company's sign-in page, which is another company's;
+// no_claim=requests are stubbed. What was typed into the sign-in page is lost when the page is drawn anew, which the spec's known limits accept.
+test("a tab at the sign-in page of one company, with another remembered, stays there when it hears a word", async () => {
+  window.localStorage.setItem(REMEMBERED, VENDOR.company.id);
+  stubLocation(OTHER_SIGN_IN);
+  const { seen } = stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: UNAUTHORIZED,
+  });
+  renderRoot(OTHER_SIGN_IN);
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(where()).toBe(OTHER_SIGN_IN);
+  const tab = secondTab();
+  const before = seen().length;
+
+  tab.say();
+  await vi.waitFor(() => expect(seen().slice(before)).toEqual([CSRF, ME]));
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  await settled();
+  expect(where()).toBe(OTHER_SIGN_IN);
+  expect(seen().slice(before)).toEqual([CSRF, ME]);
+  expect(window.localStorage.getItem(REMEMBERED)).toBe(VENDOR.company.id);
+});
+
+// protects=R4.4: where the asking a word started fails, the tab says what the portal says for a failure, in the place of the page, and draws nothing of the login it showed;
+// fails_when=an asking that is answered 500 after a word leaves the first login's page on the screen, or leaves the tab at "Loading…" for good;
+// no_claim=requests are stubbed.
+test("where the asking a word started fails, the tab shows the text for a failure", async () => {
+  let fails = false;
+  await firstLoginsPage({
+    [ME]: () =>
+      fails ? json(500, { detail: "Server error" }) : json(200, VENDOR),
+    [INVOICES]: () => invoicesOf(VENDOR),
+  });
+  const tab = secondTab();
+
+  fails = true;
+  tab.say();
+  expect((await screen.findByRole("alert")).textContent).toBe(NOT_LOADED);
+  expect(screen.queryByText("Birch Landscaping")).toBeNull();
+  expect(screen.queryByText("INV-FIRST-1")).toBeNull();
+  expect(where()).toBe(HOME);
+});
+
+// protects=R3.2 and R4.4: the line of a failed sign-out goes when the tab hears a word, so that it never stands under another session than the one it was said of;
+// fails_when=the page that is drawn anew after a word, under whoever is then signed in, still holds "Could not sign out. …" under its header;
+// no_claim=requests are stubbed.
+test("a word takes the line of a failed sign-out away", async () => {
+  let who = VENDOR;
+  await firstLoginsPage({
+    [ME]: () => json(200, who),
+    [INVOICES]: () => invoicesOf(who),
+    [LOGOUT]: () => json(500, { detail: "Server error" }),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(NOT_SIGNED_OUT);
+  const tab = secondTab();
+
+  who = SECOND;
+  tab.say();
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-SECOND-2"]));
+  expect(screen.getByText("Cedar Plumbing")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+});
+
+// protects=C2-13 and C2-17: a sign-in that was answered and a sign-out that was answered 204 or 401 each post one word, which another tab receives; a sign-out that failed, and a session that a reading found ended, post none; a tab never hears itself: once the other tab has the word, the tab has sent the requests it sent before this piece and no other; and the browser's storage holds the company's id under the portal's one key and nothing else;
+// fails_when=a sign-in or a sign-out that was answered posts no word, or two; a failed sign-out or a reading's 401 posts one; the tab that posted asks who is signed in, or reads its page a second time, on its own word; or the word, or anything else, is written to the browser's local or session storage;
+// no_claim=requests are stubbed, and the other tab is a second channel object in this file's own process. That the word carries no data is held by what the other tab receives, the text `changed` and nothing beside it.
+test("a sign-in and a sign-out that were answered each post one word, and the tab does not hear itself", async () => {
+  let who: VendorMe | null = null;
+  let logoutAnswers = 204;
+  let readingsEnd = false;
+  window.localStorage.setItem(REMEMBERED, VENDOR.company.id);
+  stubLocation(SIGN_IN);
+  const { seen } = stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: () => (who ? json(200, who) : UNAUTHORIZED()),
+    [INVOICES]: () => (who && !readingsEnd ? invoicesOf(who) : UNAUTHORIZED()),
+    [LOGIN]: () => {
+      who = VENDOR;
+      return json(200, VENDOR);
+    },
+    [LOGOUT]: () => {
+      if (logoutAnswers === 204) {
+        who = null;
+        return noContent();
+      }
+      return json(logoutAnswers, { detail: "No" });
+    },
+  });
+  renderRoot(SIGN_IN);
+  await screen.findByRole("heading", { name: "Sign in" });
+  const tab = secondTab();
+  const asked = () => seen().map(plain);
+  const wanted = [CSRF, ME];
+  expect(asked()).toEqual(wanted);
+
+  // A sign-in: one word, and the page is read once.
+  await signIn(VENDOR.email);
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-FIRST-1"]));
+  await vi.waitFor(() => expect(tab.heard).toEqual([WORD]));
+  await settled();
+  wanted.push(LOGIN, INVOICES);
+  expect(asked()).toEqual(wanted);
+  expect(tab.heard).toEqual([WORD]);
+
+  // A sign-out that failed: no word.
+  logoutAnswers = 500;
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await screen.findByRole("alert");
+  await settled();
+  wanted.push(LOGOUT, CSRF);
+  expect(asked()).toEqual(wanted);
+  expect(tab.heard).toEqual([WORD]);
+
+  // A sign-out answered 204: one word more.
+  logoutAnswers = 204;
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await screen.findByRole("heading", { name: "Sign in" });
+  await vi.waitFor(() => expect(tab.heard).toEqual([WORD, WORD]));
+  await settled();
+  wanted.push(LOGOUT);
+  expect(asked()).toEqual(wanted);
+
+  // A sign-in again, and a sign-out answered 401: one word each.
+  await signIn(VENDOR.email);
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-FIRST-1"]));
+  await vi.waitFor(() => expect(tab.heard).toEqual([WORD, WORD, WORD]));
+  logoutAnswers = 401;
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await screen.findByRole("heading", { name: "Sign in" });
+  await vi.waitFor(() => expect(tab.heard).toEqual([WORD, WORD, WORD, WORD]));
+  await settled();
+  wanted.push(LOGIN, INVOICES, LOGOUT);
+  expect(asked()).toEqual(wanted);
+
+  // A sign-in once more, and a reading that finds the session ended: the
+  // tab leaves, and says nothing of it.
+  await signIn(VENDOR.email);
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-FIRST-1"]));
+  await vi.waitFor(() => expect(tab.heard).toHaveLength(5));
+  readingsEnd = true;
+  await userEvent.click(
+    within(screen.getByRole("navigation", { name: "Show" })).getByRole("link", {
+      name: "All",
+    }),
+  );
+  await screen.findByRole("heading", { name: "Sign in" });
+  await settled();
+  wanted.push(LOGIN, INVOICES, INVOICES);
+  expect(asked()).toEqual(wanted);
+  expect(tab.heard).toEqual([WORD, WORD, WORD, WORD, WORD]);
+
+  // The storage holds what it held before this piece.
+  expect(stored()).toEqual({ local: [REMEMBERED], session: [] });
+});
+
+// protects=C2-13 and C2-17, for the page a link opens: once the link has set a password and the session is set, the page posts one word, before it goes to the portal's first page; the tab's own signed pages, which open their channel after that, do not hear it; and the storage holds the portal's one key;
+// fails_when=a password set by a link posts no word, or two; the tab asks who is signed in a second time, on its own word; or anything beside the company's id is kept in the browser's storage;
+// no_claim=requests are stubbed, and the other tab is a second channel object in this file's own process. The page a link opens does not listen, which the next test's count of channels holds.
+test("a password set by a link posts one word, which the tab's own pages do not hear", async () => {
+  stubLocation(ACTIVATE_PAGE);
+  const { seen } = stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: UNAUTHORIZED,
+    [INVITE]: () =>
+      json(200, { name: "Birch Landscaping", email: VENDOR.email }),
+    [ACTIVATE]: () => json(200, VENDOR),
+    [INVOICES]: () => invoicesOf(VENDOR),
+  });
+  renderRoot(`${ACTIVATE_PAGE}#token=${TOKEN}`);
+  await screen.findByRole("heading", {
+    name: `Set a password for ${VENDOR.email}`,
+  });
+  const tab = secondTab();
+  // A word while the link's page is shown changes nothing there: the page
+  // is the same whoever is signed in, and does not listen.
+  const before = seen().length;
+  tab.say();
+  await settled();
+  expect(seen().slice(before)).toEqual([]);
+  expect(
+    screen.getByRole("heading", { name: `Set a password for ${VENDOR.email}` }),
+  ).toBeTruthy();
+
+  await setPassword();
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-FIRST-1"]));
+  expect(where()).toBe(HOME);
+  await vi.waitFor(() => expect(tab.heard).toEqual([WORD]));
+  await settled();
+  expect(tab.heard).toEqual([WORD]);
+  expect(seen().map(plain)).toEqual([CSRF, ME, INVITE, ACTIVATE, INVOICES]);
+  expect(stored()).toEqual({ local: [REMEMBERED], session: [] });
+});
+
+/** The whole way of a vendor, as it was before this piece: a password set
+ * by a link, the invoices read, a sign-out, a sign-in and the invoices
+ * read again. */
+async function theWholeWay() {
+  let who: VendorMe | null = null;
+  stubLocation(ACTIVATE_PAGE);
+  const stub = stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: () => (who ? json(200, who) : UNAUTHORIZED()),
+    [INVITE]: () =>
+      json(200, { name: "Birch Landscaping", email: VENDOR.email }),
+    [ACTIVATE]: () => {
+      who = VENDOR;
+      return json(200, VENDOR);
+    },
+    [INVOICES]: () => (who ? invoicesOf(who) : UNAUTHORIZED()),
+    [LOGOUT]: () => {
+      who = null;
+      return noContent();
+    },
+    [LOGIN]: () => {
+      who = VENDOR;
+      return json(200, VENDOR);
+    },
+  });
+  const view = renderRoot(`${ACTIVATE_PAGE}#token=${TOKEN}`);
+  await screen.findByRole("heading", {
+    name: `Set a password for ${VENDOR.email}`,
+  });
+  return {
+    ...stub,
+    view,
+    /** From the link's page to the invoices read after a second sign-in. */
+    async walk(afterThePassword: () => void = () => undefined) {
+      await setPassword();
+      await vi.waitFor(() => expect(numbers()).toEqual(["INV-FIRST-1"]));
+      expect(where()).toBe(HOME);
+      afterThePassword();
+      await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+      await screen.findByRole("heading", { name: "Sign in" });
+      expect(where()).toBe(SIGN_IN);
+      await signIn(VENDOR.email);
+      await vi.waitFor(() => expect(numbers()).toEqual(["INV-FIRST-1"]));
+      expect(where()).toBe(HOME);
+      await settled();
+    },
+  };
+}
+
+// The requests of the whole way, which are the requests of before this
+// piece: the portal starts once, and asks who is signed in once.
+const THE_WHOLE_WAY = [
+  CSRF,
+  ME,
+  INVITE,
+  ACTIVATE,
+  INVOICES,
+  LOGOUT,
+  LOGIN,
+  INVOICES,
+];
+
+// protects=C2-14, its first half: in a window with no `BroadcastChannel`, and in one whose `BroadcastChannel` cannot be made, the portal sets a password by a link, reads, signs out and signs in as it did before this piece, sends the same requests and raises nothing: a tab then hears nothing and tells nothing;
+// fails_when=a channel is made with no guard, so that a window without one, or one that refuses, breaks the page a link opens, the sign-in or the sign-out, or leaves an error nobody caught;
+// no_claim=requests are stubbed. The window's `BroadcastChannel` is replaced for the test's length: nothing, and a class whose making throws.
+test.each([
+  ["no BroadcastChannel", undefined],
+  [
+    "a BroadcastChannel whose making throws",
+    class {
+      constructor() {
+        throw new Error("no channel in this window");
+      }
+    },
+  ],
+] as const)(
+  "with %s the portal works as it did and raises nothing",
+  async (_name, standIn) => {
+    vi.stubGlobal("BroadcastChannel", standIn);
+    const raised: unknown[] = [];
+    const keep = (event: ErrorEvent | PromiseRejectionEvent) => {
+      raised.push("reason" in event ? event.reason : event.error);
+    };
+    window.addEventListener("error", keep);
+    window.addEventListener("unhandledrejection", keep);
+    onTestFinished(() => {
+      window.removeEventListener("error", keep);
+      window.removeEventListener("unhandledrejection", keep);
+    });
+
+    const way = await theWholeWay();
+    await way.walk();
+    expect(way.seen().map(plain)).toEqual(THE_WHOLE_WAY);
+    expect(raised).toEqual([]);
+    expect(stored()).toEqual({ local: [REMEMBERED], session: [] });
+  },
+);
+
+// protects=C2-14, its second half, and decision 4's last sentence: a channel is open only while the signed pages are drawn, but for the moment in which the page a link opens posts its one word: while the link's page is shown none is open; the link's page makes one, posts the word on it and closes it; the signed pages then hold one open, on which the tab's own words are posted; and once the app is unmounted every channel that was made is closed;
+// fails_when=a channel is left open when the app is unmounted; the link's page keeps one open or listens on one; the signed pages hold two at once; a channel is made under another name than the portal's; a word is posted on a channel that was closed; or a word is posted on another object than the one the tab listens on, so that the tab would hear itself;
+// no_claim=the window's `BroadcastChannel` is replaced by a stand-in that counts what was made and what was closed and hands no word on: what a real one does with a word is the tests' above.
+test("every channel the portal makes is closed, and none is open while the link's page is shown", async () => {
+  type Made = {
+    name: string;
+    closed: boolean;
+    posted: unknown[];
+    listens: () => boolean;
+  };
+  const made: Made[] = [];
+  class Counted {
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    private readonly record: Made;
+    constructor(name: string) {
+      this.record = {
+        name,
+        closed: false,
+        posted: [],
+        listens: () => this.onmessage !== null,
+      };
+      made.push(this.record);
+    }
+    postMessage(data: unknown) {
+      if (this.record.closed) {
+        throw new Error("a word was posted on a channel that was closed");
+      }
+      this.record.posted.push(data);
+    }
+    close() {
+      this.record.closed = true;
+    }
+  }
+  vi.stubGlobal("BroadcastChannel", Counted);
+  const open = () => made.filter((channel) => !channel.closed);
+
+  const way = await theWholeWay();
+  // The link's page is shown: no channel is open, and none listens.
+  expect(open()).toEqual([]);
+  expect(made.filter((channel) => channel.listens())).toEqual([]);
+  let afterThePassword: Made[] = [];
+  await way.walk(() => {
+    afterThePassword = [...made];
+  });
+  // After the password was set: the link's page made one channel, posted
+  // its word on it and closed it, and the signed pages hold one, open.
+  const [ofTheLink, ofThePages] = afterThePassword.slice(-2);
+  expect(ofTheLink?.posted).toEqual([WORD]);
+  expect(ofTheLink?.listens()).toBe(false);
+  expect(ofThePages?.listens()).toBe(true);
+  // At the end of the way the signed pages still hold that one, and it
+  // carries the tab's own two words, the sign-out's and the sign-in's.
+  expect(open()).toEqual([ofThePages]);
+  expect(ofThePages?.posted).toEqual([WORD, WORD]);
+  expect(ofTheLink?.closed).toBe(true);
+  for (const channel of made) {
+    expect(channel.name).toBe(CHANNEL);
+  }
+  expect(way.seen().map(plain)).toEqual(THE_WHOLE_WAY);
+
+  way.view.unmount();
+  expect(made.length).toBeGreaterThanOrEqual(2);
+  expect(open()).toEqual([]);
+});
+
+// protects=C2-15, for a sign-in: a sign-in that is answered while an asking a word started is on its way leaves the login just set in its place: the older answer, whether it names nobody or another login, does not replace it; and where the older asking is answered 401, the reading the new login's page has begun is not taken away;
+// fails_when=`signedIn` sets the session without cancelling the asking, so that the older answer signs the new login out or puts another login in its place; or an asking that was cancelled still forgets what is cached when it is answered 401, so that the new login's reading is removed while it is on its way and its rows never come;
+// no_claim=requests are stubbed; the order of the answers is the test's own. The sign-in was sent before the word was heard: while a tab asks who is signed in it draws no form to send one from.
+test.each([
+  ["401", UNAUTHORIZED],
+  ["the first login", () => json(200, VENDOR)],
+] as const)(
+  "a sign-in answered while an asking is on its way stays, where the older asking answers %s",
+  async (_name, olderAnswer) => {
+    const me = heldBack();
+    const login = heldBack();
+    const invoices = heldBack();
+    let started = false;
+    window.localStorage.setItem(REMEMBERED, VENDOR.company.id);
+    stubLocation(SIGN_IN);
+    const { seen } = stubFetch({
+      [CSRF]: () => noContent(),
+      // The portal's first asking is answered that nobody is signed in; the
+      // one a word starts waits for the test.
+      [ME]: () => {
+        if (!started) {
+          started = true;
+          return UNAUTHORIZED();
+        }
+        return me.route();
+      },
+      [LOGIN]: login.route,
+      [INVOICES]: invoices.route,
+    });
+    renderRoot(SIGN_IN);
+    await screen.findByRole("heading", { name: "Sign in" });
+    const tab = secondTab();
+
+    // The sign-in is sent, and before it is answered a word arrives.
+    await signIn(SECOND.email);
+    await vi.waitFor(() => expect(login.count()).toBe(1));
+    tab.say();
+    await vi.waitFor(() => expect(me.count()).toBe(1));
+    expect(screen.getByText(LOADING)).toBeTruthy();
+
+    // The sign-in is answered: the second login's page, whose reading
+    // begins.
+    login.answer(json(200, SECOND));
+    expect(await screen.findByText("Cedar Plumbing")).toBeTruthy();
+    await vi.waitFor(() => expect(invoices.count()).toBe(1));
+    expect(where()).toBe(HOME);
+
+    // The older asking is answered now.
+    me.answer(olderAnswer());
+    await settled();
+    expect(queryClient.getQueryData(VENDOR_SESSION_KEY)).toEqual(SECOND);
+    expect(screen.getByText("Cedar Plumbing")).toBeTruthy();
+    expect(screen.queryByText("Birch Landscaping")).toBeNull();
+    expect(where()).toBe(HOME);
+    // The reading that has begun is still the page's: it is in the cache,
+    // and its answer is drawn when it comes.
+    expect(
+      queryClient.getQueryCache().find({ queryKey: READING }),
+    ).toBeDefined();
+    invoices.answer(invoicesOf(SECOND));
+    await vi.waitFor(() => expect(numbers()).toEqual(["INV-SECOND-2"]));
+    expect(seen().map(plain)).toEqual([CSRF, ME, LOGIN, CSRF, ME, INVOICES]);
+  },
+);
+
+// protects=C2-15, for a sign-out: a sign-out that is answered while an asking a word started is on its way leaves nobody signed in: where the older asking then answers with a login, that answer is not taken;
+// fails_when=`leave()` sets the session to nobody without cancelling the asking, so that the older answer signs the login in again in a tab whose session the server has ended;
+// no_claim=requests are stubbed; the order of the answers is the test's own. The sign-out was sent before the word was heard.
+test("a sign-out answered while an asking is on its way leaves nobody signed in, whatever the older asking answers", async () => {
+  const me = heldBack();
+  const logout = heldBack();
+  let started = false;
+  await firstLoginsPage({
+    [ME]: () => {
+      if (!started) {
+        started = true;
+        return json(200, VENDOR);
+      }
+      return me.route();
+    },
+    [INVOICES]: () => invoicesOf(VENDOR),
+    [LOGOUT]: logout.route,
+  });
+  const tab = secondTab();
+
+  // The sign-out is sent, and before it is answered a word arrives.
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await vi.waitFor(() => expect(logout.count()).toBe(1));
+  tab.say();
+  await vi.waitFor(() => expect(me.count()).toBe(1));
+  expect(screen.getByText(LOADING)).toBeTruthy();
+
+  logout.answer(noContent());
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(where()).toBe(SIGN_IN);
+
+  // The older asking is answered with the login whose session has ended.
+  me.answer(json(200, VENDOR));
+  await settled();
+  expect(queryClient.getQueryData(VENDOR_SESSION_KEY)).toBeNull();
+  expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(screen.queryByText("Birch Landscaping")).toBeNull();
+  expect(where()).toBe(SIGN_IN);
+  expect(cached()).toEqual([VENDOR_SESSION_KEY]);
+});

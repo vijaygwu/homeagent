@@ -92,7 +92,7 @@ So the fault is real, for a box a few pixels narrower than the end of an address
 
 ## R3. A sign-out that is confirmed
 
-**What "Current State" says was read against the code** and is so: `signOut` of each app sends the sign-out and calls `leave()` whatever was answered (`VendorPortalApp.tsx:72` to 75, `PortalApp.tsx:68` to 71), nothing catches a request that gets no answer, the button is not disabled (`VendorHeader.tsx:19`, `PortalHeader.tsx:19`), the vendor's portal draws its header on one page and the owner's on two, and every existing test that presses **Sign out** stubs a 204 and draws the app: none hands a page or a header a function of its own. The server's two views were not read again: the repair rests on their answers only as the stubs give them.
+**What "Current State" says was read against the code** and is so: `signOut` of each app sends the sign-out and calls `leave()` whatever was answered (`VendorPortalApp.tsx:72` to 75, `PortalApp.tsx:68` to 71), nothing catches a request that gets no answer, the button is not disabled (`VendorHeader.tsx:19`, `PortalHeader.tsx:19`), the vendor's portal draws its header on one page and the owner's on two, and every existing test that presses **Sign out** stubs a 204 and draws the app: none hands a page or a header a function of its own. The server's two views (`server/vendorportal/api.py:364`, `server/portal/api.py:431`) were read: each ends the session and answers 204 behind the portal's own session check, which answers 401 for a session that is no login of that portal. That a failed CSRF check answers 403 with the session kept was not tried against the server: the tests stub it.
 
 **Tests first, against the code as it is** (`var/c2/r3-vitest-main.log`). Two new files, `web/src/vendor-portal/SignOut.test.tsx` with 9 tests and `web/src/portal/SignOut.test.tsx` with 10:
 
@@ -126,3 +126,53 @@ So the fault is real, for a box a few pixels narrower than the end of an address
 
 - `web/src/vendor-portal/VendorHome.test.tsx:1179`: the card's "the two files of tests" is "the three files of tests".
 - `web/src/vendor-portal/VendorHome.test.tsx:1184`, one line added after it: the list of the folder's files gains `"SignOut.test.tsx"`, its first name. The spec's table, the row of the portals' tests: the list "gains `tabs.ts` and each new file of tests". The 9 at line 1236 is as it was until R4.
+
+## R4. A sign-in or a sign-out in another tab
+
+**What "Current State" says was read against the code** and is so: each portal asks who is signed in once, when it starts, with `staleTime` and `gcTime` without end, and sets the answer again at its own sign-in, sign-out, a 401 and a password set by a link; `SignedPages` draws every page but the link's; its `signedIn` and `leave()` set the session without cancelling an asking, where the link's page cancels first (`VendorActivate.tsx:103`, `Activate.tsx:101`); the asking forgets what is cached on a 401; each portal keeps one key in the browser's storage, held by `VendorPortalApp.test.tsx:254` and `PortalApp.test.tsx:852`; and `VendorHome.test.tsx` holds the vendor's folder to eleven files, nine of them no test.
+
+**The tests' window holds a `BroadcastChannel`**, Node's own (decision log 0083, item 33): no stand-in was needed for a second tab. Two files of tests heard nothing of each other, so the stop "an existing test of a portal that hears a word posted by another file of tests" was not met; and no existing test of a portal failed with the channel in place.
+
+**Tests first, against the code as it is** (`var/c2/r4-vitest-main.log`, `var/c2/r4-e2e-main.log`). Two new files, `tabs.test.tsx` in each portal's folder, 13 tests each:
+
+| Test, in each portal | On the code as it is |
+|---|---|
+| "a word of another tab draws the page anew under the login then signed in, and asks who that is first" (C2-11) | Failed: nothing is asked. `expected +0 to be 1`, the count of askings of who is signed in. |
+| "a word with nobody signed in leads to the sign-in page of the remembered company, with nothing cached" (C2-12) | Failed: the first login's page stays. |
+| "a tab at the sign-in page of one company, with another remembered, stays there when it hears a word" (C2-12) | Failed where it waits for the asking: `expected [] to deeply equal [ 'GET /api/auth/csrf', … ]`. That the tab stays is shown by a break of its own. |
+| "where the asking a word started fails, the tab shows the text for a failure" (R4.4), "a word takes the line of a failed sign-out away" (R3.2, R4.4) | Failed: nothing is asked, and the first login's rows stay. |
+| "a sign-in and a sign-out that were answered each post one word, and the tab does not hear itself" (C2-13, C2-17) | Failed: no word. `expected [] to deeply equal [ 'changed' ]`. |
+| "a password set by a link posts one word, which the tab's own pages do not hear" (C2-13, C2-17) | Failed: no word. |
+| "with no BroadcastChannel …" and "with a BroadcastChannel whose making throws the portal works as it did and raises nothing" (C2-14) | Passed, as they must: nothing made a channel. Shown by a break of their own. |
+| "every channel the portal makes is closed, and none is open while the link's page is shown" (C2-14) | Failed: no channel was made, so the link's page posted no word. |
+| "a sign-in answered while an asking is on its way stays", twice, and "a sign-out answered while an asking is on its way leaves nobody signed in" (C2-15) | Failed: no asking is started by a word. Each is shown by a break of its own. |
+| `web/e2e/portal.spec.ts` and `web/e2e/vendor-portal.spec.ts`, with the steps of C2-16 | Failed: the second page stays. `expect(page).toHaveURL(expected) failed`, expected the company's sign-in address, received `http://web:5173/portal` and `http://web:5173/vendor-portal`. |
+
+**The code**, the same in each portal, each in its own files: `tabs.ts`; `SignedPages` opens a channel when it is mounted and closes it when it is unmounted, and on a word forgets what is cached, takes the line of a failed sign-out away and resets the session's query; `signedIn` and `leave()` cancel the session's asking before they set the session; a word is posted in `signedIn`, in `signOut` on 204 and on 401, and by the link's page; and the asking looks at its signal before it forgets.
+
+**With the code.** Both portals' folders whole: 105 tests in 8 files pass at their first run (`var/c2/r4-vitest-new.log`), the existing tests as they are, those of the storage's one key among them. The whole of Vitest: 1,570 tests in 106 files, with Biome over 286 files and `tsc` (`var/c2/r4-vitest-whole.log`). The two browser files pass (`var/c2/r4-e2e-new.log`), each on a development database made anew: a `BroadcastChannel` reaches a second page of one context in the gate's Chromium.
+
+**Where the asking reads its signal** (decision log 0083, item 31). With the signal taken where the asking starts, as `queryFn: ({ signal }) => …`, every test passed, the existing one that mounts a portal twice under React's strict mode among them. A scratch browser file then counted what a portal asks when a page is loaded in the development server, which draws under strict mode: the cookie twice and who is signed in twice (`var/c2/r4-scratch-asks-new.log`). The cache takes an asking whose signal was read for one it may cancel when its last listener leaves, strict mode takes the listeners away for a moment at mount, and the first asking was cancelled and a second started. With the signal read only where the asking looks at it, before it forgets, the portal asks once, as before the piece (`var/c2/r4-scratch-asks-new-read-late.log`), and every test passes the same. The built screens, which a hosted copy serves, have no strict mode's second mount either way. The code reads the signal late.
+
+**Deliberate breaks**, each made in both portals at once, seen and put back (`var/c2/r4-breaks.sh` made them; one log each, `var/c2/r4-break-*.log`):
+
+| Break | What failed, in each portal |
+|---|---|
+| The old code put back: the six files as R3 left them | 11 of the 13 tests of `tabs.test.tsx`, as on the code as it was. |
+| A word that sends the tab to the portal's first page | "a tab at the sign-in page of one company, with another remembered, stays there when it hears a word"; and the test that counts the channels. |
+| A channel made with no guard | The two tests of a window with no `BroadcastChannel` and with one whose making throws. |
+| A channel left open at the unmount | "every channel the portal makes is closed, …"; and seven tests more, which then heard the words of the tests before them. |
+| No cancelling in `signedIn` | Both cases of "a sign-in answered while an asking is on its way stays". |
+| A cancelled asking that forgets | The case of that test in which the older asking answers 401. Made again once the signal was read late: the same. |
+| The word also written to the browser's storage | The existing tests of the one key: "test_vendor_portal_pages" and "signing in remembers the company under the vendor portal's own key" of `VendorPortalApp.test.tsx`, "signing in remembers the company in this browser" of `PortalApp.test.tsx`; and four tests of `tabs.test.tsx`. |
+| No cancelling in `leave()` | "a sign-out answered while an asking is on its way leaves nobody signed in, …". |
+| The tab's words posted on another object than the one it listens on | "a sign-in and a sign-out that were answered each post one word, and the tab does not hear itself", and four more. |
+| No asking on a word; a word that forgets nothing; a word that leaves the line | Eight tests, two tests and one test. |
+
+### Edits to existing tests (R4)
+
+- `web/src/vendor-portal/VendorHome.test.tsx:1179`: the card says "the ten files the owner's has a sibling for and the four files of tests", where `main` says nine and two (and R3's commit nine and three).
+- `web/src/vendor-portal/VendorHome.test.tsx:1194`, two lines added after it: the list of the folder's files gains `"tabs.test.tsx"` and `"tabs.ts"`.
+- `web/src/vendor-portal/VendorHome.test.tsx:1236`: the files of the folder that are no test are 10, where they were 9.
+
+Each is the one change the spec's table allows in the row of the portals' tests. The cards of the two browser tests gained what their new steps protect, fail on and do not claim; no line of theirs was taken away.
