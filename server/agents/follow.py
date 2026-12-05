@@ -324,7 +324,7 @@ def propose_notice(
     `off` for the association, and `execute` is not called, so that no
     audit entry is written each day; `no_agent`, where the company has no
     active agent of the Inspection agent's name, and none is made here;
-    `stopped`, where `why_no_notice` gives a code for the two days.
+    `stopped`, where `notice_or_refusal` gives a code for the two days.
     Otherwise the notice is proposed, dated `today`, to put right by
     `today` plus the days the latest notice gave, with the digest of the
     letter as it would be made now: `proposed`, or `proposed_before`
@@ -359,10 +359,10 @@ def propose_notice(
             raise RuntimeError("a violation that was seen again has a notice")
         notice_date = today
         cure_by = today + (latest.cure_by - latest.notice_date)
-        refusal = rules.why_no_notice(violation, notice_date, cure_by)
-        if refusal is not None:
-            return Proposing(STOPPED, f"notice not proposed: {refusal}")
-        draft = rules.notice_draft(violation, notice_date, cure_by)
+        # One asking: the draft, or the code of what stops the notice.
+        draft = rules.notice_or_refusal(violation, notice_date, cure_by)
+        if isinstance(draft, str):
+            return Proposing(STOPPED, f"notice not proposed: {draft}")
         outcome = execute(
             NOTICE_COMMAND,
             {

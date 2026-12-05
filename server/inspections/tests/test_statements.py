@@ -94,7 +94,7 @@ SENT = {
     # (docs/specs/s3-a-violation-followed.md): the proposals of its next
     # notice that wait.
     "one violation": 16,
-    "the draft of a notice": 23,
+    "the draft of a notice": 12,
 }
 
 # What a statement holds that changes a row from inside it, as a `WITH`

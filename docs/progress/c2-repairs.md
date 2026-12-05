@@ -176,3 +176,57 @@ So the fault is real, for a box a few pixels narrower than the end of an address
 - `web/src/vendor-portal/VendorHome.test.tsx:1236`: the files of the folder that are no test are 10, where they were 9.
 
 Each is the one change the spec's table allows in the row of the portals' tests. The cards of the two browser tests gained what their new steps protect, fail on and do not claim; no line of theirs was taken away.
+
+## R5. One asking for a notice
+
+Built by the helper agent, in the working tree, while the builder did the screens; the builder then read every changed line, ran the tests again and made one of the breaks again (`var/c2/r5-verify-*.log`). The helper's own logs are `var/c2/r5-*.log` and `var/c2/r5r6-*.log`.
+
+**What "Current State" says was read against the code** and is so: `_drafted` (`rules.py:201` to 258) and its two callers (261 and 274); the four places that ask the first and then the second (`api.py:1730` and 1739, 1835 and 1838; `make_violation_notice.py:88` and 91; `follow.py:362` and 365); the two tests that count statements, with their numbers and the assertion of line 757; the six lines of five files of tests that call `notice_draft`; the four docstrings of tests that name `why_no_notice`; and the docstring of `read_notice_draft`.
+
+**Tests first, against the code as it is** (`var/c2/r5-01-new-tests-on-old-code.log`). A new file, `server/inspections/tests/test_one_asking.py`, 7 tests, none marked: all 7 failed.
+
+| Test | On the code as it is |
+|---|---|
+| `test_each_of_the_four_places_asks_once_for_a_notice` (C2-18) | Failed, with two for each: `{'the command': 2} != {'the command': 1}`, the same for the draft's reading, the proposing and a violation's reading that shows one proposed notice, and 4 where 2 are wanted for a reading that shows two. |
+| `test_a_notice_stopped_after_the_one_asking_is_answered_as_it_was_asked`, four cases (C2-19) | Failed: `inspections.rules.NoNotice: closed`, raised into the test, for the draft's reading, a violation's reading and the proposing; and for the command `('failed', 'internal_error') == ('executed', None)`. |
+| `test_the_name_of_the_asking_that_went_stands_in_no_file_of_the_server` (C2-20) | Failed: six files held the name. |
+| `test_no_file_of_the_product_reaches_the_draft_but_through_the_one_asking` (C2-20) | Failed: `agents/follow.py`, `inspections/api.py` and the command's file named `notice_draft`. |
+
+**The code.** `notice_or_refusal` in `rules.py`, which returns what `_drafted` returns; the four places ask it once and act on its one answer; `why_no_notice` is gone; `notice_draft` and `NoNotice` stay, with the docstring brought; and the words R5.4 names are brought. The docstring of `read_notice_draft` is word for word as it was.
+
+**With the code.** The new file, `test_proposed_notices.py` and `test_statements.py`: 21 passed (`var/c2/r5-02-new-code.log`). Every file of `inspections/tests` and the follower's files that reach a notice: 482 passed (`var/c2/r5-03-around-the-four-places.log`). The builder's own run: those three files and the gate's file, 26 passed, with ruff, the formatter's check and mypy over 913 files (`var/c2/r5-verify-01-new-code.log`).
+
+**The counts of statements (C2-21)**, each moved by eleven for the asking that went and by nothing else:
+
+| Reading | Was | Is |
+|---|---|---|
+| A violation's reading, the first proposed notice | 24 | 13 |
+| A violation's reading, each further one | 23 | 12 |
+| A violation's reading, one refused for its day | 3 | 3 |
+| The draft's reading | 23 | 12 |
+
+**Deliberate breaks**: the old two askings put back in one place at a time, with `why_no_notice` back in `rules.py` for it, each seen and put back.
+
+| Break | What failed |
+|---|---|
+| The draft's reading asks twice (`var/c2/r5-04-…`; made again by the builder, `var/c2/r5-verify-02-…`) | C2-18, `{"the draft's reading": 2} != {…: 1}`; that case of C2-19, `NoNotice: closed`; `test_statements.py`, `{'the draft of a notice': 23} != {…: 12}`; both tests of C2-20. |
+| A violation's reading asks twice (`r5-05`) | C2-18, 2 and 4; that case of C2-19; `test_proposed_notices.py`, 24 where 13 and 23 where 12; both tests of C2-20. |
+| The command asks twice (`r5-06`) | C2-18; that case of C2-19, `'failed' != 'executed'`; both tests of C2-20. |
+| The proposing asks twice (`r5-07`) | C2-18; that case of C2-19, `NoNotice: closed`; both tests of C2-20. |
+| `why_no_notice` left in `rules.py` with no caller (`r5-08`) | The test of the name alone: `['inspections/rules.py'] == []`. |
+
+### Edits to existing tests (R5), lines as on `6963d08`
+
+- `server/inspections/tests/test_proposed_notices.py:417` and `:519`: the name `notice_or_refusal` in two docstrings, where `why_no_notice` stood.
+- `server/inspections/tests/test_proposed_notices.py:677`, `:685` and `:687` to 689: the docstring says 13 and 12 where it said 24 and 23, "eleven for the command's one function, asked once" where it said eleven for each of two, and the name.
+- `server/inspections/tests/test_proposed_notices.py:737` and `:738`: the first proposed notice adds 13, where 24; the second 12, where 23.
+- `server/inspections/tests/test_proposed_notices.py:754` and `:755`: the comment says that the one function asks eleven, once, and that the last statement reads the draft's photograph.
+- `server/inspections/tests/test_proposed_notices.py:756`: `own == 12`, where 23.
+- `server/inspections/tests/test_proposed_notices.py:757`: the assertion `shapes[-23:-12] == shapes[-12:-1]` is gone, as the table says: one function no longer sends its eleven twice. Line 758, which holds the last statement to the photograph, is as it was.
+- `server/inspections/tests/test_statements.py:97`: the draft's reading sends 12, where 23.
+- `server/agents/tests/test_follow.py:1119`: the name in one docstring. No assertion.
+
+Each is in its row of the spec's table.
+
+**Seen and left** (R5): at `test_proposed_notices.py:417` the docstring quotes criterion 15 of `docs/specs/s3-a-violation-followed.md`, and with the name brought, as the table says, the quoted words are no longer that spec's word for word. The old name still stands in five files under `docs/` (the specs and progress files of S3 and M4-7-1, and decision log 0080), which record what was built then; C2-20 speaks of `server/`.
+
