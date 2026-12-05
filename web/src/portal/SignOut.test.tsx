@@ -430,3 +430,60 @@ test("after a sign-out that failed, a reading answered 401 and a sign-in draw th
   // asked who is signed in.
   expect(seen().filter((call) => call === ME)).toHaveLength(1);
 });
+
+// protects=round 2, item 2: a sign-out says that it failed only where, since its press, no `leave()` was made and no sign-in was answered: where the session ends by a reading's 401 and an owner signs in while the cookie is still asked for after the failed sign-out, the asking's answer sets no line under the new session's header;
+// fails_when=the line is said when the cookie's asking ends, whatever became of the session since the press, so that "Could not sign out. …" stands under a session it was not said of, as it did; or the button stays disabled once the sign-out has ended;
+// no_claim=requests are stubbed; the order of the answers is the test's own. The two things that end the old session here, the leaving and the sign-in, are not told apart: either alone keeps the line away.
+test("a session that ended and a sign-in that was answered while the cookie is asked for leave no line under the new session", async () => {
+  let signedIn = true;
+  let cookies = 0;
+  let answerCookie: ((response: Response) => void) | undefined;
+  await drawnHome({
+    // The portal's own first asking for the cookie is answered; the one
+    // after the failed sign-out waits for the test.
+    [CSRF]: () => {
+      cookies += 1;
+      if (cookies !== 2) {
+        return noContent();
+      }
+      return new Promise<Response>((resolve) => {
+        answerCookie = resolve;
+      });
+    },
+    [LOGOUT]: () => json(500, { detail: "Server error" }),
+    [ASSESSMENTS]: () =>
+      signedIn
+        ? json(404, { detail: "Not Found" })
+        : json(401, { detail: "Unauthorized" }),
+    [LOGIN]: () => {
+      signedIn = true;
+      return json(200, OWNER);
+    },
+  });
+
+  await userEvent.click(signOutButton());
+  await vi.waitFor(() => expect(answerCookie).toBeDefined());
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  // The session ends on the server, the next reading says so, and the
+  // owner signs in again: a new session.
+  signedIn = false;
+  await userEvent.click(screen.getByRole("link", { name: TO_THE_DUES }));
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  await userEvent.type(screen.getByLabelText("Email"), OWNER.email);
+  await userEvent.type(screen.getByLabelText("Password"), A_PASSWORD);
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await screen.findByRole("heading", { name: HOME_HEADING });
+  expect(where()).toBe(HOMES);
+
+  // The cookie's asking is answered now, and the old sign-out has ended.
+  answerCookie?.(noContent());
+  await vi.waitFor(() => expect(signOutButton().disabled).toBe(false));
+  await settled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+  expect(screen.getByRole("banner").nextElementSibling).toBe(
+    screen.getByRole("main"),
+  );
+  expect(screen.getByRole("heading", { name: HOME_HEADING })).toBeTruthy();
+});

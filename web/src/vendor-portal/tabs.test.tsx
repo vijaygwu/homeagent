@@ -792,3 +792,98 @@ test("a sign-out answered while an asking is on its way leaves nobody signed in,
   expect(where()).toBe(SIGN_IN);
   expect(cached()).toEqual([VENDOR_SESSION_KEY]);
 });
+
+/** The button "Sign out" of the header. */
+function signOutButton(): HTMLButtonElement {
+  return screen.getByRole("button", { name: "Sign out" }) as HTMLButtonElement;
+}
+
+// protects=round 2, item 2: the line of a failed sign-out is said only of the session its press was made under: where a word of another tab is heard while the sign-out's request is away, and the request is then answered as failed, no line stands under the login the asking then gives; the button can be pressed again;
+// fails_when=a sign-out that was sent under one login's session and fails after a word was heard says "Could not sign out. …" under the header of the login then signed in, as it did; or the button stays disabled once the sign-out has ended;
+// no_claim=requests are stubbed, and the second tab is a second channel object in this file's own process; the order of the word and the answer is the test's own. Whether the server ended the first login's session is not known to the page: the second login's page is drawn as the asking answered.
+test("a word heard while a sign-out is away leaves no line under the login then signed in, though the sign-out then fails", async () => {
+  let who = VENDOR;
+  const logout = heldBack();
+  const { seen } = await firstLoginsPage({
+    [ME]: () => json(200, who),
+    [INVOICES]: () => invoicesOf(who),
+    [LOGOUT]: logout.route,
+  });
+  const tab = secondTab();
+  const before = seen().length;
+
+  // The sign-out is sent, and before it is answered the second login signs
+  // in in the other tab, which says so.
+  await userEvent.click(signOutButton());
+  await vi.waitFor(() => expect(logout.count()).toBe(1));
+  who = SECOND;
+  tab.say();
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-SECOND-2"]));
+  expect(screen.getByText("Cedar Plumbing")).toBeTruthy();
+  expect(signOutButton().disabled).toBe(true);
+
+  // The sign-out is answered now, as failed, and the cookie is asked for.
+  logout.answer(json(500, { detail: "Server error" }));
+  await vi.waitFor(() => expect(signOutButton().disabled).toBe(false));
+  await settled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+  expect(screen.getByText("Cedar Plumbing")).toBeTruthy();
+  expect(numbers()).toEqual(["INV-SECOND-2"]);
+  expect(seen().slice(before).map(plain)).toEqual([
+    LOGOUT,
+    CSRF,
+    ME,
+    INVOICES,
+    CSRF,
+  ]);
+});
+
+// protects=round 2, item 2: the same where the word is heard later, while the cookie is asked for after the sign-out was answered as failed: the asking's answer sets no line under the login then signed in;
+// fails_when=the line is said when the cookie's asking ends, whatever was heard since the press, so that it stands under the header of another login than the one it was said of, as it did;
+// no_claim=requests are stubbed, and the second tab is a second channel object in this file's own process; the order of the word and the answers is the test's own.
+test("a word heard while the cookie is asked for after a failed sign-out leaves no line under the login then signed in", async () => {
+  let who = VENDOR;
+  const cookie = heldBack();
+  let cookies = 0;
+  const { seen } = await firstLoginsPage({
+    // The portal's own first asking for the cookie is answered; the one
+    // after the failed sign-out waits for the test; the one a word starts
+    // is answered.
+    [CSRF]: () => {
+      cookies += 1;
+      return cookies === 2 ? cookie.route() : noContent();
+    },
+    [ME]: () => json(200, who),
+    [INVOICES]: () => invoicesOf(who),
+    [LOGOUT]: () => json(500, { detail: "Server error" }),
+  });
+  const tab = secondTab();
+  const before = seen().length;
+
+  await userEvent.click(signOutButton());
+  await vi.waitFor(() => expect(cookie.count()).toBe(1));
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  // The second login signs in in the other tab, which says so.
+  who = SECOND;
+  tab.say();
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-SECOND-2"]));
+  expect(screen.getByText("Cedar Plumbing")).toBeTruthy();
+
+  // The cookie's asking is answered now, and the sign-out has ended.
+  cookie.answer(noContent());
+  await vi.waitFor(() => expect(signOutButton().disabled).toBe(false));
+  await settled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+  expect(screen.getByText("Cedar Plumbing")).toBeTruthy();
+  expect(numbers()).toEqual(["INV-SECOND-2"]);
+  expect(seen().slice(before).map(plain)).toEqual([
+    LOGOUT,
+    CSRF,
+    CSRF,
+    ME,
+    INVOICES,
+  ]);
+});

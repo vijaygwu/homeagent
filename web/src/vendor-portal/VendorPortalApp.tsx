@@ -43,6 +43,12 @@ function SignedPages() {
   // whether one is away, and whether the last one failed.
   const [signOutAway, setSignOutAway] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  // How often the session these pages show was set anew since they were
+  // mounted: by a word of another tab, by a sign-in that was answered and
+  // by `leave()`. A sign-out reads it at its press and says that it failed
+  // only where it has not moved since: the line is said of the session the
+  // press was made under, and of no other.
+  const sessionsSince = useRef(0);
   // The channel to the browser's other tabs of this portal: open while
   // these pages are mounted, and closed when they are not. The tab listens
   // on it and posts its own words on it, so that it never hears itself.
@@ -56,6 +62,7 @@ function SignedPages() {
       // while it first asks who is signed in, and reads nothing else until
       // that is answered. The tab goes nowhere by itself: the routes below
       // say what its address then shows.
+      sessionsSince.current += 1;
       forgetCached(queryClient);
       setSignOutFailed(false);
       void queryClient.resetQueries({ queryKey: VENDOR_SESSION_KEY });
@@ -80,6 +87,7 @@ function SignedPages() {
   const vendor = session.data;
 
   async function signedIn(signedInVendor: VendorMe) {
+    sessionsSince.current += 1;
     // An asking that a word of another tab started may be on its way: its
     // answer is older than this sign-in's, and is not to take its place.
     await queryClient.cancelQueries({ queryKey: VENDOR_SESSION_KEY });
@@ -102,6 +110,7 @@ function SignedPages() {
    * sign-in address of the company this browser remembers: the vendor
    * portal's own, never the staff one and never the owner's. */
   async function leave() {
+    sessionsSince.current += 1;
     // As in `signedIn`: an older asking's answer is not to sign anybody in
     // again.
     await queryClient.cancelQueries({ queryKey: VENDOR_SESSION_KEY });
@@ -126,6 +135,7 @@ function SignedPages() {
     setSignOutAway(true);
     // The line of the press before goes at this one.
     setSignOutFailed(false);
+    const atThePress = sessionsSince.current;
     let ended = false;
     try {
       const { response } = await vendorApi.POST("/api/vendor-portal/logout");
@@ -145,7 +155,12 @@ function SignedPages() {
       } catch {
         // The next press then fails as this one did.
       }
-      setSignOutFailed(true);
+      // Said only of the session the press was made under: where a word was
+      // heard, a sign-in was answered or the tab left since, the page shows
+      // another session, or none, and the line would stand under that.
+      if (sessionsSince.current === atThePress) {
+        setSignOutFailed(true);
+      }
     }
     setSignOutAway(false);
   }
