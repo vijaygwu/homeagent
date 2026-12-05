@@ -281,10 +281,62 @@ Before the server's repairs were committed, the gate's second half was run once 
 1. **A bare address can end in `.com` on a line of its own.** In photograph `117` the email a browser test adds from `person-000415@example.com` stands as `person-000415@example` and `.com`: the browser fills the first line as far as a place to break allows, and the last such place is the one before the last `.`. It is what R2 says, a place before every `.`, and no single character alone.
 2. **The two takings-away of a failed sign-out's line cannot be told apart by a page** (R3, above): `leave()`'s and `signedIn`'s.
 3. **The docstring at `test_proposed_notices.py:417` quotes another spec's criterion with a name that spec does not use** (R5, above).
-4. **In development a portal's sign-in page keeps its button enabled for a moment after a sign-in was answered.** `VendorSignIn` and `PortalSignIn` call `onSignedIn` and then enable their button; `signedIn` now waits for the cancelling of an asking before it sets the session, so the sign-in page stands for a few turns of the event loop more. The two files are not in the spec's table and were not changed.
+4. **A portal's sign-in page keeps its button enabled for a moment after a sign-in was answered.** `VendorSignIn` and `PortalSignIn` call `onSignedIn` and then enable their button; `signedIn` now waits for the cancelling of an asking before it sets the session, so the sign-in page stands for a few turns of the event loop more. The two files are not in the spec's table and were not changed.
 5. **A portal's reading that is on its way when a word is heard is cancelled, and its request still runs to its end**, as every cancelled reading of the screens does. Nothing is drawn from it.
 
 ## What the builder did against a rule
 
 - **Python was run on the host, about seventeen times, to edit files.** `CLAUDE.md` and the brief say that every Python command runs in a Compose service. From the start of the build until R3's code was written the builder used the laptop's `python3` as a text editor: short scripts that replaced one exact text by another in a file of the worktree, once to print the senders' lines of `var/world/seed-1-full/owner-emails.jsonl`, and once a line that printed a digit by a slip. None imported or ran a file of the project, none installed anything, and what each wrote is in the commits. The helper's report named the rule; from then on files were edited with the editing tools, `perl` and `sed`. Every test, Biome, `tsc`, ruff, mypy and every `manage.py` command ran in a Compose service.
-- **Scratch browser files stood in `web/e2e-owner-emails/` and `web/e2e/` for the length of one run each**, five times, to measure what the notes above give (`var/c2/r2-scratch-*.log`, `var/c2/r4-scratch-asks-*.log`), and a scratch Vitest file in `web/src/` three times, to read what the tests' window holds. Each was deleted directly after its run and is in no commit.
+- **Scratch browser files stood in `web/e2e-owner-emails/` and `web/e2e/` for the length of one run each**, five times, to measure what the notes above give (`var/c2/r2-scratch-*.log`, `var/c2/r4-scratch-asks-*.log`), and scratch Vitest files in `web/src/` twice, three files in all, to read what the tests' window holds. Each was deleted directly after its run and is in no commit.
+
+## Edits to existing tests, R1 and R2 and the browser files, lines as on `6963d08`
+
+The lists for R3 to R7 stand in their sections above. These are the rest, so that every changed line of an existing test of the piece is written down once.
+
+**R1.** No existing test changed. `web/src/pages/Documents.test.tsx` gains a helper and three tests after its last line, 946; `web/e2e/documents.spec.ts` one test after its last line, 226.
+
+**R2.**
+
+- `web/src/pages/owner-emails/styles.test.ts:17`, one line added after it: the import of `sender.tsx` as text.
+- `web/src/pages/owner-emails/styles.test.ts:144`, one line added after it: `SOURCES` gains `"sender.tsx"`.
+- `web/src/pages/owner-emails/styles.test.ts:362`: the card says "the ten files that draw", where nine.
+- `web/src/pages/owner-emails/styles.test.ts:364`: `SOURCES` holds 10 names, where 9.
+- The same file gains one test after its last line, 374. The assertions of lines 306 to 312 are as they were. The spec's table, the row of that file. The file holds no other count or list of the page's rules that moves: `own.length` is held to at least 50, and is.
+- `web/e2e-owner-emails/owner-emails.spec.ts:1686` to 1688: the card of the test at 390 by 844 gains what C2-5 protects, fails on and does not claim; no word of it was taken away.
+- `web/e2e-owner-emails/owner-emails.spec.ts:1722`, seven lines added after it: the check of C2-5 for the list under the open email.
+- `web/e2e-owner-emails/owner-emails.spec.ts:1761`, added after it, before the test's last two lines: the choice "All", and the same check for every email, with the page's width.
+- The same file gains its helpers after line 1021 and one test, C2-6's, before the file's last test. The spec's table, the row of that file. Every check the test at 390 by 844 made is made as it was.
+
+**R4, the browser files.**
+
+- `web/e2e/vendor-portal.spec.ts:658` to 660 and `web/e2e/portal.spec.ts:959` to 961: the two cards gain what the steps of C2-16 protect, fail on and do not claim.
+- `web/e2e/vendor-portal.spec.ts:820`, ten lines added after it, and `:826`, eight lines after it: the second page opened and read before the press, and read and closed after it.
+- `web/e2e/portal.spec.ts:902`, eight lines added after it, and `:907`, eight lines after it: the same, in the function both owners go through.
+
+## The gates, first run
+
+Run once, from a clean state, on the head `2226e1e` (R1 to R7, with the notes as they then stood), on 2026-12-04 from 22:17 to 23:13 PST, with `ANTHROPIC_API_KEY` exported empty and the working tree as committed (`var/c2/gate.sh`, logs in `var/c2/gate-1/`). Every step ended 0, and no step was run a second time.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| 1. `make down` | 0 | 4 |
+| 2. `git clean -Xdf -- server web` | 0 | 1 |
+| 3. `docker compose --profile tools --profile work build --no-cache` | 0 | 103 |
+| 4. `make up` | 0 | 25 |
+| 5. `make check` | 0 | 2,961 |
+| 6. `make check-prod` | 0 | 265 |
+| 7. `make down` | 0 | 4 |
+
+**What `make check` counted.**
+
+- `make types` left `web/openapi.json` and `web/src/api/schema.d.ts` as committed.
+- ruff, the formatter's check and mypy over 913 files.
+- `server tests: 5331 collected, 5275 passed side by side, 56 passed one after another`, in 4 workers; `test_server: 1928 seconds`. `main` has 5,324, 5,273 and 51: seven tests more, all of `test_one_asking.py`, and five moved to the serial run. No test failed side by side, and none was run again.
+- Biome over 286 files, `tsc`, and Vitest: 1,570 tests in 106 files, where `main` has 1,518 in 101.
+- The eight browser runs: 114, 1, 9, 8, 7, 11, 2 and 1 tests, where `main` has 113, 1, 9, 7, 7, 11, 2 and 1: one test more in `web/e2e/documents.spec.ts` and one in the owners' emails' file. 119 photographs in `var/look/`, as on `main`.
+
+**What `make check-prod` counted.** Three loads of the demo, each of all 77 steps, which gained 27,271, 28 and 0 audit entries; the smoke file's 2 browser tests passed.
+
+**Beside the gate.** `git diff main -- web/openapi.json web/src/api/schema.d.ts` is empty, and `git diff --name-only main` names no migration.
+
+The gate of record is the founder's session's, which follows on the head this branch ends with. This run was the builder's, and is of `2226e1e`, before round 2 below.
