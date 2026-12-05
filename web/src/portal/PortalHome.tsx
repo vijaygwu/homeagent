@@ -10,7 +10,7 @@ import {
   portalApi,
 } from "./client";
 import { signInAddress } from "./company";
-import { PortalHeader } from "./PortalHeader";
+import { PortalHeader, type SignOut } from "./PortalHeader";
 import { PORTAL_DATA_KEY } from "./session";
 import { FAILED, LOADING } from "./texts";
 
@@ -185,12 +185,12 @@ function Activity({
  */
 export function PortalHome({
   owner,
-  onSignOut,
+  signOut,
   onSignedOut,
 }: {
   owner: PortalMe;
-  /** The owner pressed "Sign out". */
-  onSignOut: () => void;
+  /** The two facts of a sign-out and the press, for the header. */
+  signOut: SignOut;
   /** A request answered 401: the session ended without the owner. */
   onSignedOut: () => void;
 }) {
@@ -211,7 +211,7 @@ export function PortalHome({
 
   return (
     <>
-      <PortalHeader owner={owner} onSignOut={onSignOut} />
+      <PortalHeader owner={owner} signOut={signOut} />
       <main>{content()}</main>
     </>
   );

@@ -14,7 +14,7 @@ import {
 } from "./client";
 import { VENDOR_DATA_KEY } from "./session";
 import { FAILED, LOADING } from "./texts";
-import { VendorHeader } from "./VendorHeader";
+import { type SignOut, VendorHeader } from "./VendorHeader";
 
 const PAGE_SIZE = 50;
 
@@ -166,12 +166,12 @@ function InvoiceRow({ item }: { item: VendorInvoice }) {
  */
 export function VendorHome({
   vendor,
-  onSignOut,
+  signOut,
   onSignedOut,
 }: {
   vendor: VendorMe;
-  /** The vendor pressed "Sign out". */
-  onSignOut: () => void;
+  /** The two facts of a sign-out and the press, for the header. */
+  signOut: SignOut;
   /** A request answered 401: the session ended without the vendor. */
   onSignedOut: () => void;
 }) {
@@ -213,7 +213,7 @@ export function VendorHome({
 
   return (
     <>
-      <VendorHeader vendor={vendor} onSignOut={onSignOut} />
+      <VendorHeader vendor={vendor} signOut={signOut} />
       <main>{content()}</main>
     </>
   );

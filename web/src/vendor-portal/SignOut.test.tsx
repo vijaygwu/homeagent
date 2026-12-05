@@ -1,0 +1,387 @@
+// A sign-out that is confirmed, in the vendor's portal
+// (docs/specs/c2-a-second-round-of-repairs.md, R3): the page is left only
+// where the server answered 204 or 401. Anything else keeps the page as it
+// is, says so in one line under the header's bar, and asks for the CSRF
+// cookie anew, so that the next press can be answered; and while a
+// sign-out is away the button cannot be pressed a second time.
+import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router";
+import { beforeEach, expect, test, vi } from "vitest";
+import { queryClient } from "../api/client";
+import { Root } from "../Root";
+import {
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+  stubLocation,
+} from "../test/helpers";
+import type {
+  VendorInvoice,
+  VendorInvoicePage,
+  VendorMe,
+  VendorSummary,
+} from "./client";
+import { VENDOR_DATA_KEY, VENDOR_SESSION_KEY } from "./session";
+
+// What the browser remembers is each test's own.
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+// Made up for these tests.
+const VENDOR: VendorMe = {
+  vendor: { name: "Birch Landscaping" },
+  email: "billing@example.com",
+  company: {
+    id: "01960000-0000-7000-8000-00000000000a",
+    name: "Alder Management",
+  },
+};
+// Made up: it is no password of any server.
+const A_PASSWORD = "made-up-pass-for-test";
+
+const HOME = "/vendor-portal";
+const SIGN_IN = `/vendor-portal/signin/${VENDOR.company.id}`;
+const REMEMBERED = "vendor-portal.company";
+
+const CSRF = "GET /api/auth/csrf";
+const ME = "GET /api/vendor-portal/me";
+const INVOICES = "GET /api/vendor-portal/invoices";
+const LOGIN = "POST /api/vendor-portal/login";
+const LOGOUT = "POST /api/vendor-portal/logout";
+
+// The line a failed sign-out is said in, as the spec writes it.
+const NOT_SIGNED_OUT =
+  "Could not sign out. You may still be signed in. Try again.";
+
+// The key the page reads its invoices under, as it opens.
+const READING = [VENDOR_DATA_KEY, "invoices", "waiting"];
+// Something cached that is of no kind the portal knows.
+const OTHER = ["left-by-someone"];
+
+type Answer = Response | Promise<Response>;
+
+function summaryOf(count: number, cents: number): VendorSummary {
+  return {
+    received: { count, cents },
+    approved: { count: 0, cents: 0 },
+    paid: { count: 0, cents: 0 },
+    days_to_pay: null,
+  };
+}
+
+function invoice(number: string, cents: number): VendorInvoice {
+  return {
+    association_name: "Alder Association 1",
+    invoice_number: number,
+    invoice_date: "2025-02-20",
+    amount_cents: cents,
+    status: "received",
+    approved_on: null,
+    payment: null,
+  };
+}
+
+const BILL = invoice("INV-1004", 34700);
+
+function pageOf(items: VendorInvoice[]): VendorInvoicePage {
+  return {
+    summary: summaryOf(
+      items.length,
+      items.reduce((sum, item) => sum + item.amount_cents, 0),
+    ),
+    items,
+    next_cursor: null,
+  };
+}
+
+/** No answer at all: the request fails as a browser's does where the
+ * server cannot be reached. */
+function noAnswer(): Promise<Response> {
+  return Promise.reject(new TypeError("Failed to fetch"));
+}
+
+/** Shows the address the router is at, so that a test can read it. */
+function Where() {
+  const { pathname, search, hash } = useLocation();
+  return <output data-testid="where">{`${pathname}${search}${hash}`}</output>;
+}
+
+function where(): string {
+  return screen.getByTestId("where").textContent ?? "";
+}
+
+/** The whole web app, as main.tsx mounts it, at an address. */
+function renderRoot(path: string) {
+  return renderAt(
+    path,
+    <>
+      <Root />
+      <Where />
+    </>,
+  );
+}
+
+/** The invoice numbers the table holds, from the top. */
+function numbers(): string[] {
+  const [, ...body] = within(screen.getByRole("main")).getAllByRole("row");
+  return body.map(
+    (row) => within(row).getAllByRole("cell")[0]?.textContent ?? "",
+  );
+}
+
+function signOutButton(): HTMLButtonElement {
+  return within(screen.getByRole("banner")).getByRole("button", {
+    name: "Sign out",
+  }) as HTMLButtonElement;
+}
+
+/** The keys of everything the cache holds. */
+function cached(): unknown[] {
+  return queryClient
+    .getQueryCache()
+    .getAll()
+    .map((query) => query.queryKey);
+}
+
+/** Long enough for a request that was going to be made to have been made. */
+function settled(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 25);
+  });
+}
+
+/** A signed-in vendor's page with one invoice, drawn and read. `routes`
+ * are the test's own answers, the logout's among them. */
+async function drawnPage(routes: Record<string, (request: Request) => Answer>) {
+  window.localStorage.setItem(REMEMBERED, VENDOR.company.id);
+  const assign = stubLocation(HOME);
+  const stub = stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: () => json(200, VENDOR),
+    [INVOICES]: () => json(200, pageOf([BILL])),
+    ...routes,
+  });
+  renderRoot(HOME);
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-1004"]));
+  queryClient.setQueryData(OTHER, "anything");
+  return { ...stub, assign };
+}
+
+/** The page as a failed sign-out leaves it: where it was, with what it
+ * showed, the line directly under the header's bar, the button to press
+ * again, and everything that was cached still cached. */
+function expectStayed() {
+  expect(where()).toBe(HOME);
+  expect(numbers()).toEqual(["INV-1004"]);
+  const header = screen.getByRole("banner");
+  expect([...header.children].map((part) => part.textContent)).toEqual([
+    "Alder Management",
+    "Birch Landscaping",
+    "Sign out",
+  ]);
+  const line = screen.getByRole("alert");
+  expect(line.textContent).toBe(NOT_SIGNED_OUT);
+  expect(line.tagName).toBe("P");
+  expect(line.className).toBe("status");
+  expect(header.nextElementSibling).toBe(line);
+  expect(line.nextElementSibling).toBe(screen.getByRole("main"));
+  expect(signOutButton().disabled).toBe(false);
+  expect(queryClient.getQueryData(VENDOR_SESSION_KEY)).toEqual(VENDOR);
+  expect(queryClient.getQueryData(READING)).toBeDefined();
+  expect(queryClient.getQueryData(OTHER)).toBe("anything");
+}
+
+/** The page as a sign-out that was answered leaves it: the sign-in page of
+ * the remembered company, with nobody signed in and nothing cached. */
+async function expectLeft() {
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(where()).toBe(SIGN_IN);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText("Birch Landscaping")).toBeNull();
+  expect(queryClient.getQueryData(VENDOR_SESSION_KEY)).toBeNull();
+  expect(cached()).toEqual([VENDOR_SESSION_KEY]);
+  expect(window.localStorage.getItem(REMEMBERED)).toBe(VENDOR.company.id);
+}
+
+// protects=C2-8: a sign-out the server answered 403 or 500, or did not answer at all, leaves the vendor on the page with what it showed and says "Could not sign out. You may still be signed in. Try again." in one line directly under the header's bar; the CSRF cookie is asked for once more, so that the next press can be answered; nothing cached is forgotten and who is signed in is not asked again; the button can be pressed again; the line goes at that next press; and a second press that is answered 204 leaves as a sign-out always did;
+// fails_when=after such an answer the browser shows the sign-in page while the session still opens the pages, as it did, or an error nobody caught leaves the page with nothing said; the line is missing, worded otherwise, no `p.status` with the role `alert`, or stands elsewhere than between the header and the page; the cookie is not asked for, or asked for twice; `GET /api/vendor-portal/me` or the invoices are asked again; a cached reading is gone; the button stays disabled; the line still stands while the second press is away; or the second press does not leave;
+// no_claim=requests are stubbed: that a 403 or a 500 keeps the session on the server is the server's own tests'. The three ways are these three and no proof for every status.
+test.each([
+  ["403", () => json(403, { detail: "CSRF verification failed." })],
+  ["500", () => json(500, { detail: "Server error" })],
+  ["no answer", noAnswer],
+] as const)(
+  "a sign-out answered %s keeps the page, says so, asks for the cookie anew and can be pressed again",
+  async (_name, firstAnswer) => {
+    let presses = 0;
+    let answerSecond: ((response: Response) => void) | undefined;
+    const { seen, assign } = await drawnPage({
+      [LOGOUT]: () => {
+        presses += 1;
+        if (presses === 1) {
+          return firstAnswer();
+        }
+        return new Promise<Response>((resolve) => {
+          answerSecond = resolve;
+        });
+      },
+    });
+    const before = seen().length;
+
+    await userEvent.click(signOutButton());
+    await screen.findByRole("alert");
+    expectStayed();
+    // The logout, and then the cookie once more: nothing else was asked.
+    expect(seen().slice(before)).toEqual([LOGOUT, CSRF]);
+    await settled();
+    expect(seen().slice(before)).toEqual([LOGOUT, CSRF]);
+    expectStayed();
+
+    // The next press: the line goes while the request is away.
+    await userEvent.click(signOutButton());
+    await vi.waitFor(() => expect(answerSecond).toBeDefined());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+    expect(signOutButton().disabled).toBe(true);
+    expect(numbers()).toEqual(["INV-1004"]);
+    answerSecond?.(noContent());
+    await expectLeft();
+    expect(seen().slice(before)).toEqual([LOGOUT, CSRF, LOGOUT]);
+    expect(assign).not.toHaveBeenCalled();
+  },
+);
+
+// protects=R3.1: the cookie is asked for once more after a sign-out that failed whatever that asking answers and whether or not it answers: the line is said and the button can be pressed again in each case;
+// fails_when=an asking for the cookie that is answered 500, or gets no answer, leaves the button disabled, leaves the line unsaid, or throws an error nobody catches;
+// no_claim=requests are stubbed. Where the asking for the cookie fails the next press fails as the first did, which the spec's known limits accept.
+test.each([
+  ["500", () => json(500, { detail: "Server error" })],
+  ["no answer", noAnswer],
+] as const)(
+  "after a sign-out that failed, an asking for the cookie that ends in %s still says the line",
+  async (_name, cookieAnswer) => {
+    let started = false;
+    const { seen } = await drawnPage({
+      // The portal's own first asking is answered; the one after the failed
+      // sign-out is the test's.
+      [CSRF]: () => {
+        if (!started) {
+          started = true;
+          return noContent();
+        }
+        return cookieAnswer();
+      },
+      [LOGOUT]: () => json(403, { detail: "CSRF verification failed." }),
+    });
+    const before = seen().length;
+
+    await userEvent.click(signOutButton());
+    await screen.findByRole("alert");
+    expectStayed();
+    expect(seen().slice(before)).toEqual([LOGOUT, CSRF]);
+  },
+);
+
+// protects=C2-9: from the press until the sign-out has ended the button is disabled, so two presses while the first request is away send one request;
+// fails_when=a second press while the first logout is away sends a second logout, as it did, or the button is not disabled while the request is away;
+// no_claim=requests are stubbed; the second press is made twice, as a person's click, which a disabled button does not take, and as a click event handed to the button itself.
+test("two presses while the sign-out is away send one request", async () => {
+  let answer: ((response: Response) => void) | undefined;
+  const { seen } = await drawnPage({
+    [LOGOUT]: () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  });
+  const logouts = () => seen().filter((call) => call === LOGOUT);
+
+  await userEvent.click(signOutButton());
+  await vi.waitFor(() => expect(answer).toBeDefined());
+  // A second press, as a person's click: nothing more is sent.
+  await userEvent.click(signOutButton());
+  await settled();
+  expect(logouts()).toEqual([LOGOUT]);
+  // The button is disabled, and takes no click handed to it either.
+  expect(signOutButton().disabled).toBe(true);
+  fireEvent.click(signOutButton());
+  await settled();
+  expect(logouts()).toEqual([LOGOUT]);
+  // The page stays as it was while the request is away.
+  expect(numbers()).toEqual(["INV-1004"]);
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  answer?.(noContent());
+  await expectLeft();
+  expect(logouts()).toEqual([LOGOUT]);
+});
+
+// protects=C2-10, its first half: a sign-out the server answered 401 leaves as one answered 204 does, since the session is no login of the portal any more and there is nothing to end: the sign-in page of the remembered company, nobody signed in, nothing cached, no line, and no asking for the cookie;
+// fails_when=a 401 keeps the vendor on the page, says the line of a failed sign-out, asks for the cookie anew, or leaves a reading cached;
+// no_claim=requests are stubbed.
+test.each([
+  ["204", () => noContent()],
+  ["401", () => json(401, { detail: "Unauthorized" })],
+] as const)(
+  "a sign-out answered %s leaves for the sign-in page with nothing cached",
+  async (_name, answer) => {
+    const { seen, assign } = await drawnPage({ [LOGOUT]: answer });
+    const before = seen().length;
+
+    await userEvent.click(signOutButton());
+    await expectLeft();
+    expect(seen().slice(before)).toEqual([LOGOUT]);
+    await settled();
+    expect(seen().slice(before)).toEqual([LOGOUT]);
+    expect(assign).not.toHaveBeenCalled();
+  },
+);
+
+// protects=C2-10, its second half: the line of a failed sign-out never stands under another session than the one it was said of: after a sign-out that failed, a reading that is answered 401 leads to the sign-in page, and the page a sign-in then draws has the header with no line;
+// fails_when=the line of the failed sign-out is still under the header after the session ended by a 401 and a vendor signed in, or the button is still disabled there;
+// no_claim=requests are stubbed; the reading that is answered 401 is the one the choice "Paid" asks.
+test("after a sign-out that failed, a reading answered 401 and a sign-in draw the header with no line", async () => {
+  let signedIn = true;
+  const { seen } = await drawnPage({
+    [LOGOUT]: () => json(500, { detail: "Server error" }),
+    [INVOICES]: () =>
+      signedIn
+        ? json(200, pageOf([BILL]))
+        : json(401, { detail: "Unauthorized" }),
+    [LOGIN]: () => {
+      signedIn = true;
+      return json(200, VENDOR);
+    },
+  });
+
+  await userEvent.click(signOutButton());
+  await screen.findByRole("alert");
+  expectStayed();
+
+  // The session ends on the server, and the next reading says so.
+  signedIn = false;
+  await userEvent.click(
+    within(screen.getByRole("navigation", { name: "Show" })).getByRole("link", {
+      name: "Paid",
+    }),
+  );
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(where()).toBe(SIGN_IN);
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await userEvent.type(screen.getByLabelText("Email"), VENDOR.email);
+  await userEvent.type(screen.getByLabelText("Password"), A_PASSWORD);
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await vi.waitFor(() => expect(numbers()).toEqual(["INV-1004"]));
+  expect(where()).toBe(HOME);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+  const header = screen.getByRole("banner");
+  expect(header.nextElementSibling).toBe(screen.getByRole("main"));
+  expect(signOutButton().disabled).toBe(false);
+  // The failed sign-out asked for the cookie once more, and nothing since
+  // asked who is signed in.
+  expect(seen().filter((call) => call === ME)).toHaveLength(1);
+});

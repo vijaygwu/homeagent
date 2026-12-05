@@ -89,3 +89,40 @@ So the fault is real, for a box a few pixels narrower than the end of an address
 **What was done.** Nothing of the repair's code rests on it: `senderLine`, the two places and the rule are built as R2 says, and C2-4, C2-5 and C2-7 are shown as their criteria say. The test of C2-6 is built as the criterion words it, in the list and in the pane, and is reported as it is: it passes before the repair and after it, and so shows nothing of the repair but that the table is no wider than its card. Beside it, in the same test, the builder added one measure the spec does not name: the pane's **From** made four pixels narrower than the address's end after its hyphen. That one fails on `main`, with the closing bracket alone, and passes with the repair. It cannot be made in the list: there the end after the hyphen, 161.8px at the list's 15px (`var/c2/r2-scratch-ends.log`), is narrower than the line's least width of 165px, so with the rule in place no sender of the world can show the fault in the list at all, with places to break or without. The test's `no_claim` says all of this.
 
 **For the founder's session to decide.** Whether C2-6's words are brought to what the browser does (the end of the address after its last place to break), whether the second measure stays, and whether the world should hold a sender whose address has no hyphen. R2 is one commit and can be taken back alone.
+
+## R3. A sign-out that is confirmed
+
+**What "Current State" says was read against the code** and is so: `signOut` of each app sends the sign-out and calls `leave()` whatever was answered (`VendorPortalApp.tsx:72` to 75, `PortalApp.tsx:68` to 71), nothing catches a request that gets no answer, the button is not disabled (`VendorHeader.tsx:19`, `PortalHeader.tsx:19`), the vendor's portal draws its header on one page and the owner's on two, and every existing test that presses **Sign out** stubs a 204 and draws the app: none hands a page or a header a function of its own. The server's two views were not read again: the repair rests on their answers only as the stubs give them.
+
+**Tests first, against the code as it is** (`var/c2/r3-vitest-main.log`). Two new files, `web/src/vendor-portal/SignOut.test.tsx` with 9 tests and `web/src/portal/SignOut.test.tsx` with 10:
+
+| Test, in each portal | On the code as it is |
+|---|---|
+| "a sign-out answered 403 …" and "… 500 keeps the page, says so, asks for the cookie anew and can be pressed again" (C2-8) | Failed, by the sign-in page: `Unable to find role="alert"`, with the page drawn as `<main class="signin">` and its heading "Sign in". |
+| "a sign-out answered no answer keeps the page, …" (C2-8) | Failed, by an error nobody caught: no line was said, and Vitest reported `Unhandled Rejection … TypeError: Failed to fetch`, raised through `signOut`. |
+| "after a sign-out that failed, an asking for the cookie that ends in 500", and "… in no answer still says the line" (R3.1) | Failed: no line. |
+| "two presses while the sign-out is away send one request" (C2-9); in the owner's portal "…, and the button is disabled on the other page too" | Failed, with two requests: `expected [ 'POST …/logout', 'POST …/logout' ] to deeply equal [ 'POST …/logout' ]`. |
+| Owner's portal alone: "a sign-out that failed on the page of where the assessments go says its line there and on the home" (R3.2) | Failed: no line. |
+| "a sign-out answered 204 …" and "… 401 leaves for the sign-in page with nothing cached" (C2-10, first half) | Passed, as they must: a 401 left the page before as well. Shown by a break of its own. |
+| "after a sign-out that failed, a reading answered 401 and a sign-in draw the header with no line" (C2-10, second half) | Failed at its first step: `main` says no line. Shown by a break of its own. |
+
+**The code**, the same in each portal, each in its own files: `SIGN_OUT_FAILED` in `texts.ts`; the header takes one thing, `signOut`, of a type the header's file exports, `SignOut`, with the two facts and the press, disables its button while a sign-out is away and draws the line directly under its bar; the pages hand it on; and `SignedPages` keeps the two facts, sends the sign-out, leaves on 204 and on 401, and otherwise asks for the cookie once more and says that the sign-out failed. `signedIn` and `leave()` take the line away. No word goes to other tabs in this commit.
+
+**With the code.** Both portals' folders whole: 79 tests in 6 files pass (`var/c2/r3-vitest-new.log`), the existing tests that press **Sign out** as they are. The whole of Vitest: 1,544 tests in 104 files, with Biome over 282 files and `tsc` (`var/c2/r3-vitest-whole.log`).
+
+**Deliberate breaks**, each made in both portals at once, seen and put back:
+
+| Break | What failed |
+|---|---|
+| The old code put back: `signOut` sends and leaves | 15 of the 19 tests, as on the code as it was, with the two unhandled rejections (`var/c2/r3-break-a-old-code.log`). |
+| A 401 that keeps the page (`ended` true for 204 alone) | "a sign-out answered 401 leaves for the sign-in page with nothing cached", in each portal (`var/c2/r3-break-b-401-keeps.log`). |
+| A line that stays through `leave()`: the line's taking away removed from `leave()` alone | **Nothing failed** (`var/c2/r3-break-c1-line-through-leave.log`). See below. |
+| The line's taking away removed from `signedIn` alone | Nothing failed (`var/c2/r3-break-c2-line-through-sign-in.log`). |
+| The line's taking away removed from both | "after a sign-out that failed, a reading answered 401 and a sign-in draw the header with no line", in each portal (`var/c2/r3-break-c3-line-through-both.log`). |
+
+**A break the Testing Plan names that no test sees as it is worded.** R3.2 has the line go in `leave()` and when a sign-in is answered. Between a `leave()` and the next header that `SignedPages` draws there is always a sign-in it was handed, or, after R4, a word it heard, and each takes the line away by itself; the page a link opens sets a session without either, and `SignedPages` is not mounted while that page is shown, so its two facts start anew. So no page a person can reach differs by `leave()`'s line alone, and the test of C2-10's second half holds that the line is gone by one of the two and cannot tell which. Both are in the code, as R3.2 says. The founder's session may want one of them gone, or the test left as it is.
+
+### Edits to existing tests (R3)
+
+- `web/src/vendor-portal/VendorHome.test.tsx:1179`: the card's "the two files of tests" is "the three files of tests".
+- `web/src/vendor-portal/VendorHome.test.tsx:1184`, one line added after it: the list of the folder's files gains `"SignOut.test.tsx"`, its first name. The spec's table, the row of the portals' tests: the list "gains `tabs.ts` and each new file of tests". The 9 at line 1236 is as it was until R4.

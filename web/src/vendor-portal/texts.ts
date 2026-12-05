@@ -6,3 +6,9 @@
 
 export const LOADING = "Loading…";
 export const FAILED = "Could not load. Reload the page to try again.";
+
+// What the header says, in one line under its bar, where a sign-out was
+// not answered as carried out: the page cannot know whether the session
+// was ended, and says so.
+export const SIGN_OUT_FAILED =
+  "Could not sign out. You may still be signed in. Try again.";
