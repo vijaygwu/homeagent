@@ -340,3 +340,116 @@ Run once, from a clean state, on the head `2226e1e` (R1 to R7, with the notes as
 **Beside the gate.** `git diff main -- web/openapi.json web/src/api/schema.d.ts` is empty, and `git diff --name-only main` names no migration.
 
 The gate of record is the founder's session's, which follows on the head this branch ends with. This run was the builder's, and is of `2226e1e`, before round 2 below.
+
+## Round 2
+
+One round of repairs from the founder's session, after two cold readings of `2226e1e`: seven items. It was made after the first gate had ended and was written down above, on the same day. Each item is a commit of its own, but items 5 and 7, which are one. Logs are `var/c2/round2-*.log`.
+
+**Settled by the founder's session, and so no longer as the sections above say.**
+
+- **R3.2's "directly under the header's bar" is settled otherwise.** The line of a failed sign-out stands inside the bar, as its last part, on a row of its own, and not between the header and `main`: item 1. Where the sections R3 and R4 above, and items 20 and 23 of the decision log, speak of the line under the bar, this section stands in their place.
+- **C2-6 is settled otherwise.** Stop 1 is accepted as it was found: the founder's session brings the criterion's words to what the browser does, at the merge. The second measure stays, and item 3 adds it for the list.
+- **The two takings-away of the line**, in `leave()` and in `signedIn`: both stay, and no test is asked for.
+- **Python on the host as a text editor**: noted. None was run in this round: files were edited with the editing tools and `perl`.
+
+### Item 1. A failed sign-out broke the page's layout
+
+**What was wrong.** The line was drawn between `<header>` and `<main>`. The page is laid out by `.app-header.top + main` (`web/src/styles.css:415`, and again in the blocks for a small window and for paper), so with the line there `main` was no longer the bar's next sibling and lost its width limit, its centring and its padding, in both portals.
+
+**Tests first, against the header as it was** (`round2-1-vitest-old.log`, `round2-1-e2e-old.log`, `round2-1-e2e-old-wide-first.log`):
+
+| Test | On `2226e1e`'s header |
+|---|---|
+| Vitest, each portal: the helper every test of a failed sign-out reads the page with (`expectStayed` of the vendor's file, `expectTheLine` of the owner's, which the home's tests and the test of the page of where the assessments go both call), brought to the line inside the banner and `main` as the header's next sibling | 13 of the 19 tests failed, 6 of the vendor's and 7 of the owner's, the test of the owner's second page among them: `expected [ 'Alder Management', …(2) ] to deeply equal [ 'Alder Management', …(3) ]`, the bar's three parts with no line among them. |
+| `web/e2e/zz-small-window.spec.ts`, "an owner's sign-out that failed says its line inside the bar and leaves the page as it stood, at 390 by 844 and at 1440 by 960" | Failed at 390 by 844: "the line is not inside the bar", "main is not the bar's next sibling", "the line's left edge is at 0, the brand's at 16", "what main holds inside its padding stood from 16 to 374, and now from 0 to 390", "main's top is at 161, the bar's foot at 60". Run once more with the wide window first, to read what it says there: "the line's left edge is at 0, the brand's at 258", "main stood from 230 to 1210, and now from 0 to 1440", "what main holds inside its padding stood from 258 to 1182, and now from 0 to 1440", "main's top is at 142.5, the bar's foot at 64". |
+| The same file, "a vendor's sign-out that failed says its line inside the bar and leaves the page as it stood, …" | Failed the same way: at 390 by 844 with "main's top is at 194, the bar's foot at 93", and at 1440 by 960 with the owner's figures. |
+
+**The code.** `VendorHeader.tsx` and `PortalHeader.tsx` draw the line as the last child of `<header className="app-header top">`; the element is still `<p className="status" role="alert">` with the same text. One new rule, `.app-header.top .status`, gives it a row of its own (`flex: 0 0 100%`) and `padding: 2px 0`. No rule of `main` is written a second time.
+
+**With the code.** The whole of Vitest, 1,570 tests in 106 files, as before the item: no test of the style sheet holds a list, a count or a digest that the new rule moves. The two browser tests pass. The line was looked at in four scratch photographs, both portals at both sizes (`var/c2/round2-line-*.png`): it reads as a row of the bar from the brand's left edge, in one line in a wide window and in two on a telephone, and the page under it stands as it did.
+
+**A break more**, since the old header fails for the line's place and not for the rule: with the new rule taken away and the line left inside the bar, both browser tests failed at 1440 by 960, "the line's left edge is at 813.5, the brand's at 258": the line then stands beside the button (`round2-1-break-no-rule.log`). At 390 by 844 the line does not fit beside the button and wraps to a row of its own without the rule, so that size passes under this break.
+
+**Where the rule stands.** Beside the bar's own rules, before `.status`, Biome warned eleven times of a lower specificity after a higher one (`noDescendingSpecificity`), one for each later rule that ends in `.status`. The tree had no warning. The rule stands in the block of the style sheet whose comment says "Each of these names its element more closely than the rules of a page do, so they stand after them", directly before `#root > .status`, and Biome is silent.
+
+**Edits to existing tests (item 1), lines as on `2226e1e`.** Each is this piece's own test of R3, brought to where the founder's session put the line.
+
+- `web/src/vendor-portal/SignOut.test.tsx:174` to 175 and `web/src/portal/SignOut.test.tsx:168` to 169: the helper's comment says the line inside the bar as its last part and the page still the bar's next sibling, where it said the line directly under the bar.
+- `web/src/vendor-portal/SignOut.test.tsx:180` to 184 and `web/src/portal/SignOut.test.tsx:172` to 176: the bar's parts are four, the company, the login's name, "Sign out" and the line's text, where they were the first three.
+- `web/src/vendor-portal/SignOut.test.tsx:189` to 190 and `web/src/portal/SignOut.test.tsx:181` to 182: `header.nextElementSibling` is `main`, the line is the alert inside the header and the header's last child; where `header.nextElementSibling` was the line and the line's next sibling `main`.
+- `web/src/vendor-portal/SignOut.test.tsx:209` to 210 and `web/src/portal/SignOut.test.tsx:209` to 210, the card of C2-8, and `web/src/portal/SignOut.test.tsx:329` to 330, the card of the test of both pages: "inside the header's bar, as its last part, with the page still the bar's next sibling" where they said "directly under the header's bar" or "under that page's header"; and what fails them is the line outside the bar, where it was the line elsewhere than between the header and the page.
+- `web/e2e/zz-small-window.spec.ts` gains its helpers and two tests after its last line, 782. No test of the file changed.
+
+### Item 2. The line could be set after the session it was said of was gone
+
+**Tests first, against the code as it was** (`round2-2-vitest-old.log`). Three tests in each portal; all six failed with `expected <p class="status" role="alert"></p> to be null`: the line stood under the header of the login the asking had given, or of the new session.
+
+| Test, in each portal | On the code as it was |
+|---|---|
+| `tabs.test.tsx`, "a word heard while a sign-out is away leaves no line under the login then signed in, though the sign-out then fails" | Failed: the sign-out's 500 arrived after the word, the cookie was asked for, and the line was set under the second login's header. |
+| `tabs.test.tsx`, "a word heard while the cookie is asked for after a failed sign-out leaves no line under the login then signed in" | Failed: the cookie's answer set the line under the second login's header. |
+| `SignOut.test.tsx`, "a session that ended and a sign-in that was answered while the cookie is asked for leave no line under the new session" (not asked for by the round: it holds the two other things the mend counts) | Failed the same way, under the new session's header. |
+
+**The code.** `SignedPages` of each app keeps a count in a ref, `sessionsSince`, which a word that is heard, a sign-in that is answered and `leave()` each move. `signOut` reads it at its press and says that it failed only where it has not moved since.
+
+**With the code**: both portals' folders, 111 tests in 8 files (`round2-2-vitest-new.log`).
+
+**Deliberate breaks**, each in both portals, seen and put back (`round2-2-break-*.log`):
+
+| Break | What failed |
+|---|---|
+| The word is not counted | The two tests of a word, in each portal. |
+| Neither `leave()` nor the sign-in is counted | The third test, in each portal. |
+| `leave()` alone is not counted; the sign-in alone is not counted | Nothing: in that test each of the two alone keeps the line away, as its `no_claim` says. Both are counted, as the round asks. |
+
+### Item 3. C2-6, one measure more, for the list
+
+**The test first.** The test of C2-6 now makes its second measure in the list as well as in the pane: the list's span with its least width set aside for that one measure, by an inline `min-width: 0` beside the width the test sets, and the box four pixels narrower than the address's end after its hyphen. And it holds the width it measures off the page, with a canvas, to the page's own for those characters, a `Range` over them read before any box is touched, while they stand on one line, within a pixel. With the code as it is the test passes (`round2-3-e2e-new.log`): the measure is new and the places to break are there, so it is shown by breaks.
+
+**Deliberate breaks**, each seen and put back (`round2-3-break-*.log`):
+
+| Break | What failed |
+|---|---|
+| The old code put back: both places hold the line as one text, and the rule is gone | The new measure, in the list: "the list: the top of the closing bracket", expected 834, received 856. The bracket stands on a line alone. |
+| The list's span alone holds the line as one text | The same, in the list. Before this item no browser test saw this break. |
+| The pane's **From** alone holds the line as one text | "the pane: the top of the closing bracket", expected 357, received 378. |
+| The list as one text, and the test's own measure made ten pixels too narrow | "the list: the canvas's figure against the page's", expected under 1, received 10.0078125. Without that check the under-measure sends two characters to the next line together, and the old code passes. |
+
+**With the code**: the owners' emails' browser file whole, 8 tests, after `scripts/check_owner_emails.sh` on a world made anew (`round2-e2e-owner-emails-whole.log`).
+
+**Edits to existing tests (item 3), lines as on `2226e1e`**, all in `web/e2e-owner-emails/owner-emails.spec.ts`:
+
+- `:1116`, `:1120`, `:1131`, `:1134` and `:1185`: the helper `narrowedBy` takes a fourth thing, whether the box's least width is set aside, and its comment says so. With nothing given it does what it did.
+- A helper more before it, `endOnThePage`, which changes nothing.
+- `:1964` to 1966: the card of C2-6's test says two measures, each in the list and in the pane, that the measured width is held to the page's own, and in its `no_claim` that the least width was set aside for the one measure.
+- `:1995`, six lines added after it: the page's own widths, read before a box is touched.
+- `:2022` to 2037: the second measure is made for the list and then for the pane, where it was made for the pane. Every assertion it made of the pane it makes of each, and one more of each: the canvas's figure against the page's.
+
+### Item 4. A wrong `signOut` survived every test of C2-8
+
+The table of answers that keep the page gains a row in each portal, 502 (`web/src/vendor-portal/SignOut.test.tsx:214` and `web/src/portal/SignOut.test.tsx:214`, one row added after each, with the card's "403 or 500" as "403, 500 or 502" and its "three ways" as four, at lines 209 and 211). It passes with the code as it is (`round2-4-vitest.log`), so it is shown by the break the round names: with `ended = status !== 403 && status !== 500` the row of 502 failed in each portal and every other test of both folders passed, 2 failed of 113 (`round2-4-break-wrong-rule.log`).
+
+### Item 5. Four draws of C2-15 were asserted without waiting for them
+
+`web/src/vendor-portal/tabs.test.tsx:728` and `:780` and `web/src/portal/tabs.test.tsx:718` and `:770`: `expect(screen.getByText(LOADING))` is `expect(await screen.findByText(LOADING))`, under a comment of two lines. Nothing else of the four tests changed, and they pass (`round2-5-7-vitest.log`). No break shows the change: it takes away a chance to fail by the order of two turns, and that chance was not met in any run of this piece.
+
+### Item 6. The gate's second check, anchored on the tree
+
+**The check.** `test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker` now gathers every test the second check finds, marked or not, and holds that set to the three names of `agents/tests/test_follow_temporal.py`, written out as `WAITS_ONE_SECOND`. The docstring's `fails_when` and `no_claim` say so.
+
+**It holds on the tree as it is** (`round2-6-gate-test.log`: 5 passed, with ruff, the formatter's check and mypy over 913 files), so it is shown by a break: one of the three waits rewritten as `asyncio.wait({running}, timeout=2 - 1)`, a form the check does not see. With the check as it was, the gate's test passed that tree, 5 passed (`round2-6-old-check-wait-rewritten.log`). With the anchor it fails: `Extra items in the right set: 'agents/tests/test_follow_temporal.py::test_a_stop_leaves_the_courses_and_the_next_worker_carries_them_on'` (`round2-6-break-wait-rewritten.log`).
+
+**Edits to the existing test (item 6), lines as on `2226e1e`**, in `server/homeagent/tests/test_gate.py`: `WAITS_ONE_SECOND` added after line 369; the docstring at 433 and 439 to 443; `waits` beside `wait_unmarked` at 463; the gathering at 513 to 517, where the same tests are found and those without a mark still listed; and `assert waits == WAITS_ONE_SECOND` after 521. `assert wait_unmarked == []` is as it was.
+
+### Item 7. What the tabs' tests rest on, pinned
+
+It holds as the tests run today. Each `tabs.test.tsx` gains one test, before its first: the file runs on a process's main thread (`isMainThread` of `node:worker_threads`), with a card that says why. Both pass (`round2-5-7-vitest.log`). Run once under `--pool=threads`, each failed, `expected false to be true` (the same log).
+
+### What was run before the hand-back, on the head `dd8fa84`
+
+- Biome over 286 files with no warning, `tsc`, and the whole of Vitest: 1,580 tests in 106 files (`round2-final-vitest-whole.log`). The first gate had 1,570: three tests more in each portal for item 2, one row more in each for item 4 and one test more in each for item 7.
+- ruff, the formatter's check and mypy over 913 files, and `homeagent/tests/test_gate.py`, 5 passed (`round2-final-server.log`).
+- The first browser run whole, on a world made anew by the gate's scripts through `scripts/check_inspections.sh`: 116 tests passed, the two portals' files and `zz-small-window.spec.ts` among them (`round2-e2e-main-whole.log`). The first gate had 114: the two tests of item 1.
+- `scripts/check_owner_emails.sh`, and then the owners' emails' browser file whole: 8 passed.
+
+**Not run in this round**, by the founder's session's word that its own gate follows: a second full gate, the server's tests beyond the gate's file, `make check-prod`, and the browser runs of the close desk, the Inspection agent, the three more kinds, the Owner reply agent, the violations and the inbox, none of whose files or pages the round changed.
