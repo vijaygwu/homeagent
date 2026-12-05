@@ -15,6 +15,7 @@ import noticeSource from "./notice.tsx?raw";
 import ownerEmailsSource from "./OwnerEmails.tsx?raw";
 import replyFormSource from "./ReplyForm.tsx?raw";
 import setAsideSource from "./SetAside.tsx?raw";
+import senderSource from "./sender.tsx?raw";
 
 type FileSystem = { readFileSync(path: string, encoding: "utf8"): string };
 const node = globalThis as unknown as {
@@ -142,6 +143,7 @@ const SOURCES: Record<string, string> = {
   "AddFigure.tsx": addFigureSource,
   "SetAside.tsx": setAsideSource,
   "notice.tsx": noticeSource,
+  "sender.tsx": senderSource,
 };
 
 // The classes of the page that no rule names: each stands in an element a
@@ -359,9 +361,9 @@ test("an email's text and a letter keep their line breaks, and on paper the pane
 
 // protects=M4-2-1 criterion 18, owner email rule 7 and document rule 4: no file of the page sets HTML: every text the server sends and a person types is given to the page as text, which the page's own files hold to, read as text;
 // fails_when=a file of the page's folder that is no test writes `dangerouslySetInnerHTML`, `innerHTML` or `outerHTML`, or another way to parse a text as markup;
-// no_claim=the sources are read as text: the nine files that draw, written out here. That a text which holds a tag is drawn as those characters is held by the page tests, with an email, a reply, a letter and a draft that hold one.
+// no_claim=the sources are read as text: the ten files that draw, written out here. That a text which holds a tag is drawn as those characters is held by the page tests, with an email, a reply, a letter and a draft that hold one.
 test("no file of the page sets HTML", () => {
-  expect(Object.keys(SOURCES)).toHaveLength(9);
+  expect(Object.keys(SOURCES)).toHaveLength(10);
   for (const [name, source] of Object.entries(SOURCES)) {
     expect(source.length, name).toBeGreaterThan(500);
     expect(
@@ -371,4 +373,24 @@ test("no file of the page sets HTML", () => {
       name,
     ).toBeNull();
   }
+});
+
+// protects=C2-7: in the list a sender's line has a least width, so that the other columns cannot press its cell down to a letter's width on a telephone, by a rule of its own that declares that width and nothing else; and the rule the line had keeps it a block that may break anywhere, so that an address of any length still breaks inside its cell;
+// fails_when=the rule `.owner-emails-page .owner-email-table .owner-email-from` is missing, declares another least width than 11em or anything beside it, stands in a block for one size of window, or the line's own rule loses `display: block` or `overflow-wrap: anywhere` or comes to declare a width;
+// no_claim=the style sheet is read as text: that the cell is then as wide as that in a browser, that a line stands in no more than six lines at 390 by 844 and that the table is no wider than its card at 1440 by 960 are the browser file's.
+test("a sender's line of the list has a least width of its own, and still breaks anywhere", () => {
+  const inTheList = ".owner-emails-page .owner-email-table .owner-email-from";
+  expect([...ruleOf(inTheList)]).toEqual([["min-width", "11em"]]);
+  // In every window: no block for one size, and none for paper, names it.
+  expect(
+    ownRules()
+      .filter(({ selector }) => selector === inTheList)
+      .map(({ query }) => query),
+  ).toEqual([""]);
+  // The line's own rule is as it was, and declares no width.
+  const line = ruleOf(".owner-emails-page .owner-email-from");
+  expect([...line]).toEqual([
+    ["display", "block"],
+    ["overflow-wrap", "anywhere"],
+  ]);
 });

@@ -43,6 +43,7 @@ import {
   sectionAddress,
 } from "./reading";
 import { SetAside } from "./SetAside";
+import { senderLine } from "./sender";
 import {
   ALREADY_DECIDED,
   COPY_THE_LETTER,
@@ -337,8 +338,9 @@ export function EmailPane({
           <dt>Received</dt>
           <dd>{dayInWords(shown.received_date)}</dd>
           <dt>From</dt>
-          {/* The sender's line as the email wrote it. */}
-          <dd>{shown.from_address}</dd>
+          {/* The sender's line as the email wrote it, with places to
+              break at its address. */}
+          <dd>{senderLine(shown.from_address)}</dd>
         </dl>
         {/* The text is text and is shown as text: React escapes it, and
             nothing here ever sets HTML. */}

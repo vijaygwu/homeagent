@@ -5051,11 +5051,19 @@ h1 + .list-note {
 
 /* The sender's line as the email wrote it and, under it, whose record the
    address is on: each a block of its own in the cell, so that the list
-   gains no column, and a long address wraps anywhere and widens nothing. */
+   gains no column. A long address breaks anywhere inside its cell, and the
+   cell is never narrower than the least width of the sender's line. */
 .owner-emails-page .owner-email-from,
 .owner-emails-page .owner-email-table .owner-email-record {
   display: block;
   overflow-wrap: anywhere;
+}
+
+/* The least width of a sender's line in the list: where the list stands
+   under an open email in a small window, the other columns cannot press
+   the sender's down to a letter's width. */
+.owner-emails-page .owner-email-table .owner-email-from {
+  min-width: 11em;
 }
 
 .owner-emails-page .owner-email-table .owner-email-record {

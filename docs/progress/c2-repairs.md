@@ -37,3 +37,55 @@ The eighteen tests the Vitest file had and the browser file's one test passed be
 | The list's data as a further dependency of the effect (`[shown, listed, list.data, anchor]`) | "a list read again with one document more scrolls nothing more": two scrolls where one is wanted (`var/c2/r1-break-b-vitest.log`). |
 
 **Not shown by a test.** That a list answered 404 scrolls nothing: no section is drawn then, so the effect finds no element under the old condition and under the new, and a test of it could fail under no break. It was read in the code.
+
+## R2. A sender's line that breaks where an address may break
+
+**What "Current State" says was read against the code.** So: the sender's line as the world writes it (`server/world/owner_mail.py:512`), the list's `<span className="owner-email-from">` (`OwnerEmails.tsx:244`), the pane's `dd` under **From** (`EmailPane.tsx:341`), the two rules of `styles.css` (5055 to 5059 and 5078 to 5082) under the comment at 5052 to 5054, the assertions of `styles.test.ts:306` to 312, its nine files (135 to 145, and line 364) and the 500 characters of line 366, and the browser test at line 1689. **Not so, of the browser: see "Stops", stop 1.** At 1440 by 960 with the pane open no closing bracket of a sender of the world stands alone on `main`, and a box four pixels narrower than an address of the world leaves none alone either.
+
+**Tests first, against the code as it is** (`var/c2/r2-vitest-main.log`, `r2-vitest-sender-only.log`, `r2-e2e-main.log`, `r2-e2e-main-c26.log`):
+
+| Test | On the code as it is |
+|---|---|
+| `sender.test.tsx`, three tests (C2-4, R2.1, R2.2) | The file failed by the lack of `sender.tsx`: `Failed to resolve import "./sender"`. With `sender.tsx` written and nothing else changed, the first two passed and the third, that the list and the pane draw the line by `senderLine`, failed: the list's span held the line as one text. |
+| `styles.test.ts`, "a sender's line of the list has a least width of its own, and still breaks anywhere" (C2-7) | The file failed by the lack of `sender.tsx`, which it now imports. With `sender.tsx` written and no rule added, this test failed by the lack of the rule: `expected [] to deeply equal [ [ 'min-width', '11em' ] ]`, and the file's three other tests passed, the one that counts the files with ten. |
+| `owner-emails.spec.ts`, "at 390 by 844 the list and an open reply's form move nothing sideways", with the checks of C2-5 | Failed, by the width and by the lines: each of the twelve senders' lines of the list was 31.875px wide and stood in 10 to 13 lines, and the style sheet's rule declared no least width (`"least": null`). |
+| `owner-emails.spec.ts`, "a box four pixels narrower than a sender's address leaves no last character alone, in the list and in the pane" (C2-6) | **The criterion's own measure passed on the code as it is**, in the list and in the pane: stop 1. The second measure, which the builder added, failed: `the pane: the top of the closing bracket`, expected 357, received 378, the bracket on a line alone. |
+
+**The code.** `sender.tsx` with `senderLine`; the list's span and the pane's `dd` draw it; one rule more in `styles.css`, `min-width: 11em`, and the comment above the rule before it brought to what is so.
+
+**With the code.** 233 Vitest tests in 22 files pass: the page's folder whole and the files of the tree that draw or read an owner's email (`var/c2/r2-vitest-new.log`). Biome and `tsc` pass. The two browser tests pass (`var/c2/r2-e2e-new.log`), and the browser file whole, 8 tests where it had 7 (`var/c2/r2-e2e-new-whole-file.log`), on a development database that held the world's owners' emails and had met no other browser file but the documents'.
+
+**What was measured, with 11em** (`var/c2/r2-scratch-new.log`, a scratch browser file that was deleted after its run):
+
+- At 1440 by 960 with the pane open and every email listed: the card is 628px wide inside and the table 627.6px, as on `main`; the sender's column is 242.5px, where it was about 212px. Every sender's line stands in two lines.
+- At 390 by 844 with the pane open and every email listed: each sender's line is 165px wide, 11 times its own font size of 15px, and stands in two or three lines; the table is 559.5px inside a card of 356px, which scrolls inside itself; the document is 390px, as the window.
+- The address of the sender the test takes is 220.3px on one line in the list, at 15px, which is wider than the least width, 165px, and four pixels.
+
+So C2-6 holds with 11em, and the least width is 11em. No sender of the world stands in more than six lines at 390 by 844: the test of C2-5 reads every sender under "All" as well.
+
+**Deliberate breaks**, each made, seen to fail and put back:
+
+| Break | What failed |
+|---|---|
+| The old code put back: the list's span and the pane's `dd` hold the line as one text, and the rule is gone (`sender.tsx` left in place, so that the tests' files load) | `sender.test.tsx`, the test of the two places; `styles.test.ts`, the test of the rule; the browser test of C2-5, by the width and by the lines as above; and the browser test of C2-6 at its second measure, the closing bracket alone in the pane (`var/c2/r2-break-a-vitest.log`, `r2-break-a-e2e.log`). The criterion's own measure passed under this break, as on `main`. |
+| A least width of 30em | The browser test of C2-6 at the table: the card's content is 844px wide where the card is 628px (`var/c2/r2-break-b-e2e.log`). The test at 390 by 844 passed under this break. |
+
+**Not shown.** That the places to break change what a browser does with a sender's line in the list: with the world's senders nothing in a browser fails where the list's span alone holds the line as one text. The test that reads the two files as text holds the list to `senderLine`, and `sender.test.tsx` holds what `senderLine` gives.
+
+## Stops
+
+### Stop 1 (R2, C2-6): on `main` the test, built as the criterion words it, does not fail
+
+**What the spec says.** "Current State": at 1440 with the pane open, an address a few pixels wider than its column breaks before its last character, so a closing bracket stands on a line alone. C2-6: with the box of a sender's line four pixels narrower than the line's last word, the last character stands on the line of the character before it; the test takes a sender of the world whose line is a name and an address in angle brackets, whose address holds no hyphen before a letter; "On `main` it fails: the last character stands alone."
+
+**What was found** (`var/c2/r2-scratch-main.log`, a scratch browser file run against the code as it is, at 1440 by 960, and deleted after its run). Every address of the made-up world that stands in angle brackets has the form `person-000009@example.com`. The gate's Chromium breaks a line after that hyphen, which stands between a letter and a digit. So on `main`:
+
+- with the pane open the sender's column is 180px and each line stands as `Darlene Smith <person-` and `000009@example.com>`: no bracket stands alone;
+- with the box 2, 4, 8, 12, 20 or 40 pixels narrower than the last word, `<person-000009@example.com>`, 220.3px, the line still stands so: the test as the criterion words it passes;
+- only where the box is narrower than the address's end after its hyphen, `000009@example.com>`, does the browser break anywhere and leave characters alone: with the box 70 pixels narrower than the last word the lines are `<person-`, `000009@example.co` and `m>`.
+
+So the fault is real, for a box a few pixels narrower than the end of an address after its hyphen, and the spec's words for it, and the test C2-6 describes, rest on a hyphen before a digit being no place to break, which is not so in this browser. No sender of the world gives the failure the criterion names: the 16 lines with angle brackets all have that form, and the 17th is a bare address with hyphens before letters.
+
+**What was done.** Nothing of the repair's code rests on it: `senderLine`, the two places and the rule are built as R2 says, and C2-4, C2-5 and C2-7 are shown as their criteria say. The test of C2-6 is built as the criterion words it, in the list and in the pane, and is reported as it is: it passes before the repair and after it, and so shows nothing of the repair but that the table is no wider than its card. Beside it, in the same test, the builder added one measure the spec does not name: the pane's **From** made four pixels narrower than the address's end after its hyphen. That one fails on `main`, with the closing bracket alone, and passes with the repair. It cannot be made in the list: there the end after the hyphen, 161.8px at the list's 15px (`var/c2/r2-scratch-ends.log`), is narrower than the line's least width of 165px, so with the rule in place no sender of the world can show the fault in the list at all, with places to break or without. The test's `no_claim` says all of this.
+
+**For the founder's session to decide.** Whether C2-6's words are brought to what the browser does (the end of the address after its last place to break), whether the second measure stays, and whether the world should hold a sender whose address has no hyphen. R2 is one commit and can be taken back alone.
