@@ -889,7 +889,11 @@ const FORM_REFUSALS: Record<string, number> = {
 // protects=I2-26: whatever the ledger's command refuses, the form says so in words and stays as the person filled it, and the email is not marked;
 // fails_when=a refusal of the table reads otherwise, as `not_expense_account` shown as "Could not save. Try again."; it is not shown in an alert in the form; `mark_email_recorded` is sent after a refusal; the form closes or loses what was typed; or the codes the table has words for are not the codes of I2-4;
 // no_claim=requests are stubbed: that the ledger's command answers each of these codes is held by the server's test of the same list.
-test("every refusal of the ledger's command is said in words, and the form stays as it was filled", async () => {
+test("every refusal of the ledger's command is said in words, and the form stays as it was filled", {
+  // Thirteen refusals, and for each the whole inbox drawn and some forty
+  // characters typed: more than a test's five seconds on a busy machine.
+  timeout: 60_000,
+}, async () => {
   const table: [number, string, string][] = [
     [409, "duplicate", "This vendor already has an invoice with that number."],
     [409, "no_period", "The books have no month for that date."],

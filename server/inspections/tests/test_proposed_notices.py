@@ -414,7 +414,7 @@ def test_a_letter_that_would_be_another_is_shown_as_it_stands_and_can_only_be_re
 def test_a_notice_the_command_would_not_make_is_shown_with_its_code_and_no_letter(
     world: World, clients: dict[str, ApiClient], code: str
 ) -> None:
-    """protects=criterion 15, "the code of `why_no_notice` with the three
+    """protects=criterion 15, "the code of `notice_or_refusal` with the three
     others null" and "one on a closed violation": a proposal of a notice
     that waits is shown wherever the violation has come to, so that it
     can be decided, and says what the command would say of an approval;
@@ -516,7 +516,7 @@ def test_a_proposed_notice_is_shown_on_a_violation_that_was_put_right(
 def test_a_letter_that_would_be_too_long_is_shown_with_its_code(
     world: World, clients: dict[str, ApiClient]
 ) -> None:
-    """protects=criterion 15, the fifth code of `why_no_notice`: a
+    """protects=criterion 15, the fifth code of `notice_or_refusal`: a
     proposed notice whose letter could not be stored is shown as one the
     command would refuse, with no letter;
     fails_when=a proposal for two days whose letter would be over 40,000
@@ -674,7 +674,7 @@ def test_the_reading_writes_nothing_and_what_a_proposed_notice_costs(
     command, or none, whether none, one, two or three were proposed; the
     reading of this violation with nothing proposed sends another number
     of statements than 15; one proposed notice whose letter is drafted
-    adds another number than 24, a second another number than 23, or one
+    adds another number than 13, a second another number than 12, or one
     the command would refuse for the day it carries another number than
     3; or a second proposed notice adds a statement of another text than
     the first's, once its values are taken out;
@@ -682,11 +682,11 @@ def test_the_reading_writes_nothing_and_what_a_proposed_notice_costs(
     are today, written out so that a change is seen. The 15 are one more
     than this violation's reading sent before a notice could be proposed:
     the one statement that names the command. `test_statements.py` holds
-    the same step on its own ground, 15 to 16. The 24 of the first
+    the same step on its own ground, 15 to 16. The 13 of the first
     proposed notice are one for the agents' names, which no row of this
-    violation asked before, eleven for each of the command's two
-    functions and one for the picture; the 23 of each one after it are
-    those without the names; and the 3 are what `why_no_notice` reads
+    violation asked before, eleven for the command's one function, asked
+    once, and one for the picture; the 12 of each one after it are those
+    without the names; and the 3 are what `notice_or_refusal` reads
     before it finds the day too early. No runner of this piece leaves two
     that wait.
     """
@@ -734,8 +734,8 @@ def test_the_reading_writes_nothing_and_what_a_proposed_notice_costs(
         "one refused for its day adds": len(with_three) - len(with_two),
     } == {
         "nothing proposed": 15,
-        "the first proposed notice adds": 24,
-        "the second adds": 23,
+        "the first proposed notice adds": 13,
+        "the second adds": 12,
         "one refused for its day adds": 3,
     }
     # However many wait, the command is named by one statement, which
@@ -751,9 +751,8 @@ def test_the_reading_writes_nothing_and_what_a_proposed_notice_costs(
     assert shapes[-own:] == shapes[-2 * own : -own]
     assert shapes[-own:] == [_shape(sql) for sql in with_one[-own:]]
     assert shapes[: -2 * own] == [_shape(sql) for sql in with_one[:-own]]
-    # Of those 23: the command's two functions ask the same eleven, one
-    # after the other, and the last reads the draft's photograph.
-    assert own == 23
-    assert shapes[-23:-12] == shapes[-12:-1]
+    # Of those 12: the command's one function asks eleven, once, and the
+    # last statement reads the draft's photograph.
+    assert own == 12
     assert '"inspection_photograph"' in with_two[-1]
     assert not any("inspection_photograph_image" in sql for sql in with_three)

@@ -1472,12 +1472,12 @@ class ProposedNoticeOut(Schema):
     proposed_at: str
     # The notice as it would be made for the two days as things stand: its
     # number, its letter and the photograph of the latest sighting. Null,
-    # all three, where `why_no_notice` gives a code for the two days.
+    # all three, where `notice_or_refusal` gives a code for the two days.
     number: int | None
     letter: str | None
     photograph: InspectionPictureOut | None
     # The code the command would refuse the approval with, or null: a code
-    # of `why_no_notice`, or `draft_changed` where the letter above is not
+    # of `notice_or_refusal`, or `draft_changed` where the letter above is not
     # the one that was proposed, by the digest the proposal stored, a
     # proposal that stored none among them.
     refusal: str | None
@@ -1705,11 +1705,11 @@ def _proposed_notice(
     """A proposal of a notice that waits, as the violation's reading sends
     it: the two days its stored payload holds, and for them what
     `make_violation_notice` would say as things stand, by the command's
-    own two functions. Where `why_no_notice` gives a code, that code and
-    no notice. Otherwise the draft's number and letter, with the picture
-    of its photograph; and `draft_changed`, as the command says it, where
-    the digest the proposal stored is not the draft's, a proposal that
-    stored none among them.
+    own one function, asked once. Where `notice_or_refusal` gives a code,
+    that code and no notice. Otherwise the draft's number and letter, with
+    the picture of its photograph; and `draft_changed`, as the command
+    says it, where the digest the proposal stored is not the draft's, a
+    proposal that stored none among them.
 
     None for a proposal whose stored payload holds no two days. The action
     layer stores a payload only once the command's own schema has taken
@@ -1727,16 +1727,16 @@ def _proposed_notice(
         "proposed_by": proposed_by,
         "proposed_at": audit_api.iso_utc(proposal.created_at),
     }
-    refusal = rules.why_no_notice(violation, notice_date, cure_by)
-    if refusal is not None:
+    # One asking: the draft, or the code of what stops the notice.
+    draft = rules.notice_or_refusal(violation, notice_date, cure_by)
+    if isinstance(draft, str):
         return {
             **proposed,
             "number": None,
             "letter": None,
             "photograph": None,
-            "refusal": refusal,
+            "refusal": draft,
         }
-    draft = rules.notice_draft(violation, notice_date, cure_by)
     # The draft's photograph is read by its id, and not looked for among
     # the sightings read above: a finding recorded between the two
     # readings would be the draft's and not theirs.
@@ -1832,10 +1832,10 @@ def read_notice_draft(
     violation = _violation(violation_id)
     if violation is None:
         return Status(404, _NOT_FOUND)
-    refusal = rules.why_no_notice(violation, params.notice_date, params.cure_by)
-    if refusal is not None:
-        return Status(409, {"error_code": refusal})
-    draft = rules.notice_draft(violation, params.notice_date, params.cure_by)
+    # One asking: the draft, or the code of what stops the notice.
+    draft = rules.notice_or_refusal(violation, params.notice_date, params.cure_by)
+    if isinstance(draft, str):
+        return Status(409, {"error_code": draft})
     return Status(
         200,
         {

@@ -4,7 +4,7 @@ import type { components } from "../api/schema";
 import { dayInWords, monthInWords } from "../dates";
 import { amountText } from "../pages/packetText";
 import { type PortalMe, portalApi } from "./client";
-import { PortalHeader } from "./PortalHeader";
+import { PortalHeader, type SignOut } from "./PortalHeader";
 import { duesPath, SignedOut, useLeaveWhenSignedOut } from "./PortalHome";
 import { PORTAL_DATA_KEY } from "./session";
 import { FAILED, LOADING } from "./texts";
@@ -309,12 +309,12 @@ function Year({ dues, year }: { dues: Dues; year: DuesYear }) {
  */
 export function PortalDues({
   owner,
-  onSignOut,
+  signOut,
   onSignedOut,
 }: {
   owner: PortalMe;
-  /** The owner pressed "Sign out". */
-  onSignOut: () => void;
+  /** The two facts of a sign-out and the press, for the header. */
+  signOut: SignOut;
   /** A request answered 401: the session ended without the owner. */
   onSignedOut: () => void;
 }) {
@@ -356,7 +356,7 @@ export function PortalDues({
 
   return (
     <>
-      <PortalHeader owner={owner} onSignOut={onSignOut} />
+      <PortalHeader owner={owner} signOut={signOut} />
       <main className="portal-dues">{content()}</main>
     </>
   );

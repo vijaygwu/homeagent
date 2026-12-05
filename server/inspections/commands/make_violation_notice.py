@@ -26,7 +26,7 @@ from actions.registry import (
     register,
 )
 from inspections.models import Violation, ViolationNotice, ViolationNoticeSighting
-from inspections.rules import notice_draft, why_no_notice
+from inspections.rules import notice_or_refusal
 from ledger.owner import lock_unit
 
 
@@ -85,10 +85,10 @@ class MakeViolationNotice(Command):
     ) -> MakeViolationNoticeResult:
         violation = Violation.objects.get(pk=payload.violation_id)
         lock_unit(violation.unit_id)
-        refusal = why_no_notice(violation, payload.notice_date, payload.cure_by)
-        if refusal is not None:
-            raise CommandError(refusal)
-        draft = notice_draft(violation, payload.notice_date, payload.cure_by)
+        # One asking: the draft, or the code of what stops the notice.
+        draft = notice_or_refusal(violation, payload.notice_date, payload.cure_by)
+        if isinstance(draft, str):
+            raise CommandError(draft)
         # A digest that is given is held, whoever gives it, and only the
         # system actor may give none.
         if payload.letter_sha256 is None:

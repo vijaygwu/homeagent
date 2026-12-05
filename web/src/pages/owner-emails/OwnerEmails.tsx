@@ -35,6 +35,7 @@ import {
   type RowPage,
   statusAsked,
 } from "./reading";
+import { senderLine } from "./sender";
 import { recordWords, SENDS_NOTHING, subjectText } from "./words";
 
 /** A choice of the list in words: the word the lists of what is decided
@@ -237,11 +238,14 @@ export function OwnerEmails() {
                   <td className="owner-email-day">
                     {dayInWords(row.received_date)}
                   </td>
-                  {/* The sender's line as the email wrote it, as text, and
-                      under it whose record the address is on today: a
-                      block of its own, so that the list gains no column. */}
+                  {/* The sender's line as the email wrote it, as text, with
+                      places to break at its address, and under it whose
+                      record the address is on today: a block of its own,
+                      so that the list gains no column. */}
                   <td>
-                    <span className="owner-email-from">{row.from_address}</span>
+                    <span className="owner-email-from">
+                      {senderLine(row.from_address)}
+                    </span>
                     <span className="owner-email-record">
                       {recordWords(row.sender)}
                     </span>

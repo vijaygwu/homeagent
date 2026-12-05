@@ -944,3 +944,121 @@ test("a snippet is split on its markers", () => {
   const places = snippetParts("[[a]][[a]] a [[a]]").map((part) => part.at);
   expect(new Set(places).size).toBe(places.length);
 });
+
+/**
+ * Wait until the page has been drawn with the answer of the document
+ * `id(number)`. The page shows nothing of a document before its list has
+ * arrived, so the answer is looked for where the page keeps it. Its
+ * listeners are told by a timer of zero that was set when the answer was
+ * stored, and React draws in that timer's own turn: one more timer of zero,
+ * set here after the answer is seen, runs after both.
+ */
+async function drawnWithDocument(number: number) {
+  await vi.waitFor(() =>
+    expect(queryClient.getQueryData(["document", id(number)])).toBeDefined(),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+// protects=C2-1: an address that ends in a section's anchor scrolls to that section once and gives it the focus where the document's answer comes before the list's;
+// fails_when=the scroll is tried only when the document arrives, while no section is in the page, and never again once the list has arrived;
+// no_claim=requests are stubbed and jsdom lays nothing out: that the section is then in view is the browser file's (C2-2).
+test("with the document answered before the list, an address ending #s-4.3 scrolls to that section once", async () => {
+  let answerList: ((response: Response) => void) | undefined;
+  stubFetch(
+    routes({
+      [LIST]: () =>
+        new Promise<Response>((resolve) => {
+          answerList = resolve;
+        }),
+    }),
+  );
+  renderPage(`${PAGE}/${id(1)}#s-4.3`);
+
+  // The document is there and the list is not: no section is in the page,
+  // and nothing was scrolled.
+  await drawnWithDocument(1);
+  expect(answerList).toBeDefined();
+  expect(screen.getByText("Loading documents…")).toBeTruthy();
+  expect(document.querySelector("#s-4\\.3")).toBeNull();
+  expect(scrolledTo).toEqual([]);
+
+  answerList?.(json(200, LISTED));
+  const article = await shown(DECLARATION.title);
+  const target = article.querySelector("#s-4\\.3");
+  expect(target).not.toBeNull();
+  await vi.waitFor(() => expect(scrolledTo).toEqual([target]));
+  expect(document.activeElement).toBe(target);
+  expect(address()).toBe(`${PAGE}/${id(1)}#s-4.3`);
+});
+
+// protects=C2-3: a list that is read again after the document and the list both arrived, and is answered with one document more, scrolls nothing more: the section was scrolled to once;
+// fails_when=the scroll hangs on the list's answer itself, so that every new answer of the list scrolls the page back to the section a person has read on from;
+// no_claim=requests are stubbed; the list is read again by the test, through the page's own cache, as a browser that comes back on line reads it again.
+test("a list read again with one document more scrolls nothing more", async () => {
+  let reads = 0;
+  stubFetch(
+    routes({
+      [LIST]: () => {
+        reads += 1;
+        // The first answer holds no second amendment; the second holds it.
+        return json(
+          200,
+          reads === 1 ? { ...LISTED, items: ITEMS.slice(0, 6) } : LISTED,
+        );
+      },
+    }),
+  );
+  renderPage(`${PAGE}/${id(1)}#s-4.3`);
+
+  const article = await shown(DECLARATION.title);
+  const target = article.querySelector("#s-4\\.3");
+  expect(target).not.toBeNull();
+  await vi.waitFor(() => expect(scrolledTo).toEqual([target]));
+  expect(
+    within(list()).queryByRole("link", { name: SECOND_AMENDMENT.title }),
+  ).toBeNull();
+
+  await queryClient.refetchQueries({ queryKey: ["documents", ASSOCIATION_ID] });
+  // The second answer is drawn: the amendment is in the list, as a row of
+  // its own and under the declaration.
+  expect(
+    await within(list()).findAllByRole("link", {
+      name: SECOND_AMENDMENT.title,
+    }),
+  ).toHaveLength(2);
+  expect(reads).toBe(2);
+  // One more turn of the timers, so that an effect of that drawing has run.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(scrolledTo).toEqual([target]);
+});
+
+// protects=R1: a list that failed, and is read on Try again after the document arrived, scrolls to the section once when it arrives;
+// fails_when=the scroll is tried only when the document arrives, so that a list that comes later, by a second reading, leaves the page at its top;
+// no_claim=requests are stubbed and jsdom lays nothing out.
+test("a list that failed and is read again after the document arrived scrolls to the section once", async () => {
+  let listFails = true;
+  stubFetch(
+    routes({
+      [LIST]: () =>
+        listFails ? json(500, { detail: "Server error" }) : json(200, LISTED),
+    }),
+  );
+  renderPage(`${PAGE}/${id(1)}#s-4.3`);
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Could not load the documents.");
+  await drawnWithDocument(1);
+  expect(document.querySelector("#s-4\\.3")).toBeNull();
+  expect(scrolledTo).toEqual([]);
+
+  listFails = false;
+  await userEvent.click(
+    within(alert).getByRole("button", { name: "Try again" }),
+  );
+  const article = await shown(DECLARATION.title);
+  const target = article.querySelector("#s-4\\.3");
+  expect(target).not.toBeNull();
+  await vi.waitFor(() => expect(scrolledTo).toEqual([target]));
+  expect(document.activeElement).toBe(target);
+});

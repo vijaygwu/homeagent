@@ -187,11 +187,16 @@ export function Documents() {
     },
   });
 
-  // The section the address names after #, once the document is shown.
+  // The section the address names after #, once the document is shown. A
+  // section is in the page only when the document and the list are both
+  // there, in whichever order they arrived, so the scroll waits for both.
+  // Whether the list is there is all it asks of the list: a list that is
+  // read again with another answer scrolls nothing more.
   const shown = chosen.data;
+  const listed = list.data !== undefined && list.data !== null;
   const anchor = decodeURIComponent(location.hash.slice(1));
   useEffect(() => {
-    if (!shown || anchor === "") {
+    if (!shown || !listed || anchor === "") {
       return;
     }
     const section = document.getElementById(anchor);
@@ -199,7 +204,7 @@ export function Documents() {
       section.scrollIntoView();
       section.focus({ preventScroll: true });
     }
-  }, [shown, anchor]);
+  }, [shown, listed, anchor]);
 
   /** Put the search in the address, or take it out; the rest stays. */
   function search(text: string) {

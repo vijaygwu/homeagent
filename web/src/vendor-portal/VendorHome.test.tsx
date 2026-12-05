@@ -1176,12 +1176,13 @@ function isOfTheOwnersPortal(name: string): boolean {
   return /(^|\/)portal(\/|$)/.test(name);
 }
 
-// protects="What is a sibling of what" and the holding's second point: nothing under `web/src/vendor-portal/` imports a file of `web/src/portal/`: each sibling is written as the vendor's own; the folder holds the nine files the owner's has a sibling for and the two files of tests, no two of which differ only in the case of their names; and the page takes a state's words and its class from the table of states, a day from `dayInWords` and an amount from `amountText`, and writes none itself;
+// protects="What is a sibling of what" and the holding's second point: nothing under `web/src/vendor-portal/` imports a file of `web/src/portal/`: each sibling is written as the vendor's own; the folder holds the ten files the owner's has a sibling for and the four files of tests, no two of which differ only in the case of their names; and the page takes a state's words and its class from the table of states, a day from `dayInWords` and an amount from `amountText`, and writes none itself;
 // fails_when=a file of the vendor's screens, a test among them, imports a file of the owner's portal, by any path that leads into a folder named `portal`; a file is missing, or one is added and this list is not brought to it; two names differ only in case; a file writes "Not paid", "Received", "Approved" or "Paid" as a text of its own, or the class of a pill of a colour; or the page writes an amount with `formatCents`, which leaves a zero empty, or a day as stored;
 // no_claim=the sources are read as text: a path put together from parts, or a word put together another way, would not be seen. That the two portals share nothing at run time is not claimed: both use the shared client's `csrfToken`, the generated types and the helpers every page uses.
 test("no file of the vendor's screens imports the owner's portal, and the page takes its words from the table of states", () => {
   const every = filesOfTheScreens();
   expect([...every.keys()]).toEqual([
+    "SignOut.test.tsx",
     "VendorActivate.tsx",
     "VendorHeader.tsx",
     "VendorHome.test.tsx",
@@ -1192,6 +1193,8 @@ test("no file of the vendor's screens imports the owner's portal, and the page t
     "client.ts",
     "company.ts",
     "session.ts",
+    "tabs.test.tsx",
+    "tabs.ts",
     "texts.ts",
   ]);
   // No two differ only in the case of their names (monthly list rule 8).
@@ -1233,7 +1236,7 @@ test("no file of the vendor's screens imports the owner's portal, and the page t
   const pages = [...every]
     .filter(([name]) => !name.includes(".test."))
     .map(([name, source]): [string, string] => [name, code(source)]);
-  expect(pages).toHaveLength(9);
+  expect(pages).toHaveLength(10);
   // None writes a state's words, between quotation marks or between two
   // tags, or the class of a pill of a colour (look rule 5).
   const words =

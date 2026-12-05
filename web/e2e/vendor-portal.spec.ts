@@ -655,9 +655,9 @@ async function follow(page: Page, choice: Choice) {
     .click();
 }
 
-// protects=criterion 16 of docs/specs/m3-5-a-vendors-own-view.md, in a real browser: a manager invites a vendor from the card "Portal access" of the vendor's page and takes the sign-up link the card shows; the vendor opens it in a browser of its own, sets a password, and reads its three figures, the days to pay and every one of its invoices as the world's own events have them, under "Not paid", "Paid" and "All"; signs out and signs in again at the address the card shows for the company; is refused the staff's app and the owner's; and once the manager disables the login, the vendor's next request leaves it at the sign-in, where the password no longer signs in;
-// fails_when=the card does not open on "No login" with the one button Invite, does not show the sign-in address of the company, or after the press does not show a link of this site, "Invited" with its day and the buttons New link and Disable; the link does not open the page that sets a password for the vendor's address, or leaves its token in the address; the vendor's page shows another company or vendor, a figure, a count, a noun or the days to pay that differ from the ones worked out from events.jsonl, a row too many or too few, a row out of order, a cell that differs in the invoice's number, its association, a day, the amount, the state or its pill, the day it was approved, the day it was paid, the way or the transfer's reference, a button Load more, or a description of an invoice; a choice is not a link of the `nav` Show, does not keep its address or is not marked; signing out does not lead to the company's sign-in address, or signing in there does not show the same page; the vendor's session is answered anything but 401 by `GET /api/me` or `GET /api/portal/me`, or opening `/` or `/portal` shows anything but those apps' own sign-in, or ends the vendor's session; the card does not then read "Active" with "Signs in as" and the vendor's address, or after Disable "Disabled" with the one button Enable; the vendor's next request does not lead to the sign-in, or the password still signs in; the world's files give the vendor anything but two bills in one association, one approved and one paid by a bank transfer with its reference; or a page sends a request that is not a GET beyond the sign-ins, the invite, the taking of its link, the change of access, and the vendor's own five;
-// no_claim=Chromium only; one vendor, the one zz-vendor-choice.ts chooses, with bills in one association, since `make check` gives books to `assoc-001` alone before this file runs; so a received bill, a check's number, a second association and a second page are not met here: the page tests hold them with answers written out, and the photographs' file draws them from made-up values. The figures are worked out here from world.json, events.jsonl and replay-report.json, by the rule of a bill's state written out a second time. The password is made up here and never shown, and the link is compared and never shown; what the card shows beside a link is read once and held after the manager's browser is closed, so the card is not watched while it shows one. That a link works once, the lockout, and what the server refuses of another vendor's bills are the server's own tests.
+// protects=criterion 16 of docs/specs/m3-5-a-vendors-own-view.md, in a real browser: a manager invites a vendor from the card "Portal access" of the vendor's page and takes the sign-up link the card shows; the vendor opens it in a browser of its own, sets a password, and reads its three figures, the days to pay and every one of its invoices as the world's own events have them, under "Not paid", "Paid" and "All"; signs out, at which a second tab of its browser that shows its page arrives at the company's sign-in page by itself (C2-16 of docs/specs/c2-a-second-round-of-repairs.md), and signs in again at the address the card shows for the company; is refused the staff's app and the owner's; and once the manager disables the login, the vendor's next request leaves it at the sign-in, where the password no longer signs in;
+// fails_when=the card does not open on "No login" with the one button Invite, does not show the sign-in address of the company, or after the press does not show a link of this site, "Invited" with its day and the buttons New link and Disable; the link does not open the page that sets a password for the vendor's address, or leaves its token in the address; the vendor's page shows another company or vendor, a figure, a count, a noun or the days to pay that differ from the ones worked out from events.jsonl, a row too many or too few, a row out of order, a cell that differs in the invoice's number, its association, a day, the amount, the state or its pill, the day it was approved, the day it was paid, the way or the transfer's reference, a button Load more, or a description of an invoice; a choice is not a link of the `nav` Show, does not keep its address or is not marked; signing out does not lead to the company's sign-in address, or signing in there does not show the same page; the second tab still shows the vendor's page, or stands at another address than the company's sign-in page, after the first tab signed out; the vendor's session is answered anything but 401 by `GET /api/me` or `GET /api/portal/me`, or opening `/` or `/portal` shows anything but those apps' own sign-in, or ends the vendor's session; the card does not then read "Active" with "Signs in as" and the vendor's address, or after Disable "Disabled" with the one button Enable; the vendor's next request does not lead to the sign-in, or the password still signs in; the world's files give the vendor anything but two bills in one association, one approved and one paid by a bank transfer with its reference; or a page sends a request that is not a GET beyond the sign-ins, the invite, the taking of its link, the change of access, and the vendor's own five;
+// no_claim=Chromium only; one vendor, the one zz-vendor-choice.ts chooses, with bills in one association, since `make check` gives books to `assoc-001` alone before this file runs; so a received bill, a check's number, a second association and a second page are not met here: the page tests hold them with answers written out, and the photographs' file draws them from made-up values. The figures are worked out here from world.json, events.jsonl and replay-report.json, by the rule of a bill's state written out a second time. The password is made up here and never shown, and the link is compared and never shown; what the card shows beside a link is read once and held after the manager's browser is closed, so the card is not watched while it shows one. That a link works once, the lockout, and what the server refuses of another vendor's bills are the server's own tests. The second tab is a second page of the vendor's browser context, opened at the portal's own address and closed before the step ends: a sign-in in another tab, and a browser with no BroadcastChannel, are the page tests'.
 test("a manager invites a vendor, who sets a password and reads where its invoices stand", async ({
   browser,
 }) => {
@@ -818,12 +818,30 @@ test("a manager invites a vendor, who sets a password and reads where its invoic
   await follow(page, NOT_PAID);
   await expectInvoices(page, held, NOT_PAID);
 
+  // A second tab of the same browser, which shares the vendor's session
+  // and shows the vendor's page (C2-16). It is opened at the portal's own
+  // address: it is shown no link and handed no password.
+  const otherTab = await context.newPage();
+  await otherTab.goto("/vendor-portal");
+  await expect(
+    otherTab.getByRole("heading", { name: "Your invoices", exact: true }),
+  ).toBeVisible();
+  await expect(otherTab.getByRole("banner")).toContainText(chosen.name);
+
   // Signed out, the page shown is the sign-in page of that company for
   // its vendors, the address the card shows, and /vendor-portal leads to
   // it too.
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(signInAddress);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  // The second tab was told, and arrives at that sign-in page by itself:
+  // nothing was pressed in it.
+  await expect(otherTab).toHaveURL(signInAddress);
+  await expect(
+    otherTab.getByRole("heading", { name: "Sign in" }),
+  ).toBeVisible();
+  await expect(otherTab.getByRole("banner")).toHaveCount(0);
+  await otherTab.close();
   await page.goto("/vendor-portal");
   await expect(page).toHaveURL(signInAddress);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

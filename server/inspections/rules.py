@@ -1,11 +1,13 @@
 """What stops a finding, a notice and a closing: one function each,
 written here once (docs/specs/m4-7-1-inspections.md, "Commands").
 
-`why_no_finding`, `why_no_notice` and `why_not_to_close` each give the
-code of the first thing that stops the command, in the order the spec
-gives, or None. The three handlers ask them, under the home's lock, and
-the reading that drafts a letter asks `why_no_notice` too, so that a page
-is told what the command would say.
+`why_no_finding` and `why_not_to_close` each give the code of the first
+thing that stops the command, in the order the spec gives, or None, and
+`notice_or_refusal` gives that code for a notice or, where nothing stops
+it, the notice's draft: one answer, which a caller asks once and acts on.
+The three handlers ask them, under the home's lock, and the reading that
+drafts a letter asks `notice_or_refusal` too, so that a page is told what
+the command would say.
 
 Since the agent reads the photographs
 (docs/specs/m4-7-2-photograph-reading.md) a closing has two refusals
@@ -258,13 +260,16 @@ def _drafted(
     )
 
 
-def why_no_notice(
+def notice_or_refusal(
     violation: Violation, notice_date: datetime.date, cure_by: datetime.date
-) -> str | None:
-    """What stops a notice of a violation for two days, or None. A draft
-    that has changed is the command's own to say: a reading has none."""
-    drafted = _drafted(violation, notice_date, cure_by)
-    return drafted if isinstance(drafted, str) else None
+) -> NoticeDraft | str:
+    """The notice of a violation that would be made for two days, or the
+    code of the first thing that stops it: the two in one answer, read
+    once. A caller acts on that one answer and asks nothing a second
+    time, so that nothing recorded between two askings can contradict
+    what it was told. A draft that has changed is the command's own to
+    say: a reading has none."""
+    return _drafted(violation, notice_date, cure_by)
 
 
 class NoNotice(Exception):
@@ -274,8 +279,9 @@ class NoNotice(Exception):
 def notice_draft(
     violation: Violation, notice_date: datetime.date, cure_by: datetime.date
 ) -> NoticeDraft:
-    """The notice that would be made for two days. Asked only where
-    `why_no_notice` gives None for them."""
+    """The notice that would be made for two days. Asked by tests that
+    want a draft and nothing else: no file of the product calls it, and
+    a test holds that. The product asks `notice_or_refusal`."""
     drafted = _drafted(violation, notice_date, cure_by)
     if not isinstance(drafted, NoticeDraft):
         raise NoNotice(drafted)

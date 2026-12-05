@@ -1116,7 +1116,7 @@ def test_what_stops_a_notice_stops_the_proposing_with_its_code(
     force; the same for `before_last_seen`, where the last sighting's
     round was walked after the day handed in; or the notice is not
     proposed once the line is in force again, or on the round's own day;
-    no_claim=two of the five codes of `why_no_notice`. `letter_too_long`
+    no_claim=two of the five codes of `notice_or_refusal`. `letter_too_long`
     has the test below. The two others cannot hold once a look under the
     same lock said `seen_again`: `closed`, since the look found no
     closing, and `before_last_notice`, since the look found the day

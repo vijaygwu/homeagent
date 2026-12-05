@@ -224,3 +224,79 @@ test("a manager opens and searches an association's documents", async ({
   await expect(amended).toContainText(quorum.text);
   await expect(amended).not.toContainText("Replaced by");
 });
+
+// protects=C2-2: an address that names a section shows that section in view in a real browser where the document's answer arrives before the list's, as it can for a person who follows a cited section with neither reading cached;
+// fails_when=the page stays at its top with the section drawn below the window's foot, as it did while the scroll was tried once, when the document arrived, and never again;
+// no_claim=Chromium only; one document of one association; the order of the two answers is made by the test, which holds the list's answer back until the document's was received and the page has painted twice since: a page that had not taken the document's answer in by then would pass with the old code as well.
+test("a section's address shows the section in view when the document answers before the list", async ({
+  page,
+}) => {
+  const password = process.env.HA_STAFF_PASSWORD;
+  expect(password, "HA_STAFF_PASSWORD must be set").toBeTruthy();
+  const firstName = associationName("assoc-001");
+
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(MANAGER_EMAIL);
+  await page.getByLabel("Password").fill(password ?? "");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/associations$/);
+
+  // The declaration's last section, which stands below the window's foot
+  // while the page is at its top.
+  await openDocuments(page, firstName);
+  await list(page)
+    .getByRole("link", { name: /^Declaration of / })
+    .click();
+  await expect(page).toHaveURL(
+    /\/associations\/[0-9a-f-]{36}\/documents\/[0-9a-f-]{36}$/,
+  );
+  const sections = page.locator("article section.document-section");
+  await expect(sections.first()).toBeVisible();
+  const anchor = (await sections.last().getAttribute("id")) ?? "";
+  expect(anchor).toMatch(/^s-\d/);
+  await expect(sections.last()).not.toBeInViewport();
+  const path = new URL(page.url()).pathname;
+  const documentId = path.split("/").at(-1) ?? "";
+
+  // From here the list's answer waits for the test, and the document's does
+  // not.
+  let release: () => void = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  const listAddress = /\/api\/associations\/[0-9a-f-]{36}\/documents$/;
+  await page.route(listAddress, async (route) => {
+    held += 1;
+    await released;
+    await route.continue();
+  });
+  const documentAnswer = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/documents/${documentId}`,
+  );
+  // The address is opened as a new page is: a blank page first, so that
+  // nothing read before is still held.
+  await page.goto("about:blank");
+  await page.goto(`${path}#${anchor}`);
+  const answered = await documentAnswer;
+  expect(answered.status()).toBe(200);
+  await answered.finished();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  // The document is there and the list is not: no section is drawn.
+  await expect(page.getByText("Loading documents…")).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(0);
+  expect(held).toBe(1);
+
+  release();
+  const target = section(page, anchor.slice(2));
+  await expect(target).toBeInViewport();
+  await expect(target).toBeFocused();
+  expect(held).toBe(1);
+  await page.unroute(listAddress);
+});

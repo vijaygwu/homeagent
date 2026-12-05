@@ -1019,6 +1019,219 @@ async function expectNoSidewaysScroll(
   expect(widths.document, where).toBeLessThanOrEqual(widths.window);
 }
 
+/** The most lines a sender's line of the world may stand in at 390 by 844
+ * (docs/specs/c2-a-second-round-of-repairs.md, C2-5). */
+const MOST_LINES = 6;
+
+/** The rule of the style sheet that gives a sender's line of the list its
+ * least width. */
+const LEAST_WIDTH_RULE =
+  ".owner-emails-page .owner-email-table .owner-email-from";
+
+type SenderLines = {
+  /** The least width the style sheet's rule declares, as written. */
+  least: string | null;
+  lines: { text: string; width: number; fontSize: number; lines: number }[];
+};
+
+/** Every sender's line of the list as the browser laid it out: its text,
+ * its box's width, its own font size, and the lines it stands in, counted
+ * by the tops of the boxes of its text. With them the least width, read
+ * from the style sheet's own rule. */
+async function senderLines(page: Page): Promise<SenderLines> {
+  return page
+    .getByRole("main")
+    .locator("table.owner-email-table .owner-email-from")
+    .evaluateAll((elements, selector) => {
+      let least: string | null = null;
+      for (const sheet of Array.from(document.styleSheets)) {
+        for (const rule of Array.from(sheet.cssRules)) {
+          if (rule instanceof CSSStyleRule && rule.selectorText === selector) {
+            least = rule.style.minWidth;
+          }
+        }
+      }
+      return {
+        least,
+        lines: elements.map((element) => {
+          const text = document.createRange();
+          text.selectNodeContents(element);
+          const tops = new Set(
+            Array.from(text.getClientRects()).map((box) => Math.round(box.top)),
+          );
+          return {
+            text: element.textContent ?? "",
+            width: element.getBoundingClientRect().width,
+            fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+            lines: tops.size,
+          };
+        }),
+      };
+    }, LEAST_WIDTH_RULE);
+}
+
+/** What is wrong with the sender's lines of a list: a line narrower than
+ * its least width, the rule's number of em of the line's own font size,
+ * and a line that stands in more lines than a sender of the world may.
+ * Half a pixel is a browser's rounding. */
+function senderFaults(found: SenderLines): string[] {
+  const em = Number.parseFloat(found.least ?? "");
+  return found.lines.flatMap((line) => {
+    const least = em * line.fontSize;
+    return [
+      ...(line.width + 0.5 >= least
+        ? []
+        : [
+            `${line.text}: ${line.width}px wide, its least width is ${least}px`,
+          ]),
+      ...(line.lines <= MOST_LINES
+        ? []
+        : [`${line.text}: ${line.lines} lines`]),
+    ];
+  });
+}
+
+/** The sender's lines of the list are each as wide as their least width
+ * and stand in no more than six lines; `rows` is how many the list holds. */
+async function expectSenderLines(
+  page: Page,
+  rows: number,
+  where: string,
+): Promise<void> {
+  const found = await senderLines(page);
+  expect(found.lines.length, where).toBe(rows);
+  expect({ least: found.least, faults: senderFaults(found) }, where).toEqual({
+    least: expect.stringMatching(/^\d+em$/),
+    faults: [],
+  });
+}
+
+/** How wide the end of a sender's line from `after` on is on the page
+ * itself, as the box stands: the width of a range over those characters,
+ * where they all stand on one line, and null where they do not. It
+ * changes nothing. */
+async function endOnThePage(
+  box: Locator,
+  after: " " | "-",
+): Promise<number | null> {
+  return box.evaluate((element, from) => {
+    const text = element.textContent ?? "";
+    const start = text.lastIndexOf(from) + 1;
+    // The characters of the end, each as a range of its own, in the nodes
+    // the text stands in.
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const whole = document.createRange();
+    const tops = new Set<number>();
+    let before = 0;
+    let begun = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = (node.textContent ?? "").length;
+      for (let at = Math.max(start - before, 0); at < length; at += 1) {
+        const one = document.createRange();
+        one.setStart(node, at);
+        one.setEnd(node, at + 1);
+        tops.add(Math.round(one.getBoundingClientRect().top));
+        if (!begun) {
+          whole.setStart(node, at);
+          begun = true;
+        }
+        whole.setEnd(node, at + 1);
+      }
+      before += length;
+    }
+    return begun && tops.size === 1
+      ? whole.getBoundingClientRect().width
+      : null;
+  }, after);
+}
+
+/** A box that holds a sender's line, made `short` pixels narrower than
+ * the end of the line from `after` on is wide, and what the browser then
+ * made of that end: its text; the width it has on one line, by the box's
+ * own font; the least width the browser holds the box to, nothing where it
+ * holds it to none; the box's inner width once it was set; and the tops of
+ * the end's first character, of the line's last character and of the
+ * character before it. `after` is the character the end begins after, the
+ * last of its kind in the line. Nothing but the box's width is changed,
+ * but where `leastWidthAside` is given: the box's least width is then set
+ * to nothing as well, for this one measure, so that a box whose rule holds
+ * it wider than the end can be made narrower than the end. */
+async function narrowedBy(
+  box: Locator,
+  after: " " | "-",
+  short: number,
+  leastWidthAside = false,
+): Promise<{
+  end: string;
+  endWidth: number;
+  least: number;
+  inner: number;
+  first: number;
+  beforeLast: number;
+  last: number;
+}> {
+  return box.evaluate(
+    (element, [from, less, aside]) => {
+      const text = element.textContent ?? "";
+      const start = text.lastIndexOf(from) + 1;
+      const end = text.slice(start);
+      if (aside) {
+        (element as HTMLElement).style.minWidth = "0";
+      }
+      const style = getComputedStyle(element);
+      // The end's width on one line, measured off the page.
+      const context = document.createElement("canvas").getContext("2d");
+      if (context === null) {
+        throw new Error("the browser gave no canvas to measure a text with");
+      }
+      context.font = style.font;
+      const endWidth = context.measureText(end).width;
+      (element as HTMLElement).style.width = `${endWidth - less}px`;
+      // The top of the box of one character of the line, by its place in
+      // the text: the text stands in several nodes once it holds places to
+      // break.
+      const topOf = (place: number): number => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let before = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const length = (node.textContent ?? "").length;
+          if (place < before + length) {
+            const one = document.createRange();
+            one.setStart(node, place - before);
+            one.setEnd(node, place - before + 1);
+            return Math.round(one.getBoundingClientRect().top);
+          }
+          before += length;
+        }
+        throw new Error(`the line holds no character at ${place}`);
+      };
+      const sides = (names: string[]) =>
+        names.reduce(
+          (sum, name) => sum + Number.parseFloat(style.getPropertyValue(name)),
+          0,
+        );
+      return {
+        end,
+        endWidth,
+        // "auto", for a box with no least width of its own, is none.
+        least: Number.parseFloat(style.minWidth) || 0,
+        inner:
+          element.getBoundingClientRect().width -
+          sides([
+            "padding-left",
+            "padding-right",
+            "border-left-width",
+            "border-right-width",
+          ]),
+        first: topOf(start),
+        beforeLast: topOf(text.length - 2),
+        last: topOf(text.length - 1),
+      };
+    },
+    [after, short, leastWidthAside] as const,
+  );
+}
+
 /** Photograph the whole page into var/look/ under `name`, over what is
  * there, once the four counts beside the side links have arrived, so that
  * a run's pictures are a run's. */
@@ -1683,9 +1896,9 @@ test("a manager adds an email from the address of an owner of one home, reads wh
   expect(sent).toEqual([sentFor(RECEIVE)]);
 });
 
-// protects=part 6 and look rules 6 and 13: on a telephone a person can read the list and answer an email: at 390 by 844 nothing moves the page sideways with the list alone, with an email open, with the reply's form open, with the results of its search and with the figures of the home's account; the table scrolls inside its card; and the open email stands before the list;
-// fails_when=at 390 by 844 the document is wider than the window in one of those five states; the table's card does not scroll sideways or is wider than the window; the open email's pane does not end above the list; the form does not open with the sender's home chosen; Enter in the search's box sends the reply's form instead of searching; the search finds nothing or the figures are not six; Cancel does not close the form; or the page sends anything;
-// no_claim=Chromium only; one size of window; the email that asks about a payment, which no part of this file changes; what the page says there is held by the parts before, at 1440 by 960; no photograph is taken at this size. It sends nothing.
+// protects=part 6 and look rules 6 and 13: on a telephone a person can read the list and answer an email: at 390 by 844 nothing moves the page sideways with the list alone, with an email open, with the reply's form open, with the results of its search and with the figures of the home's account; the table scrolls inside its card; the open email stands before the list; and, C2-5, with an email open every sender's line of the list is at least as wide as its least width, the style sheet's own number of em of the line's own font size, and stands in no more than six lines, for the list as it opens and for every email under "All";
+// fails_when=at 390 by 844 the document is wider than the window in one of those five states, or with every email listed; a sender's line of the list is narrower than its least width, as it was while the other columns left its cell some forty pixels; a sender's line stands in more than six lines, counted by the tops of the boxes of its text; the style sheet's rule for a sender's line of the list declares no least width in em; a sender's line of the world's file is not in the list under "All"; the table's card does not scroll sideways or is wider than the window; the open email's pane does not end above the list; the form does not open with the sender's home chosen; Enter in the search's box sends the reply's form instead of searching; the search finds nothing or the figures are not six; Cancel does not close the form; or the page sends anything;
+// no_claim=Chromium only; one size of window; the email that asks about a payment, which no part of this file changes; what the page says there is held by the parts before, at 1440 by 960; no photograph is taken at this size; the senders are the world's seventeen and the one a part before added. It sends nothing.
 test("at 390 by 844 the list and an open reply's form move nothing sideways", async ({
   page,
 }) => {
@@ -1720,6 +1933,13 @@ test("at 390 by 844 the list and an open reply's form move nothing sideways", as
     list?.y ?? 0,
   );
   await expectNoSidewaysScroll(page, TELEPHONE, "an open email");
+  // The list under the open email: every sender's line is as wide as its
+  // least width and stands in no more than six lines (C2-5).
+  await expectSenderLines(
+    page,
+    await rowsOf(page).count(),
+    "the list under an open email",
+  );
 
   // The reply's form, with an answer typed.
   await pane.getByRole("button", { name: WRITE_A_REPLY, exact: true }).click();
@@ -1758,6 +1978,134 @@ test("at 390 by 844 the list and an open reply's form move nothing sideways", as
     .click();
   await form.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(form).toHaveCount(0);
+
+  // And every sender of the world, under "All", with the email still open:
+  // the seventeen of the world's file, and the one a part before added from
+  // an address of the world.
+  await choiceOf(page).selectOption({ label: "All" });
+  await expect(page).toHaveURL(/\/owner-emails\/[0-9a-f-]{36}\?status=all$/);
+  await expect(paneOf(page)).toBeVisible();
+  const every = mail().emails.length;
+  await expect
+    .poll(() => rowsOf(page).count(), { message: "the rows under All" })
+    .toBeGreaterThanOrEqual(every);
+  const all = await senderLines(page);
+  for (const line of mail().emails) {
+    expect(
+      all.lines.map((found) => found.text),
+      line.key,
+    ).toContain(line.from_address);
+  }
+  await expectSenderLines(
+    page,
+    await rowsOf(page).count(),
+    "every email under an open email",
+  );
+  await expectNoSidewaysScroll(page, TELEPHONE, "every email");
+
+  // This test sends nothing.
+  expect(sent).toEqual([]);
+});
+
+// protects=C2-6: a sender's line breaks where an address may break, after its `@` and before a `.`, so that a box a few pixels narrower than an end of the address a browser cannot break otherwise leaves no last character on a line alone; and at 1440 by 960 with the pane open the list's table is no wider than its card, with the least width a sender's line now has. Two measures, each in the list and in the pane: the criterion's own, with the box four pixels narrower than the line's last word, the address in its angle brackets; and one more, with the box four pixels narrower than the address's end after its hyphen;
+// fails_when=with the box of a sender's line four pixels narrower than the line's last word, the last character of the line stands on another line than the character before it, in the list or in the pane; with the list's line or the pane's From four pixels narrower than the address's end after its hyphen, the closing bracket stands on a line alone, as it does while the line is one text that can only break anywhere; the width the test measures for that end off the page is not the page's own for those characters within a pixel; or the table of the list is wider than its card at 1440 by 960 with the pane open;
+// no_claim=Chromium only; one sender of the world, the one whose email asks about a payment, a name and an address in angle brackets whose address holds no hyphen before a letter. The criterion's own measure does not fail on the code before this piece: this browser breaks every address of the world after its hyphen, which stands between a letter and a digit, so the last word never has to break inside (the progress file, "Stops"). The second measure is the one that fails there. In the list the address's end after its hyphen is narrower than the line's least width, so for that one measure the test sets the least width of the one box aside, with an inline `min-width: 0` beside the width it sets: the list as a person meets it cannot be made to show the fault, and the measure holds the places to break and not the rule. An end's width on one line is measured off the page with the box's own font, and held twice: to the page's own width of those characters, a range over them while they stand on one line, within a pixel, so that a measure that was too narrow cannot pass; and by the end then standing in two lines, so that one that was too wide fails. The box's width, and for the one measure its least width, are all the test changes; a name or a part of an address longer than its box still breaks anywhere. It sends nothing.
+test("a box four pixels narrower than a sender's address leaves no last character alone, in the list and in the pane", async ({
+  page,
+}) => {
+  const sent = watchSent(page);
+  const line = choose().payment;
+  // A name and an address in angle brackets, with no hyphen before a
+  // letter in the address: a browser may break after such a hyphen.
+  const address = /^[^<>]+ <([^<>\s]+@[^<>\s]+)>$/.exec(line.from_address)?.[1];
+  expect(address, line.from_address).toBeTruthy();
+  expect(address).not.toMatch(/-\p{L}/u);
+  await signIn(page, manager());
+  await openList(page);
+  const pane = await openEmail(page, line);
+  const main = page.getByRole("main");
+
+  // With the pane open the list's table is no wider than its card.
+  const card = await main
+    .locator(".owner-email-list > .table-card")
+    .evaluate((element) => ({
+      inner: element.clientWidth,
+      scrolls: element.scrollWidth,
+      table: element.querySelector("table")?.getBoundingClientRect().width,
+    }));
+  expect(card.scrolls).toBeLessThanOrEqual(card.inner);
+  expect(card.table).toBeLessThanOrEqual(card.inner);
+
+  const inTheList = rowFor(page, line).locator(".owner-email-from");
+  const inThePane = valueBeside(pane.locator("dl.owner-email-head"), "From");
+  const short = 4;
+  // Before a box is touched: how wide the page itself draws the address's
+  // end after its hyphen, in each box, where that end stands on one line.
+  const drawn = {
+    "the list": await endOnThePage(inTheList, "-"),
+    "the pane": await endOnThePage(inThePane, "-"),
+  };
+  // The criterion's measure: the line's last word, the address in its
+  // angle brackets.
+  for (const [where, box] of [
+    ["the list", inTheList],
+    ["the pane", inThePane],
+  ] as const) {
+    await expect(box, where).toHaveText(exactly(line.from_address));
+    const found = await narrowedBy(box, " ", short);
+    expect(found.end, where).toBe(`<${address}>`);
+    // The address is wider than the box's least width and four pixels, so
+    // that the box is as wide as the test makes it,
+    expect(found.endWidth, where).toBeGreaterThan(found.least + short);
+    // narrower than the address by four pixels, give or take a browser's
+    // rounding.
+    expect(
+      Math.abs(found.inner - (found.endWidth - short)),
+      where,
+    ).toBeLessThan(0.5);
+    // So the address does not stand on one line,
+    expect(found.first, where).toBeLessThan(found.last);
+    // and its last character stands on the line of the character before.
+    expect(found.last, `${where}: the top of the last character`).toBe(
+      found.beforeLast,
+    );
+  }
+
+  // The second measure, in the list and in the pane: the address's end
+  // after its hyphen, which this browser can break nowhere but where the
+  // line gives it a place. The hyphen stands between a letter and a digit,
+  // and no other follows it. In the list that end is narrower than the
+  // line's least width, so the least width is set aside for this one
+  // measure.
+  expect(address).toMatch(/^[^-]*\p{L}-\d[^-]*$/u);
+  for (const [where, box, leastWidthAside] of [
+    ["the list", inTheList, true],
+    ["the pane", inThePane, false],
+  ] as const) {
+    const found = await narrowedBy(box, "-", short, leastWidthAside);
+    expect(`<${address}>`.endsWith(`-${found.end}`), where).toBe(true);
+    expect(found.end, where).toMatch(/^\d[^-\s]*@[^-\s]*\.[^-\s]*>$/);
+    // The width measured off the page is the page's own for those
+    // characters, within a pixel: a measure that was too narrow would let
+    // two characters go to the next line together, and pass.
+    const onThePage = drawn[where];
+    expect(onThePage, `${where}: the end stood on one line`).not.toBeNull();
+    expect(
+      Math.abs((onThePage ?? 0) - found.endWidth),
+      `${where}: the canvas's figure against the page's`,
+    ).toBeLessThan(1);
+    expect(found.endWidth, where).toBeGreaterThan(found.least + short);
+    expect(
+      Math.abs(found.inner - (found.endWidth - short)),
+      where,
+    ).toBeLessThan(0.5);
+    // The end does not stand on one line,
+    expect(found.first, where).toBeLessThan(found.last);
+    // and the closing bracket stands on the line of the character before.
+    expect(found.last, `${where}: the top of the closing bracket`).toBe(
+      found.beforeLast,
+    );
+  }
 
   // This test sends nothing.
   expect(sent).toEqual([]);

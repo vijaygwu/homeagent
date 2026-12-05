@@ -780,3 +780,230 @@ test("at 390 by 844 the row of links has a shade and a cover at each edge, and n
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });
+
+// --- A sign-out that failed (docs/specs/c2-a-second-round-of-repairs.md, R3,
+// as the founder's session settled it in round 2) ----------------------------
+
+const WIDE = { width: 1440, height: 960 };
+// The line a failed sign-out is said in, as the spec writes it.
+const NOT_SIGNED_OUT =
+  "Could not sign out. You may still be signed in. Try again.";
+
+type Box = { left: number; right: number; top: number; bottom: number };
+
+/** Where a portal's bar and its page stand: the bar, its brand, the line
+ * of a failed sign-out where one is drawn, `main`'s box and the box of
+ * what `main` holds inside its padding, and how wide the document and the
+ * window are. */
+function standing(page: Page): Promise<{
+  header: Box | null;
+  brand: Box | null;
+  line: Box | null;
+  lineInBar: boolean;
+  mainFollowsBar: boolean;
+  main: Box | null;
+  inside: Box | null;
+  document: number;
+  window: number;
+}> {
+  return page.evaluate(() => {
+    const boxOf = (element: Element | null | undefined) => {
+      if (!element) {
+        return null;
+      }
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return { left, right, top, bottom };
+    };
+    const header = document.querySelector("header.app-header.top");
+    const main = document.querySelector("main");
+    const line = document.querySelector('p.status[role="alert"]');
+    const outer = boxOf(main);
+    const padding = main ? getComputedStyle(main) : null;
+    const side = (name: string) =>
+      Number.parseFloat(padding?.getPropertyValue(name) ?? "0");
+    return {
+      header: boxOf(header),
+      brand: boxOf(header?.querySelector(".brand")),
+      line: boxOf(line),
+      lineInBar: line !== null && (header?.contains(line) ?? false),
+      mainFollowsBar: header !== null && header.nextElementSibling === main,
+      main: outer,
+      inside: outer && {
+        left: outer.left + side("padding-left"),
+        right: outer.right - side("padding-right"),
+        top: outer.top + side("padding-top"),
+        bottom: outer.bottom - side("padding-bottom"),
+      },
+      document: document.documentElement.scrollWidth,
+      window: window.innerWidth,
+    };
+  });
+}
+
+type Standing = Awaited<ReturnType<typeof standing>>;
+
+/** What is wrong with a page whose sign-out failed, against how it stood
+ * before the press: each fault in words, with its figures. Half a pixel is
+ * a browser's rounding, and the line's left edge may differ from the
+ * brand's by a pixel. */
+function faultsAfterAFailedSignOut(
+  before: Standing,
+  after: Standing,
+): string[] {
+  const faults: string[] = [];
+  const off = (one: number, other: number, by: number) =>
+    Math.abs(one - other) > by;
+  if (!after.lineInBar) {
+    faults.push("the line is not inside the bar");
+  }
+  if (!after.mainFollowsBar) {
+    faults.push("main is not the bar's next sibling");
+  }
+  if (!after.line || !after.brand || !after.header) {
+    faults.push("the line, the brand or the bar is not drawn");
+  } else {
+    if (off(after.line.left, after.brand.left, 1)) {
+      faults.push(
+        `the line's left edge is at ${after.line.left}, the brand's at ${after.brand.left}`,
+      );
+    }
+    if (after.line.left < 0 || after.line.right > after.window + 0.5) {
+      faults.push(
+        `the line stands from ${after.line.left} to ${after.line.right} in a window of ${after.window}`,
+      );
+    }
+  }
+  for (const [what, was, is] of [
+    ["main", before.main, after.main],
+    ["what main holds inside its padding", before.inside, after.inside],
+  ] as const) {
+    if (!was || !is) {
+      faults.push(`${what} is not drawn`);
+    } else if (off(was.left, is.left, 0.5) || off(was.right, is.right, 0.5)) {
+      faults.push(
+        `${what} stood from ${was.left} to ${was.right}, and now from ${is.left} to ${is.right}`,
+      );
+    }
+  }
+  if (
+    after.main &&
+    after.header &&
+    off(after.main.top, after.header.bottom, 0.5)
+  ) {
+    faults.push(
+      `main's top is at ${after.main.top}, the bar's foot at ${after.header.bottom}`,
+    );
+  }
+  if (after.document > after.window) {
+    faults.push(
+      `the document is ${after.document} wide in a window of ${after.window}`,
+    );
+  }
+  return faults;
+}
+
+/** Press Sign out on a portal's page, which the mock answers 500, and hold
+ * the page to how it stood before the press: the line is said inside the
+ * bar, the page is where it was, and the button can be pressed again. */
+async function expectAFailedSignOutKeepsThePage(
+  page: Page,
+  size: { width: number },
+  where: string,
+): Promise<Standing> {
+  const before = await standing(page);
+  expect(before.window, where).toBe(size.width);
+  expect(before.line, where).toBeNull();
+  expect(before.mainFollowsBar, where).toBe(true);
+  const bar = page.getByRole("banner");
+  const button = bar.getByRole("button", { name: "Sign out", exact: true });
+  await button.click();
+  const line = page.getByRole("alert");
+  await expect(line, where).toHaveText(NOT_SIGNED_OUT);
+  await expect(line, where).toBeVisible();
+  await expect(button, where).toBeEnabled();
+  expect(
+    faultsAfterAFailedSignOut(before, await standing(page)),
+    where,
+  ).toEqual([]);
+  await expect(bar.locator('p.status[role="alert"]'), where).toHaveText(
+    NOT_SIGNED_OUT,
+  );
+  return before;
+}
+
+// protects=R3.2 as the founder's session settled it in round 2: where an owner's sign-out fails, the line is said inside the bar, on a row of its own from the brand's left edge, and everything else on the page stays as it was drawn: `main` keeps its place, its width and its padding, stands directly under the bar, and nothing moves the page sideways; on the home and, by the home's link, on the page of where the assessments go; on a telephone and in a wide window;
+// fails_when=at 390 by 844 or at 1440 by 960, after a sign-out that was answered 500: the line is drawn outside the bar, as between the header and `main`, where `main` is no longer the bar's next sibling and loses the rule that lays it out; the line's left edge is not the brand's within a pixel, or the line reaches past the window; `main`, or what it holds inside its padding, stands elsewhere or is wider or narrower than before the press; `main`'s top is not the bar's foot; the document is wider than the window; the button stays disabled; or the page sends anything but the two sign-outs;
+// no_claim=every request to /api/portal/ is answered by the test with made-up values, the sign-out among them, with 500: no owner signs in, and no command is issued. Chromium only; two sizes of window. That the line is said at all, and when it goes, are the page tests'.
+test("an owner's sign-out that failed says its line inside the bar and leaves the page as it stood, at 390 by 844 and at 1440 by 960", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  await answerPortal(page);
+  for (const size of [SMALL, WIDE]) {
+    const where = `the owner's home at ${size.width} by ${size.height}`;
+    await page.setViewportSize(size);
+    await page.goto("/portal");
+    const main = page.getByRole("main");
+    await expect(
+      main.getByRole("heading", { name: HOME_HEADING, exact: true }),
+    ).toBeVisible();
+    await page.getByText("Balance brought forward").waitFor();
+    const before = await expectAFailedSignOutKeepsThePage(page, size, where);
+
+    // The other page, by the home's link: the line is of the same session
+    // and stands inside that page's bar, and `main` where the home's did.
+    await main
+      .getByRole("link", { name: "Where the assessments go", exact: true })
+      .click();
+    await expect(
+      main.getByRole("heading", {
+        name: "Where the assessments go",
+        exact: true,
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(main.locator("div.table-card")).toHaveCount(4);
+    await expect(page.getByRole("alert")).toHaveText(NOT_SIGNED_OUT);
+    expect(
+      faultsAfterAFailedSignOut(before, await standing(page)),
+      `the page of where the assessments go at ${size.width} by ${size.height}`,
+    ).toEqual([]);
+  }
+  // The two sign-outs, which the mock answered in the browser, and nothing
+  // else that is no GET.
+  expect(made).toEqual(["POST /api/portal/logout", "POST /api/portal/logout"]);
+});
+
+// protects=R3.2 as the founder's session settled it in round 2: where a vendor's sign-out fails, the line is said inside the bar, on a row of its own from the brand's left edge, and everything else on the page stays as it was drawn: `main` keeps its place, its width and its padding, stands directly under the bar, and nothing moves the page sideways; on a telephone and in a wide window;
+// fails_when=at 390 by 844 or at 1440 by 960, after a sign-out that was answered 500: the line is drawn outside the bar, as between the header and `main`, where `main` is no longer the bar's next sibling and loses the rule that lays it out; the line's left edge is not the brand's within a pixel, or the line reaches past the window; `main`, or what it holds inside its padding, stands elsewhere or is wider or narrower than before the press; `main`'s top is not the bar's foot; the document is wider than the window; the button stays disabled; or the page sends anything but the two sign-outs;
+// no_claim=every request to /api/vendor-portal/ is answered by the test with made-up values, the sign-out among them, with 500: no vendor signs in, and no command is issued. Chromium only; two sizes of window. That the line is said at all, and when it goes, are the page tests'.
+test("a vendor's sign-out that failed says its line inside the bar and leaves the page as it stood, at 390 by 844 and at 1440 by 960", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  await answerVendorPortal(page);
+  for (const size of [SMALL, WIDE]) {
+    await page.setViewportSize(size);
+    await page.goto("/vendor-portal");
+    const main = page.getByRole("main");
+    await expect(
+      main.getByRole("heading", {
+        name: "Your invoices",
+        exact: true,
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(main.locator("div.table-card tbody tr")).toHaveCount(
+      VENDOR_ROWS.notPaid,
+    );
+    await expectAFailedSignOutKeepsThePage(
+      page,
+      size,
+      `the vendor's invoices at ${size.width} by ${size.height}`,
+    );
+  }
+  expect(made).toEqual([
+    "POST /api/vendor-portal/logout",
+    "POST /api/vendor-portal/logout",
+  ]);
+});

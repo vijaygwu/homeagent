@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router";
 import { type PortalMe, portalApi } from "./client";
 import { rememberCompany } from "./company";
 import { forgetCached, PORTAL_SESSION_KEY, usePortalSession } from "./session";
+import { tellTabsOnce } from "./tabs";
 
 const DEAD_LINK =
   "This link has expired or has already been used. Ask your management company for a new one.";
@@ -104,6 +105,11 @@ export function Activate() {
     // Kept in this browser, so that the owner can be led back to their
     // company's sign-in address when the session is over.
     rememberCompany(owner.company.id);
+    // The browser's other tabs of this portal are told that who is signed
+    // in has changed. This page does not listen, so it holds no channel:
+    // one is made for the word and closed, before the portal's first page
+    // opens its own, which so does not hear it.
+    tellTabsOnce();
     navigate("/portal");
   }
 
