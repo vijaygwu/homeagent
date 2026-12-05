@@ -165,21 +165,26 @@ async function drawnHome(routes: Record<string, (request: Request) => Answer>) {
 }
 
 /** The header as a failed sign-out leaves it, on either page: its three
- * parts, the line directly under its bar and before the page, and the
- * button to press again. */
+ * parts, the line inside its bar as its last part, the page still the
+ * bar's next sibling, and the button to press again. */
 function expectTheLine() {
   const header = screen.getByRole("banner");
+  // The bar's three parts, and after them the line, inside the bar.
   expect([...header.children].map((part) => part.textContent)).toEqual([
     "Alder Management",
     "Casey Morgan",
     "Sign out",
+    NOT_SIGNED_OUT,
   ]);
   const line = screen.getByRole("alert");
   expect(line.textContent).toBe(NOT_SIGNED_OUT);
   expect(line.tagName).toBe("P");
   expect(line.className).toBe("status");
-  expect(header.nextElementSibling).toBe(line);
-  expect(line.nextElementSibling).toBe(screen.getByRole("main"));
+  expect(within(header).getByRole("alert")).toBe(line);
+  expect(header.lastElementChild).toBe(line);
+  // The page is laid out by the rule of the bar's next sibling: the line
+  // does not stand between the two.
+  expect(header.nextElementSibling).toBe(screen.getByRole("main"));
   expect(signOutButton().disabled).toBe(false);
 }
 
@@ -206,8 +211,8 @@ async function expectLeft() {
   expect(window.localStorage.getItem(REMEMBERED)).toBe(OWNER.company.id);
 }
 
-// protects=C2-8: a sign-out the server answered 403 or 500, or did not answer at all, leaves the owner on the page with what it showed and says "Could not sign out. You may still be signed in. Try again." in one line directly under the header's bar; the CSRF cookie is asked for once more, so that the next press can be answered; nothing cached is forgotten and who is signed in is not asked again; the button can be pressed again; the line goes at that next press; and a second press that is answered 204 leaves as a sign-out always did;
-// fails_when=after such an answer the browser shows the sign-in page while the session still opens the pages, as it did, or an error nobody caught leaves the page with nothing said; the line is missing, worded otherwise, no `p.status` with the role `alert`, or stands elsewhere than between the header and the page; the cookie is not asked for, or asked for twice; `GET /api/portal/me` or the homes are asked again; a cached reading is gone; the button stays disabled; the line still stands while the second press is away; or the second press does not leave;
+// protects=C2-8: a sign-out the server answered 403 or 500, or did not answer at all, leaves the owner on the page with what it showed and says "Could not sign out. You may still be signed in. Try again." in one line inside the header's bar, as its last part, with the page still the bar's next sibling; the CSRF cookie is asked for once more, so that the next press can be answered; nothing cached is forgotten and who is signed in is not asked again; the button can be pressed again; the line goes at that next press; and a second press that is answered 204 leaves as a sign-out always did;
+// fails_when=after such an answer the browser shows the sign-in page while the session still opens the pages, as it did, or an error nobody caught leaves the page with nothing said; the line is missing, worded otherwise, no `p.status` with the role `alert`, or stands outside the header's bar, as between the header and the page, where it takes the page's layout away; the cookie is not asked for, or asked for twice; `GET /api/portal/me` or the homes are asked again; a cached reading is gone; the button stays disabled; the line still stands while the second press is away; or the second press does not leave;
 // no_claim=requests are stubbed: that a 403 or a 500 keeps the session on the server is the server's own tests'. The three ways are these three and no proof for every status.
 test.each([
   ["403", () => json(403, { detail: "CSRF verification failed." })],
@@ -326,8 +331,8 @@ test("two presses while the sign-out is away send one request, and the button is
   expect(logouts()).toEqual([LOGOUT]);
 });
 
-// protects=R3.2: the two facts of a sign-out hold on every page of the portal: a sign-out that failed on the page of where the assessments go says its line under that page's header, the line still stands under the home's header when the owner goes back, and a press there that is answered 204 leaves;
-// fails_when=the page of where the assessments go draws no line or a button that stays disabled after a failed sign-out, the line is lost between the two pages, or the second press, on the home, does not leave;
+// protects=R3.2: the two facts of a sign-out hold on every page of the portal: a sign-out that failed on the page of where the assessments go says its line inside that page's header, with the page still the header's next sibling, the line still stands inside the home's header when the owner goes back, and a press there that is answered 204 leaves;
+// fails_when=the page of where the assessments go draws no line or a button that stays disabled after a failed sign-out, the line is lost between the two pages, the line stands outside the bar on either page, so that the page is no longer the bar's next sibling and loses its layout, or the second press, on the home, does not leave;
 // no_claim=requests are stubbed. The other page is drawn with a reading answered 404, the least that draws its header.
 test("a sign-out that failed on the page of where the assessments go says its line there and on the home", async () => {
   let presses = 0;

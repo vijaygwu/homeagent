@@ -3457,6 +3457,15 @@ span.terms {
 /* Each of these names its element more closely than the rules of a page
    do, so they stand after them. */
 
+/* What a portal's bar says where a sign-out failed: a row of its own under
+   the bar's three parts, from the brand's left edge. It stands inside the
+   bar, so that the page stays the bar's next sibling, which the rule
+   `.app-header.top + main` lays out. */
+.app-header.top .status {
+  flex: 0 0 100%;
+  padding: 2px 0;
+}
+
 /* Before the app knows who is signed in there is no page around this. */
 #root > .status {
   padding: 28px 36px;
