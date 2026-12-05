@@ -211,12 +211,14 @@ async function expectLeft() {
   expect(window.localStorage.getItem(REMEMBERED)).toBe(OWNER.company.id);
 }
 
-// protects=C2-8: a sign-out the server answered 403 or 500, or did not answer at all, leaves the owner on the page with what it showed and says "Could not sign out. You may still be signed in. Try again." in one line inside the header's bar, as its last part, with the page still the bar's next sibling; the CSRF cookie is asked for once more, so that the next press can be answered; nothing cached is forgotten and who is signed in is not asked again; the button can be pressed again; the line goes at that next press; and a second press that is answered 204 leaves as a sign-out always did;
+// protects=C2-8: a sign-out the server answered 403, 500 or 502, or did not answer at all, leaves the owner on the page with what it showed and says "Could not sign out. You may still be signed in. Try again." in one line inside the header's bar, as its last part, with the page still the bar's next sibling; the CSRF cookie is asked for once more, so that the next press can be answered; nothing cached is forgotten and who is signed in is not asked again; the button can be pressed again; the line goes at that next press; and a second press that is answered 204 leaves as a sign-out always did;
 // fails_when=after such an answer the browser shows the sign-in page while the session still opens the pages, as it did, or an error nobody caught leaves the page with nothing said; the line is missing, worded otherwise, no `p.status` with the role `alert`, or stands outside the header's bar, as between the header and the page, where it takes the page's layout away; the cookie is not asked for, or asked for twice; `GET /api/portal/me` or the homes are asked again; a cached reading is gone; the button stays disabled; the line still stands while the second press is away; or the second press does not leave;
-// no_claim=requests are stubbed: that a 403 or a 500 keeps the session on the server is the server's own tests'. The three ways are these three and no proof for every status.
+// no_claim=requests are stubbed: that a 403 or a 500 keeps the session on the server is the server's own tests'. The four ways are these four and no proof for every status: the 502 stands for an answer the page names nowhere, so that a rule which keeps the page only on the answers it lists fails.
 test.each([
   ["403", () => json(403, { detail: "CSRF verification failed." })],
   ["500", () => json(500, { detail: "Server error" })],
+  // An answer of no kind the portal names: only 204 and 401 leave.
+  ["502", () => json(502, { detail: "Bad Gateway" })],
   ["no answer", noAnswer],
 ] as const)(
   "a sign-out answered %s keeps the page, says so, asks for the cookie anew and can be pressed again",
