@@ -1106,6 +1106,45 @@ async function expectSenderLines(
   });
 }
 
+/** How wide the end of a sender's line from `after` on is on the page
+ * itself, as the box stands: the width of a range over those characters,
+ * where they all stand on one line, and null where they do not. It
+ * changes nothing. */
+async function endOnThePage(
+  box: Locator,
+  after: " " | "-",
+): Promise<number | null> {
+  return box.evaluate((element, from) => {
+    const text = element.textContent ?? "";
+    const start = text.lastIndexOf(from) + 1;
+    // The characters of the end, each as a range of its own, in the nodes
+    // the text stands in.
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const whole = document.createRange();
+    const tops = new Set<number>();
+    let before = 0;
+    let begun = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = (node.textContent ?? "").length;
+      for (let at = Math.max(start - before, 0); at < length; at += 1) {
+        const one = document.createRange();
+        one.setStart(node, at);
+        one.setEnd(node, at + 1);
+        tops.add(Math.round(one.getBoundingClientRect().top));
+        if (!begun) {
+          whole.setStart(node, at);
+          begun = true;
+        }
+        whole.setEnd(node, at + 1);
+      }
+      before += length;
+    }
+    return begun && tops.size === 1
+      ? whole.getBoundingClientRect().width
+      : null;
+  }, after);
+}
+
 /** A box that holds a sender's line, made `short` pixels narrower than
  * the end of the line from `after` on is wide, and what the browser then
  * made of that end: its text; the width it has on one line, by the box's
@@ -1113,11 +1152,15 @@ async function expectSenderLines(
  * holds it to none; the box's inner width once it was set; and the tops of
  * the end's first character, of the line's last character and of the
  * character before it. `after` is the character the end begins after, the
- * last of its kind in the line. Nothing but the box's width is changed. */
+ * last of its kind in the line. Nothing but the box's width is changed,
+ * but where `leastWidthAside` is given: the box's least width is then set
+ * to nothing as well, for this one measure, so that a box whose rule holds
+ * it wider than the end can be made narrower than the end. */
 async function narrowedBy(
   box: Locator,
   after: " " | "-",
   short: number,
+  leastWidthAside = false,
 ): Promise<{
   end: string;
   endWidth: number;
@@ -1128,10 +1171,13 @@ async function narrowedBy(
   last: number;
 }> {
   return box.evaluate(
-    (element, [from, less]) => {
+    (element, [from, less, aside]) => {
       const text = element.textContent ?? "";
       const start = text.lastIndexOf(from) + 1;
       const end = text.slice(start);
+      if (aside) {
+        (element as HTMLElement).style.minWidth = "0";
+      }
       const style = getComputedStyle(element);
       // The end's width on one line, measured off the page.
       const context = document.createElement("canvas").getContext("2d");
@@ -1182,7 +1228,7 @@ async function narrowedBy(
         last: topOf(text.length - 1),
       };
     },
-    [after, short] as const,
+    [after, short, leastWidthAside] as const,
   );
 }
 
@@ -1961,9 +2007,9 @@ test("at 390 by 844 the list and an open reply's form move nothing sideways", as
   expect(sent).toEqual([]);
 });
 
-// protects=C2-6: a sender's line breaks where an address may break, after its `@` and before a `.`, so that a box a few pixels narrower than an end of the address a browser cannot break otherwise leaves no last character on a line alone; and at 1440 by 960 with the pane open the list's table is no wider than its card, with the least width a sender's line now has. Two measures: the criterion's own, in the list and in the pane, with the box four pixels narrower than the line's last word, the address in its angle brackets; and one more in the pane, with the box four pixels narrower than the address's end after its hyphen;
-// fails_when=with the box of a sender's line four pixels narrower than the line's last word, the last character of the line stands on another line than the character before it, in the list or in the pane; with the pane's From four pixels narrower than the address's end after its hyphen, the closing bracket stands on a line alone, as it does while the line is one text that can only break anywhere; or the table of the list is wider than its card at 1440 by 960 with the pane open;
-// no_claim=Chromium only; one sender of the world, the one whose email asks about a payment, a name and an address in angle brackets whose address holds no hyphen before a letter. The criterion's own measure does not fail on the code before this piece: this browser breaks every address of the world after its hyphen, which stands between a letter and a digit, so the last word never has to break inside (the progress file, "Stops"). The second measure is the one that fails there, and is made in the pane alone: in the list the address's end after its hyphen is narrower than the line's least width, so the list cannot be made to show it. An end's width on one line is measured off the page with the box's own font, and the test holds that the end then stands in two lines, so that a measure that was too wide would fail it; the box's width is the one thing the test changes; a name or a part of an address longer than its box still breaks anywhere. It sends nothing.
+// protects=C2-6: a sender's line breaks where an address may break, after its `@` and before a `.`, so that a box a few pixels narrower than an end of the address a browser cannot break otherwise leaves no last character on a line alone; and at 1440 by 960 with the pane open the list's table is no wider than its card, with the least width a sender's line now has. Two measures, each in the list and in the pane: the criterion's own, with the box four pixels narrower than the line's last word, the address in its angle brackets; and one more, with the box four pixels narrower than the address's end after its hyphen;
+// fails_when=with the box of a sender's line four pixels narrower than the line's last word, the last character of the line stands on another line than the character before it, in the list or in the pane; with the list's line or the pane's From four pixels narrower than the address's end after its hyphen, the closing bracket stands on a line alone, as it does while the line is one text that can only break anywhere; the width the test measures for that end off the page is not the page's own for those characters within a pixel; or the table of the list is wider than its card at 1440 by 960 with the pane open;
+// no_claim=Chromium only; one sender of the world, the one whose email asks about a payment, a name and an address in angle brackets whose address holds no hyphen before a letter. The criterion's own measure does not fail on the code before this piece: this browser breaks every address of the world after its hyphen, which stands between a letter and a digit, so the last word never has to break inside (the progress file, "Stops"). The second measure is the one that fails there. In the list the address's end after its hyphen is narrower than the line's least width, so for that one measure the test sets the least width of the one box aside, with an inline `min-width: 0` beside the width it sets: the list as a person meets it cannot be made to show the fault, and the measure holds the places to break and not the rule. An end's width on one line is measured off the page with the box's own font, and held twice: to the page's own width of those characters, a range over them while they stand on one line, within a pixel, so that a measure that was too narrow cannot pass; and by the end then standing in two lines, so that one that was too wide fails. The box's width, and for the one measure its least width, are all the test changes; a name or a part of an address longer than its box still breaks anywhere. It sends nothing.
 test("a box four pixels narrower than a sender's address leaves no last character alone, in the list and in the pane", async ({
   page,
 }) => {
@@ -1993,6 +2039,12 @@ test("a box four pixels narrower than a sender's address leaves no last characte
   const inTheList = rowFor(page, line).locator(".owner-email-from");
   const inThePane = valueBeside(pane.locator("dl.owner-email-head"), "From");
   const short = 4;
+  // Before a box is touched: how wide the page itself draws the address's
+  // end after its hyphen, in each box, where that end stands on one line.
+  const drawn = {
+    "the list": await endOnThePage(inTheList, "-"),
+    "the pane": await endOnThePage(inThePane, "-"),
+  };
   // The criterion's measure: the line's last word, the address in its
   // angle brackets.
   for (const [where, box] of [
@@ -2019,22 +2071,41 @@ test("a box four pixels narrower than a sender's address leaves no last characte
     );
   }
 
-  // The second measure, in the pane: the address's end after its hyphen,
-  // which this browser can break nowhere but where the line gives it a
-  // place. The hyphen stands between a letter and a digit, and no other
-  // follows it.
+  // The second measure, in the list and in the pane: the address's end
+  // after its hyphen, which this browser can break nowhere but where the
+  // line gives it a place. The hyphen stands between a letter and a digit,
+  // and no other follows it. In the list that end is narrower than the
+  // line's least width, so the least width is set aside for this one
+  // measure.
   expect(address).toMatch(/^[^-]*\p{L}-\d[^-]*$/u);
-  const found = await narrowedBy(inThePane, "-", short);
-  expect(`<${address}>`.endsWith(`-${found.end}`)).toBe(true);
-  expect(found.end).toMatch(/^\d[^-\s]*@[^-\s]*\.[^-\s]*>$/);
-  expect(found.endWidth).toBeGreaterThan(found.least + short);
-  expect(Math.abs(found.inner - (found.endWidth - short))).toBeLessThan(0.5);
-  // The end does not stand on one line,
-  expect(found.first).toBeLessThan(found.last);
-  // and the closing bracket stands on the line of the character before.
-  expect(found.last, "the pane: the top of the closing bracket").toBe(
-    found.beforeLast,
-  );
+  for (const [where, box, leastWidthAside] of [
+    ["the list", inTheList, true],
+    ["the pane", inThePane, false],
+  ] as const) {
+    const found = await narrowedBy(box, "-", short, leastWidthAside);
+    expect(`<${address}>`.endsWith(`-${found.end}`), where).toBe(true);
+    expect(found.end, where).toMatch(/^\d[^-\s]*@[^-\s]*\.[^-\s]*>$/);
+    // The width measured off the page is the page's own for those
+    // characters, within a pixel: a measure that was too narrow would let
+    // two characters go to the next line together, and pass.
+    const onThePage = drawn[where];
+    expect(onThePage, `${where}: the end stood on one line`).not.toBeNull();
+    expect(
+      Math.abs((onThePage ?? 0) - found.endWidth),
+      `${where}: the canvas's figure against the page's`,
+    ).toBeLessThan(1);
+    expect(found.endWidth, where).toBeGreaterThan(found.least + short);
+    expect(
+      Math.abs(found.inner - (found.endWidth - short)),
+      where,
+    ).toBeLessThan(0.5);
+    // The end does not stand on one line,
+    expect(found.first, where).toBeLessThan(found.last);
+    // and the closing bracket stands on the line of the character before.
+    expect(found.last, `${where}: the top of the closing bracket`).toBe(
+      found.beforeLast,
+    );
+  }
 
   // This test sends nothing.
   expect(sent).toEqual([]);
