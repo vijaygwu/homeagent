@@ -246,6 +246,20 @@ async function firstLoginsPage(routes: Routes) {
   return { ...stub, assign };
 }
 
+// protects=what every test of this file rests on: a second tab is a second channel object of the portal's name, which is sound only while this file runs in a process of its own. Vitest's pool of forks gives each file one. Under a pool of threads the files of tests would share one process, and Node's `BroadcastChannel` would carry one file's words into another: the words this portal's other files of tests post as they sign in and out would be heard here, and this file's there;
+// fails_when=this file runs in a worker thread and not on a process's main thread, as it does under `--pool=threads`;
+// no_claim=one fact of the process is read, `isMainThread` of `node:worker_threads`. That no other file of tests runs in this process beside this one is Vitest's own word for its pool of forks, and was read once, as the piece was built, from two files that ran side by side and heard nothing of each other.
+test("this file runs in a process of its own, where no other file's words reach it", () => {
+  const node = globalThis as unknown as {
+    process: {
+      getBuiltinModule(name: "node:worker_threads"): { isMainThread: boolean };
+    };
+  };
+  expect(
+    node.process.getBuiltinModule("node:worker_threads").isMainThread,
+  ).toBe(true);
+});
+
 // protects=C2-11: where a second login signs in in another tab, a tab that shows the first login's page hears the word, forgets what it cached and asks who is signed in before it reads or draws anything else, and then draws the second login's name with the second login's rows, at the address it stood at; at no moment does a row of the second login stand under the first login's name;
 // fails_when=the tab asks nothing when a word is posted, as before this piece; it reads the invoices before it knows who is signed in; it keeps the first login's page, a cached reading or the first login's name on the screen while it asks; a row of the second login is drawn while the first login's name is in the page; or the tab goes to another address;
 // no_claim=requests are stubbed, and the second tab is a second channel object in this file's own process: that a browser hands a word from one page to another is the browser file's (C2-16). Between the server's sign-in and the word a press in the first tab still reads the second login's rows under the first name: a known limit.
@@ -725,7 +739,9 @@ test.each([
     await vi.waitFor(() => expect(login.count()).toBe(1));
     tab.say();
     await vi.waitFor(() => expect(me.count()).toBe(1));
-    expect(screen.getByText(LOADING)).toBeTruthy();
+    // The asking is on its way; the tab draws that it waits, in a turn of
+    // its own after the word.
+    expect(await screen.findByText(LOADING)).toBeTruthy();
 
     // The sign-in is answered: the second login's page, whose reading
     // begins.
@@ -777,7 +793,9 @@ test("a sign-out answered while an asking is on its way leaves nobody signed in,
   await vi.waitFor(() => expect(logout.count()).toBe(1));
   tab.say();
   await vi.waitFor(() => expect(me.count()).toBe(1));
-  expect(screen.getByText(LOADING)).toBeTruthy();
+  // The asking is on its way; the tab draws that it waits, in a turn of
+  // its own after the word.
+  expect(await screen.findByText(LOADING)).toBeTruthy();
 
   logout.answer(noContent());
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
