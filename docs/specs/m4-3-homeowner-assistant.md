@@ -63,11 +63,11 @@ The rest of this spec describes the product as 1b leaves it. This table says wha
 | | 1a: a person answers | 1b: the assistant is added |
 |---|---|---|
 | Tables | `owner_question`, `owner_question_handling` | The other three, by a second migration |
-| Commands | `ask_owner_question`, `reply_to_owner_question`, `close_owner_question` | The other three, and the refusal `nothing_open` |
+| Commands | `ask_owner_question`, `reply_to_owner_question`, `close_owner_question` | The other three, the refusals `nothing_open` and `answered_meanwhile`, and the field `answer_seen` |
 | The owner's page | The choice of home, the text box, the list, the reply. At the top: "Ask the staff of {company}. Their reply will be shown on this page." and the line on what is urgent. It names no assistant | The text on the assistant, the six suggested questions, answers, **Ask a person** |
 | The staff's page | The list, a question, **Reply**, **Close without a reply** | Proposals, why a person is needed, stale drafts |
 | Status | `new`, `replied`, `closed`. The staff read of a new one: "Nobody has replied yet." | The other three |
-| Work | The kind `owner_question` | A proposal's page |
+| Work and the side navigation | The kind `owner_question`; the eleventh place with its count | A proposal's page |
 | Agents page, settings, worker, `quoting.py` | Nothing | All of it |
 | Demo | No step. A visitor invites an owner and asks as that owner | The 78th step |
 | Gate | The browser file and its configuration, in their place in `make check` | `scripts/check_owner_questions.sh` before that file, and more in the file |
@@ -102,7 +102,7 @@ While a question is `looking` the page asks again every five seconds, for at mos
 
 ### What the staff see
 
-**Owner questions**, in the side navigation after **Owner emails**, with an address for each question.
+**Owner questions**, in the side navigation after **Owner emails**, with an address for each question. It is the eleventh place there and the fifth with a count beside it: the questions that are not finished, which is what the list opens on. `GET /api/work/waiting` gives it as `owner_questions`, by the one rule of the status, and each command of a person on this page invalidates `WAITING_KEY`.
 
 - The list, by status and by association. It opens on what is not finished.
 - A question: its text, who asked, the home, when, what the assistant made of it, and every answer and reply.
@@ -111,6 +111,7 @@ While a question is `looking` the page asks again every five seconds, for at mos
 - Where a proposal waits that can no longer be approved: "This draft can no longer be used", the reason, and **Reject the draft** in the place of **Approve**. The reasons are: the question was answered, was replied to or was closed, as when the second of two calls did not arrive; an amendment replaced a section it quotes; the owner no longer owns the home. In the last two the text box is there as well.
 - Where the asker no longer owns the home, above the text box: "This owner no longer owns this home and will not see a reply here."
 - Where a person is needed: why, in the words of the table below, a text box with **Reply**, and **Close without a reply**. A person may reply also while a proposal waits: the page sends the reply, then the rejection of the proposal with the reason "replied by a person".
+- Where the assistant's answer is posted and nobody replied: the answer and the text box with **Reply**, to add to it or to put it right.
 - Above the text box: "The owner reads this in the portal. Nothing is emailed."
 
 Why a person is needed, in the page's words. A question can show more than one line.
@@ -199,14 +200,14 @@ What the checks do not hold: that the sentence answers the question, and that no
 `answer_questions(company_id, question_ids, model, ...)`, in the Owner reply agent's form: read and build in one transaction, call with none open, look again and write in another.
 
 1. A question is taken where its status is `new`, oldest first.
-2. These are recorded as needing a person with no call: the level is `off` (`level_off`), nothing can be sent (`nothing_to_send`), the question or a document holds a tag (`tag_in_text`), or the request is too large (`too_large`). An asker who no longer owns the home gets `not_the_askers_home`.
+2. These are recorded as needing a person with no call: the level is `off` (`level_off`), nothing can be sent (`nothing_to_send`), the question or a document holds a tag (`tag_in_text`), or the request is too large (`too_large`). An asker who no longer owns the home gets `not_the_askers_home`. The command settles all of these first, before it takes the guard's lock and before it writes its line in the record, and ends well where no question is left to call for. The worker takes a run that wrote its line and called nothing for trouble and rests the agent up to an hour (`nothing_called` of `server/agents/work.py`), so one association at `off` would otherwise hold up every other.
 3. After the call, where the documents, the ownership, the figures, the level or the question's status is no longer what it was, the reply is thrown away and a later pass takes the question.
 4. With a usable pick the runner calls `post_assistant_answer` as the agent `Homeowner assistant`. At `suggest` it ends `proposed`; at `auto`, once the switch is made, `executed`. An ending that says something moved after the second look, `blocked_off`, `figure_changed`, `replaced_source`, `not_the_askers_home`, `already_answered` or `already_finished`, throws the reply away as step 3 does. Any other makes the reading `blocked`, and a person has it.
 5. It records the reading with `log_assistant_reading`, as the system, in the same transaction. A question that gained a reading meanwhile rolls it all back.
 
 **A call that brings no reply never holds up the next question.** Where it failed three times, brought no answer or was refused by the provider, the question is recorded as needing a person, `call_failed`, and is not asked again. The run then stops and exits 1, whichever of the three it was, since the cause may be the provider or the key and not the question. The agent rests after that, as after any trouble. So an outage costs each run one question, which goes to the staff, and the rest stay `new` for a later run. A run that stops at its spend limit records nothing, and those questions stay `new`, on the staff list.
 
-A pass takes up to five questions. The worker's own batch is one unless given, which would answer one owner a pass, so the row of `AGENTS` takes no batch and the command holds its own limit.
+A pass calls for up to five questions; those settled with no call are not counted. The worker's own batch is one unless given, which would answer one owner a pass, so the row of `AGENTS` takes no batch and the command holds its own limit.
 
 The values of `disposition` are the ones named here and no other: `level_off`, `nothing_to_send`, `tag_in_text`, `too_large`, `not_the_askers_home`, `not_cleared`, `call_failed`, `refused`, `truncated`, `unparsed`, `invalid_answer`, `nothing_usable` (picks came and none was usable), `nothing_picked` (none came), `blocked`, and `usable`.
 
@@ -234,12 +235,13 @@ A picked source that was left out is stored by its place and its rule alone, nev
 | `ask_for_a_person` | The system, for the portal's endpoint. In `CONTROL_COMMANDS` | `not_answered`, `already_asked`, `already_finished` |
 | `log_assistant_reading` | The system, for the runner. In `CONTROL_COMMANDS` | `already_read`, `already_finished`, `proposal_mismatch`, `answer_mismatch` |
 | `post_assistant_answer` | The agent at its level. Admin, manager or accountant by approval | `already_finished`, `already_answered`, `wrong_home`, `not_the_askers_home`, `no_books`, `unknown_source`, `replaced_source`, `false_quotation`, `figure_changed` |
-| `reply_to_owner_question` | Admin, manager, accountant. Never an agent | `already_finished` |
-| `close_owner_question` | The same | `already_finished`, `nothing_open` where the status is `answered` |
+| `reply_to_owner_question` | Admin, manager, accountant. Never an agent | `already_finished`, `answered_meanwhile` |
+| `close_owner_question` | The same | `already_finished`, `answered_meanwhile`, `nothing_open` where the status is `answered` |
 
 - `post_assistant_answer` is given the question, the home, the association, and the picks: a section with its quotation, or the name of a group with the two values the caller was shown. The handler reads the account itself when it runs and refuses `figure_changed` where a value differs, so nobody approves one balance and posts another. What it stores is its own reading, with the database's day. The day alone moving on is no change.
 - Its `agent_may_execute` is False in part one, so every answer is a proposal and no one can set Auto. Part three makes it True.
 - A staff member can also call `post_assistant_answer` directly, which is what **Post with these figures** does. The handler holds their picks to the same rules.
+- A person may reply to a question the assistant answered, which is how a wrong answer is put right, and may close one whose answer left something open. They may not do either past an answer they have not seen. So in 1b both commands gain an optional field, `answer_seen`, the id of the answer the page showed. The handler refuses `answered_meanwhile` where an answer stands and the field does not name it, and the page then reads the question again and keeps the typed text. The field is left out of what is hashed when it is not given, by `LATER_FIELDS` (due day rule 3), so a call stored in 1a keeps its hash.
 - **One lock.** Each of the six commands, the three of 1a from the start, first locks the row of the asker's login in `portal_user`, `FOR NO KEY UPDATE`, and only then reads what stands. The question's own row cannot be locked, since the app role may not update an append-only table. So two requests at once cannot both be the tenth, and an answer, a reply, a closing and a press of **Ask a person** on one question take turns: the second reads what the first left and is refused by its own code.
 - At `too_many_today` the owner's page keeps the text and says "You have asked ten questions today. You can ask more tomorrow, or contact {company} directly." The answer is 409, with the code.
 - An owner's request carries a UUID the page made. The command's key is `owner-question:<login id>:<uuid>`, so a press sent twice asks once.
@@ -277,7 +279,7 @@ For the last four it takes the section in force under that heading, and the firs
 - On a hosted copy that a visitor used before the step came, it changes no login that is there: an active one is used as it is, with no invite and no password. Where that login is shut, or the invite or a later call is refused, the step says so in one line, leaves the rest and exits 0, so that a release does not fail on it. A test holds both.
 - So `scripts/check_prod.sh` reads 47 proposals that wait where it read 44, six questions, six readings, one answer and one reply. The number of audit entries of a first load grows by what the step executes, which the builder counts and writes down.
 
-**The gate.** `scripts/check_owner_questions.sh` runs the seed twice, the second of which must execute nothing, and reads those counts. The browser file follows it, alone, under `web/playwright.owner-questions.config.ts`. The two stand in `make check` after the violations' browser file and before the inbox's, which stays the last browser file. Every browser file before them so meets a company with no question, and a seventh card on the Agents page with nothing in its counts. Photographs are numbered from `120`. The tests that hold the end of the gate line by line, the number of browser runs, of cards and of the demo's steps are each brought to one more, and listed in the progress file.
+**The gate.** `scripts/check_owner_questions.sh` runs the seed twice, the second of which must execute nothing, and reads those counts. The browser file follows it, alone, under `web/playwright.owner-questions.config.ts`. The two stand in `make check` after the violations' browser file and before the inbox's, which stays the last browser file. Every browser file before them so meets a company with no question, and a seventh card on the Agents page with nothing in its counts. Photographs are numbered from `120`: 1a takes `120`, the owner's page with a reply, and `121`, the staff's page of a question, and 1b goes on from `122`. The tests that hold the end of the gate line by line, the number of browser runs, of cards and of the demo's steps are each brought to one more, and listed in the progress file.
 
 ## How it is measured
 
@@ -349,7 +351,7 @@ One commit, on the founder's word, after a pass: `agent_may_execute` becomes Tru
 
 **How many associations is held by code.** A second constant, `AUTO_ASSOCIATIONS`, is 1 after one pass and None, no limit, after both. The same test holds it to the record.
 
-- `Command` of `server/actions/registry.py` gains one hook, `why_not_auto(association_id) -> str | None`, which gives None for every command but this one. `set_autonomy_level` asks it for `auto` alone, under a lock on the company's row, and refuses with its code.
+- `Command` of `server/actions/registry.py` gains one hook, `why_not_auto(association_id) -> str | None`, which gives None for every command but this one. `set_autonomy_level` asks it for `auto` alone, under a lock on the company's row, `FOR NO KEY UPDATE`, and refuses with its code. A plain `FOR UPDATE` would not do: `execute` has by then written a row that references the company, so two admins at once would each wait for the other.
 - For `post_assistant_answer` it gives `one_association_only` where the limit is 1 and the call names no association, which would be the whole company, or where another association is at `auto`.
 - The runner asks the same rule before it calls a model. Where the stored levels break it, as after a limit is lowered, it records the question of an association at `auto` as `not_cleared`, and a person has it.
 
@@ -358,11 +360,11 @@ One commit, on the founder's word, after a pass: `agent_may_execute` becomes Tru
 - **Part one**: no model call. Part 1a is the smaller build: two tables, three commands and two plain pages. Part 1b is still larger than the first part of `m4-2-2`, for its golden file and its wordings.
 - **Part two**: about 1 cent a case, by the Owner reply agent's measured run. So about 2 dollars for a set of 200 and 40 cents for a run of `dev`, or 4 to 5 dollars for a few runs of `dev` and one measurement.
 - **The room it needs is more than it spends.** The eval opens a set only where every call fits at one and a half times the dearest call of `dev`. At five cents for the dearest that is 15 dollars for 200.
-- **The limit is close.** The spend ledger stood at about 42.52 of 60 dollars on 2026-12-02, and the guard stops at 54. The runs recorded since come to several dollars more. So part two very likely needs a higher limit, which is the founder's to give. The ledger itself is in the checkout that holds the key and was not read for this spec.
+- **The room is probably there.** The limit was raised to 80 dollars on the founder's word of 2026-12-02 (`docs/specs/m4-2-2-owner-reply-agent.md`), so the guard stops at 72. The ledger stood at 44.57 after the runs of 2026-12-03, and the runs recorded since come to about 4 dollars. The ledger itself is in the checkout that holds the key and was not read for this spec: before part two the builder reads it, and the limit in that checkout's `.env`, whose default is still 60, and asks the founder where the two leave less than 20 dollars.
 
 ## Acceptance criteria
 
-Each is shown by a test that the progress file names. 1 to 20 are part one. Part 1a meets 2, 3, 15 and 17 whole, and of these its share: 1 for its two tables; 13 for a reply and a closing sent at once, of which one stands; 14 for its three statuses, with a new question shown to its owner as `with_staff`; and 20 with a browser file in which an owner asks, a manager replies and the owner reads it. Part 1b meets all twenty, and 1a's tests still pass.
+Each is shown by a test that the progress file names. 1 to 20 are part one. Part 1a meets 2, 3, 15 and 17 whole, and of these its share: 1 for its two tables; 13 for a reply and a closing sent at once, of which one stands; 14 for its three statuses, with a new question shown to its owner as `with_staff`; and 20 with a browser file in which an owner asks, a manager replies and the owner reads it. Part 1b meets all twenty. It brings these tests of 1a to the change and no other, and names each in its progress file: the text at the top of the owner's page; the staff's line on a question nothing has read; the status, the owner's state and the counts right after an ask, where the stand-in now reads it; the browser file; and the counts of tables, commands and kinds that a test writes out. Every other test of 1a passes unchanged.
 
 1. The five tables are fenced with `FORCE` and append-only for every role, and the database itself refuses a second reading, answer or handling of a question, and a home of another association.
 2. An owner reads and asks only for homes they own today. A question of another login, a co-owner's, a former home's and another company's each answer the same 404. A staff session and a vendor's open none of the owner's endpoints.
@@ -374,9 +376,9 @@ Each is shown by a test that the progress file names. 1 to 20 are part one. Part
 8. `post_assistant_answer` refuses each of its nine codes. A quotation altered by one letter in a stored proposal is refused at the approval.
 9. A proposal approved after a payment was posted ends `figure_changed` and stays pending. **Post with these figures** then posts the new balance with that day's date and rejects the proposal, and the question is `answered`. One approved on a later day with the same figures is carried out and states the later day.
 10. In part one an agent's call ends `proposed` at `suggest` and at a stored `auto`, and `set_autonomy_level` refuses `auto`.
-11. At `off` no model is called and the question needs a person. A level set to `off` while the model is called leaves nothing written.
-12. The runner's second look throws a reply away after an amendment, a payment, a sale of the home, or a person's reply that arrived during the call. So does each of the six endings of `post_assistant_answer` that say something moved. A question whose call fails three times, brings no answer or is refused goes to a person, the run stops there with every later question still `new`, and the next run takes the next one. A test holds each of the three causes.
-13. Two runs that overlap leave one reading and one proposal. An approval and a closing sent at once leave one of the two, and so do an approval and a reply.
+11. At `off` no model is called and the question needs a person. A level set to `off` while the model is called leaves nothing written. A pass that finds only questions of an association at `off` settles them, writes no line in the record and leaves the agent with no rest, and the next pass answers another association's question.
+12. The runner's second look throws a reply away after an amendment, a payment, a sale of the home, or a person's reply that arrived during the call. So does each of the six endings of `post_assistant_answer` that say something moved: in part one `blocked_off` through the command itself and the other five with its outcome stubbed, since a proposal runs no handler, and in part three all six through the command. A question whose call fails three times, brings no answer or is refused goes to a person, the run stops there with every later question still `new`, and the next run takes the next one. A test holds each of the three causes.
+13. Two runs that overlap leave one reading and one proposal. An approval and a closing sent at once leave one of the two, whichever took the lock first, and so do an approval and a reply: the second ends `already_finished` or `answered_meanwhile`. With `answer_seen` a reply to an answered question is carried out, and the owner reads the answer and the reply.
 14. The status has one rule: a company with a question in each status lists each under its own name, and the owner's four states follow the table.
 15. A question that nothing has read is on the staff list and on Work with no runner running, and a person can reply to it.
 16. A draft that can no longer be approved offers **Reject the draft** and no **Approve**, for each of its reasons. **Ask a person** puts an answered question back to the staff, once, and the answer stays on the page.
@@ -391,20 +393,21 @@ Each is shown by a test that the progress file names. 1 to 20 are part one. Part
 
 | Path | Change |
 |---|---|
-| `server/assistant/` | New app: models, a migration for each build, status, six commands, the owner's and the staff's endpoints |
+| `server/assistant/` | New app: models, status, six commands, the owner's and the staff's endpoints |
+| `server/assistant/migrations/` | **Shared folder**: `0001` in 1a, two tables; `0002` in 1b, three. Neither touches another app's table |
 | `server/agents/homeowner_assistant.py`, and `_model`, `_record`, `_eval`, `_grading` beside it | New |
 | `server/agents/quoting.py`, `owner_reply_model.py` | The sentence functions moved |
 | `server/agents/management/commands/` | New: `answer_owner_questions`, `seed_owner_questions`, `eval_homeowner_assistant`, `show_homeowner_assistant_failures` |
 | `server/agents/work.py`, `api.py`, `files.py` | A row of `AGENTS`, the run and the card, the paths |
-| `server/actions/registry.py`, `commands/set_autonomy_level.py` | **Shared folder**: one name in `CONTROL_COMMANDS` in 1a and two in 1b; in part three the hook `why_not_auto` and the one place that asks it |
+| `server/actions/registry.py`, `commands/set_autonomy_level.py`, `tests/test_permissions.py` | **Shared folder**: one name in `SYSTEM_ACTOR_FILES` in 1a; one name in `CONTROL_COMMANDS` in 1a and two in 1b; in part three the hook `why_not_auto` and the one place that asks it |
 | `server/accounts/names.py` and one migration | **Shared folder**, in 1b: the agent's name kept from staff members' names |
-| `server/work/items.py`, `server/audit/things.py` | A kind of work and the page of a proposal; what the log names |
-| `server/homeagent/settings.py`, `.env.example`, `docker-compose.yml` | The app, `HA_ASSISTANT_STAND_IN`, `HA_HOMEOWNER_ASSISTANT_MODEL` |
+| `server/work/items.py`, `server/work/api.py`, `server/audit/things.py` | In 1a the kind of work, the fifth count and what the log names of three commands; in 1b the page of a proposal and the other three |
+| `server/homeagent/settings.py`, `.env.example`, `docker-compose.yml` | In 1a the app alone; in 1b `HA_ASSISTANT_STAND_IN`, `HA_HOMEOWNER_ASSISTANT_MODEL` |
 | `server/world/` | The golden file, its offset, its wordings, the demo's step |
-| `web/src/portal/`, `web/src/pages/owner-questions/`, `AgentRuns.tsx`, `states.ts`, `commands.ts`, `work.ts` | The two pages, the card, the words |
+| `web/src/portal/`, `web/src/pages/owner-questions/`, `web/src/shell/`, `states.ts`, `commands.ts`, `work.ts`, `AgentRuns.tsx` | In 1a the two pages, the place in the navigation and the words; in 1b what the assistant adds to each, and the card |
 | `web/e2e-owner-questions/`, a Playwright configuration, `scripts/`, `Makefile` | The browser file, its script, the gate |
 
-The founder's yes to this spec is the yes to the two rows marked as shared.
+The founder's yes to a build is the yes to its part of the three rows marked as shared, and to nothing else in a shared folder.
 
 ## Rules proposed for `CLAUDE.md`, as "Homeowner assistant rules"
 
@@ -420,8 +423,8 @@ The founder's yes to this spec is the yes to the two rows marked as shared.
 
 These rules that stand today are brought to the change:
 
-- In part 1a: work rule 3's count of kinds of work. Proposed rules 2 and 6 come in with it, and the other seven with 1b.
-- In part 1b: work rule 3's count of kinds of run, work rule 6's where a list gains a statement, hosting rule 4's list of steps, and name rule 6, whose twelve words become thirteen by one more migration.
+- In part 1a: work rule 3's count of kinds of work; work rule 6's statements for the board, the queue and the shell's count, which each gain the new kind's; and look rule 4's places of the side navigation, eleven for ten, with five counts for four. Proposed rules 2 and 6 come in with it, and the other seven with 1b.
+- In part 1b: work rule 3's count of kinds of run, work rule 6's where the agents' records or a list gain a statement, hosting rule 4's list of steps, and name rule 6, whose twelve words become thirteen by one more migration.
 - In part three: worker rule 3, "Every agent proposes and no more", which gains its one exception, the homeowner assistant in an association set to Auto.
 
 ## Known limits
