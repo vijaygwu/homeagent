@@ -58,6 +58,7 @@ from inspections.tests.support import (
 )
 from tenancy.context import set_company
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
+from vendors.tests.raw_rows import one_of_each as one_of_each_of_insurance
 
 # What a builder is handed: the caller's world, company B, the ids of the
 # one row of each of the ten tables B holds, by table, and the ids of the
@@ -332,6 +333,9 @@ def test_no_command_of_the_inspections_reaches_another_company(
     # (docs/specs/m2-3-architectural-requests.md): B is given one of
     # each.
     one_of_each_of_architectural_requests(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of what insurance a vendor must carry
+    # (docs/specs/v3-insurance-required.md): B is given one of each.
+    one_of_each_of_insurance(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

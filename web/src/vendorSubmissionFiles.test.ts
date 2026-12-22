@@ -50,11 +50,11 @@ function others(): string[] {
 const SENDS =
   /form\.invoice-form|Send invoice|Return to the vendor|Return invoice|submit_vendor_invoice|return_vendor_submission/;
 
-// protects=every other browser file meets a company to which no vendor has sent an invoice: none names the vendor's form, the button that sends one, the buttons that return one or either command; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the owners' questions' run and directly before the script that seeds two architectural requests, whose own run stands directly before the inbox's, the last browser run;
+// protects=every other browser file meets a company to which no vendor has sent an invoice: none names the vendor's form, the button that sends one, the buttons that return one or either command; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the owners' questions' run and directly before the script that seeds two architectural requests, whose own run stands directly before that of the insurance a vendor must carry and then the inbox's, the last browser run;
 // fails_when=a browser file of another folder names one of them; the folder holds another file or none; the file no longer chooses its vendor from the world's files, holds it apart from the vendors `zz-vendor-choice.ts` names, sends, records and returns; the config sets anything but `testDir`; or `make check` runs the file twice, never, or in another place;
 // no_claim=the files are read as text: a press written another way would not be seen, and a file that opens the vendor's page of the form or the staff's tab and presses nothing is allowed. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of the vendors' invoices runs alone, after the owners' questions' and before the architectural requests' and the inbox's", () => {
-  expect(others()).toHaveLength(10);
+  expect(others()).toHaveLength(11);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       expect(SENDS.test(read(`${folder}/${name}`)), `${folder}/${name}`).toBe(
@@ -104,15 +104,16 @@ test("the browser file of the vendors' invoices runs alone, after the owners' qu
   expect(lines[place + 2]).toBe(
     `${RUN_WITH} playwright.architectural-requests.config.ts`,
   );
-  expect(lines[place + 3]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
-  // Eleven runs of the browser in all, and this file's is the ninth.
+  expect(lines[place + 3]).toBe(`${RUN_WITH} playwright.insurance.config.ts`);
+  expect(lines[place + 4]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
+  // Twelve runs of the browser in all, and this file's is the ninth.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(11);
+  expect(runs).toHaveLength(12);
   expect(runs.indexOf(run)).toBe(8);
 });
 
 // protects=the two photographs of this piece are numbered `122` and `123`, between the owners' questions' first two and its later two, and the file holds a run to its list;
-// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file names one of the two numbers or one above 129;
+// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file names one of the two numbers or one above 131;
 // no_claim=what a photograph shows is judged by eye.
 test("the browser file of the vendors' invoices names its two photographs", () => {
   const own = read(OWN);
@@ -134,10 +135,11 @@ test("the browser file of the vendors' invoices names its two photographs", () =
   );
   // The owners' questions' file, which runs before this one, gained two more
   // once these two were taken, and the architectural requests', which runs
-  // after it, has the last four.
+  // after it, has the four after those, and that of the insurance a vendor
+  // must carry the last two.
   expect(elsewhere).not.toContain(122);
   expect(elsewhere).not.toContain(123);
-  expect([...elsewhere].sort((a, b) => a - b).slice(-5)).toEqual([
-    125, 126, 127, 128, 129,
+  expect([...elsewhere].sort((a, b) => a - b).slice(-7)).toEqual([
+    125, 126, 127, 128, 129, 130, 131,
   ]);
 });

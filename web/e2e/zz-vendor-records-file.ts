@@ -12,6 +12,14 @@
 // expired; one that ends thirty days from the day or fewer expires soon;
 // and the first of those five that applies, in that order, is the
 // vendor's state.
+//
+// Two states more follow from what the company requires
+// (docs/specs/v3-insurance-required.md): that a vendor has no general
+// liability certificate where one is required, after the tax form, and that
+// an amount on it is below what is required, after the expired license. No
+// vendor of the world is in either, on any day and whatever is required:
+// each has such a certificate, which `hasLiability` holds, and no line of
+// the file has an amount.
 import { readFileSync } from "node:fs";
 
 const WORLD_DIR = "/repo/var/world/seed-1-full";
@@ -25,8 +33,10 @@ export const THRESHOLD_2026 = 200_000;
 
 export type StandingState =
   | "no_tax_form"
+  | "insurance_missing"
   | "insurance_expired"
   | "license_expired"
+  | "insurance_below"
   | "insurance_expiring"
   | "license_expiring"
   | "good";
@@ -34,8 +44,10 @@ export type StandingState =
 /** The words of a state that is not good, as the pages write them. */
 export const STATE_WORDS: Record<Exclude<StandingState, "good">, string> = {
   no_tax_form: "No tax form on file",
+  insurance_missing: "No liability insurance on file",
   insurance_expired: "Insurance expired",
   license_expired: "License expired",
+  insurance_below: "Insurance below what is required",
   insurance_expiring: "Insurance expires within 30 days",
   license_expiring: "License expires within 30 days",
 };
@@ -123,6 +135,13 @@ function through(rows: RecordLine[], group: (row: RecordLine) => string) {
   }
   const days = [...standing.values()].sort();
   return days[0] ?? null;
+}
+
+/** Whether a vendor has a certificate of general liability. */
+export function hasLiability(vendor: string, lines = recordLines()): boolean {
+  return linesOf(vendor, lines).some(
+    (line) => line.record === "insurance" && line.kind === "general_liability",
+  );
 }
 
 /** A vendor's standing on a day, by the rule written out above. */

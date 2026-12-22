@@ -158,8 +158,11 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
   // A vendor's standing, where its words are fixed.
   vendorStanding: {
     no_tax_form: ["No tax form on file", "amber"],
+    // Of docs/specs/v3-insurance-required.md, and `insurance_below` after it.
+    insurance_missing: ["No liability insurance on file", "amber"],
     insurance_expired: ["Insurance expired", "amber"],
     license_expired: ["License expired", "amber"],
+    insurance_below: ["Insurance below what is required", "amber"],
   },
   // A certificate or a license that has run out.
   vendorRecord: {
@@ -287,7 +290,7 @@ function everyState(): { place: string; state: State }[] {
 
 // protects=U3-8: a state has one name and one colour on every page, the ones the spec's two tables give it, and the colour says who must act: amber where a person must, blue where nothing is for a person yet, green where a thing is done, grey where there is nothing to do, a proposal a person rejected among them, and red where a call failed or was refused;
 // fails_when=a state's words or colour differ from the spec's, a state is left out or one more stands in the table, "To decide" or "Needs a person" is drawn anything but amber, "Rejected" or "Not used" is drawn anything but grey, a refusal or a failure is not red or anything else is, a colour is not one of the five, or a word the table fixes begins with a small letter;
-// no_claim=the table is held to the spec's as written out here, and since docs/specs/v2-vendor-records.md to that spec's too: a vendor that is not active, the three standings whose words are fixed and a record that has run out; whether amber is the right colour for a thing is the spec's to say. A standing and a record that carry the server's number of days stand in no table: the two functions that give them are held by the test of the vendors' records below. That each page shows what the table holds is the pages' own tests'.
+// no_claim=the table is held to the spec's as written out here, and since docs/specs/v2-vendor-records.md to that spec's too: a vendor that is not active, the standings whose words are fixed, five since docs/specs/v3-insurance-required.md, and a record that has run out; whether amber is the right colour for a thing is the spec's to say. A standing and a record that carry the server's number of days stand in no table: the two functions that give them are held by the test of the vendors' records below. That each page shows what the table holds is the pages' own tests'.
 test("the table of states is the spec's, and its colours say who must act", () => {
   expect(
     Object.fromEntries(
@@ -306,7 +309,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(112);
+  expect(all).toHaveLength(114);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -496,7 +499,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing|Overdue|Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set|Not reviewed|Not given|Not ratified|Not sent|Earlier record)"/;
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|No liability insurance on file|Insurance expired|License expired|Insurance below what is required|In good standing|Overdue|Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set|Not reviewed|Not given|Not ratified|Not sent|Earlier record)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.
@@ -649,7 +652,7 @@ test("a standing and a record's state are the table's, with the server's number 
     expect(sources).toContain(`src/pages/${page}`);
   }
   const written =
-    /No tax form on file|Insurance expired|License expired|In good standing|Insurance expires within|License expires within|Expires within/;
+    /No tax form on file|No liability insurance on file|Insurance expired|License expired|Insurance below what is required|In good standing|Insurance expires within|License expires within|Expires within/;
   expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
   // The scan sees what it looks for.
   expect(
@@ -893,7 +896,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(112);
+  expect(ofTheTable).toHaveLength(114);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),
@@ -1503,4 +1506,51 @@ test("a drafted reply's run has come to its email's status, and its tasks' words
   // The scan sees what it looks for.
   expect(written.test("<dt>Then replied to by hand</dt>")).toBe(true);
   expect(written.test('text: "Finish the email"')).toBe(true);
+});
+
+// --- The insurance a vendor must carry (docs/specs/v3-insurance-required.md, criterion 12) ---
+
+// protects=criterion 12: no standing the server can send is shown as nothing: each name of the generated schema's state, read from `web/openapi.json`, in every place it stands, has words and the amber colour in `standingState`, and only `good` has none; and the two of the insurance a vendor must carry read as the spec has them;
+// fails_when=a state is added to the server and exported with no words here, a state but `good` gives no pill or one of another colour, two states read alike, the two shapes of a standing name other states, or one of the two new states has other words;
+// no_claim=the names are the exported file's: that it is the server's own is held by `make check`, and that `StandingState` is the rule's `STANDINGS` by a test of the server's.
+test("every standing of the schema but good has words of its own", async () => {
+  const { standingState, VENDOR_STANDING } = await import("./states");
+  type Standing = NonNullable<Parameters<typeof standingState>[0]>;
+  const schema = JSON.parse(read("openapi.json")) as {
+    components: {
+      schemas: Record<
+        string,
+        { properties?: { state?: { enum?: string[] } } } | undefined
+      >;
+    };
+  };
+  const statesOf = (name: string) =>
+    schema.components.schemas[name]?.properties?.state?.enum ?? [];
+  const names = statesOf("VendorStandingOut");
+  expect(names).toEqual(statesOf("VendorStandingDetailOut"));
+  expect(names).toContain("good");
+  expect(names).toContain("insurance_missing");
+  expect(names).toContain("insurance_below");
+
+  const texts: string[] = [];
+  for (const state of names) {
+    const shown = standingState({ state, soon_days: 30 } as Standing);
+    if (state === "good") {
+      expect(shown).toBeNull();
+      continue;
+    }
+    expect(shown?.colour, state).toBe("amber");
+    expect(shown?.text ?? "", state).toMatch(/^[A-Z][a-z]/);
+    texts.push(shown?.text ?? "");
+  }
+  expect(new Set(texts).size).toBe(names.length - 1);
+
+  expect(VENDOR_STANDING.insurance_missing).toEqual({
+    text: "No liability insurance on file",
+    colour: "amber",
+  });
+  expect(VENDOR_STANDING.insurance_below).toEqual({
+    text: "Insurance below what is required",
+    colour: "amber",
+  });
 });

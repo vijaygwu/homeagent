@@ -1,6 +1,7 @@
-"""Test support for the vendors' records: payloads of the three commands,
-what the three tables hold, rows written by raw SQL, around the commands,
-and vendors made by commands, one in each standing.
+"""Test support for the vendors' records: payloads of the three commands
+and of the two of docs/specs/v3-insurance-required.md, what the three tables
+hold, rows written by raw SQL, around the commands, and vendors made by
+commands, one in each standing.
 
 Not a test module. Every number here begins DEMO-, every carrier is one of
 the world's made-up insurers, and nothing is shaped like a taxpayer number.
@@ -16,7 +17,7 @@ from django.db import connections
 
 from actions.actor import Actor
 from actions.tests.world import table_counts
-from conftest import executed
+from conftest import executed, run_command
 
 VENDOR_RECORD_TABLES = (
     "vendor_tax_form",
@@ -35,6 +36,12 @@ RESULT_KEYS = {
 }
 # The table each command writes its one row to.
 TABLES = dict(zip(COMMANDS, VENDOR_RECORD_TABLES, strict=True))
+REQUIRE = "set_liability_requirement"
+CERTIFICATE = "record_insurance_certificate"
+# What the tests' companies require for each occurrence and in total: a
+# million dollars and two, in cents.
+LEAST_EACH = 100_000_000
+LEAST_TOTAL = 200_000_000
 CARRIER = "Brambleton Indemnity Mutual"
 ISSUER = "Demo licensing board"
 
@@ -126,6 +133,75 @@ def record_license(actor: Actor, vendor_id: UUID, **fields: Any) -> UUID:
     """Record a license the test needs, and return its id."""
     result = executed(LICENSE, license_payload(vendor_id, **fields), actor)
     return UUID(result["license_id"])
+
+
+def requirement_payload(**fields: Any) -> dict[str, Any]:
+    """A payload `set_liability_requirement` accepts: a certificate from
+    every vendor, of at least the two amounts."""
+    return {
+        "certificate_required": True,
+        "least_each_cents": LEAST_EACH,
+        "least_total_cents": LEAST_TOTAL,
+        **fields,
+    }
+
+
+def cover_payload(**fields: Any) -> dict[str, Any]:
+    """One cover of a certificate, of exactly the two amounts."""
+    return {
+        "kind": "general_liability",
+        "carrier": CARRIER,
+        "policy_number": "DEMO-GL-000042",
+        "begins_on": "2024-06-01",
+        "expires_on": "2031-06-01",
+        "each_occurrence_cents": LEAST_EACH,
+        "total_cents": LEAST_TOTAL,
+        **{name: _day(value) for name, value in fields.items()},
+    }
+
+
+def compensation_payload(**fields: Any) -> dict[str, Any]:
+    """A cover of workers' compensation, which has no amounts."""
+    return cover_payload(
+        **{
+            "kind": "workers_compensation",
+            "policy_number": "DEMO-WC-000042",
+            "each_occurrence_cents": None,
+            "total_cents": None,
+            **fields,
+        }
+    )
+
+
+def certificate_payload(
+    vendor_id: UUID | str, *covers: dict[str, Any], **fields: Any
+) -> dict[str, Any]:
+    """A payload `record_insurance_certificate` accepts, with these covers,
+    or with one of general liability of exactly the two amounts."""
+    return {
+        "vendor_id": str(vendor_id),
+        "insured_name": "Made-up Roofing LLC",
+        "also_insured": [],
+        "covers": list(covers) or [cover_payload()],
+        **fields,
+    }
+
+
+def hold_to(actor: Actor, **fields: Any) -> None:
+    """The company requires this from now on: `unchanged` where it did."""
+    outcome = run_command(REQUIRE, requirement_payload(**fields), actor)
+    assert outcome.outcome == "executed" or outcome.error_code == "unchanged", outcome
+
+
+def record_certificate(
+    actor: Actor, vendor_id: UUID, *covers: dict[str, Any], **fields: Any
+) -> list[UUID]:
+    """Record a certificate with what stands on it, and return the ids of
+    its rows, one for each cover."""
+    result = executed(
+        CERTIFICATE, certificate_payload(vendor_id, *covers, **fields), actor
+    )
+    return [UUID(row_id) for row_id in result["certificate_ids"]]
 
 
 def record_rows(using: str = "default") -> dict[str, list[tuple[Any, ...]]]:
@@ -226,9 +302,11 @@ INSERTS: dict[str, Callable[..., UUID]] = {
 
 def vendors_in_every_state(actor: Actor, label: str = "") -> dict[str, UUID]:
     """Vendors made by commands, by the state each stands in on `ON`: one
-    in each of the six states, and three whose state turns on which row
+    in each of the eight states, and three whose state turns on which row
     stands. Each has a name that begins with its state, and `label` after
-    it."""
+    it. The company requires a certificate of at least `LEAST_EACH` for
+    each occurrence from here on, for every vendor it has."""
+    hold_to(actor, least_total_cents=None)
 
     def vendor(state: str) -> UUID:
         return new_vendor(actor, f"{state} {label}{uuid4().hex[:6]}")
@@ -238,6 +316,9 @@ def vendors_in_every_state(actor: Actor, label: str = "") -> dict[str, UUID]:
     no_form = vendors["no_tax_form"] = vendor("no_tax_form")
     record_insurance(actor, no_form)
     record_license(actor, no_form)
+    # A form, and no certificate where one is required.
+    missing = vendors["insurance_missing"] = vendor("insurance_missing")
+    record_tax_form(actor, missing)
     # A form, and cover that ended the day before.
     expired = vendors["insurance_expired"] = vendor("insurance_expired")
     record_tax_form(actor, expired)
@@ -248,6 +329,12 @@ def vendors_in_every_state(actor: Actor, label: str = "") -> dict[str, UUID]:
     record_tax_form(actor, lapsed)
     record_insurance(actor, lapsed)
     record_license(actor, lapsed, expires_on=ENDED)
+    # Cover in force for half of what is required.
+    below = vendors["insurance_below"] = vendor("insurance_below")
+    record_tax_form(actor, below)
+    record_certificate(
+        actor, below, cover_payload(each_occurrence_cents=LEAST_EACH // 2)
+    )
     # Cover that ends thirty days on, and a license in force.
     soon = vendors["insurance_expiring"] = vendor("insurance_expiring")
     record_tax_form(actor, soon)
@@ -258,9 +345,11 @@ def vendors_in_every_state(actor: Actor, label: str = "") -> dict[str, UUID]:
     record_tax_form(actor, license_soon)
     record_insurance(actor, license_soon)
     record_license(actor, license_soon, expires_on=ON)
-    # A form and nothing else on file: in good standing.
+    # A form, and cover in force with no amount recorded, which marks
+    # nobody: in good standing.
     good = vendors["good"] = vendor("good")
     record_tax_form(actor, good)
+    record_insurance(actor, good)
     # Two kinds of cover, of which one has ended: insured through the day
     # the first of them ends.
     two_kinds = vendors["insurance_expired: two kinds"] = vendor("two_kinds")

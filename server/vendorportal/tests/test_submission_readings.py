@@ -44,6 +44,8 @@ from vendorportal.tests.submission_support import (
     sent,
 )
 from vendorportal.tests.support import NOT_FOUND
+from vendors.tests.support import cover_payload, hold_to, record_certificate
+from vendors.tests.support import record_tax_form as record_form
 
 pytestmark = pytest.mark.django_db
 
@@ -195,6 +197,35 @@ def test_every_role_reads_the_list(world: World, sender: Sender) -> None:
         assert items[1]["association"] == {"id": None, "name": TYPED}
         without = client.get(STAFF).json()["items"]
         assert [item["vendor"]["standing"] for item in without] == [None, None]
+
+
+def test_the_list_gives_what_insurance_is_required(
+    world: World, sender: Sender
+) -> None:
+    """protects=criterion 12 of docs/specs/v3-insurance-required.md: the
+    staff's list and one submission give both states of a requirement;
+    fails_when=a vendor with no certificate, or with too low an amount, is
+    given another standing in either;
+    no_claim=one vendor, first with no certificate and then with one.
+    """
+    chosen = sent(world, sender)
+    record_form(world.admin, sender.vendor.vendor_id)
+    client = world.client("read_only")
+
+    def states() -> list[str]:
+        listed = client.get(STAFF, {"on": DAY}).json()["items"][0]
+        read = client.get(f"{STAFF}/{chosen}", {"on": DAY}).json()
+        set_company(world.company.id)
+        return [body["vendor"]["standing"]["state"] for body in (listed, read)]
+
+    assert states() == ["good"] * 2
+    hold_to(world.admin)
+    assert states() == ["insurance_missing"] * 2
+    vendor_id = sender.vendor.vendor_id
+    record_certificate(world.admin, vendor_id, cover_payload(total_cents=1))
+    assert states() == ["insurance_below"] * 2
+    record_certificate(world.admin, vendor_id, cover_payload())
+    assert states() == ["good"] * 2
 
 
 def test_the_list_is_in_the_order_they_were_sent(world: World, sender: Sender) -> None:

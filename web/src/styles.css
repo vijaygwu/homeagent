@@ -1105,6 +1105,160 @@ p.vendor-status {
   color: var(--muted);
 }
 
+/* What insurance the vendors must carry
+   (docs/specs/v3-insurance-required.md): a card above the list of the
+   vendors. It holds no table and does not scroll. Its lines, its button
+   and its form stand in line with its head. */
+.insurance-required {
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.insurance-required > :not(.vendor-heading) {
+  margin: 12px 22px 0;
+  overflow-wrap: anywhere;
+}
+
+/* What the card and the two forms say beside their answer: quiet. */
+.insurance-required .insurance-note,
+.vendor-record .insurance-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.insurance-required > .insurance-note {
+  margin: 4px 22px 0;
+}
+
+/* The form that sets what is required: its parts one under the other. */
+.insurance-form {
+  display: grid;
+  gap: 14px;
+}
+
+.insurance-form .record-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 14px;
+}
+
+/* A choice, and a kind of cover with its fields: a part of its form with no
+   frame of its own. It is never wider than the form. */
+.insurance-choice,
+.insurance-cover {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.insurance-choice legend {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* What is chosen or ticked stands beside its words, and the words are
+   pressed as the box is. */
+.insurance-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* In the form of a certificate the names stand first and each kind of cover
+   takes a row of its own, with its fields under its box. A field that says
+   what is wrong with it says it under itself, so the fields of a row stand
+   in line by their tops. */
+.vendor-record .insurance-names {
+  flex: 1 1 18rem;
+  align-self: start;
+  min-width: 0;
+  max-width: 32rem;
+}
+
+.insurance-names input,
+.insurance-names textarea {
+  width: 100%;
+}
+
+.vendor-record .insurance-cover {
+  flex: 1 1 100%;
+}
+
+.vendor-record .insurance-cover .record-fields {
+  align-items: start;
+  margin: 4px 0 8px;
+}
+
+.insurance-field {
+  min-width: 0;
+}
+
+/* What is wrong with a field, or why a button is off: in the ink of an
+   error, beside what it is said of. */
+.insurance-problem {
+  max-width: 40rem;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--red);
+}
+
+/* Under the row of a certificate, what of it is short and whom it names.
+   The row above has no line under it, so that the two read as one. The
+   table may be wider than its card: the lines stay in view while it
+   scrolls. */
+.insurance-over td {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+
+.insurance-lines td {
+  padding-top: 0;
+}
+
+.insurance-lines p {
+  position: sticky;
+  left: 22px;
+  width: fit-content;
+  max-width: min(44rem, calc(100vw - 80px));
+  margin: 2px 0 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* That there is no certificate of a kind: where one is required in the ink,
+   and where none is in the quiet colour. */
+.vendor-record > .insurance-missing,
+.vendor-record > .insurance-absent {
+  margin: 0;
+  padding: 14px 22px 0;
+}
+
+.vendor-record > .insurance-missing {
+  color: var(--ink);
+}
+
+.vendor-record > .insurance-absent {
+  color: var(--muted);
+}
+
+.vendor-record > .insurance-missing + .insurance-absent {
+  padding-top: 4px;
+}
+
 /* A vendor's access to the vendor's portal
    (docs/specs/m3-5-a-vendors-own-view.md): a card of its own on a vendor's
    page, after what is on file. It holds no table and does not scroll.
@@ -7194,6 +7348,35 @@ h1 + .list-note {
   .portal-activity tbody td:empty {
     display: none;
   }
+
+  /* What can be pressed on the card of what insurance is required and in
+     the card of a vendor's certificates is as high as a finger needs, and a
+     field of either form takes the form's width. */
+  .insurance-required button,
+  .insurance-card button,
+  .insurance-tick,
+  .insurance-form input[type="text"],
+  .insurance-card input:not([type="checkbox"]),
+  .insurance-card textarea {
+    min-height: 44px;
+  }
+
+  .insurance-tick input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .insurance-form .insurance-field,
+  .insurance-card .insurance-field,
+  .insurance-card label:not(.insurance-tick) {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .insurance-form input[type="text"],
+  .insurance-card input:not([type="checkbox"]) {
+    width: 100%;
+  }
 }
 
 /* On a telephone the links are set smaller, so that more of their row
@@ -7344,6 +7527,12 @@ h1 + .list-note {
     margin-left: 0;
   }
 
+  /* What insurance the vendors must carry is left out: on paper the list
+     stands alone. */
+  .insurance-required {
+    display: none;
+  }
+
   /* Of what is on file for a vendor the tables and the lines are printed,
      at the edge of the paper: the buttons that open a form, and a form
      that is open, are not. */
@@ -7353,6 +7542,8 @@ h1 + .list-note {
   }
 
   .vendor-record > .status,
+  .vendor-record > .insurance-missing,
+  .vendor-record > .insurance-absent,
   .vendor-record > .record-message,
   .vendor-years > p {
     padding-right: 0;

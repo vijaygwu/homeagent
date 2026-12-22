@@ -678,7 +678,7 @@ def test_a_vendors_standing_in_the_forms_choices(
     `vendor_standing` when that function is replaced, as when it works a
     standing out by a rule of its own or tells it against the server's
     date;
-    no_claim=vendors made by commands, one in each of the six states on
+    no_claim=vendors made by commands, one in each of the eight states on
     the fixed day 2026-12-15, as vendors/tests/support.py makes them, and
     the fixture's two; no test here reads a clock.
     """

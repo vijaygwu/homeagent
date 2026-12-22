@@ -91,7 +91,7 @@ const vendor = (number: number) =>
   `01960000-0000-7000-8000-00000000c00${number}`;
 
 // The form's choices: two associations, the first with two funds, and
-// seven vendors, one in each standing and one with none.
+// nine vendors, one in each standing and one with none.
 const OPTIONS: Options = {
   associations: [
     {
@@ -157,6 +157,16 @@ const OPTIONS: Options = {
       standing: { state: "license_expired", soon_days: 45 },
     },
     { id: vendor(7), name: "Maple Pool Care", standing: null },
+    {
+      id: vendor(8),
+      name: "Nettle Gutters",
+      standing: { state: "insurance_missing", soon_days: 45 },
+    },
+    {
+      id: vendor(9),
+      name: "Osprey Fencing",
+      standing: { state: "insurance_below", soon_days: 45 },
+    },
   ],
   // The days of the default terms, the server's setting.
   default_terms_days: 30,
@@ -1982,6 +1992,8 @@ test("the form shows the chosen vendor's standing as a mark, which warns and blo
     "Kestrel Electric": "Insurance expired",
     "Larch Painting": "License expired",
     "Maple Pool Care": null,
+    "Nettle Gutters": "No liability insurance on file",
+    "Osprey Fencing": "Insurance below what is required",
   };
   for (const entry of OPTIONS.vendors) {
     await userEvent.selectOptions(select(), entry.name);

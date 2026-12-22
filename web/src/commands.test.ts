@@ -318,6 +318,14 @@ const TABLE: [string, string, string][] = [
     "Record an inspection rule",
     "Recorded an inspection rule",
   ],
+  // The two of the insurance a vendor must carry
+  // (docs/specs/v3-insurance-required.md): this one and the one that sets
+  // what is required.
+  [
+    "record_insurance_certificate",
+    "Record an insurance certificate",
+    "Recorded an insurance certificate",
+  ],
   [
     "record_owner_payment",
     "Record an owner's payment",
@@ -389,6 +397,11 @@ const TABLE: [string, string, string][] = [
     "Changed what an agent may do",
   ],
   ["set_board_seat", "Change a board seat", "Changed a board seat"],
+  [
+    "set_liability_requirement",
+    "Change what insurance is required",
+    "Set what insurance is required",
+  ],
   [
     "set_owner_email_aside",
     "Mark an owner's email as set aside",
@@ -478,7 +491,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(84);
+  expect(registered).toHaveLength(86);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -515,9 +528,9 @@ test("the table holds every command of the product, and no other", () => {
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 84 and those six, none missing and none more.
+  // The table: those 86 and those six, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(90);
+  expect(COMMAND_NAMES).toHaveLength(92);
 
   // No other file of the server writes an audit entry: the action layer's
   // own, the approval's second entry, and the three files above.
@@ -546,7 +559,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(90);
+  expect(TABLE).toHaveLength(92);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -577,9 +590,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(90);
-  expect(new Set(done).size).toBe(90);
-  expect(new Set([...proposed, ...done]).size).toBe(180);
+  expect(new Set(proposed).size).toBe(92);
+  expect(new Set(done).size).toBe(92);
+  expect(new Set([...proposed, ...done]).size).toBe(184);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");

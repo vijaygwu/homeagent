@@ -1,4 +1,5 @@
-"""The registry holds the vendors' three commands (V2-8)."""
+"""The registry holds the vendors' five commands (V2-8, and
+docs/specs/v3-insurance-required.md)."""
 
 import os
 import subprocess
@@ -12,21 +13,24 @@ from ledger.vendors_api import VendorInsuranceOut
 from vendors import settings
 from vendors.commands.record_vendor_insurance import InsuranceKind
 from vendors.commands.record_vendor_tax_form import TaxClassification
-from vendors.models import INSURANCE_KINDS
+from vendors.models import INSURANCE_KINDS, LIABILITY
 
 COMMANDS = (
+    "record_insurance_certificate",
     "record_vendor_insurance",
     "record_vendor_license",
     "record_vendor_tax_form",
+    "set_liability_requirement",
 )
 
 
-def test_registry_holds_the_three_commands() -> None:
-    """protects=the registry holds exactly the three commands of the
-    vendors' records, each for a person only;
+def test_registry_holds_the_five_commands() -> None:
+    """protects=the registry holds exactly the five commands of the
+    vendors' records, each for a person only, and what is required is an
+    admin's alone to set;
     fails_when=a command is missing or one more comes from the package,
     one is open to agents, moves money, is a control command, or allows a
-    role outside the three;
+    role outside the three, or outside the admin for the requirement;
     no_claim=what the registry says; what a call does is in
     test_commands.py.
     """
@@ -39,7 +43,11 @@ def test_registry_holds_the_three_commands() -> None:
     for name, command in from_the_package.items():
         assert command.name == name
         assert command.__module__ == f"vendors.commands.{name}"
-        assert command.permission_roles == frozenset({"admin", "manager", "accountant"})
+        assert command.permission_roles == (
+            frozenset({"admin"})
+            if name == "set_liability_requirement"
+            else frozenset({"admin", "manager", "accountant"})
+        )
         assert command.agent_may_execute is False
         assert command.moves_money is False
         assert name not in CONTROL_COMMANDS
@@ -72,15 +80,27 @@ def test_registry_holds_the_three_commands() -> None:
             "RecordVendorLicenseResult",
             {"license_id"},
         ),
+        "record_insurance_certificate": (
+            "RecordInsuranceCertificatePayload",
+            {"vendor_id", "insured_name", "also_insured", "covers"},
+            "RecordInsuranceCertificateResult",
+            {"certificate_ids"},
+        ),
+        "set_liability_requirement": (
+            "SetLiabilityRequirementPayload",
+            {"certificate_required", "least_each_cents", "least_total_cents"},
+            "SetLiabilityRequirementResult",
+            {"requirement_id"},
+        ),
     }
 
 
 @pytest.mark.parametrize("testing", [False, True])
-def test_the_three_commands_register_at_start_up(testing: bool) -> None:
-    """protects=the three commands are there when the server starts, with
+def test_the_five_commands_register_at_start_up(testing: bool) -> None:
+    """protects=the five commands are there when the server starts, with
     and without TESTING;
     fails_when=a new Python process that sets Django up does not hold the
-    three, or holds another from the package;
+    five, or holds another from the package;
     no_claim=checked in fresh processes, because this one has already
     imported the modules.
     """
@@ -120,3 +140,4 @@ def test_the_classifications_and_the_kinds_are_written_once_in_each_place() -> N
         INSURANCE_KINDS
     )
     assert INSURANCE_KINDS == ("general_liability", "workers_compensation")
+    assert LIABILITY == INSURANCE_KINDS[0]

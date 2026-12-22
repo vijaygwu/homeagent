@@ -425,8 +425,10 @@ class AssociationBillListParams(Schema):
 
 StandingState = Literal[
     "no_tax_form",
+    "insurance_missing",
     "insurance_expired",
     "license_expired",
+    "insurance_below",
     "insurance_expiring",
     "license_expiring",
     "good",

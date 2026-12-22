@@ -239,6 +239,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Record an inspection rule",
     done: "Recorded an inspection rule",
   },
+  record_insurance_certificate: {
+    proposed: "Record an insurance certificate",
+    done: "Recorded an insurance certificate",
+  },
   record_owner_payment: {
     proposed: "Record an owner's payment",
     done: "Recorded an owner's payment",
@@ -299,6 +303,12 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   set_board_seat: {
     proposed: "Change a board seat",
     done: "Changed a board seat",
+  },
+  // "Set" is said alike of a thing asked for and of a thing done, so the
+  // form for a thing asked for says that it is to be done.
+  set_liability_requirement: {
+    proposed: "Change what insurance is required",
+    done: "Set what insurance is required",
   },
   set_owner_email_aside: {
     proposed: "Mark an owner's email as set aside",

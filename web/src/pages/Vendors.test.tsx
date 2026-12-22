@@ -1,13 +1,21 @@
 // The list of the firm's vendors (docs/specs/m3-3-vendor-page.md, VP-6,
 // and the link of the side navigation of VP-8). Requests are stubbed: a
 // request the test does not list fails the test by itself.
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
-import type { components } from "../api/schema";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import { queryClient, type StaffUser } from "../api/client";
+import type { components, paths } from "../api/schema";
+import { SESSION_KEY } from "../session";
+import {
+  ADMIN,
+  json,
+  noContent,
+  renderAt,
+  stubFetch as stub,
+} from "../test/helpers";
 import { askedSearch, MAX_SEARCH_LENGTH, tradeText, Vendors } from "./Vendors";
 
 // A fixed day stands in the place of today: the reader's day, which
@@ -20,6 +28,20 @@ vi.mock("../times", async (original) => ({
 type VendorItem = components["schemas"]["VendorListOut"];
 
 const LIST = "GET /api/vendors";
+// What insurance is required (docs/specs/v3-insurance-required.md): the
+// card above the table asks for it, once each time the page is opened, and
+// before the list is asked for.
+const CARD = "GET /api/liability-requirement";
+
+/** The stub of the helpers, with the card's reading answered as a company
+ * that requires nothing where a test does not say otherwise. The request is
+ * among those `seen` lists. */
+function stubFetch(routes: Parameters<typeof stub>[0]) {
+  return stub({
+    [CARD]: () => json(200, { requirement: null, counts: null }),
+    ...routes,
+  });
+}
 
 function vendor(number: number, more: Partial<VendorItem> = {}): VendorItem {
   return {
@@ -176,7 +198,7 @@ test("lists the vendors in a table in a card, with their words", async () => {
   // Nothing more is offered, and one request was made, with no search and
   // with the day.
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-  expect(seen()).toEqual([`${LIST}?limit=50&on=2026-12-15`]);
+  expect(seen()).toEqual([CARD, `${LIST}?limit=50&on=2026-12-15`]);
 });
 
 // protects=a trade is shown in the spec's words;
@@ -256,8 +278,9 @@ test("a search asks with q, keeps it in the address and leaves it out when empty
   // Each search was asked for once, with `q` where there was one. The list
   // with no search is shown at once from what was read before, and is read
   // again behind it.
-  await vi.waitFor(() => expect(seen()).toHaveLength(4));
+  await vi.waitFor(() => expect(seen()).toHaveLength(5));
   expect(seen()).toEqual([
+    CARD,
     `${LIST}?limit=50&on=2026-12-15`,
     `${LIST}?q=summit&limit=50&on=2026-12-15`,
     `${LIST}?q=nothing%20like%20it&limit=50&on=2026-12-15`,
@@ -279,7 +302,10 @@ test("the field takes 100 characters, and the address's search is asked for", as
   expect(searchField().maxLength).toBe(100);
   expect(MAX_SEARCH_LENGTH).toBe(100);
   expect(searchField().type).toBe("search");
-  expect(seen()).toEqual([`${LIST}?q=Summit%20Roof&limit=50&on=2026-12-15`]);
+  expect(seen()).toEqual([
+    CARD,
+    `${LIST}?q=Summit%20Roof&limit=50&on=2026-12-15`,
+  ]);
 
   // Typing more than the field takes leaves the first 100 characters.
   await userEvent.clear(searchField());
@@ -319,6 +345,7 @@ test("Load more asks with the cursor and appends the next page", async () => {
   ]);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   expect(seen()).toEqual([
+    CARD,
     `${LIST}?q=e&limit=50&on=2026-12-15`,
     `${LIST}?q=e&limit=50&cursor=after-idle&on=2026-12-15`,
   ]);
@@ -356,7 +383,6 @@ test("says that it is loading, that there is no vendor, and that it failed", asy
   expect(screen.queryByText("No vendor matches.")).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
   first.unmount();
-  const { queryClient } = await import("../api/client");
   queryClient.clear();
 
   // A failure is said, and "Try again" asks again.
@@ -372,7 +398,10 @@ test("says that it is loading, that there is no vendor, and that it failed", asy
   expect(await screen.findByText("Evergreen Landscaping")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
+    CARD,
     `${LIST}?limit=50&on=2026-12-15`,
+    // Opened a second time, and tried again.
+    CARD,
     `${LIST}?limit=50&on=2026-12-15`,
     `${LIST}?limit=50&on=2026-12-15`,
   ]);
@@ -430,6 +459,7 @@ test("the Vendors link of the side navigation leads to the list", async () => {
     "GET /api/auth/csrf",
     "GET /api/me",
     "GET /api/work/associations",
+    CARD,
     `${LIST}?limit=50&on=2026-12-15`,
   ]);
 });
@@ -587,6 +617,19 @@ test("the standing of each vendor is a pill with its words, or an empty cell", a
             name: marked,
             standing: standing("insurance_expiring", 45),
           }),
+          // The two of docs/specs/v3-insurance-required.md.
+          {
+            ...vendor(1),
+            id: "01960000-0000-7000-8000-0000000000f1",
+            name: "K No Cover",
+            standing: standing("insurance_missing"),
+          },
+          {
+            ...vendor(1),
+            id: "01960000-0000-7000-8000-0000000000f2",
+            name: "L Too Low",
+            standing: standing("insurance_below"),
+          },
         ]),
       ),
   });
@@ -613,6 +656,8 @@ test("the standing of each vendor is a pill with its words, or an empty cell", a
     // Not active and without a tax form: both pills, the grey one first.
     ["Inactive No tax form on file", ["pill grey", "pill amber"]],
     ["Insurance expires within 45 days", ["pill amber"]],
+    ["No liability insurance on file", ["pill amber"]],
+    ["Insurance below what is required", ["pill amber"]],
   ]);
   // Each element of a cell is a pill that holds its words and nothing
   // else.
@@ -620,7 +665,7 @@ test("the standing of each vendor is a pill with its words, or an empty cell", a
     expect(pill.tagName).toBe("SPAN");
     expect(pill.children).toHaveLength(0);
   }
-  expect(container.querySelectorAll(".pill")).toHaveLength(9);
+  expect(container.querySelectorAll(".pill")).toHaveLength(11);
   // Neither "Active" nor the words of good standing are written.
   expect(screen.queryByText("Active")).toBeNull();
   expect(screen.queryByText("In good standing")).toBeNull();
@@ -721,7 +766,9 @@ test("Show and As of are kept in the address, with the search, and the list is a
   );
   // No request was sent without a day, and none with another value of
   // `attention`.
-  for (const request of seen()) {
+  // The card of what is required asks once, and with no day.
+  expect(seen().filter((request) => request.startsWith(CARD))).toEqual([CARD]);
+  for (const request of seen().filter((one) => one !== CARD)) {
     expect(request).toMatch(/[?&]on=2026-1[12]-(15|28)(&attention=true)?$/);
   }
 });
@@ -758,7 +805,7 @@ test.each([
     renderPage(path);
 
     const link = await screen.findByRole("link", { name: "Summit Roofing" });
-    expect(seen()).toEqual([`${LIST}${query}`]);
+    expect(seen()).toEqual([CARD, `${LIST}${query}`]);
     expect(asOfField().value).toBe(shown);
     expect(link.getAttribute("href")).toBe(`/vendors/${SUMMIT.id}${carried}`);
     expect(showField().value).toBe(path.includes("show=") ? "attention" : "");
@@ -787,4 +834,689 @@ test("under Needs attention an empty list says that no vendor needs attention", 
   await searchFor("");
   await userEvent.selectOptions(showField(), "All vendors");
   expect(await screen.findByText("No vendors yet.")).toBeTruthy();
+});
+
+// --- What insurance is required (docs/specs/v3-insurance-required.md) ---
+
+type Reading =
+  paths["/api/liability-requirement"]["get"]["responses"][200]["content"]["application/json"];
+type Requirement = NonNullable<Reading["requirement"]>;
+type Sent = { idempotency_key: string; payload: Record<string, unknown> };
+
+const SET = "/api/commands/set_liability_requirement";
+const NO_REQUIREMENT =
+  "No insurance requirement is set. No vendor is held to an amount.";
+const AMOUNTS_ALONE =
+  "This counts amounts alone, and not whether the cover is in force.";
+
+function required(more: Partial<Requirement> = {}): Requirement {
+  return {
+    certificate_required: true,
+    least_each_cents: 100_000_000,
+    least_total_cents: 200_000_000,
+    set_by: {
+      type: "staff",
+      id: ADMIN.id,
+      label: "Dana Whitcombe",
+    },
+    set_at: "2026-12-10T17:30:00.000000Z",
+    ...more,
+  };
+}
+
+const COUNTS = {
+  active: 122,
+  enough: 3,
+  below: 2,
+  none_on_file: 1,
+  not_recorded: 116,
+};
+
+function renderAs(user: StaffUser | null) {
+  queryClient.setQueryData(SESSION_KEY, user);
+  return renderPage();
+}
+
+function withRole(role: StaffUser["role"]): StaffUser {
+  return { ...ADMIN, role };
+}
+
+/** The card, found by its heading. */
+function card(): HTMLElement {
+  return screen.getByRole("region", { name: "What is required" });
+}
+
+/** The card's lines, without its heading and its button. */
+function linesOf(section: HTMLElement): (string | null)[] {
+  return Array.from(section.querySelectorAll(":scope > p"))
+    .filter((line) => line.querySelector("button") === null)
+    .map((line) => line.textContent);
+}
+
+function sentTo(calls: Request[]): Promise<Sent[]> {
+  return Promise.all(
+    calls
+      .filter((request) => new URL(request.url).pathname === SET)
+      .map((request) => request.clone().json() as Promise<Sent>),
+  );
+}
+
+const carriedOut = () =>
+  json(200, {
+    outcome: "executed",
+    result: { requirement_id: "01960000-0000-7000-8000-00000000bbbb" },
+    audit_id: "01960000-0000-7000-8000-00000000aaaa",
+  });
+
+const refusedWith = (status: number, code: string) => () =>
+  json(status, {
+    outcome: status === 403 ? "denied_permission" : "rejected_invalid",
+    error_code: code,
+    detail: code,
+    audit_id: "01960000-0000-7000-8000-00000000aaaa",
+  });
+
+// protects=criterion 16 of docs/specs/v3-insurance-required.md: the card says in the spec's words what is required, with an amount that is not asked left out, who set it and on which day, and the four counts with the line that says what they count; it stands above the table and is no `table-card`;
+// fails_when=a sentence differs from the spec's, an amount that is null is named, a count stands in another's place or is a link, the counts or who set it are missing or shown where nothing is set, the card stands under the table, or a label that holds markup becomes an element;
+// no_claim=six answers, given by the test: that the four counts add up is the server's to hold. How the card looks is judged from the photographs.
+test.each<[string, Reading, string[]]>([
+  ["none set", { requirement: null, counts: null }, [NO_REQUIREMENT]],
+  [
+    "both amounts",
+    { requirement: required(), counts: COUNTS },
+    [
+      "Every vendor must have general liability insurance of at least $1,000,000.00 for each occurrence and $2,000,000.00 in total.",
+      "Set by Dana Whitcombe on Dec 10, 2026.",
+      "Of 122 active vendors: 3 with enough, 2 below, 1 with none on file, 116 with an amount not recorded.",
+      AMOUNTS_ALONE,
+    ],
+  ],
+  [
+    "the amount for each occurrence alone",
+    { requirement: required({ least_total_cents: null }), counts: COUNTS },
+    [
+      "Every vendor must have general liability insurance of at least $1,000,000.00 for each occurrence.",
+      "Set by Dana Whitcombe on Dec 10, 2026.",
+      "Of 122 active vendors: 3 with enough, 2 below, 1 with none on file, 116 with an amount not recorded.",
+      AMOUNTS_ALONE,
+    ],
+  ],
+  [
+    "the amount in total alone",
+    { requirement: required({ least_each_cents: null }), counts: COUNTS },
+    [
+      "Every vendor must have general liability insurance of at least $2,000,000.00 in total.",
+      "Set by Dana Whitcombe on Dec 10, 2026.",
+      "Of 122 active vendors: 3 with enough, 2 below, 1 with none on file, 116 with an amount not recorded.",
+      AMOUNTS_ALONE,
+    ],
+  ],
+  [
+    "a certificate and no amount",
+    {
+      requirement: required({
+        least_each_cents: null,
+        least_total_cents: null,
+      }),
+      counts: { ...COUNTS, enough: 121, below: 0, not_recorded: 0 },
+    },
+    [
+      "Every vendor must have general liability insurance.",
+      "Set by Dana Whitcombe on Dec 10, 2026.",
+      "Of 122 active vendors: 121 with enough, 0 below, 1 with none on file, 0 with an amount not recorded.",
+      AMOUNTS_ALONE,
+    ],
+  ],
+  [
+    "none required",
+    {
+      requirement: required({
+        certificate_required: false,
+        least_each_cents: null,
+        least_total_cents: null,
+        set_by: { type: "staff", id: ADMIN.id, label: "<b>Dana</b>" },
+      }),
+      counts: null,
+    },
+    [
+      "No certificate is required.",
+      // A label that holds markup is text.
+      "Set by <b>Dana</b> on Dec 10, 2026.",
+    ],
+  ],
+])("the card says what is required: %s", async (_state, reading, lines) => {
+  stubFetch({
+    [CARD]: () => json(200, reading),
+    [LIST]: () => json(200, page([EVERGREEN])),
+  });
+  const { container } = renderAs(withRole("read_only"));
+  await screen.findByText(lines[0] as string);
+  await screen.findByText("Evergreen Landscaping");
+  expect(linesOf(card())).toEqual(lines);
+  expect(within(card()).queryAllByRole("link")).toEqual([]);
+  expect(container.querySelector("b")).toBeNull();
+  // Above the table, and not one of the page's cards that hold one.
+  expect(card().className).toBe("insurance-required");
+  expect(container.querySelectorAll(".table-card")).toHaveLength(1);
+  expect(
+    card().compareDocumentPosition(screen.getByRole("table")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+// protects=criterion 16: only an admin is offered the button that sets what is required, by the words of the state that stands;
+// fails_when=a manager, an accountant, a read-only member or a page with no session is offered it, an admin is not, or its words are another state's;
+// no_claim=the page only chooses who is offered a button: that the command is an admin's alone is the server's test's.
+test.each<[StaffUser["role"] | null, Requirement | null, string[]]>([
+  ["admin", null, ["Set what is required"]],
+  ["admin", required(), ["Change"]],
+  [
+    "admin",
+    required({
+      certificate_required: false,
+      least_each_cents: null,
+      least_total_cents: null,
+    }),
+    ["Change"],
+  ],
+  ["manager", null, []],
+  ["manager", required(), []],
+  [
+    "manager",
+    required({
+      certificate_required: false,
+      least_each_cents: null,
+      least_total_cents: null,
+    }),
+    [],
+  ],
+  ["accountant", null, []],
+  ["accountant", required(), []],
+  ["read_only", null, []],
+  ["read_only", required(), []],
+  [null, null, []],
+])(
+  "the button of what is required, for %s",
+  async (role, requirement, words) => {
+    stubFetch({
+      [CARD]: () =>
+        json(200, {
+          requirement,
+          counts: requirement?.certificate_required ? COUNTS : null,
+        }),
+      [LIST]: () => json(200, page([EVERGREEN])),
+    });
+    renderAs(role === null ? null : withRole(role));
+    await screen.findByText("Evergreen Landscaping");
+    await vi.waitFor(() =>
+      expect(linesOf(card())[0]).toMatch(
+        /requirement is set|must have|No certificate is required/,
+      ),
+    );
+    expect(
+      within(card())
+        .queryAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(words);
+    expect(card().querySelector("form")).toBeNull();
+  },
+);
+
+// protects=criterion 16: the table under the card stands while the card loads and where it fails, and the card then says that it could not be loaded;
+// fails_when=the table waits for the card or goes away with it, a failed card says nothing, says other words or that no requirement is set, or it offers an admin the button;
+// no_claim=one answer that does not come and one of 500, given by the test.
+test("the table stands while the card loads and where it fails", async () => {
+  let release: ((response: Response) => void) | undefined;
+  stubFetch({
+    [CARD]: () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      }),
+    [LIST]: () => json(200, page([EVERGREEN])),
+  });
+  renderAs(ADMIN);
+  expect(await screen.findByText("Evergreen Landscaping")).toBeTruthy();
+  expect(linesOf(card())).toEqual(["Loading what is required…"]);
+  expect(within(card()).queryByRole("button")).toBeNull();
+
+  release?.(json(500, {}));
+  expect((await within(card()).findByRole("alert")).textContent).toBe(
+    "What is required could not be loaded.",
+  );
+  expect(linesOf(card())).toEqual(["What is required could not be loaded."]);
+  expect(within(card()).queryByRole("button")).toBeNull();
+  expect(rowTexts()).toHaveLength(1);
+  expect(screen.queryByText(NO_REQUIREMENT)).toBeNull();
+});
+
+// protects=the form of what is required asks for the choice and, with a certificate from every vendor, the two amounts, each optional, and says that the product suggests none; it sends the one command with whole cents, after which the form closes, the card and the table are read again, and the keyboard's place is on the button;
+// fails_when=an amount is suggested, a choice is made before the person makes it, the amounts are asked with "No certificate is required", an amount left empty is sent as anything but null, a comma or a cent is lost, or the card or the table is not read again;
+// no_claim=the command is answered by the test; what is stored is the server's tests'.
+test("an admin sets what is required", async () => {
+  let set = false;
+  const { calls, seen } = stubFetch({
+    [CARD]: () =>
+      json(
+        200,
+        set
+          ? { requirement: required(), counts: COUNTS }
+          : { requirement: null, counts: null },
+      ),
+    [LIST]: () => json(200, page([EVERGREEN])),
+    [`POST ${SET}`]: () => {
+      set = true;
+      return carriedOut();
+    },
+  });
+  renderAs(ADMIN);
+  await screen.findByText("Evergreen Landscaping");
+  await userEvent.click(
+    await within(card()).findByRole("button", { name: "Set what is required" }),
+  );
+  const form = within(card());
+  const every = form.getByRole("radio", {
+    name: "A certificate from every vendor",
+  }) as HTMLInputElement;
+  const none = form.getByRole("radio", {
+    name: "No certificate is required",
+  }) as HTMLInputElement;
+  // Nothing is chosen, and the keyboard's place is in the first field.
+  expect([every.checked, none.checked]).toEqual([false, false]);
+  expect(document.activeElement).toBe(every);
+  expect(form.queryByRole("textbox")).toBeNull();
+  // With nothing chosen nothing is sent.
+  await userEvent.click(
+    form.getByRole("button", { name: "Set what is required" }),
+  );
+  expect(await sentTo(calls)).toEqual([]);
+
+  await userEvent.click(every);
+  const each = form.getByLabelText(
+    "Least amount for each occurrence (optional)",
+  ) as HTMLInputElement;
+  const total = form.getByLabelText(
+    "Least amount in total (optional)",
+  ) as HTMLInputElement;
+  expect([each.value, total.value]).toEqual(["", ""]);
+  expect([each.placeholder, total.placeholder]).toEqual(["", ""]);
+  expect(
+    form.getByText(
+      "The product suggests no amounts. Ask whoever advises you on insurance.",
+    ),
+  ).toBeTruthy();
+  await userEvent.type(each, "1,000,000.00");
+  await userEvent.type(total, "2000000");
+  await userEvent.click(
+    form.getByRole("button", { name: "Set what is required" }),
+  );
+
+  expect(
+    await form.findByText(/^Every vendor must have general liability/),
+  ).toBeTruthy();
+  expect(card().querySelector("form")).toBeNull();
+  expect((await sentTo(calls)).map((sent) => sent.payload)).toEqual([
+    {
+      certificate_required: true,
+      least_each_cents: 100_000_000,
+      least_total_cents: 200_000_000,
+    },
+  ]);
+  const list = `${LIST}?limit=50&on=2026-12-15`;
+  await vi.waitFor(() => expect(seen()).toHaveLength(5));
+  expect(seen().slice(0, 3)).toEqual([CARD, list, `POST ${SET}`]);
+  expect(seen().slice(3).sort()).toEqual([CARD, list].sort());
+  expect(document.activeElement).toBe(
+    form.getByRole("button", { name: "Change" }),
+  );
+});
+
+// protects=an amount left empty is sent as null, and "No certificate is required" is sent with no amount, whatever was typed for the other choice; "Change" opens with what is required now;
+// fails_when=an empty amount is refused or sent as zero, an amount goes with "No certificate is required", which the server refuses, or the form opens empty where something is required;
+// no_claim=two sendings, each answered by the test.
+test("an amount may be left out, and no amount goes with none required", async () => {
+  const { calls } = stubFetch({
+    [CARD]: () => json(200, { requirement: required(), counts: COUNTS }),
+    [LIST]: () => json(200, page([EVERGREEN])),
+    [`POST ${SET}`]: carriedOut,
+  });
+  renderAs(ADMIN);
+  const form = () => within(card());
+  await userEvent.click(await form().findByRole("button", { name: "Change" }));
+  const total = form().getByLabelText(
+    "Least amount in total (optional)",
+  ) as HTMLInputElement;
+  expect(
+    (
+      form().getByLabelText(
+        "Least amount for each occurrence (optional)",
+      ) as HTMLInputElement
+    ).value,
+  ).toBe("1,000,000.00");
+  expect(total.value).toBe("2,000,000.00");
+  await userEvent.clear(total);
+  await userEvent.click(
+    form().getByRole("button", { name: "Set what is required" }),
+  );
+  await userEvent.click(await form().findByRole("button", { name: "Change" }));
+  await userEvent.click(
+    form().getByRole("radio", { name: "No certificate is required" }),
+  );
+  expect(form().queryByRole("textbox")).toBeNull();
+  await userEvent.click(
+    form().getByRole("button", { name: "Set what is required" }),
+  );
+  await vi.waitFor(async () => expect(await sentTo(calls)).toHaveLength(2));
+  expect((await sentTo(calls)).map((sent) => sent.payload)).toEqual([
+    {
+      certificate_required: true,
+      least_each_cents: 100_000_000,
+      least_total_cents: null,
+    },
+    {
+      certificate_required: false,
+      least_each_cents: null,
+      least_total_cents: null,
+    },
+  ]);
+});
+
+// protects=what is no amount, an amount above the server's limit and a total below the amount for each occurrence are said beside the field, once it is left or the form is sent, and are not sent;
+// fails_when=any of them is sent, says nothing or says it before the field is left or the form is sent;
+// no_claim=four texts; every other way of writing an amount is held by the tests of `centsOf`.
+test("what is no amount is said beside its field and is not sent", async () => {
+  const { calls } = stubFetch({
+    [CARD]: () => json(200, { requirement: null, counts: null }),
+    [LIST]: () => json(200, page([EVERGREEN])),
+    [`POST ${SET}`]: carriedOut,
+  });
+  renderAs(ADMIN);
+  const form = within(card());
+  await userEvent.click(
+    await form.findByRole("button", { name: "Set what is required" }),
+  );
+  await userEvent.click(
+    form.getByRole("radio", { name: "A certificate from every vendor" }),
+  );
+  let each = form.getByLabelText("Least amount for each occurrence (optional)");
+  let total = form.getByLabelText("Least amount in total (optional)");
+  const press = () =>
+    userEvent.click(form.getByRole("button", { name: "Set what is required" }));
+  const problems = () =>
+    Array.from(
+      card().querySelectorAll(".insurance-problem"),
+      (problem) => problem.textContent,
+    );
+
+  // A total below the amount for each occurrence is said when its field is
+  // left, and not while it is typed: "1" is below any amount.
+  const below = ["The total is less than the amount for each occurrence."];
+  await userEvent.type(each, "2,000,000.00");
+  await userEvent.type(total, "1");
+  expect(problems()).toEqual([]);
+  await userEvent.type(total, ",999,999.99");
+  expect(problems()).toEqual([]);
+  await userEvent.tab();
+  expect(problems()).toEqual(below);
+  // Typed on, it is quiet again.
+  await userEvent.clear(total);
+  await userEvent.type(total, "1");
+  expect(problems()).toEqual([]);
+  // The Enter key sends the form with the field not left.
+  await userEvent.type(total, "{enter}");
+  expect(problems()).toEqual(below);
+  expect(await sentTo(calls)).toEqual([]);
+  // The form afresh.
+  await userEvent.click(form.getByRole("button", { name: "Cancel" }));
+  await userEvent.click(
+    form.getByRole("button", { name: "Set what is required" }),
+  );
+  await userEvent.click(
+    form.getByRole("radio", { name: "A certificate from every vendor" }),
+  );
+  each = form.getByLabelText("Least amount for each occurrence (optional)");
+  total = form.getByLabelText("Least amount in total (optional)");
+
+  await userEvent.type(each, "a million");
+  expect(problems()).toEqual([]);
+  await userEvent.tab();
+  expect(problems()).toEqual([
+    "Write the amount as dollars and cents, as in 1,250.00.",
+  ]);
+  expect(each.getAttribute("aria-invalid")).toBe("true");
+  await press();
+  await userEvent.clear(each);
+  await userEvent.type(each, "1000000000.01");
+  await press();
+  expect(problems()).toEqual(["The most is $1,000,000,000.00."]);
+  await userEvent.clear(each);
+  await userEvent.type(each, "2,000,000.00");
+  await userEvent.type(total, "1,999,999.99");
+  await press();
+  expect(problems()).toEqual([
+    "The total is less than the amount for each occurrence.",
+  ]);
+  expect(await sentTo(calls)).toEqual([]);
+
+  // The same amount for both is enough, and is sent.
+  await userEvent.clear(total);
+  await userEvent.type(total, "2,000,000.00");
+  expect(problems()).toEqual([]);
+  await press();
+  await vi.waitFor(async () => expect(await sentTo(calls)).toHaveLength(1));
+});
+
+// protects=a refusal and a failure keep the form with what was typed and say why, `unchanged` in the spec's words; an unchanged form goes again under its key; after `unchanged`, and where no answer came, the card and the table are read again, and the form stands though the card's reading fails too;
+// fails_when=a refusal closes or empties the form, reads with other words, an unchanged form goes under a new key or a changed one under the old, no answer reads as a refusal, `unchanged` or no answer does not read both again, another refusal reads either, or a card that fails takes the form with it;
+// no_claim=the answers are given by the test.
+test("what was typed is kept through a refusal and a failure", async () => {
+  let answer: (() => Response) | undefined = refusedWith(409, "unchanged");
+  let fails = false;
+  const { calls, seen } = stubFetch({
+    [CARD]: () =>
+      fails
+        ? json(500, {})
+        : json(200, { requirement: required(), counts: COUNTS }),
+    [LIST]: () => json(200, page([EVERGREEN])),
+    [`POST ${SET}`]: () => {
+      if (answer === undefined) {
+        throw new TypeError("Failed to fetch");
+      }
+      return answer();
+    },
+  });
+  renderAs(ADMIN);
+  const form = within(card());
+  await userEvent.click(await form.findByRole("button", { name: "Change" }));
+  const each = form.getByLabelText(
+    "Least amount for each occurrence (optional)",
+  ) as HTMLInputElement;
+  const press = () =>
+    userEvent.click(form.getByRole("button", { name: "Set what is required" }));
+  const says = (words: string) =>
+    vi.waitFor(() =>
+      expect(
+        form.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toContain(words),
+    );
+
+  const list = `${LIST}?limit=50&on=2026-12-15`;
+  // What was asked since the last look, the two readings in one order.
+  let looked = 0;
+  const since = () => {
+    const [first = "", ...rest] = seen().slice(looked);
+    return [first, ...rest.sort()];
+  };
+  const asks = async (...requests: string[]) => {
+    await vi.waitFor(() => expect(since()).toEqual(requests));
+    // The buttons are on again once what is waited for has come.
+    await vi.waitFor(() =>
+      expect(form.getByRole("button", { name: "Cancel" })).toHaveProperty(
+        "disabled",
+        false,
+      ),
+    );
+    expect(since()).toEqual(requests);
+    looked = seen().length;
+  };
+  await screen.findByText("Evergreen Landscaping");
+  looked = seen().length;
+
+  await press();
+  await says("That is what is required now.");
+  await asks(`POST ${SET}`, CARD, list);
+  answer = refusedWith(403, "forbidden");
+  await press();
+  await says("Your role cannot do this.");
+  await asks(`POST ${SET}`);
+  answer = refusedWith(500, "internal_error");
+  await press();
+  await says("Could not save. Try again.");
+  await asks(`POST ${SET}`);
+  expect(
+    new Set((await sentTo(calls)).map((s) => s.idempotency_key)).size,
+  ).toBe(1);
+
+  await userEvent.clear(each);
+  await userEvent.type(each, "1,500,000.00");
+  answer = undefined;
+  fails = true;
+  await press();
+  await says("The result is not known. The page has been read again.");
+  await asks(`POST ${SET}`, CARD, list);
+  // The card could not be read either, and the form stands as it was.
+  await says("What is required could not be loaded.");
+  expect(each.isConnected).toBe(true);
+  expect(each.value).toBe("1,500,000.00");
+
+  fails = false;
+  answer = refusedWith(500, "internal_error");
+  await press();
+  await says("Could not save. Try again.");
+  expect(each.value).toBe("1,500,000.00");
+  const keys = (await sentTo(calls)).map((sent) => sent.idempotency_key);
+  expect(keys).toHaveLength(5);
+  expect(keys[3]).not.toBe(keys[0]);
+  expect(keys[4]).toBe(keys[3]);
+});
+
+// protects=the card is read each time the page is opened, since a certificate is recorded on another page, and not from what was read before alone;
+// fails_when=the page opened a second time shows the counts of the first and asks for nothing;
+// no_claim=two openings in one test: when a browser's window comes back to the front is not tried.
+test("the card is read again each time the page is opened", async () => {
+  let below = 0;
+  const { seen } = stubFetch({
+    [CARD]: () => {
+      below += 1;
+      return json(200, {
+        requirement: required(),
+        counts: { ...COUNTS, below },
+      });
+    },
+    [LIST]: () => json(200, page([EVERGREEN])),
+  });
+  const first = renderAs(withRole("manager"));
+  await screen.findByText(/, 1 below,/);
+  first.unmount();
+  renderPage();
+  await screen.findByText(/, 2 below,/);
+  expect(seen().filter((request) => request === CARD)).toEqual([CARD, CARD]);
+});
+
+// protects=after a requirement is set the form stands, with its buttons off, until the card is read again, so that "Change" opens with the amounts that were just set and never with those they replaced; the keyboard's place is then on "Change";
+// fails_when=the form closes, or "Change" is offered, while the card still holds the earlier amounts; the form that then opens holds them; or the keyboard's place is lost;
+// no_claim=one reading that is held back by the test.
+test("the form closes once the card is read again, and Change opens with the new amounts", async () => {
+  let readings = 0;
+  let release: ((response: Response) => void) | undefined;
+  stubFetch({
+    [CARD]: () => {
+      readings += 1;
+      return readings === 1
+        ? json(200, { requirement: required(), counts: COUNTS })
+        : new Promise<Response>((resolve) => {
+            release = resolve;
+          });
+    },
+    [LIST]: () => json(200, page([EVERGREEN])),
+    [`POST ${SET}`]: carriedOut,
+  });
+  renderAs(ADMIN);
+  const form = within(card());
+  await userEvent.click(await form.findByRole("button", { name: "Change" }));
+  const each = () =>
+    form.getByLabelText(
+      "Least amount for each occurrence (optional)",
+    ) as HTMLInputElement;
+  await userEvent.clear(each());
+  await userEvent.type(each(), "1,500,000.00");
+  await userEvent.click(
+    form.getByRole("button", { name: "Set what is required" }),
+  );
+  await vi.waitFor(() => expect(release).toBeDefined());
+  // The command is carried out and the card is not read yet.
+  expect(form.queryByRole("button", { name: "Change" })).toBeNull();
+  expect(
+    form
+      .getAllByRole("button")
+      .map((button) => [
+        button.textContent,
+        (button as HTMLButtonElement).disabled,
+      ]),
+  ).toEqual([
+    ["Set what is required", true],
+    ["Cancel", true],
+  ]);
+
+  release?.(
+    json(200, {
+      requirement: required({
+        least_each_cents: 150_000_000,
+        set_at: "2026-12-11T17:30:00.000000Z",
+      }),
+      counts: COUNTS,
+    }),
+  );
+  const change = await form.findByRole("button", { name: "Change" });
+  expect(card().querySelector("form")).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(change));
+  await userEvent.click(change);
+  expect(each().value).toBe("1,500,000.00");
+});
+
+// protects=a form that is sent twice while its command is on its way sends one call, and both its buttons are off until the answer comes;
+// fails_when=a second press or a second sending of the form makes a second call, or either button can be pressed meanwhile;
+// no_claim=one command held back by the test; that two calls under one key are carried out once is the server's.
+test("a double press on the form of what is required sends one call", async () => {
+  let release: ((response: Response) => void) | undefined;
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([EVERGREEN])),
+    [`POST ${SET}`]: () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      }),
+  });
+  renderAs(ADMIN);
+  const form = within(card());
+  await userEvent.click(
+    await form.findByRole("button", { name: "Set what is required" }),
+  );
+  await userEvent.click(
+    form.getByRole("radio", { name: "A certificate from every vendor" }),
+  );
+  const element = card().querySelector("form") as HTMLFormElement;
+  fireEvent.submit(element);
+  fireEvent.submit(element);
+  await vi.waitFor(() => expect(release).toBeDefined());
+  fireEvent.submit(element);
+  const buttons = () =>
+    form
+      .getAllByRole("button")
+      .map((button) => (button as HTMLButtonElement).disabled);
+  expect(buttons()).toEqual([true, true]);
+  expect(await sentTo(calls)).toHaveLength(1);
+
+  release?.(refusedWith(500, "internal_error")());
+  await form.findByText("Could not save. Try again.");
+  await vi.waitFor(() => expect(buttons()).toEqual([false, false]));
+  expect(await sentTo(calls)).toHaveLength(1);
 });

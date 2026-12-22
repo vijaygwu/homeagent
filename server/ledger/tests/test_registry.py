@@ -33,6 +33,7 @@ from ledger.tests.books import (
 from ledger.tests.documents import bill_payload, invoice_payload, payment_payload
 from tenancy.context import set_company
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
+from vendors.tests.raw_rows import one_of_each as one_of_each_of_insurance
 
 # The staff roles allowed to call each ledger command, copied by hand from
 # docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md,
@@ -528,6 +529,9 @@ def test_cross_company_ledger_commands(
     # (docs/specs/m2-3-architectural-requests.md): B is given one of
     # each.
     one_of_each_of_architectural_requests(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of what insurance a vendor must carry
+    # (docs/specs/v3-insurance-required.md): B is given one of each.
+    one_of_each_of_insurance(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

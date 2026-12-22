@@ -24,6 +24,7 @@ from packets.api import router as packets_router
 from portal.api import router as portal_router
 from tenancy.api import router as tenancy_router
 from vendorportal.api import router as vendor_portal_router
+from vendors.api import router as liability_router
 from work.api import router as work_router
 
 api = NinjaAPI(title="homeagent", version="0.1.0", docs_url=None, openapi_url=None)
@@ -35,6 +36,7 @@ api.add_router("", audit_router)
 api.add_router("", ledger_router)
 api.add_router("", statements_router)
 api.add_router("", vendors_router)
+api.add_router("", liability_router)
 api.add_router("", agents_router)
 api.add_router("", close_router)
 api.add_router("", portal_router)

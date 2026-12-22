@@ -132,6 +132,7 @@ function vendor(more: Partial<VendorDetail> = {}): VendorDetail {
     insurance: [],
     licenses: [],
     by_year: [],
+    requirement: null,
     ...more,
   };
 }

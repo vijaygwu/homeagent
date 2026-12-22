@@ -7585,6 +7585,49 @@
         "title": "Command_record_inspection_rule_Response",
         "type": "object"
       },
+      "Command_record_insurance_certificate_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordInsuranceCertificatePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_insurance_certificate_Body",
+        "type": "object"
+      },
+      "Command_record_insurance_certificate_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordInsuranceCertificateResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_insurance_certificate_Response",
+        "type": "object"
+      },
       "Command_record_owner_payment_Body": {
         "properties": {
           "idempotency_key": {
@@ -8271,6 +8314,49 @@
           "result"
         ],
         "title": "Command_set_board_seat_Response",
+        "type": "object"
+      },
+      "Command_set_liability_requirement_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetLiabilityRequirementPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_liability_requirement_Body",
+        "type": "object"
+      },
+      "Command_set_liability_requirement_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetLiabilityRequirementResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_liability_requirement_Response",
         "type": "object"
       },
       "Command_set_owner_email_aside_Body": {
@@ -11149,6 +11235,80 @@
         "title": "InspectionsOut",
         "type": "object"
       },
+      "InsuranceCoverIn": {
+        "additionalProperties": false,
+        "description": "One kind of cover of the certificate.",
+        "properties": {
+          "begins_on": {
+            "format": "date",
+            "title": "Begins On",
+            "type": "string"
+          },
+          "carrier": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Carrier",
+            "type": "string"
+          },
+          "each_occurrence_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each Occurrence Cents"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "workers_compensation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "policy_number": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 ./-]{0,39}$",
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "total_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cents"
+          }
+        },
+        "required": [
+          "kind",
+          "carrier",
+          "policy_number",
+          "begins_on",
+          "expires_on",
+          "each_occurrence_cents",
+          "total_cents"
+        ],
+        "title": "InsuranceCoverIn",
+        "type": "object"
+      },
       "InviteDetailsOut": {
         "properties": {
           "email": {
@@ -11833,6 +11993,152 @@
           "pickup_day"
         ],
         "title": "LaterPhotographOut",
+        "type": "object"
+      },
+      "LiabilityCountsOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "below": {
+            "title": "Below",
+            "type": "integer"
+          },
+          "enough": {
+            "title": "Enough",
+            "type": "integer"
+          },
+          "none_on_file": {
+            "title": "None On File",
+            "type": "integer"
+          },
+          "not_recorded": {
+            "title": "Not Recorded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "enough",
+          "below",
+          "none_on_file",
+          "not_recorded"
+        ],
+        "title": "LiabilityCountsOut",
+        "type": "object"
+      },
+      "LiabilityRequirementOut": {
+        "properties": {
+          "certificate_required": {
+            "title": "Certificate Required",
+            "type": "boolean"
+          },
+          "least_each_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Each Cents"
+          },
+          "least_total_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Total Cents"
+          }
+        },
+        "required": [
+          "certificate_required",
+          "least_each_cents",
+          "least_total_cents"
+        ],
+        "title": "LiabilityRequirementOut",
+        "type": "object"
+      },
+      "LiabilityRequirementReadOut": {
+        "properties": {
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiabilityCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requirement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiabilityRequirementSetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "requirement",
+          "counts"
+        ],
+        "title": "LiabilityRequirementReadOut",
+        "type": "object"
+      },
+      "LiabilityRequirementSetOut": {
+        "properties": {
+          "certificate_required": {
+            "title": "Certificate Required",
+            "type": "boolean"
+          },
+          "least_each_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Each Cents"
+          },
+          "least_total_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Total Cents"
+          },
+          "set_at": {
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by": {
+            "$ref": "#/components/schemas/ActorOut"
+          }
+        },
+        "required": [
+          "certificate_required",
+          "least_each_cents",
+          "least_total_cents",
+          "set_by",
+          "set_at"
+        ],
+        "title": "LiabilityRequirementSetOut",
         "type": "object"
       },
       "LinkOut": {
@@ -19230,6 +19536,66 @@
         "title": "RecordInspectionRuleResult",
         "type": "object"
       },
+      "RecordInsuranceCertificatePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "also_insured": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Also Insured",
+            "type": "array"
+          },
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/InsuranceCoverIn"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Covers",
+            "type": "array"
+          },
+          "insured_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Insured Name",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "insured_name",
+          "also_insured",
+          "covers"
+        ],
+        "title": "RecordInsuranceCertificatePayload",
+        "type": "object"
+      },
+      "RecordInsuranceCertificateResult": {
+        "properties": {
+          "certificate_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Certificate Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "certificate_ids"
+        ],
+        "title": "RecordInsuranceCertificateResult",
+        "type": "object"
+      },
       "RecordOwnerPaymentPayload": {
         "additionalProperties": false,
         "properties": {
@@ -21265,6 +21631,62 @@
           "board_seat_id"
         ],
         "title": "SetBoardSeatResult",
+        "type": "object"
+      },
+      "SetLiabilityRequirementPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "certificate_required": {
+            "title": "Certificate Required",
+            "type": "boolean"
+          },
+          "least_each_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Each Cents"
+          },
+          "least_total_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Total Cents"
+          }
+        },
+        "required": [
+          "certificate_required",
+          "least_each_cents",
+          "least_total_cents"
+        ],
+        "title": "SetLiabilityRequirementPayload",
+        "type": "object"
+      },
+      "SetLiabilityRequirementResult": {
+        "properties": {
+          "requirement_id": {
+            "format": "uuid",
+            "title": "Requirement Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement_id"
+        ],
+        "title": "SetLiabilityRequirementResult",
         "type": "object"
       },
       "SetOwnerEmailAsidePayload": {
@@ -23505,6 +23927,16 @@
             ],
             "title": "Phone"
           },
+          "requirement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiabilityRequirementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "standing": {
             "anyOf": [
               {
@@ -23543,6 +23975,7 @@
           "standing",
           "tax_forms",
           "insurance",
+          "requirement",
           "licenses",
           "by_year"
         ],
@@ -23569,9 +24002,39 @@
       },
       "VendorInsuranceOut": {
         "properties": {
+          "also_insured": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Insured",
+            "type": "array"
+          },
+          "begins_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Begins On"
+          },
           "carrier": {
             "title": "Carrier",
             "type": "string"
+          },
+          "each_occurrence_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each Occurrence Cents"
           },
           "expires_on": {
             "format": "date",
@@ -23583,6 +24046,17 @@
             "title": "Id",
             "type": "string"
           },
+          "insured_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insured Name"
+          },
           "kind": {
             "enum": [
               "general_liability",
@@ -23590,6 +24064,10 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "name_differs": {
+            "title": "Name Differs",
+            "type": "boolean"
           },
           "policy_number": {
             "title": "Policy Number",
@@ -23611,6 +24089,17 @@
               }
             ],
             "title": "State"
+          },
+          "total_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cents"
           }
         },
         "required": [
@@ -23619,6 +24108,12 @@
           "carrier",
           "policy_number",
           "expires_on",
+          "begins_on",
+          "each_occurrence_cents",
+          "total_cents",
+          "insured_name",
+          "also_insured",
+          "name_differs",
           "state"
         ],
         "title": "VendorInsuranceOut",
@@ -24487,6 +24982,14 @@
       },
       "VendorStandingDetailOut": {
         "properties": {
+          "insurance_below": {
+            "title": "Insurance Below",
+            "type": "boolean"
+          },
+          "insurance_missing": {
+            "title": "Insurance Missing",
+            "type": "boolean"
+          },
           "insured_through": {
             "anyOf": [
               {
@@ -24523,8 +25026,10 @@
           "state": {
             "enum": [
               "no_tax_form",
+              "insurance_missing",
               "insurance_expired",
               "license_expired",
+              "insurance_below",
               "insurance_expiring",
               "license_expiring",
               "good"
@@ -24543,7 +25048,9 @@
           "on",
           "tax_form_on_file",
           "insured_through",
-          "licensed_through"
+          "licensed_through",
+          "insurance_missing",
+          "insurance_below"
         ],
         "title": "VendorStandingDetailOut",
         "type": "object"
@@ -24557,8 +25064,10 @@
           "state": {
             "enum": [
               "no_tax_form",
+              "insurance_missing",
               "insurance_expired",
               "license_expired",
+              "insurance_below",
               "insurance_expiring",
               "license_expiring",
               "good"
@@ -32855,6 +33364,91 @@
         "summary": "Command Record Inspection Rule"
       }
     },
+    "/api/commands/record_insurance_certificate": {
+      "post": {
+        "description": "Run the record_insurance_certificate command as the signed-in staff user.",
+        "operationId": "command_record_insurance_certificate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_insurance_certificate_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_insurance_certificate_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Insurance Certificate"
+      }
+    },
     "/api/commands/record_owner_payment": {
       "post": {
         "description": "Run the record_owner_payment command as the signed-in staff user.",
@@ -34213,6 +34807,91 @@
           }
         ],
         "summary": "Command Set Board Seat"
+      }
+    },
+    "/api/commands/set_liability_requirement": {
+      "post": {
+        "description": "Run the set_liability_requirement command as the signed-in staff user.",
+        "operationId": "command_set_liability_requirement",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_liability_requirement_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_liability_requirement_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Liability Requirement"
       }
     },
     "/api/commands/set_owner_email_aside": {
@@ -35964,6 +36643,31 @@
           }
         ],
         "summary": "Get Lender Questionnaire"
+      }
+    },
+    "/api/liability-requirement": {
+      "get": {
+        "description": "What the company requires of every vendor, the row recorded last, and\nhow many of the active vendors have enough, are below, have none on\nfile or have an amount nobody recorded. For every staff member.",
+        "operationId": "vendors_api_liability_requirement",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiabilityRequirementReadOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Liability Requirement"
       }
     },
     "/api/me": {
@@ -37969,7 +38673,7 @@
     },
     "/api/vendors/{vendor_id}": {
       "get": {
-        "description": "One vendor of the company: who it is, its eleven figures, five of\nthem for each association it has a bill in, what it was billed and\npaid month by month, what is on file for it, and what each association\npaid it in each calendar year against that year's threshold. With\n`on`, its standing on that day and the state of each certificate and\nlicense.",
+        "description": "One vendor of the company: who it is, its eleven figures, five of\nthem for each association it has a bill in, what it was billed and\npaid month by month, what is on file for it and what the company\nrequires, and what each association paid it in each calendar year\nagainst that year's threshold. With\n`on`, its standing on that day and the state of each certificate and\nlicense.",
         "operationId": "ledger_vendors_api_vendor_detail",
         "parameters": [
           {

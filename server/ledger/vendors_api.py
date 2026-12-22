@@ -5,7 +5,9 @@ association and by month, and one vendor's bills in every association.
 Since docs/specs/v2-vendor-records.md they also give what is on file for
 a vendor, its standing on a day the request hands in, and what each
 association paid it in a calendar year, held against a reporting
-threshold.
+threshold. Since docs/specs/v3-insurance-required.md a vendor's page also
+gives what stands on each certificate beside its days, and what the
+company requires of every vendor.
 
 Nothing here changes a row. Every figure is worked out from the stored
 days and amounts as they are when asked, and a standing from the stored
@@ -44,8 +46,10 @@ from tenancy.api import decode_cursor, encode_cursor
 from tenancy.models import Vendor
 from vendors import settings as vendor_settings
 from vendors import standing
+from vendors.api import LiabilityRequirementOut
 from vendors.models import INSURANCE_KINDS
-from vendors.standing import StandingFacts
+from vendors.names import same_name
+from vendors.standing import CertificateFacts, Requirement, StandingFacts
 
 router = Router()
 
@@ -139,7 +143,7 @@ class VendorListRow:
     billed_cents: int
     paid_cents: int
     waiting_cents: int
-    # The three facts its standing is worked out from. The last name, with
+    # The five facts its standing is worked out from. The last name, with
     # a default, so that a row can be built by the eight names above.
     facts: StandingFacts | None = None
 
@@ -160,7 +164,8 @@ SELECT v.id, v.name, v.trade, v.is_active,
        COALESCE(SUM(b.amount_cents) FILTER (WHERE {_PAID}), 0)::bigint,
        COALESCE(SUM(b.amount_cents) FILTER (
          WHERE ({_APPROVED}) OR ({_OPEN})), 0)::bigint,
-       v.tax_form_on_file, v.insured_through, v.licensed_through
+       v.tax_form_on_file, v.insured_through, v.licensed_through,
+       v.insurance_missing, v.insurance_below
 FROM (
   SELECT v.id, v.name, v.trade, v.is_active, {{facts_columns}}
   FROM vendor v{{facts}}{{asked}}
@@ -172,7 +177,8 @@ LEFT JOIN vendor_bill b ON b.vendor_id = v.id
 LEFT JOIN vendor_bill_approval a ON a.bill_id = b.id
 LEFT JOIN vendor_payment p ON p.bill_id = b.id
 GROUP BY v.id, v.name, v.trade, v.is_active,
-         v.tax_form_on_file, v.insured_through, v.licensed_through
+         v.tax_form_on_file, v.insured_through, v.licensed_through,
+         v.insurance_missing, v.insurance_below
 ORDER BY v.name, v.id
 """
 # The name holds the text, whatever the letter case. The text is looked for
@@ -210,7 +216,7 @@ def vendor_list_rows(
     )
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
-        # The eight figures, and then the three facts.
+        # The eight figures, and then the five facts.
         return [
             VendorListRow(
                 id=row[0],
@@ -221,7 +227,7 @@ def vendor_list_rows(
                 billed_cents=row[5],
                 paid_cents=row[6],
                 waiting_cents=row[7],
-                facts=StandingFacts(row[8], row[9], row[10]),
+                facts=StandingFacts(row[8], row[9], row[10], row[11], row[12]),
             )
             for row in cursor.fetchall()
         ]
@@ -344,10 +350,14 @@ class VendorDetailParams(Schema):
 class VendorStandingDetailOut(VendorStandingOut):
     # The day the request handed in.
     on: datetime.date
-    # The three facts the state follows from.
+    # The five facts the state follows from.
     tax_form_on_file: bool
     insured_through: datetime.date | None
     licensed_through: datetime.date | None
+    # Whether a certificate is required and there is none, and whether an
+    # amount on the one that stands is below the one required.
+    insurance_missing: bool
+    insurance_below: bool
 
 
 class VendorTaxFormOut(Schema):
@@ -367,6 +377,17 @@ class VendorInsuranceOut(Schema):
     carrier: str
     policy_number: str
     expires_on: datetime.date
+    # What stands on the certificate beside that: the first day of the
+    # cover, the two amounts, the name that is insured and who else is.
+    # Null, and an empty list, for a certificate recorded without them.
+    begins_on: datetime.date | None
+    each_occurrence_cents: int | None
+    total_cents: int | None
+    insured_name: str | None
+    also_insured: list[str]
+    # Whether the name that is insured is another than the vendor's, by
+    # `same_name` of `vendors/names.py`. False where none was recorded.
+    name_differs: bool
     # Null when the request names no day.
     state: RecordState | None
 
@@ -428,6 +449,9 @@ class VendorDetailOut(Schema):
     # General liability first, then workers' compensation; in a kind, the
     # row recorded last first.
     insurance: list[VendorInsuranceOut]
+    # What the company requires of every vendor now, whatever day is asked
+    # about. Null where none was ever set.
+    requirement: LiabilityRequirementOut | None
     # By license number, and in a number the row recorded last first.
     licenses: list[VendorLicenseOut]
     # Newest first; a calendar year in which no payment to the vendor is
@@ -682,32 +706,66 @@ def build_vendor_figures(rows: VendorFigureRows) -> dict[str, Any]:
 
 
 @dataclass(frozen=True)
+class CertificateRow:
+    """One certificate with what stands on it, as the statement below
+    returns it. The last five are None where it has no detail."""
+
+    id: UUID
+    kind: str
+    carrier: str
+    policy_number: str
+    expires_on: datetime.date
+    begins_on: datetime.date | None
+    each_occurrence_cents: int | None
+    total_cents: int | None
+    insured_name: str | None
+    also_insured: list[str] | None
+
+
+@dataclass(frozen=True)
 class VendorRecordRows:
     """What is on file for one vendor, as the statement below returns it,
     in no order: its tax forms as (id, received on, classification), its
-    certificates as (id, kind, carrier, policy number, expires on) and its
-    licenses as (id, license number, issued by, expires on)."""
+    certificates and its licenses as (id, license number, issued by,
+    expires on); and what the company requires, or None."""
 
     tax_forms: Sequence[tuple[UUID, datetime.date, str]]
-    certificates: Sequence[tuple[UUID, str, str, str, datetime.date]]
+    certificates: Sequence[CertificateRow]
     licenses: Sequence[tuple[UUID, str, str, datetime.date]]
+    requirement: Requirement | None
 
 
-# One statement gives every record of the vendor, whatever their number:
-# the rows of the three tables, one after another. Which row stands, and
-# the order they are shown in, is worked out from the ids.
-_RECORDS_SQL = """
-SELECT 'tax_form', id, tax_classification, NULL::text, NULL::text, received_on
+# One statement gives every record of the vendor, whatever their number,
+# and what the company requires: the rows of the three tables, one after
+# another, a certificate with its detail where it has one, and then the
+# requirement that stands. Which row stands, and the order they are shown
+# in, is worked out from the ids. The requirement's part holds whether a
+# certificate is asked as a text, `true` or `false`, and its two amounts in
+# the columns of a certificate's.
+_RECORDS_SQL = f"""
+SELECT 'tax_form', id, tax_classification, NULL::text, NULL::text, received_on,
+       NULL::date, NULL::bigint, NULL::bigint, NULL::text, NULL::text[]
 FROM vendor_tax_form
 WHERE vendor_id = %s
 UNION ALL
-SELECT 'insurance', id, kind, carrier, policy_number, expires_on
-FROM vendor_insurance_certificate
-WHERE vendor_id = %s
+SELECT 'insurance', certificate.id, certificate.kind, certificate.carrier,
+       certificate.policy_number, certificate.expires_on,
+       detail.begins_on, detail.each_occurrence_cents, detail.total_cents,
+       detail.insured_name, detail.also_insured
+FROM vendor_insurance_certificate certificate
+LEFT JOIN vendor_insurance_detail detail ON detail.certificate_id = certificate.id
+WHERE certificate.vendor_id = %s
 UNION ALL
-SELECT 'license', id, license_number, issued_by, NULL::text, expires_on
+SELECT 'license', id, license_number, issued_by, NULL::text, expires_on,
+       NULL::date, NULL::bigint, NULL::bigint, NULL::text, NULL::text[]
 FROM vendor_license
 WHERE vendor_id = %s
+UNION ALL
+SELECT 'requirement', NULL::uuid, required.certificate_required::text,
+       NULL::text, NULL::text, NULL::date, NULL::date,
+       required.least_each_cents, required.least_total_cents,
+       NULL::text, NULL::text[]
+FROM ({standing.REQUIREMENT_SQL}) required
 """
 
 
@@ -716,35 +774,46 @@ def vendor_record_rows(vendor_id: UUID) -> VendorRecordRows:
     tax_forms = []
     certificates = []
     licenses = []
+    requirement = None
     with connection.cursor() as cursor:
         cursor.execute(_RECORDS_SQL, [vendor_id, vendor_id, vendor_id])
-        for record, row_id, first, second, third, day in cursor.fetchall():
+        for record, row_id, first, second, third, day, *detail in cursor.fetchall():
             if record == "tax_form":
                 tax_forms.append((row_id, day, first))
             elif record == "insurance":
-                certificates.append((row_id, first, second, third, day))
-            else:
+                certificates.append(
+                    CertificateRow(row_id, first, second, third, day, *detail)
+                )
+            elif record == "license":
                 licenses.append((row_id, first, second, day))
-    return VendorRecordRows(tax_forms, certificates, licenses)
+            else:
+                _, least_each_cents, least_total_cents, _, _ = detail
+                requirement = Requirement(
+                    certificate_required=first == "true",
+                    least_each_cents=least_each_cents,
+                    least_total_cents=least_total_cents,
+                )
+    return VendorRecordRows(tax_forms, certificates, licenses, requirement)
 
 
 def build_vendor_records(
-    rows: VendorRecordRows, on: datetime.date | None
+    rows: VendorRecordRows, vendor_name: str, on: datetime.date | None
 ) -> dict[str, Any]:
-    """The `standing`, `tax_forms`, `insurance` and `licenses` of one
-    vendor. Which row stands and each row's state are asked of
+    """The `standing`, `tax_forms`, `insurance`, `requirement` and
+    `licenses` of one vendor, whose name is held against the one each
+    certificate gives. Which row stands and each row's state are asked of
     `vendors/standing.py`, and the standing is worked out from these same
     rows. Without `on` the standing is null, and so is the state of a
     certificate and of a license; a tax form's state needs no day."""
     # The row recorded last has the greatest id: newest first, and then by
     # what groups the rows, which keeps the newest first inside a group.
     forms = sorted(rows.tax_forms, key=lambda row: row[0], reverse=True)
-    certificates = sorted(rows.certificates, key=lambda row: row[0], reverse=True)
-    certificates.sort(key=lambda row: INSURANCE_KINDS.index(row[1]))
+    certificates = sorted(rows.certificates, key=lambda row: row.id, reverse=True)
+    certificates.sort(key=lambda row: INSURANCE_KINDS.index(row.kind))
     licenses = sorted(rows.licenses, key=lambda row: row[0], reverse=True)
     licenses.sort(key=lambda row: row[1])
     standing_forms = standing.standing_rows((row[0], None) for row in forms)
-    standing_cover = standing.standing_rows((row[0], row[1]) for row in certificates)
+    standing_cover = standing.standing_rows((row.id, row.kind) for row in certificates)
     standing_licenses = standing.standing_rows((row[0], row[1]) for row in licenses)
 
     def state(row_id: UUID, stands: bool, expires_on: datetime.date) -> str | None:
@@ -756,8 +825,18 @@ def build_vendor_records(
     if on is not None:
         facts = standing.facts_of_rows(
             len(forms),
-            [(row[0], row[1], row[4]) for row in certificates],
+            [
+                CertificateFacts(
+                    id=row.id,
+                    kind=row.kind,
+                    expires_on=row.expires_on,
+                    each_occurrence_cents=row.each_occurrence_cents,
+                    total_cents=row.total_cents,
+                )
+                for row in certificates
+            ],
             [(row[0], row[1], row[3]) for row in licenses],
+            rows.requirement,
         )
         vendor_standing = {
             **standing_out(facts, on),
@@ -765,6 +844,8 @@ def build_vendor_records(
             "tax_form_on_file": facts.tax_form_on_file,
             "insured_through": facts.insured_through,
             "licensed_through": facts.licensed_through,
+            "insurance_missing": facts.insurance_missing,
+            "insurance_below": facts.insurance_below,
         }
     return {
         "standing": vendor_standing,
@@ -779,15 +860,35 @@ def build_vendor_records(
         ],
         "insurance": [
             {
-                "id": row_id,
-                "kind": kind,
-                "carrier": carrier,
-                "policy_number": policy_number,
-                "expires_on": expires_on,
-                "state": state(row_id, standing_cover.get(kind) == row_id, expires_on),
+                "id": row.id,
+                "kind": row.kind,
+                "carrier": row.carrier,
+                "policy_number": row.policy_number,
+                "expires_on": row.expires_on,
+                "begins_on": row.begins_on,
+                "each_occurrence_cents": row.each_occurrence_cents,
+                "total_cents": row.total_cents,
+                "insured_name": row.insured_name,
+                "also_insured": row.also_insured or [],
+                "name_differs": (
+                    row.insured_name is not None
+                    and not same_name(row.insured_name, vendor_name)
+                ),
+                "state": state(
+                    row.id, standing_cover.get(row.kind) == row.id, row.expires_on
+                ),
             }
-            for row_id, kind, carrier, policy_number, expires_on in certificates
+            for row in certificates
         ],
+        "requirement": (
+            None
+            if rows.requirement is None
+            else {
+                "certificate_required": rows.requirement.certificate_required,
+                "least_each_cents": rows.requirement.least_each_cents,
+                "least_total_cents": rows.requirement.least_total_cents,
+            }
+        ),
         "licenses": [
             {
                 "id": row_id,
@@ -813,8 +914,9 @@ def vendor_detail(
 ) -> Status[dict[str, Any]]:
     """One vendor of the company: who it is, its eleven figures, five of
     them for each association it has a bill in, what it was billed and
-    paid month by month, what is on file for it, and what each association
-    paid it in each calendar year against that year's threshold. With
+    paid month by month, what is on file for it and what the company
+    requires, and what each association paid it in each calendar year
+    against that year's threshold. With
     `on`, its standing on that day and the state of each certificate and
     license."""
     vendor = (
@@ -829,7 +931,9 @@ def vendor_detail(
         figures = build_vendor_figures(vendor_figure_rows(vendor_id))
     except FigureTooLarge:
         return Status(500, _TOO_LARGE)
-    records = build_vendor_records(vendor_record_rows(vendor_id), params.on)
+    records = build_vendor_records(
+        vendor_record_rows(vendor_id), vendor["name"], params.on
+    )
     return Status(200, {**vendor, **figures, **records})
 
 

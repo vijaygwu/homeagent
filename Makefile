@@ -118,6 +118,7 @@ check:
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.vendor-submissions.config.ts
 	scripts/check_architectural_requests.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.architectural-requests.config.ts
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.insurance.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 	scripts/check_return_by.sh
 

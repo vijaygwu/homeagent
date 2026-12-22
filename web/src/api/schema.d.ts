@@ -1965,6 +1965,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_insurance_certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Insurance Certificate
+         * @description Run the record_insurance_certificate command as the signed-in staff user.
+         */
+        post: operations["command_record_insurance_certificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_owner_payment": {
         parameters: {
             query?: never;
@@ -2279,6 +2299,26 @@ export interface paths {
          * @description Run the set_board_seat command as the signed-in staff user.
          */
         post: operations["command_set_board_seat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/set_liability_requirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Set Liability Requirement
+         * @description Run the set_liability_requirement command as the signed-in staff user.
+         */
+        post: operations["command_set_liability_requirement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2772,6 +2812,28 @@ export interface paths {
          *     both answer 404.
          */
         get: operations["agents_api_get_lender_questionnaire"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/liability-requirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liability Requirement
+         * @description What the company requires of every vendor, the row recorded last, and
+         *     how many of the active vendors have enough, are below, have none on
+         *     file or have an amount nobody recorded. For every staff member.
+         */
+        get: operations["vendors_api_liability_requirement"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3546,8 +3608,9 @@ export interface paths {
          * Vendor Detail
          * @description One vendor of the company: who it is, its eleven figures, five of
          *     them for each association it has a bill in, what it was billed and
-         *     paid month by month, what is on file for it, and what each association
-         *     paid it in each calendar year against that year's threshold. With
+         *     paid month by month, what is on file for it and what the company
+         *     requires, and what each association paid it in each calendar year
+         *     against that year's threshold. With
          *     `on`, its standing on that day and the state of each certificate and
          *     license.
          */
@@ -6778,6 +6841,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["RecordInspectionRuleResult"];
         };
+        /** Command_record_insurance_certificate_Body */
+        Command_record_insurance_certificate_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordInsuranceCertificatePayload"];
+        };
+        /** Command_record_insurance_certificate_Response */
+        Command_record_insurance_certificate_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordInsuranceCertificateResult"];
+        };
         /** Command_record_owner_payment_Body */
         Command_record_owner_payment_Body: {
             /** Idempotency Key */
@@ -7097,6 +7180,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["SetBoardSeatResult"];
+        };
+        /** Command_set_liability_requirement_Body */
+        Command_set_liability_requirement_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SetLiabilityRequirementPayload"];
+        };
+        /** Command_set_liability_requirement_Response */
+        Command_set_liability_requirement_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SetLiabilityRequirementResult"];
         };
         /** Command_set_owner_email_aside_Body */
         Command_set_owner_email_aside_Body: {
@@ -8284,6 +8387,35 @@ export interface components {
             uploads: boolean;
             violations: components["schemas"]["ViolationCountsOut"];
         };
+        /**
+         * InsuranceCoverIn
+         * @description One kind of cover of the certificate.
+         */
+        InsuranceCoverIn: {
+            /**
+             * Begins On
+             * Format: date
+             */
+            begins_on: string;
+            /** Carrier */
+            carrier: string;
+            /** Each Occurrence Cents */
+            each_occurrence_cents: number | null;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "general_liability" | "workers_compensation";
+            /** Policy Number */
+            policy_number: string;
+            /** Total Cents */
+            total_cents: number | null;
+        };
         /** InviteDetailsOut */
         InviteDetailsOut: {
             /** Email */
@@ -8555,6 +8687,45 @@ export interface components {
             walked_on: string;
             /** Width */
             width: number;
+        };
+        /** LiabilityCountsOut */
+        LiabilityCountsOut: {
+            /** Active */
+            active: number;
+            /** Below */
+            below: number;
+            /** Enough */
+            enough: number;
+            /** None On File */
+            none_on_file: number;
+            /** Not Recorded */
+            not_recorded: number;
+        };
+        /** LiabilityRequirementOut */
+        LiabilityRequirementOut: {
+            /** Certificate Required */
+            certificate_required: boolean;
+            /** Least Each Cents */
+            least_each_cents: number | null;
+            /** Least Total Cents */
+            least_total_cents: number | null;
+        };
+        /** LiabilityRequirementReadOut */
+        LiabilityRequirementReadOut: {
+            counts: components["schemas"]["LiabilityCountsOut"] | null;
+            requirement: components["schemas"]["LiabilityRequirementSetOut"] | null;
+        };
+        /** LiabilityRequirementSetOut */
+        LiabilityRequirementSetOut: {
+            /** Certificate Required */
+            certificate_required: boolean;
+            /** Least Each Cents */
+            least_each_cents: number | null;
+            /** Least Total Cents */
+            least_total_cents: number | null;
+            /** Set At */
+            set_at: string;
+            set_by: components["schemas"]["ActorOut"];
         };
         /** LinkOut */
         LinkOut: {
@@ -11422,6 +11593,25 @@ export interface components {
              */
             rule_id: string;
         };
+        /** RecordInsuranceCertificatePayload */
+        RecordInsuranceCertificatePayload: {
+            /** Also Insured */
+            also_insured: string[];
+            /** Covers */
+            covers: components["schemas"]["InsuranceCoverIn"][];
+            /** Insured Name */
+            insured_name: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** RecordInsuranceCertificateResult */
+        RecordInsuranceCertificateResult: {
+            /** Certificate Ids */
+            certificate_ids: string[];
+        };
         /** RecordOwnerPaymentPayload */
         RecordOwnerPaymentPayload: {
             /** Amount Cents */
@@ -12381,6 +12571,23 @@ export interface components {
              */
             board_seat_id: string;
         };
+        /** SetLiabilityRequirementPayload */
+        SetLiabilityRequirementPayload: {
+            /** Certificate Required */
+            certificate_required: boolean;
+            /** Least Each Cents */
+            least_each_cents: number | null;
+            /** Least Total Cents */
+            least_total_cents: number | null;
+        };
+        /** SetLiabilityRequirementResult */
+        SetLiabilityRequirementResult: {
+            /**
+             * Requirement Id
+             * Format: uuid
+             */
+            requirement_id: string;
+        };
         /** SetOwnerEmailAsidePayload */
         SetOwnerEmailAsidePayload: {
             /**
@@ -13150,6 +13357,7 @@ export interface components {
             name: string;
             /** Phone */
             phone: string | null;
+            requirement: components["schemas"]["LiabilityRequirementOut"] | null;
             standing: components["schemas"]["VendorStandingDetailOut"] | null;
             /** Tax Forms */
             tax_forms: components["schemas"]["VendorTaxFormOut"][];
@@ -13164,8 +13372,14 @@ export interface components {
         };
         /** VendorInsuranceOut */
         VendorInsuranceOut: {
+            /** Also Insured */
+            also_insured: string[];
+            /** Begins On */
+            begins_on: string | null;
             /** Carrier */
             carrier: string;
+            /** Each Occurrence Cents */
+            each_occurrence_cents: number | null;
             /**
              * Expires On
              * Format: date
@@ -13176,15 +13390,21 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Insured Name */
+            insured_name: string | null;
             /**
              * Kind
              * @enum {string}
              */
             kind: "general_liability" | "workers_compensation";
+            /** Name Differs */
+            name_differs: boolean;
             /** Policy Number */
             policy_number: string;
             /** State */
             state: ("in_force" | "expiring" | "expired" | "replaced") | null;
+            /** Total Cents */
+            total_cents: number | null;
         };
         /** VendorLicenseOut */
         VendorLicenseOut: {
@@ -13495,6 +13715,10 @@ export interface components {
         };
         /** VendorStandingDetailOut */
         VendorStandingDetailOut: {
+            /** Insurance Below */
+            insurance_below: boolean;
+            /** Insurance Missing */
+            insurance_missing: boolean;
             /** Insured Through */
             insured_through: string | null;
             /** Licensed Through */
@@ -13510,7 +13734,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "no_tax_form" | "insurance_expired" | "license_expired" | "insurance_expiring" | "license_expiring" | "good";
+            state: "no_tax_form" | "insurance_missing" | "insurance_expired" | "license_expired" | "insurance_below" | "insurance_expiring" | "license_expiring" | "good";
             /** Tax Form On File */
             tax_form_on_file: boolean;
         };
@@ -13522,7 +13746,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "no_tax_form" | "insurance_expired" | "license_expired" | "insurance_expiring" | "license_expiring" | "good";
+            state: "no_tax_form" | "insurance_missing" | "insurance_expired" | "license_expired" | "insurance_below" | "insurance_expiring" | "license_expiring" | "good";
         };
         /** VendorSubmissionAssociationOut */
         VendorSubmissionAssociationOut: {
@@ -19046,6 +19270,75 @@ export interface operations {
             };
         };
     };
+    command_record_insurance_certificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_insurance_certificate_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_insurance_certificate_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_record_owner_payment: {
         parameters: {
             query?: never;
@@ -20101,6 +20394,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_set_board_seat_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_set_liability_requirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_set_liability_requirement_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_set_liability_requirement_Response"];
                 };
             };
             /** @description Forbidden */
@@ -21410,6 +21772,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    vendors_api_liability_requirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiabilityRequirementReadOut"];
                 };
             };
         };

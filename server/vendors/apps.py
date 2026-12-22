@@ -9,5 +9,5 @@ class VendorsConfig(AppConfig):
     name = "vendors"
 
     def ready(self) -> None:
-        # Importing the commands package registers the app's three commands.
+        # Importing the commands package registers the app's five commands.
         import_module("vendors.commands")
