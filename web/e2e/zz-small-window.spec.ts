@@ -63,6 +63,9 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   await expectNoSidewaysScroll(page, "the associations");
   const header = page.locator("header.app-header");
   const main = page.getByRole("navigation", { name: "Main", exact: true });
+  // The counts beside three links arrive after the page and make the row
+  // wider, and so could push a link out of view after it was scrolled to.
+  await expect(main.locator(".place-count")).toHaveCount(3);
   for (const words of [
     "Today",
     "Work",

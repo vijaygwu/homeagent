@@ -53,4 +53,5 @@ A is `AddAssociation.test.tsx`, D `add-document/draft.test.ts`, F `add-document/
 
 ## For the founder
 
-- A comment in `server/tenancy/context.py` is no longer true: "Middleware runs before the request transaction starts and therefore never calls this." `server/homeagent/middleware.py` now calls `set_company`, through the sign-in check, in a transaction of its own. The rule the comment gives, that it is called inside a transaction, still holds. That folder is shared and is not among the approved rows, so the comment is left as it is until you say yes to changing it.
+- The comment in `server/tenancy/context.py` that said that a middleware never calls `set_company` is corrected, on the founder's word of 2026-12-22. It is a comment alone.
+- The first run of `make check`, on `f7f553d`, stopped at one browser test, "at 390 by 844 the three pages and a run fit the window" of `web/e2e/zz-work.spec.ts`. The test scrolled the row of links before the counts beside them had arrived; the counts then made the row 88 pixels wider and pushed the last link out of view. The product leaves a row that was moved where it is, as it should. That test and one of `zz-small-window.spec.ts` now wait for the counts first. No expected value was changed.

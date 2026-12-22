@@ -343,6 +343,10 @@ test("at 390 by 844 the three pages and a run fit the window, and the twelve lin
   expect(row.overflow).toBe("auto");
   expect(row.scrolls).toBe(true);
   expect(new Set(row.tops).size).toBe(1);
+  // The counts beside three links arrive after the page and make the row
+  // wider. The shell leaves a row that was moved where it is, so counts that
+  // came after the scroll would push the last link out of view again.
+  await expect(nav.locator(".place-count")).toHaveCount(3);
   const last = nav.getByRole("link", { name: "Staff", exact: true });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
