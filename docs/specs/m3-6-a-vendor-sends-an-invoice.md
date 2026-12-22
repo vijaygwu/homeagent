@@ -1,6 +1,6 @@
 # M3-6: a vendor sends an invoice
 
-Status: **draft of 2026-12-21, not approved.** Nothing of it is built.
+Status: **approved by the founder on 2026-12-21, with its ten decisions and the changes in shared folders that "Files" names.** Nothing of it is built yet.
 
 The second piece of the vendor's portal. A signed-in vendor fills in a form with an invoice's association, number, day, amount and what it was for. The staff find it in the invoice inbox, under a tab of its own, and record the bill with the ledger's own command, or return it with a reason the vendor reads. It adds two tables, two commands and a tab. It calls no model, takes in no file, sends nothing and moves no money.
 
@@ -16,7 +16,7 @@ A vendor can sign in and read where each of its invoices stands (`m3-5`), but on
 
 The plan names "vendor (submit invoices)" as part of M3, and `m3-5` left it out on purpose.
 
-## Decisions for the founder
+## Decisions, approved by the founder on 2026-12-21
 
 | # | Question | Proposed | Why |
 |---|---|---|---|
