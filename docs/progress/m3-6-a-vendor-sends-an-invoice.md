@@ -32,4 +32,16 @@ Server tests are under `server/vendorportal/tests/`, page tests under `web/src/`
 
 ## The gates
 
-Not run yet.
+Both ran on `66ed6f4`, on 2026-12-21, on the founder's laptop. The commit after it changes this file alone.
+
+| Gate | Result |
+|---|---|
+| `make check JOBS=8` | Exit 0 in 29m36s: 5,488 server tests, 5,423 side by side and 65 one after another; 1,686 web tests in 118 files; 116 browser tests and the nine later browser files |
+| `make check-prod`, alone | Exit 0 in 3m00s |
+
+The first run of `make check`, on `a2bb5b8`, stopped at one browser test, which held that the filters follow the inbox's title. The spec puts the two tabs between them; the test was brought to that and the gate was run again from its start.
+
+## For the founder to look at
+
+- The builder's ten choices, in `docs/decision-logs/0086-m3-6-choices.md`, most of them words the spec did not give. The tenth lets `server/vendorportal/api.py` import one table of the agents, which a test forbade.
+- The photographs `122` and `123` in `var/look/`.
