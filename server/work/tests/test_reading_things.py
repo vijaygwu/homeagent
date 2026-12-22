@@ -305,6 +305,7 @@ def test_a_readings_record_a_proposed_closing_and_a_look_name_their_thing(
             "question_id": None,
             "submission_id": None,
             "architectural_request_id": None,
+            "reserve_plan_id": None,
         },
     }
     assert named(logged)["target"]["violation_id"] == violation_id

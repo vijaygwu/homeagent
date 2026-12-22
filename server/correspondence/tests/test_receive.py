@@ -435,6 +435,7 @@ def test_the_stored_call_holds_the_body_and_the_thing_holds_none_of_it(
             "question_id": None,
             "submission_id": None,
             "architectural_request_id": None,
+            "reserve_plan_id": None,
         },
     }
     (thing,) = things_of([Call(RECEIVE, entry.payload, result=stored.result)])

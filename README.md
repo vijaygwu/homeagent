@@ -89,6 +89,8 @@ No agent writes to the books directly. It asks for a *command*, such as `record_
 
 Under the agents, staff have screens for vendor bills, board packets, violations and notices, and W-9, license and COI tracking, and there are portals for owners and vendors. Fund accounting, bank reconciliation, budgets and year end run in the server and can be read on screen, but have no entry screens yet.
 
+**Reserve plan** shows an association's reserve fund year by year, starting from the ledger's balance in a closed month, with raising dues, a special assessment and waiting side by side. Staff type the costs, years and rates, and code does the arithmetic. No AI is used, no option is recommended, and a plan bills nobody and posts nothing. The demo's plan, "The roof in 2029", treats its study's costs as 2023 prices, which is an assumption the page states.
+
 ## What is missing
 
 - **A connection to the software a company uses today**, or an import from it
@@ -102,7 +104,7 @@ Under the agents, staff have screens for vendor bills, board packets, violations
 - A sign-in for board members, so a board or treasurer cannot approve a bill in it
 - An outside security audit. The known defects are [listed](docs/architecture.md#known-limitations)
 
-**Being built:** the models for ARC requests and onboarding; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; delinquency letters that stop when a rule or a person says stop; and a reserve planner.
+**Being built:** the models for ARC requests and onboarding; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 
 ## A ten-minute tour of the demo
 

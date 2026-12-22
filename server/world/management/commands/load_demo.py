@@ -41,9 +41,11 @@ association, the one of docs/specs/m4-3-homeowner-assistant.md, in which
 one owner of assoc-001 asks six questions in the portal, the one of
 docs/specs/m4-8-architectural-request-agent.md, in which that owner and one
 of assoc-003 each ask to change their home, and a stand-in reads what the
-documents say of it and proposes the day to decide by, and the one of
+documents say of it and proposes the day to decide by, the one of
 docs/specs/m5-1-association-onboarding.md, which adds one association more
-with its homes and its documents, and reads none of them).
+with its homes and its documents, and reads none of them, and the one of
+docs/specs/f1-reserve-fund-planner.md, which saves one reserve plan for
+assoc-002 as the staff member the world assigns it).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -69,8 +71,9 @@ them, `--steps 69` what it held before it gained its owners' emails,
 `--steps 76` what it held before the Owner reply agent drafted replies to
 its owners' emails, `--steps 77` what it held before an owner asked
 questions in the portal, `--steps 78` what it held before an owner
-asked to change their home, and `--steps 79` what it held before it gained
-an association whose documents nobody has read.
+asked to change their home, `--steps 79` what it held before it gained
+an association whose documents nobody has read, and `--steps 80` what it
+held before it gained its reserve plan.
 """
 
 from argparse import ArgumentParser
@@ -164,14 +167,18 @@ class Command(BaseCommand):
         "that owner of assoc-001, each read by the Architectural request "
         "agent's stand-in, whose proposed day waits for a person. Then one "
         "association more, with 82 homes, five documents and an amendment, "
-        "none of them read. On a database "
+        "none of them read. Then one "
+        "reserve plan of assoc-002 from December 2025, with its roof done "
+        "in 2029, saved as the staff member the world assigns it. On a "
+        "database "
         "that holds the demo it loads nothing, and leaves a name a visitor "
         "has changed and a record a visitor has made as they are, and "
         "reads no photograph a second time, and sends nothing for an "
         "owner's email a visitor has replied to or set aside, nor for a "
         "budget of 2026 that assoc-002 holds, the demo's own or one a "
         "visitor adopted, and drafts no reply a second time, nor one to "
-        "an email a visitor finished or took in. Where a visitor recorded a "
+        "an email a visitor finished or took in, and saves no reserve plan "
+        "where assoc-002 has one. Where a visitor recorded a "
         "document under the "
         "title of an association's standards, or started a round of "
         "assoc-001 for 2025-05-12, before the second files were first "
@@ -196,9 +203,10 @@ class Command(BaseCommand):
         "more kinds, --steps 76 what it held before the Owner reply "
         "agent drafted replies to its owners' emails, --steps 77 what it "
         "held before an owner asked questions in the portal, --steps 78 "
-        "what it held before an owner asked to change their home, and --steps "
+        "what it held before an owner asked to change their home, --steps "
         "79 what it held before it gained an association whose documents "
-        "nobody has read. "
+        "nobody has read, and --steps 80 what it held before it gained its "
+        "reserve plan. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets for "
         "2025, the documents, the vendors' records, the staff's names, the "

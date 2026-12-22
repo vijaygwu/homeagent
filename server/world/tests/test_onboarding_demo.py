@@ -3,11 +3,13 @@ real commands, on the world of seed 1 at the small scale
 (docs/specs/m5-1-association-onboarding.md, "The demo and the gate"; hosting
 rule 4 of CLAUDE.md).
 
-A copy that held what the first 79 steps loaded runs the whole list on that
-database at its next release: the 79 are found there, and the one step of
-this piece executes. Every release after that runs it again, on a database
-that visitors have used, and it must then end well and execute nothing: a
-release that fails is a deploy that fails.
+A copy that held what the first 79 steps loaded runs the list through this
+piece's step on that database at its next release: the 79 are found there,
+and the one step of this piece executes. The step after it, the reserve
+plan, is server/world/tests/test_reserve_plan_demo.py's. Every release after
+that runs this one again, on a database that visitors have used, and it must
+then end well and execute nothing: a release that fails is a deploy that
+fails.
 
 Nothing is stubbed. The one thing that differs from a host is the scale, as
 in server/world/tests/test_architectural_requests_demo.py. Every test here is
@@ -36,9 +38,12 @@ from world.tests.owner_mailing import MANAGER, person
 from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, the last of them the
-# requests to change a home, and the list with this piece's own.
+# requests to change a home, the steps with this piece's own, which is where
+# every load here stops, and the list. The step after it, a reserve plan
+# (docs/specs/f1-reserve-fund-planner.md), is another piece's.
 BEFORE = 79
-ALL = 80
+THROUGH = ("--steps", "80")
+ALL = 81
 SEED = "seed_onboarding"
 # The matchings of the fourteen reconciled months, once more at a second
 # load.
@@ -98,10 +103,10 @@ def gained(count: int) -> str:
     return f"onboarding: the company gained {count} audit entries"
 
 
-def test_the_step_is_the_demos_last() -> None:
+def test_the_step_is_the_demos_80th() -> None:
     """protects=hosting rule 4: `load_demo` holds its new step after every
     step a hosted copy holds, and no step that exists is changed;
-    fails_when=the list holds another number of steps than 80; the step is
+    fails_when=the list holds another number of steps than 81; the step is
     missing, stands twice or anywhere but as the 80th; it is given anything
     but the folder, writes a report or is handed `--expect-replay`; one of
     the 79 before it is changed or moved; or the help or the docstring of
@@ -135,11 +140,11 @@ def test_the_next_release_gains_the_association_and_a_later_one_nothing(
     first 79 steps gains Quillmere Commons at its next load, once, on a copy
     that takes in no document from a person, and nobody has read it; a
     release after that, on a copy a visitor has used, executes nothing;
-    fails_when=the whole list gains other entries than the 28 matchings and
+    fails_when=the first 80 steps gain other entries than the 28 matchings and
     the 89 of this step; the association has another number of homes than 82
     or of documents than six, or an owner; a request, a reading or a rule is
     stored; the step prints more than its one line; or, after a visitor had
-    its documents read, the whole list exits other than 0 or gains an entry;
+    its documents read, those 80 steps exit other than 0 or gain an entry;
     no_claim=seed 1 at the small scale, in one process; the full world and
     a new process are scripts/check_prod.sh's.
     """
@@ -150,13 +155,16 @@ def test_the_next_release_gains_the_association_and_a_later_one_nothing(
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("django.conf.settings.DOCUMENT_ENTRY", False)
-        ran = run("load_demo", folder, "--expect-replay")
+        ran = run("load_demo", folder, *THROUGH, "--expect-replay")
     assert ran.exit_code == 0, ran.output
     total = MATCHINGS + sum(BY_COMMAND.values())
     assert total == MATCHINGS + GAINED == 117
     assert ran.output.splitlines()[-2:] == [
-        f"load_demo: step {ALL} ({SEED}) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained {total} audit entries",
+        f"load_demo: step {BEFORE + 1} ({SEED}) of {ALL}: --dir {folder}",
+        (
+            f"load_demo: the first {BEFORE + 1} of {ALL} steps ran; the company "
+            f"gained {total} audit entries"
+        ),
     ]
     said = [
         line
@@ -184,7 +192,9 @@ def test_the_next_release_gains_the_association_and_a_later_one_nothing(
         {"association_id": str(association.id)},
         person(read_id_map(folder), MANAGER),
     )
-    again = run("load_demo", folder, "--expect-replay", "--expect-entries", "0")
+    again = run(
+        "load_demo", folder, *THROUGH, "--expect-replay", "--expect-entries", "0"
+    )
     assert again.exit_code == 0, again.output
     set_company(company_id)
     assert SheetReading.objects.get().disposition == "usable"

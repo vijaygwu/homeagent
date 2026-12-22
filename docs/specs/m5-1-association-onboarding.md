@@ -1,6 +1,6 @@
 # M5-1: onboarding an association from its documents
 
-Status: approved by the founder on 2026-12-22, with its first eleven decisions and its shared folders. The table has twelve: decision 12, the words "No heading", was added during the build, and the founder was told of it. Builds 1 and 2 are built. Build 3, the model and its measurement, is not.
+Status: approved by the founder on 2026-12-22, with its twelve decisions and its shared folders. The twelfth, the words "No heading", was added during the build, and the founder confirmed it on 2026-12-22. Builds 1 and 2 are built. Build 3, the model and its measurement, is not.
 
 ## In one page, for the founder
 

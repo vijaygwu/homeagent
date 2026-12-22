@@ -105,6 +105,8 @@ KINDS = (
     "architectural_request",
     # The one an association's rule sheet added.
     "rule_sheet",
+    # The one the reserve plans added (docs/specs/f1-reserve-fund-planner.md).
+    "reserve_plan",
 )
 PAGES = (
     "bank",
@@ -126,6 +128,8 @@ PAGES = (
     "architectural_request",
     # The one an association's rule sheet added.
     "rule_sheet",
+    # The one the reserve plans added.
+    "reserve-plan",
 )
 
 
@@ -237,8 +241,8 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
     or of a target are others than the fifteen, the nine, the eleven and
     the nine written out here, with what the inspections added to each,
     owners' emails to the first two and owners' questions, the vendors'
-    invoices and the architectural requests to the kinds, the pages and a
-    target;
+    invoices, the architectural requests and the reserve plans to the
+    kinds, the pages and a target;
     no_claim=the table and the types are read, and no call is made: what a
     rule gives is in the tests below and in the test of every command's
     thing. That the table holds every registered command is that test
@@ -290,6 +294,7 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
         "question_id",
         "submission_id",
         "architectural_request_id",
+        "reserve_plan_id",
     ]
 
 
@@ -348,6 +353,7 @@ def test_an_entry_of_each_of_the_four_names_its_thing(world: World) -> None:
             "question_id": None,
             "submission_id": None,
             "architectural_request_id": None,
+            "reserve_plan_id": None,
         },
     }
 

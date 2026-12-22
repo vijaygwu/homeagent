@@ -308,6 +308,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Review a bank reconciliation",
     done: "Reviewed a bank reconciliation",
   },
+  save_reserve_plan: {
+    proposed: "Save a reserve plan",
+    done: "Saved a reserve plan",
+  },
   set_autonomy_level: {
     proposed: "Change what an agent may do",
     done: "Changed what an agent may do",

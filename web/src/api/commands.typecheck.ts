@@ -19,6 +19,7 @@
 // and the 3 commands of the questions owners ask in the portal
 // and the 2 commands of a vendor's portal login (M3 piece 5)
 // and the 2 commands of the invoices vendors send (M3 piece 6)
+// and save_reserve_plan of the reserve plans
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
@@ -1933,6 +1934,50 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // save_reserve_plan: the month, the name, the assumptions, the things to be
+  // replaced and the three options, each of which can be null.
+  const reservePlan = await api.POST("/api/commands/save_reserve_plan", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        period: "2025-12",
+        name: "The roof in 2029",
+        last_year: 2035,
+        floor_cents: null,
+        contribution_yearly_cents: 1_443_600,
+        contribution_change_bps: 0,
+        interest_bps: 150,
+        cost_change_bps: 600,
+        components: [
+          {
+            name: "Roofing",
+            cost_cents: 6_735_440,
+            cost_year: 2023,
+            due_year: 2029,
+            every_years: null,
+            document_id: null,
+            section_number: null,
+            source_gives_cost_year: null,
+          },
+        ],
+        question: 0,
+        raise_dues: { from_year: 2027, yearly_cents: null },
+        special_assessment: null,
+        wait: null,
+      },
+    },
+  });
+  const reservePlanId: string | undefined =
+    reservePlan.data?.result.reserve_plan_id;
+  await api.POST("/api/commands/save_reserve_plan", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error the rates and the rest have no default
+      payload: { association_id: id, period: "2025-12", name: "No rates" },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -2004,5 +2049,6 @@ export async function commandBodiesTypeCheck() {
     changeRequestId,
     decideById,
     decisionId,
+    reservePlanId,
   };
 }

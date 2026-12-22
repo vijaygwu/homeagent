@@ -1,0 +1,981 @@
+{
+  "id": "00000000-0000-4000-8000-0000000000a1",
+  "version": 1,
+  "name": "The roof in 2029",
+  "period": "2025-12",
+  "made_by": {
+    "type": "staff",
+    "id": "00000000-0000-4000-8000-0000000000b1",
+    "label": "Tomas Villaseca"
+  },
+  "made_at": "2026-12-22T10:00:00.000000Z",
+  "association": {
+    "id": "00000000-0000-4000-8000-0000000000c1",
+    "name": "Boone Townhomes"
+  },
+  "plan": {
+    "inputs": {
+      "last_year": 2035,
+      "floor_cents": 500000,
+      "contribution_yearly_cents": 1443600,
+      "contribution_change_bps": 0,
+      "interest_bps": 150,
+      "cost_change_bps": 600,
+      "components": [
+        {
+          "name": "Roofing",
+          "cost_cents": 6735440,
+          "cost_year": 2023,
+          "due_year": 2029,
+          "every_years": null,
+          "document_id": "00000000-0000-4000-8000-0000000000d1",
+          "section_number": "2",
+          "source_gives_cost_year": false
+        },
+        {
+          "name": "Painting",
+          "cost_cents": 1897620,
+          "cost_year": 2023,
+          "due_year": 2030,
+          "every_years": null,
+          "document_id": "00000000-0000-4000-8000-0000000000d1",
+          "section_number": "3",
+          "source_gives_cost_year": false
+        },
+        {
+          "name": "Paving",
+          "cost_cents": 2606620,
+          "cost_year": 2023,
+          "due_year": 2029,
+          "every_years": null,
+          "document_id": "00000000-0000-4000-8000-0000000000d1",
+          "section_number": "4",
+          "source_gives_cost_year": false
+        }
+      ],
+      "question": 0,
+      "raise_dues": {
+        "from_year": 2027,
+        "yearly_cents": null
+      },
+      "special_assessment": {
+        "year": 2029,
+        "amount_cents": null,
+        "document_id": "00000000-0000-4000-8000-0000000000d2",
+        "section_number": "4.5"
+      },
+      "wait": {
+        "until_year": 2032,
+        "added_cents": 500000
+      }
+    },
+    "start": {
+      "period": "2025-12",
+      "as_of": "2025-12-31",
+      "months_left": 0,
+      "cash_cents": 7884248,
+      "owed_by_operating_cents": 0,
+      "owed_to_vendors_cents": 72178,
+      "balance_cents": 7812070,
+      "year_first_month": "2025-01",
+      "year_billed_cents": 1401600,
+      "year_interest_cents": 122497,
+      "year_spent_cents": 136027,
+      "homes": 20,
+      "latest_bill": "2025-12",
+      "bills_a_year": 12,
+      "bills": [
+        {
+          "homes": 20,
+          "assessment_cents": 36500,
+          "reserve_cents": 5840
+        }
+      ]
+    },
+    "as_it_is": {
+      "years": [
+        {
+          "year": 2026,
+          "first_month": "2026-01",
+          "last_month": "2026-12",
+          "months": 12,
+          "opening_cents": 7812070,
+          "interest_cents": 117181,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 9372851,
+          "before_dues_cents": 7812070,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2027,
+          "first_month": "2027-01",
+          "last_month": "2027-12",
+          "months": 12,
+          "opening_cents": 9372851,
+          "interest_cents": 140593,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 10957044,
+          "before_dues_cents": 9372851,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2028,
+          "first_month": "2028-01",
+          "last_month": "2028-12",
+          "months": 12,
+          "opening_cents": 10957044,
+          "interest_cents": 164356,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 12565000,
+          "before_dues_cents": 10957044,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2029,
+          "first_month": "2029-01",
+          "last_month": "2029-12",
+          "months": 12,
+          "opening_cents": 12565000,
+          "interest_cents": 188475,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [
+            {
+              "component": 0,
+              "cents": 9554350
+            },
+            {
+              "component": 2,
+              "cents": 3697540
+            }
+          ],
+          "work_cents": 13251890,
+          "closing_cents": 945185,
+          "before_dues_cents": -686890,
+          "state": "ok",
+          "depends_on_timing": true
+        },
+        {
+          "year": 2030,
+          "first_month": "2030-01",
+          "last_month": "2030-12",
+          "months": 12,
+          "opening_cents": 945185,
+          "interest_cents": 14178,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [
+            {
+              "component": 1,
+              "cents": 2853319
+            }
+          ],
+          "work_cents": 2853319,
+          "closing_cents": -450356,
+          "before_dues_cents": -1908134,
+          "state": "below_zero",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2031,
+          "first_month": "2031-01",
+          "last_month": "2031-12",
+          "months": 12,
+          "opening_cents": -450356,
+          "interest_cents": 0,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 993244,
+          "before_dues_cents": -450356,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2032,
+          "first_month": "2032-01",
+          "last_month": "2032-12",
+          "months": 12,
+          "opening_cents": 993244,
+          "interest_cents": 14899,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 2451743,
+          "before_dues_cents": 993244,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2033,
+          "first_month": "2033-01",
+          "last_month": "2033-12",
+          "months": 12,
+          "opening_cents": 2451743,
+          "interest_cents": 36776,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 3932119,
+          "before_dues_cents": 2451743,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2034,
+          "first_month": "2034-01",
+          "last_month": "2034-12",
+          "months": 12,
+          "opening_cents": 3932119,
+          "interest_cents": 58982,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 5434701,
+          "before_dues_cents": 3932119,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2035,
+          "first_month": "2035-01",
+          "last_month": "2035-12",
+          "months": 12,
+          "opening_cents": 5434701,
+          "interest_cents": 81521,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 6959822,
+          "before_dues_cents": 5434701,
+          "state": "ok",
+          "depends_on_timing": false
+        }
+      ],
+      "lowest": {
+        "year": 2030,
+        "cents": -450356
+      },
+      "answer": {
+        "component": 0,
+        "year": 2029,
+        "state": "covered_with_dues",
+        "opening_cents": 12565000,
+        "work_cents": 13251890,
+        "closing_cents": 945185,
+        "dues_cents": 1443600,
+        "interest_cents": 188475,
+        "special_cents": 0,
+        "below_floor_cents": null,
+        "earlier_below_zero": null,
+        "earlier_below_floor": null,
+        "later_below_zero": {
+          "year": 2030,
+          "cents": -450356
+        },
+        "later_below_floor": {
+          "year": 2030,
+          "cents": -450356
+        },
+        "also": [
+          2
+        ]
+      },
+      "not_counted": []
+    },
+    "raise_dues": {
+      "years": [
+        {
+          "year": 2026,
+          "first_month": "2026-01",
+          "last_month": "2026-12",
+          "months": 12,
+          "opening_cents": 7812070,
+          "interest_cents": 117181,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 9372851,
+          "before_dues_cents": 7812070,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2027,
+          "first_month": "2027-01",
+          "last_month": "2027-12",
+          "months": 12,
+          "opening_cents": 9372851,
+          "interest_cents": 140593,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 11189364,
+          "before_dues_cents": 9372851,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2028,
+          "first_month": "2028-01",
+          "last_month": "2028-12",
+          "months": 12,
+          "opening_cents": 11189364,
+          "interest_cents": 167840,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 13033124,
+          "before_dues_cents": 11189364,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2029,
+          "first_month": "2029-01",
+          "last_month": "2029-12",
+          "months": 12,
+          "opening_cents": 13033124,
+          "interest_cents": 195497,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [
+            {
+              "component": 0,
+              "cents": 9554350
+            },
+            {
+              "component": 2,
+              "cents": 3697540
+            }
+          ],
+          "work_cents": 13251890,
+          "closing_cents": 1652651,
+          "before_dues_cents": -218766,
+          "state": "ok",
+          "depends_on_timing": true
+        },
+        {
+          "year": 2030,
+          "first_month": "2030-01",
+          "last_month": "2030-12",
+          "months": 12,
+          "opening_cents": 1652651,
+          "interest_cents": 24790,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [
+            {
+              "component": 1,
+              "cents": 2853319
+            }
+          ],
+          "work_cents": 2853319,
+          "closing_cents": 500042,
+          "before_dues_cents": -1200668,
+          "state": "ok",
+          "depends_on_timing": true
+        },
+        {
+          "year": 2031,
+          "first_month": "2031-01",
+          "last_month": "2031-12",
+          "months": 12,
+          "opening_cents": 500042,
+          "interest_cents": 7501,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 2183463,
+          "before_dues_cents": 500042,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2032,
+          "first_month": "2032-01",
+          "last_month": "2032-12",
+          "months": 12,
+          "opening_cents": 2183463,
+          "interest_cents": 32752,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 3892135,
+          "before_dues_cents": 2183463,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2033,
+          "first_month": "2033-01",
+          "last_month": "2033-12",
+          "months": 12,
+          "opening_cents": 3892135,
+          "interest_cents": 58382,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 5626437,
+          "before_dues_cents": 3892135,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2034,
+          "first_month": "2034-01",
+          "last_month": "2034-12",
+          "months": 12,
+          "opening_cents": 5626437,
+          "interest_cents": 84397,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 7386754,
+          "before_dues_cents": 5626437,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2035,
+          "first_month": "2035-01",
+          "last_month": "2035-12",
+          "months": 12,
+          "opening_cents": 7386754,
+          "interest_cents": 110801,
+          "contribution_cents": 1443600,
+          "added_cents": 232320,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 9173475,
+          "before_dues_cents": 7386754,
+          "state": "ok",
+          "depends_on_timing": false
+        }
+      ],
+      "lowest": {
+        "year": 2030,
+        "cents": 500042
+      },
+      "answer": {
+        "component": 0,
+        "year": 2029,
+        "state": "covered_with_dues",
+        "opening_cents": 13033124,
+        "work_cents": 13251890,
+        "closing_cents": 1652651,
+        "dues_cents": 1675920,
+        "interest_cents": 195497,
+        "special_cents": 0,
+        "below_floor_cents": null,
+        "earlier_below_zero": null,
+        "earlier_below_floor": null,
+        "later_below_zero": null,
+        "later_below_floor": null,
+        "also": [
+          2
+        ]
+      },
+      "not_counted": [],
+      "asked_cents": 232200,
+      "counted_cents": 232320,
+      "worked_out": true,
+      "none": null,
+      "parts": [
+        {
+          "homes": 20,
+          "assessment_cents": 36500,
+          "part_cents": 968,
+          "through_last_year_cents": 104544
+        }
+      ]
+    },
+    "special_assessment": {
+      "years": [
+        {
+          "year": 2026,
+          "first_month": "2026-01",
+          "last_month": "2026-12",
+          "months": 12,
+          "opening_cents": 7812070,
+          "interest_cents": 117181,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 9372851,
+          "before_dues_cents": 7812070,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2027,
+          "first_month": "2027-01",
+          "last_month": "2027-12",
+          "months": 12,
+          "opening_cents": 9372851,
+          "interest_cents": 140593,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 10957044,
+          "before_dues_cents": 9372851,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2028,
+          "first_month": "2028-01",
+          "last_month": "2028-12",
+          "months": 12,
+          "opening_cents": 10957044,
+          "interest_cents": 164356,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 12565000,
+          "before_dues_cents": 10957044,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2029,
+          "first_month": "2029-01",
+          "last_month": "2029-12",
+          "months": 12,
+          "opening_cents": 12565000,
+          "interest_cents": 188475,
+          "contribution_cents": 1443600,
+          "added_cents": 936320,
+          "work": [
+            {
+              "component": 0,
+              "cents": 9554350
+            },
+            {
+              "component": 2,
+              "cents": 3697540
+            }
+          ],
+          "work_cents": 13251890,
+          "closing_cents": 1881505,
+          "before_dues_cents": -686890,
+          "state": "ok",
+          "depends_on_timing": true
+        },
+        {
+          "year": 2030,
+          "first_month": "2030-01",
+          "last_month": "2030-12",
+          "months": 12,
+          "opening_cents": 1881505,
+          "interest_cents": 28223,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [
+            {
+              "component": 1,
+              "cents": 2853319
+            }
+          ],
+          "work_cents": 2853319,
+          "closing_cents": 500009,
+          "before_dues_cents": -971814,
+          "state": "ok",
+          "depends_on_timing": true
+        },
+        {
+          "year": 2031,
+          "first_month": "2031-01",
+          "last_month": "2031-12",
+          "months": 12,
+          "opening_cents": 500009,
+          "interest_cents": 7500,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 1951109,
+          "before_dues_cents": 500009,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2032,
+          "first_month": "2032-01",
+          "last_month": "2032-12",
+          "months": 12,
+          "opening_cents": 1951109,
+          "interest_cents": 29267,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 3423976,
+          "before_dues_cents": 1951109,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2033,
+          "first_month": "2033-01",
+          "last_month": "2033-12",
+          "months": 12,
+          "opening_cents": 3423976,
+          "interest_cents": 51360,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 4918936,
+          "before_dues_cents": 3423976,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2034,
+          "first_month": "2034-01",
+          "last_month": "2034-12",
+          "months": 12,
+          "opening_cents": 4918936,
+          "interest_cents": 73784,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 6436320,
+          "before_dues_cents": 4918936,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2035,
+          "first_month": "2035-01",
+          "last_month": "2035-12",
+          "months": 12,
+          "opening_cents": 6436320,
+          "interest_cents": 96545,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 7976465,
+          "before_dues_cents": 6436320,
+          "state": "ok",
+          "depends_on_timing": false
+        }
+      ],
+      "lowest": {
+        "year": 2030,
+        "cents": 500009
+      },
+      "answer": {
+        "component": 0,
+        "year": 2029,
+        "state": "covered_with_special",
+        "opening_cents": 12565000,
+        "work_cents": 13251890,
+        "closing_cents": 1881505,
+        "dues_cents": 1443600,
+        "interest_cents": 188475,
+        "special_cents": 936320,
+        "below_floor_cents": null,
+        "earlier_below_zero": null,
+        "earlier_below_floor": null,
+        "later_below_zero": null,
+        "later_below_floor": null,
+        "also": [
+          2
+        ]
+      },
+      "not_counted": [],
+      "asked_cents": 936310,
+      "counted_cents": 936320,
+      "worked_out": true,
+      "none": null,
+      "parts": [
+        {
+          "homes": 20,
+          "assessment_cents": 36500,
+          "part_cents": 46816,
+          "through_last_year_cents": 46816
+        }
+      ]
+    },
+    "wait": {
+      "years": [
+        {
+          "year": 2026,
+          "first_month": "2026-01",
+          "last_month": "2026-12",
+          "months": 12,
+          "opening_cents": 7812070,
+          "interest_cents": 117181,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 9372851,
+          "before_dues_cents": 7812070,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2027,
+          "first_month": "2027-01",
+          "last_month": "2027-12",
+          "months": 12,
+          "opening_cents": 9372851,
+          "interest_cents": 140593,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 10957044,
+          "before_dues_cents": 9372851,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2028,
+          "first_month": "2028-01",
+          "last_month": "2028-12",
+          "months": 12,
+          "opening_cents": 10957044,
+          "interest_cents": 164356,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 12565000,
+          "before_dues_cents": 10957044,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2029,
+          "first_month": "2029-01",
+          "last_month": "2029-12",
+          "months": 12,
+          "opening_cents": 12565000,
+          "interest_cents": 188475,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [
+            {
+              "component": 2,
+              "cents": 3697540
+            }
+          ],
+          "work_cents": 3697540,
+          "closing_cents": 10499535,
+          "before_dues_cents": 8867460,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2030,
+          "first_month": "2030-01",
+          "last_month": "2030-12",
+          "months": 12,
+          "opening_cents": 10499535,
+          "interest_cents": 157493,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [
+            {
+              "component": 1,
+              "cents": 2853319
+            }
+          ],
+          "work_cents": 2853319,
+          "closing_cents": 9247309,
+          "before_dues_cents": 7646216,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2031,
+          "first_month": "2031-01",
+          "last_month": "2031-12",
+          "months": 12,
+          "opening_cents": 9247309,
+          "interest_cents": 138710,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 10829619,
+          "before_dues_cents": 9247309,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2032,
+          "first_month": "2032-01",
+          "last_month": "2032-12",
+          "months": 12,
+          "opening_cents": 10829619,
+          "interest_cents": 162444,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [
+            {
+              "component": 0,
+              "cents": 11879384
+            }
+          ],
+          "work_cents": 11879384,
+          "closing_cents": 556279,
+          "before_dues_cents": -1049765,
+          "state": "ok",
+          "depends_on_timing": true
+        },
+        {
+          "year": 2033,
+          "first_month": "2033-01",
+          "last_month": "2033-12",
+          "months": 12,
+          "opening_cents": 556279,
+          "interest_cents": 8344,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 2008223,
+          "before_dues_cents": 556279,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2034,
+          "first_month": "2034-01",
+          "last_month": "2034-12",
+          "months": 12,
+          "opening_cents": 2008223,
+          "interest_cents": 30123,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 3481946,
+          "before_dues_cents": 2008223,
+          "state": "ok",
+          "depends_on_timing": false
+        },
+        {
+          "year": 2035,
+          "first_month": "2035-01",
+          "last_month": "2035-12",
+          "months": 12,
+          "opening_cents": 3481946,
+          "interest_cents": 52229,
+          "contribution_cents": 1443600,
+          "added_cents": 0,
+          "work": [],
+          "work_cents": 0,
+          "closing_cents": 4977775,
+          "before_dues_cents": 3481946,
+          "state": "ok",
+          "depends_on_timing": false
+        }
+      ],
+      "lowest": {
+        "year": 2032,
+        "cents": 556279
+      },
+      "answer": {
+        "component": 0,
+        "year": 2032,
+        "state": "covered_with_dues",
+        "opening_cents": 10829619,
+        "work_cents": 11879384,
+        "closing_cents": 556279,
+        "dues_cents": 1443600,
+        "interest_cents": 162444,
+        "special_cents": 0,
+        "below_floor_cents": null,
+        "earlier_below_zero": null,
+        "earlier_below_floor": null,
+        "later_below_zero": null,
+        "later_below_floor": null,
+        "also": []
+      },
+      "not_counted": [],
+      "cost_before_cents": 9554350,
+      "cost_after_cents": 11879384,
+      "more_cents": 2325034,
+      "by_cost_change_cents": 1825034,
+      "by_waiting_cents": 500000
+    }
+  },
+  "sources": [
+    {
+      "document_id": "00000000-0000-4000-8000-0000000000d1",
+      "section_number": "2",
+      "kind": "reserve_study",
+      "title": "Reserve Study Summary of Boone Townhomes",
+      "heading": "Roofing",
+      "body": "For the roofing the reserve fund pays for, the study estimates a remaining life of 23 years for roofing, with a replacement cost of $67,354.40 for roofing when that time comes.",
+      "replaced": false
+    },
+    {
+      "document_id": "00000000-0000-4000-8000-0000000000d1",
+      "section_number": "3",
+      "kind": "reserve_study",
+      "title": "Reserve Study Summary of Boone Townhomes",
+      "heading": "Painting",
+      "body": "For the painted surfaces the Association keeps up, the study estimates a remaining life of 7 years for painting, with a replacement cost of $18,976.20 for painting for the next full repainting.",
+      "replaced": false
+    },
+    {
+      "document_id": "00000000-0000-4000-8000-0000000000d1",
+      "section_number": "4",
+      "kind": "reserve_study",
+      "title": "Reserve Study Summary of Boone Townhomes",
+      "heading": "Paving",
+      "body": "The study gives a remaining life of 6 years for paving and a replacement cost of $26,066.20 for paving. Sealing and patching along the way are operating costs and are not counted here.",
+      "replaced": false
+    },
+    {
+      "document_id": "00000000-0000-4000-8000-0000000000d2",
+      "section_number": "4.5",
+      "kind": "declaration",
+      "title": "Declaration of Covenants, Conditions and Restrictions of Boone Townhomes",
+      "heading": "Assessments: Special Assessments",
+      "body": "For a cost the budget did not foresee, the Board may levy special assessments of up to 5 percent of the annual budget without a vote of the owners. A larger special assessment needs the approval of the owners at a meeting.",
+      "replaced": false
+    }
+  ],
+  "since": {
+    "closed_through": "2025-12",
+    "balance_cents": 7812070,
+    "years": []
+  }
+}

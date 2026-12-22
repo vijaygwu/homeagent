@@ -115,8 +115,8 @@ test("the browser file of the insurance a vendor must carry runs alone, directly
   expect(runs.indexOf(run)).toBe(10);
 });
 
-// protects=the two photographs of this file are numbered `130` and `131`, after every other browser file's, and the file holds a run to its list;
-// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file names one numbered 130 or above;
+// protects=the two photographs of this file are numbered `130` and `131`, after every other browser file's but the two of the reserve plans, and the file holds a run to its list;
+// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file names one numbered 130 or above but the reserve plans' 132 and 133;
 // no_claim=what a photograph shows is judged by eye.
 test("the browser file of the insurance a vendor must carry names its two photographs", () => {
   const own = read(OWN);
@@ -136,5 +136,7 @@ test("the browser file of the insurance a vendor must carry names its two photog
       ])
       .map((found) => Number(found[1])),
   );
-  expect(Math.max(...elsewhere)).toBe(129);
+  // The reserve plans' file has 132 and 133, held by its own test.
+  expect(Math.max(...elsewhere.filter((number) => number < 132))).toBe(129);
+  expect(elsewhere.filter((number) => number > 131)).toEqual([132, 133]);
 });

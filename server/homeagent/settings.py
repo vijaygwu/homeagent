@@ -260,6 +260,7 @@ INSTALLED_APPS = [
     "assistant",
     "architectural",
     "onboarding",
+    "reserves",
     "work",
     "world",
 ]

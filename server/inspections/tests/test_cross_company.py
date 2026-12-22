@@ -57,6 +57,7 @@ from inspections.tests.support import (
     system,
 )
 from onboarding.tests.raw_rows import one_of_each as one_of_each_of_rule_sheet
+from reserves.tests.raw_rows import one_of_each as one_of_each_of_reserve_plans
 from tenancy.context import set_company
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
 from vendors.tests.raw_rows import one_of_each as one_of_each_of_insurance
@@ -340,6 +341,10 @@ def test_no_command_of_the_inspections_reaches_another_company(
     # Nor of the three tables of an association's rule sheet
     # (docs/specs/m5-1-association-onboarding.md): B is given one of each.
     one_of_each_of_rule_sheet(b.id, b.association_ids[0], b.document_id)
+    # Nor of the table of reserve plans
+    # (docs/specs/f1-reserve-fund-planner.md): B is given one, from the
+    # month it has closed.
+    one_of_each_of_reserve_plans(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

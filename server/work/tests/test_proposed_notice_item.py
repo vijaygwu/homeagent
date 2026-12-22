@@ -238,6 +238,7 @@ def test_a_proposed_notice_is_a_proposal_that_leads_to_its_violation(
                 "question_id": None,
                 "submission_id": None,
                 "architectural_request_id": None,
+                "reserve_plan_id": None,
             },
         },
     }

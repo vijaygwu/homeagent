@@ -312,7 +312,11 @@ test("the browser file of the owners' emails names its three photographs, number
               read(`${folder}/${name}`),
             )
           : read(`${folder}/${name}`);
-      expect(text, `${folder}/${name}`).not.toMatch(/"1(0[6-9]|[1-9]\d)-/);
+      // The reserve plans' file has its own two, held by its own test.
+      expect(
+        text.replace(/"13[23]-reserve-plan-(form|saved)"/g, ""),
+        `${folder}/${name}`,
+      ).not.toMatch(/"1(0[6-9]|[1-9]\d)-/);
     }
   }
 });

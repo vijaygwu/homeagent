@@ -63,7 +63,7 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m4-7-3-three-more-kinds.md) last. Written out here, not
 # taken from the code.
 BEFORE = 64
-ALL = 80
+ALL = 81
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
@@ -314,7 +314,7 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
     """protects=R1-21: a copy that holds what the first 64 steps loaded
     gains the records of who checked and what was sent at its next load,
     after its staff are named, since the two steps come after;
-    fails_when=the list holds another number of steps than 80, the two
+    fails_when=the list holds another number of steps than 81, the two
     steps are missing, stand before the two of the staff's names or
     anywhere but directly after the 64, as the 65th and the 66th, with
     another number of steps than eleven after them, are given another
@@ -351,7 +351,7 @@ def test_the_two_steps_follow_the_64_and_stand_before_the_inspections() -> None:
         (PACKET_STEP, month, None),
         (REVIEW_STEP, month, None),
     ]
-    assert len(lines[BEFORE + 2 :]) == 14
+    assert len(lines[BEFORE + 2 :]) == 15
     # The 64 before them are as they were, the two of the staff's names
     # the 63rd and the 64th.
     assert len(expected_steps(folder)) == ALL

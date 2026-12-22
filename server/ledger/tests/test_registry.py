@@ -32,6 +32,7 @@ from ledger.tests.books import (
 )
 from ledger.tests.documents import bill_payload, invoice_payload, payment_payload
 from onboarding.tests.raw_rows import one_of_each as one_of_each_of_rule_sheet
+from reserves.tests.raw_rows import one_of_each as one_of_each_of_reserve_plans
 from tenancy.context import set_company
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
 from vendors.tests.raw_rows import one_of_each as one_of_each_of_insurance
@@ -141,7 +142,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
         assert name not in CONTROL_COMMANDS
     assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
     assert ADMIN_ACCOUNTANT == {"admin", "accountant"}
-    # Nothing outside the fifteen command packages is registered.
+    # Nothing outside the sixteen command packages is registered.
     assert all(
         command.__module__.startswith(
             (
@@ -160,6 +161,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
                 "vendorportal.commands.",
                 "architectural.commands.",
                 "onboarding.commands.",
+                "reserves.commands.",
             )
         )
         for command in registered_commands().values()
@@ -537,6 +539,10 @@ def test_cross_company_ledger_commands(
     # Nor of the three tables of an association's rule sheet
     # (docs/specs/m5-1-association-onboarding.md): B is given one of each.
     one_of_each_of_rule_sheet(b.id, b.association_ids[0], b.document_id)
+    # Nor of the table of reserve plans
+    # (docs/specs/f1-reserve-fund-planner.md): B is given one, from the
+    # month it has closed.
+    one_of_each_of_reserve_plans(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

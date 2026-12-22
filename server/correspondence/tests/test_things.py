@@ -245,6 +245,7 @@ def test_the_log_names_an_owners_email_for_each_of_the_three_commands(
             "question_id": None,
             "submission_id": None,
             "architectural_request_id": None,
+            "reserve_plan_id": None,
         },
     }
     assert thing_of(received) == named

@@ -254,6 +254,9 @@ def expected_counts(world: Json) -> dict[str, int]:
         "sheet_request": 0,
         "sheet_reading": 0,
         "association_rule": 0,
+        # Nor saves a reserve plan: the demo's one is a step of its own
+        # (docs/specs/f1-reserve-fund-planner.md).
+        "reserve_plan": 0,
     }
 
 

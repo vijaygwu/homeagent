@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { components } from "../api/schema";
-import { dayInWords, monthInWords } from "../dates";
+import { dayInWords, monthInWords, yearInWords } from "../dates";
 import { amountText } from "../pages/packetText";
 import { type PortalMe, portalApi } from "./client";
 import { PortalHeader, type SignOut } from "./PortalHeader";
@@ -30,17 +30,6 @@ type Reading =
   | { kind: "read"; dues: Dues }
   | { kind: "no-association" }
   | { kind: "no-year" };
-
-/**
- * A fiscal year in words: "2025" where it runs from January to December,
- * and otherwise its first and last month, "July 2025 to June 2026".
- */
-export function yearInWords(year: DuesYearRef): string {
-  const [number = "", month = ""] = year.first_month.split("-");
-  return month === "01"
-    ? number
-    : `${monthInWords(year.first_month)} to ${monthInWords(year.last_month)}`;
-}
 
 /** An amount in a sentence: the digits a table's cell holds, with `$`
  * before them. */

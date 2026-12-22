@@ -21,6 +21,7 @@ import { Owners } from "./pages/Owners";
 import { OwnerEmails } from "./pages/owner-emails/OwnerEmails";
 import { OwnerQuestions } from "./pages/owner-questions/OwnerQuestions";
 import { Questionnaires } from "./pages/Questionnaires";
+import { ReservePlan } from "./pages/reserve-plan/ReservePlan";
 import { RuleSheet } from "./pages/rule-sheet/RuleSheet";
 import { SignIn } from "./pages/SignIn";
 import { Staff } from "./pages/Staff";
@@ -125,6 +126,16 @@ export function App() {
       <Route
         path="/associations/:associationId/board-packets/:packetId"
         element={signedInPage(<BoardPacket />)}
+      />
+      {/* The reserve plans of an association, and one of them open
+          (docs/specs/f1-reserve-fund-planner.md). */}
+      <Route
+        path="/associations/:associationId/reserve-plan"
+        element={signedInPage(<ReservePlan />)}
+      />
+      <Route
+        path="/associations/:associationId/reserve-plan/:planId"
+        element={signedInPage(<ReservePlan />)}
       />
       <Route
         path="/associations/:associationId/documents"

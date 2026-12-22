@@ -59,7 +59,7 @@ LENDER = "Larkmoor Home Loans"
 # out, the last that is loaded here. The list holds four steps more, of
 # three more kinds, which this load stops before.
 LOADED = 72
-ALL = 80
+ALL = 81
 # The file the 68th step writes beside the world: the id of every row its
 # lines made, by the line's key.
 INSPECTIONS_REPORT = "inspections-report.json"
@@ -549,6 +549,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
             "question_id": None,
             "submission_id": None,
             "architectural_request_id": None,
+            "reserve_plan_id": None,
             **ids_named,
         }
 
@@ -580,6 +581,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
                 "question_id": None,
                 "submission_id": None,
                 "architectural_request_id": None,
+                "reserve_plan_id": None,
             },
         ),
         # A packet that is not made has no version and no page.

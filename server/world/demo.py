@@ -555,6 +555,15 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # step says so and ends well. It takes the folder alone and writes no
     # report.
     DemoStep("seed_onboarding"),
+    # A reserve plan of the association whose year is closed, from the last
+    # month of that year: the roof done in 2029, with the costs of its
+    # reserve study, and a raise, a special assessment and waiting beside
+    # it (docs/specs/f1-reserve-fund-planner.md). It is saved as the staff
+    # member the world assigns the association, and posts nothing. Where the
+    # association has a plan, the demo's own or a visitor's, the step sends
+    # nothing, and where the call is refused it says so and ends well. It
+    # takes the folder alone and writes no report.
+    DemoStep("seed_reserve_plan"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"
