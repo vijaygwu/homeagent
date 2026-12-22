@@ -630,7 +630,7 @@ The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimi
 ## Where to read next
 
 - [`docs/plans/2026-11-23-agent-first-hoa-platform.md`](docs/plans/2026-11-23-agent-first-hoa-platform.md): the approved plan for the whole product.
-- [`docs/specs/`](docs/specs/): 56 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/specs/`](docs/specs/): 57 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
 - [`docs/decision-logs/`](docs/decision-logs/): 85 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](CLAUDE.md): the working rules, written for coding agents; long, so search it.
 
