@@ -636,7 +636,15 @@ async function ownerRow(page: Page, home: Home): Promise<Locator> {
 function sentenceOf(home: Home): RegExp {
   const amount = dollars(home.balanceCents).replace(/[.,]/g, "\\$&");
   const start = home.balanceCents > 0 ? "You owe" : "You have a credit of";
-  return new RegExp(`^${start} \\$${amount} as of \\d{4}-\\d{2}-\\d{2}\\.$`);
+  return new RegExp(
+    `^${start} \\$${amount} as of [A-Z][a-z]{2} \\d{1,2}, \\d{4}\\.$`,
+  );
+}
+
+/** The heading of a home on the owner's page: its street without the zeros
+ * at its front, which the stored street has. */
+function headingOf(home: Home): string {
+  return home.street.replace(/^0+(?=[1-9])/, "");
 }
 
 /** The owner's page shows the home, the figure, and one activity row for
@@ -645,13 +653,15 @@ async function expectHome(page: Page, home: Home) {
   await expect(page).toHaveURL(/\/portal$/);
   const section = page.locator("section").filter({
     has: page.getByRole("heading", {
-      name: `${home.label}, ${home.street}`,
+      name: headingOf(home),
       exact: true,
     }),
   });
   await expect(section).toHaveCount(1);
   await expect(section.locator(".portal-balance")).toHaveText(sentenceOf(home));
-  const loadMore = section.getByRole("button", { name: "Load more" });
+  const loadMore = section.getByRole("button", {
+    name: "Show earlier activity",
+  });
   await expect(section.locator("tbody tr").first()).toBeVisible();
   while ((await loadMore.count()) > 0) {
     const shown = await section.locator("tbody tr").count();
@@ -783,7 +793,7 @@ async function readWhereTheAssessmentsGo(page: Page, home: Home, dues: Dues) {
   const other = `/portal/associations/${dues.otherAssociationId}/assessments`;
   const section = main.locator("section").filter({
     has: page.getByRole("heading", {
-      name: `${home.label}, ${home.street}`,
+      name: headingOf(home),
       exact: true,
     }),
   });
@@ -892,10 +902,10 @@ async function inviteAndRead(
   await page.getByRole("button", { name: "Set password" }).click();
   await expectHome(page, home);
   await expect(page.getByText(home.fullName, { exact: true })).toBeVisible();
-  // The owner's page names the address to come back to: their company's.
-  await expect(page.locator(".portal-address")).toHaveText(
-    `To sign in again, use this address: ${signInAddress}`,
-  );
+  // The owner's page leads to the address to come back to: their company's.
+  await expect(
+    page.getByRole("link", { name: "Bookmark your sign-in page", exact: true }),
+  ).toHaveAttribute("href", new URL(signInAddress).pathname);
 
   // From the home to the page of where the assessments go, and back.
   await readWhereTheAssessmentsGo(page, home, dues);

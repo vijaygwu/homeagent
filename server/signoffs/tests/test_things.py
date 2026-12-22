@@ -102,6 +102,7 @@ KINDS = (
     # The one owners' questions added (docs/specs/m4-3-homeowner-assistant.md).
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 )
 PAGES = (
     "bank",
@@ -120,6 +121,7 @@ PAGES = (
     # The one owners' questions added.
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 )
 
 
@@ -230,8 +232,9 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
     which names another id; the kinds, the pages or the names of a thing
     or of a target are others than the fifteen, the nine, the eleven and
     the nine written out here, with what the inspections added to each,
-    owners' emails to the first two and owners' questions to the kinds,
-    the pages and a target;
+    owners' emails to the first two and owners' questions, the vendors'
+    invoices and the architectural requests to the kinds, the pages and a
+    target;
     no_claim=the table and the types are read, and no call is made: what a
     rule gives is in the tests below and in the test of every command's
     thing. That the table holds every registered command is that test
@@ -282,6 +285,7 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
         "violation_id",
         "question_id",
         "submission_id",
+        "architectural_request_id",
     ]
 
 
@@ -339,6 +343,7 @@ def test_an_entry_of_each_of_the_four_names_its_thing(world: World) -> None:
             "violation_id": None,
             "question_id": None,
             "submission_id": None,
+            "architectural_request_id": None,
         },
     }
 

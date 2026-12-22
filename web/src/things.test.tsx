@@ -64,6 +64,7 @@ function shownAt(
     violation_id: null,
     question_id: null,
     submission_id: null,
+    architectural_request_id: null,
     ...fields,
   };
 }
@@ -395,6 +396,7 @@ test("thingAddress gives the nine addresses, and those of Work for the six pages
       violation_id: target.violation_id,
       question_id: target.question_id,
       submission_id: target.submission_id,
+      architectural_request_id: target.architectural_request_id,
     };
     expect(addressOf(onWork), target.page).toBe(address);
     expect(addressOf(onWork), target.page).toBe(thingAddress(target));
@@ -750,5 +752,30 @@ test("an invoice a vendor sent reads by its vendor, number and amount and leads 
   expect(thingAddress(target)).toBe(`/invoices/from-vendors/${SUBMISSION_ID}`);
   expect(thingAddress(shownAt("vendor_submission"))).toBe(
     "/invoices/from-vendors",
+  );
+});
+
+// --- Requests to change a home (docs/specs/m2-3-architectural-requests.md) --
+
+// protects=M2-3, "Work, the count and the log": a request to change the outside of a home is named by its home and the day it was sent, and leads to its own address beside the list, the same from the log and from Work; where a target holds no id it leads to the list;
+// fails_when=the thing is worded otherwise, its address is another's, holds `null`, or differs between Work and the log;
+// no_claim=the thing is written by the test; that the server sends such things, and no text of a request, is held by the server's tests.
+test("a request to change a home reads by its home and its day and leads to its own address", () => {
+  const REQUEST_ID = "01960000-0000-7000-8000-0000000000f7";
+  expect(
+    thingText(
+      thing("architectural_request", { home: "0101", day: "2026-12-05" }),
+    ),
+  ).toBe("Home 0101 · Dec 5, 2026");
+  const target = shownAt("architectural_request", {
+    architectural_request_id: REQUEST_ID,
+  });
+  const address = `/architectural-requests/${REQUEST_ID}`;
+  expect(thingAddress(target)).toBe(address);
+  expect(
+    addressOf({ ...target, page: "architectural_request", status: null }),
+  ).toBe(address);
+  expect(thingAddress(shownAt("architectural_request"))).toBe(
+    "/architectural-requests",
   );
 });

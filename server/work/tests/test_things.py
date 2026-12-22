@@ -41,6 +41,7 @@ from agents.tests.close_support import preparations, proposals_of
 from agents.tests.lender_support import build_desk
 from agents.tests.report_support import build_office
 from agents.tests.support import Inbox, plain_body
+from architectural.tests.raw_rows import request_row
 from assistant.tests.raw_rows import a_login, question_row
 from audit import things
 from audit.models import AuditEntry
@@ -319,6 +320,16 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             company.unit_ids[0],
         ),
     )
+    # The request to change that home that waits for a decision.
+    insert(
+        "architectural_request",
+        request_row(
+            company.id,
+            a_login(company.id),
+            company.association_ids[0],
+            company.unit_ids[0],
+        ),
+    )
     # The invoice a vendor sent that is not finished.
     sender = insert_vendor_login(company.id, company.vendor_id)
     insert("vendor_submission", submission_row(company.id, sender, company.vendor_id))
@@ -510,6 +521,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "violation_id": None,
             "question_id": None,
             "submission_id": None,
+            "architectural_request_id": None,
         },
     }
     assert shown[5]["thing"] == {
@@ -539,6 +551,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "violation_id": None,
             "question_id": None,
             "submission_id": None,
+            "architectural_request_id": None,
         },
     }
     assert [entry["period"] for entry in shown] == [None] * 11
@@ -2109,6 +2122,52 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         target=thing_target("vendor_submission", submission_id=returned),
     )
 
+    # --- The requests to change a home -------------------------------------------------
+    # One the owner of T-7 sent, given a day to decide by and then closed:
+    # the home and the day it was sent, and neither the day to decide by nor
+    # a text of either.
+    requested = did(
+        "submit_architectural_request",
+        {
+            "portal_user_id": about["portal_user_id"],
+            "unit_id": unit_id,
+            "kind": "fence",
+            "text": "A made-up cedar fence",
+            "follows_id": None,
+        },
+        system,
+    )["request_id"]
+    did(
+        "record_architectural_decide_by_day",
+        {"request_id": requested, "day": "2999-12-31"},
+    )
+    did(
+        "decide_architectural_request",
+        {
+            "request_id": requested,
+            "replaces_id": None,
+            "outcome": "closed",
+            "decided_by": None,
+            "decided_on": None,
+            "document_id": None,
+            "section_number": None,
+            "text": "This change needs no approval.",
+        },
+    )
+    for name in (
+        "submit_architectural_request",
+        "record_architectural_decide_by_day",
+        "decide_architectural_request",
+    ):
+        expected[name] = thing(
+            "architectural_request",
+            home="T-7",
+            day=str(database_date()),
+            target=thing_target(
+                "architectural_request", architectural_request_id=requested
+            ),
+        )
+
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.
     assert set(ids) == set(expected)
@@ -2119,7 +2178,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for name, entry_id in ids.items():
         assert entries[entry_id]["command_name"] == name
         assert entries[entry_id]["thing"] == expected[name], name
-    # The twenty-two kinds, each held by an entry here.
+    # The twenty-three kinds, each held by an entry here.
     assert {named["kind"] for named in expected.values()} == {
         "bill",
         "bank_month",
@@ -2143,6 +2202,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "owner_email",
         "owner_question",
         "vendor_submission",
+        "architectural_request",
     }
 
     # The entry the approval wrote for the stored command has no key: it

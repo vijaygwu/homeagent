@@ -11,6 +11,17 @@ import { afterEach, expect, test, vi } from "vitest";
 import { queryClient } from "./api/client";
 import type { components } from "./api/schema";
 import datesSource from "./dates.ts?raw";
+import { ArchitecturalRequests } from "./pages/architectural-requests/ArchitecturalRequests";
+import requestsSource from "./pages/architectural-requests/ArchitecturalRequests.tsx?raw";
+import decideBySource from "./pages/architectural-requests/DecideBy.tsx?raw";
+import {
+  detail,
+  detailOf,
+  LIST,
+  page,
+  row,
+  stub,
+} from "./pages/architectural-requests/support";
 import { Bills } from "./pages/Bills";
 import billsSource from "./pages/Bills.tsx?raw";
 import inboxSource from "./pages/InvoiceInbox.tsx?raw";
@@ -125,6 +136,7 @@ function lineOfBills(association: typeof ASSOCIATION, due: string): WorkItem {
       violation_id: null,
       question_id: null,
       submission_id: null,
+      architectural_request_id: null,
     },
     thing: null,
     total_cents: 2500000,
@@ -154,10 +166,11 @@ function daysAsked(seen: string[]): [string, string | null][] {
   });
 }
 
-/** The three pages that mark what is overdue, each drawn alone with two
+/** The four pages that mark what is overdue, each drawn alone with two
  * things that wait: one due on Dec 15, 2026 and one due the day before.
  * What comes back is, for each page, which of the two carries the mark,
- * and the day the Bills page asked its two readings with. */
+ * and the day the Bills page asked its two readings with. Of an
+ * architectural request both the list's mark and the open one's come back. */
 async function drawn() {
   // The Bills page.
   queryClient.setQueryData(SESSION_KEY, ADMIN);
@@ -253,11 +266,44 @@ async function drawn() {
   cleanup();
   queryClient.clear();
 
-  return { ofBills, asked, ofQuestionnaires, ofWork };
+  // The Architectural requests page: its list, and each request open.
+  const requests = [
+    row(1, "waiting", { kind: "fence", decide_by: ON_THE_DAY }),
+    row(2, "waiting", { kind: "roof", decide_by: THE_DAY_BEFORE }),
+  ];
+  const ofRequests: [boolean, boolean][] = [];
+  for (const one of requests) {
+    queryClient.setQueryData(SESSION_KEY, ADMIN);
+    stub({
+      [LIST]: () => json(200, page(requests)),
+      [detailOf(one)]: () => json(200, detail(one)),
+    });
+    renderAt(
+      `/architectural-requests/${one.id}`,
+      <Routes>
+        <Route
+          path="/architectural-requests/:requestId"
+          element={<ArchitecturalRequests />}
+        />
+      </Routes>,
+    );
+    await screen.findByRole("heading", { level: 3, name: "Decide by" });
+    await screen.findByRole("link", { name: /^Roof/ });
+    const inList = marks("architectural-table", 0)[requests.indexOf(one)];
+    ofRequests.push([
+      inList?.[1] ?? false,
+      document.querySelector(".architectural-day .pill.amber")?.textContent ===
+        "Overdue",
+    ]);
+    cleanup();
+    queryClient.clear();
+  }
+
+  return { ofBills, asked, ofQuestionnaires, ofWork, ofRequests };
 }
 
-// protects=W1-32: a thing is overdue when the reader's own day is after its day: the day of the person's own clock in the person's own zone, on the Bills page, on the Lender questionnaires page and on Work alike; a thing due on that day carries no mark, and the Bills page asks its list and its summary with that same day;
-// fails_when=a bill, a questionnaire or a line of bills due on the reader's day carries the mark, one due the day before does not, a page takes its day in UTC or in a fixed zone, so that a reader in Los Angeles in the evening reads tomorrow's marks or one in Kolkata yesterday's, the mark does not follow the clock past midnight, or the Bills page asks with another day than the one its marks are of;
+// protects=W1-32: a thing is overdue when the reader's own day is after its day: the day of the person's own clock in the person's own zone, on the Bills page, on the Lender questionnaires page, on Work and on the Architectural requests page, its list and an open request, alike; a thing due on that day carries no mark, and the Bills page asks its list and its summary with that same day;
+// fails_when=a bill, a questionnaire, a line of bills or a request to decide due on the reader's day carries the mark, one due the day before does not, a page takes its day in UTC or in a fixed zone, so that a reader in Los Angeles in the evening reads tomorrow's marks or one in Kolkata yesterday's, the mark does not follow the clock past midnight, or the Bills page asks with another day than the one its marks are of;
 // no_claim=answers are stubbed; one midnight, in two zones, with the clock set by the test: a browser's own zone and clock are not tried here, and the server does not check the day it is handed. That `today()` is the day `readersDay` gives is `today.test.ts`'s.
 test("the mark is of the reader's own day, in the reader's own zone", async () => {
   const bothOf = (first: string, second: string, mark: [boolean, boolean]) => [
@@ -274,6 +320,10 @@ test("the mark is of the reader's own day, in the reader's own zone", async () =
   expect(evening.ofBills).toEqual(bothOf("LS-001", "LS-002", [false, true]));
   expect(evening.ofQuestionnaires).toEqual(bothOf(...lenders, [false, true]));
   expect(evening.ofWork).toEqual(bothOf(...names, [false, true]));
+  expect(evening.ofRequests).toEqual([
+    [false, false],
+    [true, true],
+  ]);
   // The list and the summary were asked with that day, the reader's.
   expect(evening.asked).toEqual([
     [`${UNDER}/bills`, "2026-12-15"],
@@ -287,6 +337,10 @@ test("the mark is of the reader's own day, in the reader's own zone", async () =
   expect(morning.ofBills).toEqual(bothOf("LS-001", "LS-002", [true, true]));
   expect(morning.ofQuestionnaires).toEqual(bothOf(...lenders, [true, true]));
   expect(morning.ofWork).toEqual(bothOf(...names, [true, true]));
+  expect(morning.ofRequests).toEqual([
+    [true, true],
+    [true, true],
+  ]);
   expect(morning.asked).toEqual([
     [`${UNDER}/bills`, "2026-12-16"],
     [`${UNDER}/bills/summary`, "2026-12-16"],
@@ -303,16 +357,22 @@ test("the mark is of the reader's own day, in the reader's own zone", async () =
   expect(midnight.ofBills).toEqual(bothOf("LS-001", "LS-002", [true, true]));
   expect(midnight.ofQuestionnaires).toEqual(bothOf(...lenders, [true, true]));
   expect(midnight.ofWork).toEqual(bothOf(...names, [true, true]));
+  expect(midnight.ofRequests).toEqual([
+    [true, true],
+    [true, true],
+  ]);
 });
 
 // protects=W1-32: the pages that show what is due, the form that takes a due day, and the two files that word a day and a state build no calendar object and read no clock of their own: the reader's day is read in one file, `times.tsx`, and reaches a page through `today()`;
-// fails_when=`Bills.tsx`, `Questionnaires.tsx`, `Work.tsx`, `InvoiceInbox.tsx`, `InvoiceInboxNextStep.tsx`, `states.ts` or `dates.ts` names `Date`, `Intl` or a locale's formatter, as when a page writes `new Date` in the place of `today()`; a page that marks what is overdue does not ask `today.ts` for its day or `states.ts` for the mark; or `states.ts` tells what is overdue otherwise than from the two texts, by `daysBetween`;
+// fails_when=`Bills.tsx`, `Questionnaires.tsx`, `Work.tsx`, `ArchitecturalRequests.tsx`, `DecideBy.tsx`, `InvoiceInbox.tsx`, `InvoiceInboxNextStep.tsx`, `states.ts` or `dates.ts` names `Date`, `Intl` or a locale's formatter, as when a page writes `new Date` in the place of `today()`; a page that marks what is overdue does not ask `today.ts` for its day or `states.ts` for the mark; or `states.ts` tells what is overdue otherwise than from the two texts, by `daysBetween`;
 // no_claim=the files are read as text, comments among them; a calendar object built by another spelling would not be seen. That `times.tsx` is the one file of the screens that builds one is held by `times.test.tsx`, which this piece does not change.
 test("the pages of what is due, states.ts and dates.ts name no Date", () => {
   for (const [name, source] of [
     ["Bills.tsx", billsSource],
     ["Questionnaires.tsx", questionnairesSource],
     ["Work.tsx", workSource],
+    ["ArchitecturalRequests.tsx", requestsSource],
+    ["DecideBy.tsx", decideBySource],
     ["InvoiceInbox.tsx", inboxSource],
     ["InvoiceInboxNextStep.tsx", nextStepSource],
     ["states.ts", statesSource],
@@ -328,8 +388,10 @@ test("the pages of what is due, states.ts and dates.ts name no Date", () => {
     ["Bills.tsx", billsSource],
     ["Questionnaires.tsx", questionnairesSource],
     ["Work.tsx", workSource],
+    ["ArchitecturalRequests.tsx", requestsSource],
+    ["DecideBy.tsx", decideBySource],
   ] as const) {
-    expect(source, name).toMatch(/import \{ today \} from "\.\.\/today";/);
+    expect(source, name).toMatch(/import \{ today \} from "(\.\.\/)+today";/);
     expect(source, name).toMatch(/\bdueState\b/);
     expect(source, name).toMatch(/\btoday\(\)/);
   }

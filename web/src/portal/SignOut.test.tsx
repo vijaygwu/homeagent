@@ -54,7 +54,7 @@ const HOME_OWNED: PortalUnit = {
   balance_cents: 0,
   brought_forward_cents: 0,
 };
-const HOME_HEADING = "101, 101 Alder Way";
+const HOME_HEADING = "101 Alder Way";
 
 // The address of the pages in these tests, made up.
 const ORIGIN = "https://homes.example.com";

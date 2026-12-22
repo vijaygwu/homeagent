@@ -210,7 +210,7 @@ test("the page says who answers and what to do when it is urgent, and names the 
   expect(within(main).getByText(WHO_ANSWERS)).toBeTruthy();
   expect(within(main).getByText(URGENT)).toBeTruthy();
   expect(
-    within(main).getByText("Your question is about 101, 101 Alder Way."),
+    within(main).getByText("Your question is about 101 Alder Way (home 101)."),
   ).toBeTruthy();
   expect(within(main).queryByRole("combobox")).toBeNull();
   expect(await within(main).findByText(NONE_YET)).toBeTruthy();
@@ -237,8 +237,8 @@ test("an owner of two homes chooses one: none is chosen for them, none chosen se
   expect(home.value).toBe("");
   expect(Array.from(home.options).map((option) => option.text)).toEqual([
     "Choose a home",
-    "101, 101 Alder Way",
-    "102, 102 Alder Way",
+    "101 Alder Way (home 101)",
+    "102 Alder Way (home 102)",
   ]);
   await userEvent.type(text, WORDS);
   await userEvent.click(button());
@@ -595,14 +595,16 @@ test("Sign out leaves the page, and a visitor with no session is led to sign in 
   expect(seen()).toEqual([CSRF, ME]);
 });
 
-test("the owner's home links to the page once, however many homes there are, and not at all where there is none", async () => {
+test("each home of the owner's home page links to the page, and nothing does where there is none", async () => {
   const { view } = openPage(
     { [UNITS]: () => json(200, units(unit(1), unit(2))) },
     HOMES,
   );
-  const link = await screen.findByRole("link", { name: TITLE });
-  expect(link.closest("section")).toBeNull();
-  await userEvent.click(link);
+  const links = await screen.findAllByRole("link", { name: TITLE });
+  expect(links.map((link) => link.closest("section"))).toEqual(
+    screen.getAllByRole("heading").map((one) => one.closest("section")),
+  );
+  await userEvent.click(links[1] as HTMLElement);
   expect(await screen.findByText(WHO_ANSWERS)).toBeTruthy();
   expect(where()).toBe(PAGE);
   view.unmount();

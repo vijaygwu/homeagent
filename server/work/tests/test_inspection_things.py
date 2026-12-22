@@ -60,7 +60,7 @@ FEBRUARY, MARCH = "2025-02-12", "2025-03-12"
 # The title of the declaration the fixture records for the first
 # association of its first company.
 DECLARATION = "Declaration of Alder Association 1"
-# The twelve names of a thing and the twelve of a target, in the order
+# The twelve names of a thing and the fifteen of a target, in the order
 # they are sent, written out here.
 THING_NAMES = [
     "kind",
@@ -91,6 +91,7 @@ TARGET_NAMES = [
     "violation_id",
     "question_id",
     "submission_id",
+    "architectural_request_id",
 ]
 # The six kinds of rule, written out here.
 RULE_KINDS = ("lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox")
@@ -152,6 +153,7 @@ def _inspections(association_id: UUID | str, **ids: UUID | str) -> dict[str, Any
         "violation_id": None,
         "question_id": None,
         "submission_id": None,
+        "architectural_request_id": None,
         **{name: str(value) for name, value in ids.items()},
     }
 
@@ -286,7 +288,7 @@ def test_the_table_holds_the_seven_rules_and_what_came_with_them() -> None:
     the nineteenth kinds of a thing are others than the four written out
     here, the tenth page is not `inspections`, a kind of rule is another
     than the six, or the names of a thing or of a target are others
-    than the twelve and the thirteen written out here;
+    than the twelve and the fifteen written out here;
     no_claim=the table and the types are read, and no call is made: what
     each rule gives is in the tests below. That the table holds every
     registered command is held by server/work/tests/test_things.py.
@@ -337,7 +339,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
     that the handler refused as a duplicate names another target than the
     round, or loses its home or its day; an entry refused as not valid,
     by the command or by the endpoint that takes a file, names anything;
-    a thing or a target holds other names than the twelve and the twelve;
+    a thing or a target holds other names than the twelve and the fifteen;
     or a thing of the log holds a `rule_kind` that is none of the six,
     or one for a kind of thing that has none;
     no_claim=one home of the fixture's first association, two rounds, and
@@ -502,6 +504,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "violation_id": None,
                 "question_id": None,
                 "submission_id": None,
+                "architectural_request_id": None,
             },
         },
         ROUND: {
@@ -532,6 +535,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "violation_id": None,
                 "question_id": None,
                 "submission_id": None,
+                "architectural_request_id": None,
             },
         },
         ADD: {
@@ -562,6 +566,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "violation_id": None,
                 "question_id": None,
                 "submission_id": None,
+                "architectural_request_id": None,
             },
         },
         WITHDRAW: {
@@ -608,6 +613,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "violation_id": violation_id,
                 "question_id": None,
                 "submission_id": None,
+                "architectural_request_id": None,
             },
         },
         NOTICE: {
@@ -638,6 +644,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "violation_id": violation_id,
                 "question_id": None,
                 "submission_id": None,
+                "architectural_request_id": None,
             },
         },
         CLOSE: {
@@ -668,6 +675,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "violation_id": violation_id,
                 "question_id": None,
                 "submission_id": None,
+                "architectural_request_id": None,
             },
         },
     }
@@ -996,6 +1004,7 @@ def test_a_proposal_of_each_of_the_six_reads_as_its_entry_reads(world: World) ->
             "violation_id": None,
             "question_id": None,
             "submission_id": None,
+            "architectural_request_id": None,
         },
     }
 

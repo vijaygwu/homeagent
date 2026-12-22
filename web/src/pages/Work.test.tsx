@@ -48,6 +48,7 @@ const KINDS: Kind[] = [
   "packet_to_make",
   "violation_to_notice",
   "photograph_to_look_at",
+  "architectural_request",
 ];
 
 // Two emails, by the ids their addresses hold.
@@ -55,6 +56,7 @@ const EMAIL_ID = "01960000-0000-7000-8000-0000000000c1";
 const OTHER_EMAIL_ID = "01960000-0000-7000-8000-0000000000c2";
 const QUESTION_ID = "01960000-0000-7000-8000-0000000000c3";
 const SUBMISSION_ID = "01960000-0000-7000-8000-0000000000c4";
+const REQUEST_ID = "01960000-0000-7000-8000-0000000000c5";
 
 function target(page: Target["page"], fields: Partial<Target> = {}): Target {
   return {
@@ -70,6 +72,7 @@ function target(page: Target["page"], fields: Partial<Target> = {}): Target {
     violation_id: null,
     question_id: null,
     submission_id: null,
+    architectural_request_id: null,
     ...fields,
   };
 }
@@ -582,10 +585,10 @@ test("work that could not be loaded says so, and an item is shown as text", asyn
   expect(main.querySelector("b, script")).toBeNull();
 });
 
-// protects=U4-17: a target is turned into the one address of the thirteen that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
+// protects=U4-17: a target is turned into the one address of the fourteen that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
 // fails_when=an address lacks the association, the status, the month, the bank account, the questionnaire or the email its page reads, holds one it does not, or ends in `null`; an email's row leads to the list of the inbox, a drafted report's to every draft of its association or a packet's to the list of packets where the target names the thing; a step of a close leads elsewhere than to the close desk of its association; or a target `audit` is given an address;
 // no_claim=the function alone; the browser test follows an email's link and a line of bills against the real pages, and no browser test meets a proposal that waits.
-test("a target is one of thirteen pages, twelve of them with an address", () => {
+test("a target is one of fourteen pages, thirteen of them with an address", () => {
   const all: Partial<Target> = {
     association_id: ASSOCIATION_ID,
     period: "2025-03",
@@ -594,6 +597,7 @@ test("a target is one of thirteen pages, twelve of them with an address", () => 
     questionnaire_id: QUESTIONNAIRE_ID,
     question_id: QUESTION_ID,
     submission_id: SUBMISSION_ID,
+    architectural_request_id: REQUEST_ID,
     email_id: EMAIL_ID,
   };
   const under = `/associations/${ASSOCIATION_ID}`;
@@ -649,6 +653,10 @@ test("a target is one of thirteen pages, twelve of them with an address", () => 
   expect(addressOf(target("vendor_submission", all))).toBe(
     `/invoices/from-vendors/${SUBMISSION_ID}`,
   );
+  // A request to change the outside of a home, and no association.
+  expect(addressOf(target("architectural_request", all))).toBe(
+    `/architectural-requests/${REQUEST_ID}`,
+  );
   // Each address holds what its page reads and nothing more, and none
   // holds `null`.
   const pages: Target["page"][] = [
@@ -665,6 +673,7 @@ test("a target is one of thirteen pages, twelve of them with an address", () => 
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
   ];
   const reads: Record<Target["page"], string[]> = {
     invoices: [EMAIL_ID],
@@ -680,6 +689,7 @@ test("a target is one of thirteen pages, twelve of them with an address", () => 
     owner_email: [EMAIL_ID],
     owner_question: [QUESTION_ID],
     vendor_submission: [SUBMISSION_ID],
+    architectural_request: [REQUEST_ID],
   };
   const values = [
     ASSOCIATION_ID,
@@ -688,6 +698,7 @@ test("a target is one of thirteen pages, twelve of them with an address", () => 
     EMAIL_ID,
     QUESTION_ID,
     SUBMISSION_ID,
+    REQUEST_ID,
     "2025-03",
     "approved",
   ];
@@ -816,7 +827,7 @@ test.each([
       .filter((link) => link.getAttribute("aria-current") === "page")
       .map((link) => link.textContent),
   ).toEqual(["Work"]);
-  expect(within(side).getAllByRole("link")).toHaveLength(11);
+  expect(within(side).getAllByRole("link")).toHaveLength(12);
   expect(screen.queryByRole("navigation", { name: "Association" })).toBeNull();
   expect(screen.getAllByRole("main")).toHaveLength(1);
 });
@@ -1482,6 +1493,7 @@ function shownAt(
     violation_id: null,
     question_id: null,
     submission_id: null,
+    architectural_request_id: null,
     ...fields,
   };
 }
@@ -2034,6 +2046,58 @@ test("a line of bills says when its first bill is due, and is marked once that d
     "GET /api/me",
     "GET /api/work/queue?scope=all",
   ]);
+});
+
+// protects=M2-3, "Work, the count and the log", and criterion 13: a request to change a home that waits is a row of its own card, named by its home as the link, with the day it was sent, "Decide by" and its day with the amber "Overdue" where the reader's own day is after it, and its association, in the server's order; one with no day says nothing of it;
+// fails_when=the row is named otherwise or leads elsewhere, the day reads "Return by" or "First due", a request due today is marked, or the page orders the rows itself;
+// no_claim=the answer is stubbed: what waits and its order are the server's tests.
+test("an architectural request is named by its home, with its day to decide by", async () => {
+  const request = (title: string, due: string | null) =>
+    item({
+      association: ABBOTT,
+      date: "2026-12-05",
+      title,
+      due,
+      target: target("architectural_request", {
+        architectural_request_id: REQUEST_ID,
+      }),
+    });
+  stubQueue(
+    queue({
+      architectural_request: {
+        items: [
+          request("0107", "2026-12-14"),
+          request("0101", "2026-12-15"),
+          request("0104", null),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Home 0107");
+  const link = `/architectural-requests/${REQUEST_ID}`;
+  expect(cards(main)).toEqual([
+    {
+      heading: "Architectural requests to decide 3",
+      rows: [
+        [
+          "Home 0107",
+          "",
+          "Dec 5, 2026Decide by Dec 14, 2026Overdue",
+          "Abbott Townhomes",
+        ],
+        [
+          "Home 0101",
+          "",
+          "Dec 5, 2026Decide by Dec 15, 2026",
+          "Abbott Townhomes",
+        ],
+        ["Home 0104", "", "Dec 5, 2026", "Abbott Townhomes"],
+      ].map((cells) => ({ cells, link })),
+    },
+  ]);
+  expect(main.querySelector(".pill")?.className).toBe(pillClass(DUE.overdue));
 });
 
 // protects=W1-35: on Work the proposal of a questionnaire's draft says, under the day it was proposed, the day the lender asks for the answers by, "Return by" and the day in words, with the amber pill under it where the reader's own day is after that day; its link holds its phrase and the words of its thing as before, and a proposal with no `due` is drawn as it was;

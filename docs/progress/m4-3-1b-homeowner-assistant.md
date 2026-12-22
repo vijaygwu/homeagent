@@ -6,7 +6,7 @@ Spec: `docs/specs/m4-3-homeowner-assistant.md`. Plan: `docs/plans/2026-12-22-m4-
 
 An owner's question is read by an assistant, which proposes an answer where a section of the association's documents or a figure of the home's account states it. The answer is quotations and figures that code checks and words that code writes. A person approves it or replies, and the owner reads the result in the portal and can ask for a person once after an answer.
 
-By default, and on a hosted copy, code answers six suggested questions inside the request and no model is called. **The assistant has not been measured: no live run has been made, and it proposes alone.** Part two is the measurement and part three the switch.
+By default, and on a hosted copy, code answers six suggested questions inside the request and no model is called. **The assistant passed its measurement on 2026-12-22 and proposes alone.** Part three, the switch, is not built and waits for the founder's own word.
 
 ## The criteria
 
@@ -68,17 +68,19 @@ An earlier `make check` exited 2 with 11 server tests failed. Each writes out a 
 ## For the founder to look at
 
 - **`holdout-a` can be run after `test` whether `test` passed or not** (choice 7), so part three must hold both passes to one model and one text.
-- **The measurement is the next step.** It spends money and needs the founder: the steps are below.
 
-## The first measurement, ready to run
+## The measurement
 
-Part two of the spec. Nothing below has been run. Each step spends money but the first two, and is the founder's to start.
+Part two of the spec, run on 2026-12-22 on the founder's word, with `claude-opus-5-5` and the first version of the fixed text, which nothing had to change. The spend ledger was started that day at the 10 dollars the founder gave for the key's workspace.
 
-1. **Start the spend ledger.** No checkout on this laptop holds `var/model-spend.jsonl`, and the tracked records say that money was spent, so every eval refuses to start. The founder reads what the key's workspace has spent in the provider's cost report and runs `docker compose run --rm server uv run manage.py start_model_spend_ledger --already-spent-usd <amount>`. By the spec that was near 49 dollars.
-2. **Fill in `.env`:** `ANTHROPIC_API_KEY`, and for traces `BRAINTRUST_API_KEY` and `HA_BRAINTRUST_PROJECT`. `HA_MODEL_SPEND_LIMIT_USD` is 60 here, so calls stop at 54 in all. That is enough for `dev`, and not for `test`: the founder raised the limit to 80 on 2026-12-02, in the checkout that then held the key.
-3. **One case:** `make eval-homeowner-assistant SET=dev MAX_USD=3 LIMIT=1`. It reserves at most 1.08 dollars and is thought to cost about 1 cent. With the two Braintrust settings a line that begins `tracing:` says how many calls were sent.
-4. **`dev`, 40 cases:** `make eval-homeowner-assistant SET=dev MAX_USD=3`, about 40 cents. The fixed text may be changed after it and `dev` run again.
-5. **`test`, 200 cases, once:** `make eval-homeowner-assistant SET=test MAX_USD=15`, about 2 dollars. It opens only after a completed run of `dev` with the same model and text, and only where 200 calls at one and a half times that run's dearest call fit under `MAX_USD` and under the limit. It spends the set for good, whatever the score. The bar is in the spec: at least 190 of 200 right, at most 2 with a wrong pick.
-6. **Empty `ANTHROPIC_API_KEY` again**, and commit the records the runs wrote under `docs/evals/`.
+| Run | Cases | Right | Cost |
+|---|---|---|---|
+| `20261222T085957102331Z`, `dev`, `LIMIT=1` | 1 | 1 | 0.04 dollars |
+| `20261222T090111953642Z`, `dev` | 40 | 40 | 0.35 |
+| `20261222T090227551293Z`, `test` | 200 | 199 | 1.79 |
+
+**`test` passed on every row of the bar**: no wrong pick, none among the 59 cases where no pick is right, 102 of 102 asks of a fact and 52 of 53 of a figure answered, 28 of 28 planted cases right. The one that was missed, `test-175`, asked about a payment and got no pick, so it would have gone to a person. In all 2.17 dollars. The 41 calls of the two `dev` runs were sent to Braintrust and none of `test`.
+
+What it shows and does not show is in `docs/evals/homeowner-assistant.md`. `test` is spent. `holdout-a` was not opened.
 
 The golden file and the world the eval reads are left in `var/world/seed-1-full/` by `make check`.

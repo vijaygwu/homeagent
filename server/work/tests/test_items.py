@@ -674,6 +674,7 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
         "violation_id": None,
         "question_id": None,
         "submission_id": None,
+        "architectural_request_id": None,
     }
     assert items_of(body, "proposal")[3]["target"] == {
         "page": "board-reports",
@@ -688,6 +689,7 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
         "violation_id": None,
         "question_id": None,
         "submission_id": None,
+        "architectural_request_id": None,
     }
     # Every other item's target has no questionnaire's id.
     for kind in body["kinds"]:
@@ -946,6 +948,7 @@ def test_a_step_of_a_prepared_close_leads_to_the_close_desk(world: World) -> Non
         "violation_id": None,
         "question_id": None,
         "submission_id": None,
+        "architectural_request_id": None,
     }
 
     # A second association's month, prepared as well: seven steps more,

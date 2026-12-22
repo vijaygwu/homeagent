@@ -195,6 +195,7 @@ INSTALLED_APPS = [
     "inspections",
     "correspondence",
     "assistant",
+    "architectural",
     "work",
     "world",
 ]

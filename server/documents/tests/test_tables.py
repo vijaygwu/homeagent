@@ -340,7 +340,7 @@ def test_owner_role_cannot_truncate_the_document_tables() -> None:
             (
                 "TRUNCATE document, document_section, inspection_rule, "
                 "inspection_finding, violation_notice, violation_notice_sighting, "
-                "photograph_reading_rule"
+                "photograph_reading_rule, architectural_decision"
             ),
             "document",
         ),
@@ -352,7 +352,7 @@ def test_owner_role_cannot_truncate_the_document_tables() -> None:
             (
                 "TRUNCATE document_section, document, inspection_rule, "
                 "inspection_finding, violation_notice, violation_notice_sighting, "
-                "photograph_reading_rule"
+                "photograph_reading_rule, architectural_decision"
             ),
             "document_section",
         ),

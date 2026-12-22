@@ -1163,6 +1163,620 @@
         "title": "ApproveVendorBillResult",
         "type": "object"
       },
+      "ArchitecturalDecideByOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "by",
+          "at"
+        ],
+        "title": "ArchitecturalDecideByOut",
+        "type": "object"
+      },
+      "ArchitecturalDetailOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "decide_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decide By"
+          },
+          "decide_by_record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalDecideByOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "followed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "paint",
+              "fence",
+              "roof",
+              "solar",
+              "landscaping",
+              "addition",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "may_correct": {
+            "title": "May Correct",
+            "type": "boolean"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitecturalOtherOut"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "owner_still_owns": {
+            "title": "Owner Still Owns",
+            "type": "boolean"
+          },
+          "person": {
+            "$ref": "#/components/schemas/ArchitecturalPersonOut"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitecturalRecordOut"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "sent_at": {
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "standing_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standing Id"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "approved",
+              "approved_with_conditions",
+              "denied",
+              "more_information",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "text_start": {
+            "title": "Text Start",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ArchitecturalUnitOut"
+          }
+        },
+        "required": [
+          "id",
+          "person",
+          "unit",
+          "association",
+          "kind",
+          "text_start",
+          "sent_on",
+          "sent_at",
+          "status",
+          "decide_by",
+          "text",
+          "owner_still_owns",
+          "follows",
+          "followed_by",
+          "others",
+          "decide_by_record",
+          "standing_id",
+          "records",
+          "may_correct",
+          "company_name"
+        ],
+        "title": "ArchitecturalDetailOut",
+        "type": "object"
+      },
+      "ArchitecturalLinkOut": {
+        "description": "An earlier or a later request, as a line that links to it says it.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "approved",
+              "approved_with_conditions",
+              "denied",
+              "more_information",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sent_on",
+          "status"
+        ],
+        "title": "ArchitecturalLinkOut",
+        "type": "object"
+      },
+      "ArchitecturalListParams": {
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting",
+                  "approved",
+                  "approved_with_conditions",
+                  "denied",
+                  "more_information",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "ArchitecturalListParams",
+        "type": "object"
+      },
+      "ArchitecturalOtherOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "paint",
+              "fence",
+              "roof",
+              "solar",
+              "landscaping",
+              "addition",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "approved",
+              "approved_with_conditions",
+              "denied",
+              "more_information",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sent_on",
+          "status",
+          "kind"
+        ],
+        "title": "ArchitecturalOtherOut",
+        "type": "object"
+      },
+      "ArchitecturalOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "decide_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decide By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "paint",
+              "fence",
+              "roof",
+              "solar",
+              "landscaping",
+              "addition",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "$ref": "#/components/schemas/ArchitecturalPersonOut"
+          },
+          "sent_at": {
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "approved",
+              "approved_with_conditions",
+              "denied",
+              "more_information",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text_start": {
+            "title": "Text Start",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ArchitecturalUnitOut"
+          }
+        },
+        "required": [
+          "id",
+          "person",
+          "unit",
+          "association",
+          "kind",
+          "text_start",
+          "sent_on",
+          "sent_at",
+          "status",
+          "decide_by"
+        ],
+        "title": "ArchitecturalOut",
+        "type": "object"
+      },
+      "ArchitecturalPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitecturalOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ArchitecturalPage",
+        "type": "object"
+      },
+      "ArchitecturalPersonOut": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "full_name"
+        ],
+        "title": "ArchitecturalPersonOut",
+        "type": "object"
+      },
+      "ArchitecturalRecordOut": {
+        "description": "One record of a request: the one that stands, or an earlier one.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "committee",
+                  "board"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "approved",
+              "approved_with_conditions",
+              "denied",
+              "more_information",
+              "closed",
+              "not_decided"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalSectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "id",
+          "replaces_id",
+          "outcome",
+          "decided_by",
+          "decided_on",
+          "text",
+          "section",
+          "by",
+          "at"
+        ],
+        "title": "ArchitecturalRecordOut",
+        "type": "object"
+      },
+      "ArchitecturalSectionOut": {
+        "description": "The section a decision rests on, as the documents hold it now.",
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "section_number": {
+            "title": "Section Number",
+            "type": "string"
+          },
+          "section_text": {
+            "title": "Section Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "section_number",
+          "heading",
+          "section_text",
+          "replaced"
+        ],
+        "title": "ArchitecturalSectionOut",
+        "type": "object"
+      },
+      "ArchitecturalUnitOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "street": {
+            "title": "Street",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "street"
+        ],
+        "title": "ArchitecturalUnitOut",
+        "type": "object"
+      },
       "AskForAPersonPayload": {
         "additionalProperties": false,
         "properties": {
@@ -2888,7 +3502,8 @@
                 "photograph_to_look_at",
                 "owner_email",
                 "owner_question",
-                "vendor_submission"
+                "vendor_submission",
+                "architectural_request"
               ]
             },
             "title": "Kinds",
@@ -2962,7 +3577,8 @@
                 "photograph_to_look_at",
                 "owner_email",
                 "owner_question",
-                "vendor_submission"
+                "vendor_submission",
+                "architectural_request"
               ]
             },
             "title": "Totals",
@@ -5076,6 +5692,49 @@
         "title": "Command_create_vendor_Response",
         "type": "object"
       },
+      "Command_decide_architectural_request_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/DecideArchitecturalRequestPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_decide_architectural_request_Body",
+        "type": "object"
+      },
+      "Command_decide_architectural_request_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/DecideArchitecturalRequestResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_decide_architectural_request_Response",
+        "type": "object"
+      },
       "Command_finalize_lender_questionnaire_Body": {
         "properties": {
           "idempotency_key": {
@@ -6366,6 +7025,49 @@
         "title": "Command_record_answer_sheet_sent_Response",
         "type": "object"
       },
+      "Command_record_architectural_decide_by_day_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordArchitecturalDecideByDayPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_architectural_decide_by_day_Body",
+        "type": "object"
+      },
+      "Command_record_architectural_decide_by_day_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordArchitecturalDecideByDayResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_architectural_decide_by_day_Response",
+        "type": "object"
+      },
       "Command_record_bank_item_Body": {
         "properties": {
           "idempotency_key": {
@@ -7613,6 +8315,49 @@
         "title": "Command_start_inspection_round_Response",
         "type": "object"
       },
+      "Command_submit_architectural_request_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SubmitArchitecturalRequestPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_submit_architectural_request_Body",
+        "type": "object"
+      },
+      "Command_submit_architectural_request_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SubmitArchitecturalRequestResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_submit_architectural_request_Response",
+        "type": "object"
+      },
       "Command_submit_vendor_invoice_Body": {
         "properties": {
           "idempotency_key": {
@@ -8073,6 +8818,126 @@
           "vendor_id"
         ],
         "title": "CreateVendorResult",
+        "type": "object"
+      },
+      "DecideArchitecturalRequestPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "decided_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "committee",
+                  "board"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided On"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "outcome": {
+            "enum": [
+              "approved",
+              "approved_with_conditions",
+              "denied",
+              "more_information",
+              "closed",
+              "not_decided"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "section_number": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Number"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "request_id",
+          "replaces_id",
+          "outcome"
+        ],
+        "title": "DecideArchitecturalRequestPayload",
+        "type": "object"
+      },
+      "DecideArchitecturalRequestResult": {
+        "properties": {
+          "decision_id": {
+            "format": "uuid",
+            "title": "Decision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id"
+        ],
+        "title": "DecideArchitecturalRequestResult",
         "type": "object"
       },
       "DetailOut": {
@@ -14594,6 +15459,230 @@
         "title": "PortalAnswerOut",
         "type": "object"
       },
+      "PortalArchitecturalDecisionOut": {
+        "description": "The record that stands, as the owner reads it.",
+        "properties": {
+          "decided_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "committee",
+                  "board"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided On"
+          },
+          "recorded_on": {
+            "format": "date",
+            "title": "Recorded On",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalSectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "decided_by",
+          "decided_on",
+          "recorded_on",
+          "text",
+          "section"
+        ],
+        "title": "PortalArchitecturalDecisionOut",
+        "type": "object"
+      },
+      "PortalArchitecturalOut": {
+        "description": "One of the owner's own requests, as their page shows it.",
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "corrects_shown_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrects Shown On"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalArchitecturalDecisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "follows_sent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follows Sent On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "paint",
+              "fence",
+              "roof",
+              "solar",
+              "landscaping",
+              "addition",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "may_send_again": {
+            "title": "May Send Again",
+            "type": "boolean"
+          },
+          "sent_again_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent Again On"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "approved",
+              "approved_with_conditions",
+              "denied",
+              "more_information",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ArchitecturalUnitOut"
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "association",
+          "kind",
+          "text",
+          "sent_on",
+          "state",
+          "follows_sent_on",
+          "sent_again_on",
+          "may_send_again",
+          "corrects_shown_on",
+          "decision"
+        ],
+        "title": "PortalArchitecturalOut",
+        "type": "object"
+      },
+      "PortalArchitecturalPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalArchitecturalOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PortalArchitecturalPage",
+        "type": "object"
+      },
+      "PortalArchitecturalRefusedOut": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "PortalArchitecturalRefusedOut",
+        "type": "object"
+      },
       "PortalAssociationRef": {
         "properties": {
           "id": {
@@ -17090,6 +18179,41 @@
           "delivery_id"
         ],
         "title": "RecordAnswerSheetSentResult",
+        "type": "object"
+      },
+      "RecordArchitecturalDecideByDayPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "day"
+        ],
+        "title": "RecordArchitecturalDecideByDayPayload",
+        "type": "object"
+      },
+      "RecordArchitecturalDecideByDayResult": {
+        "properties": {
+          "decide_by_id": {
+            "format": "uuid",
+            "title": "Decide By Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decide_by_id"
+        ],
+        "title": "RecordArchitecturalDecideByDayResult",
         "type": "object"
       },
       "RecordBankItemPayload": {
@@ -20088,6 +21212,130 @@
         "title": "StatementVendorOut",
         "type": "object"
       },
+      "SubmitArchitecturalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "follows_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follows Id"
+          },
+          "kind": {
+            "enum": [
+              "paint",
+              "fence",
+              "roof",
+              "solar",
+              "landscaping",
+              "addition",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "press_id": {
+            "format": "uuid",
+            "title": "Press Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "press_id",
+          "unit_id",
+          "kind",
+          "text",
+          "follows_id"
+        ],
+        "title": "SubmitArchitecturalIn",
+        "type": "object"
+      },
+      "SubmitArchitecturalRequestPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "follows_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follows Id"
+          },
+          "kind": {
+            "enum": [
+              "paint",
+              "fence",
+              "roof",
+              "solar",
+              "landscaping",
+              "addition",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "portal_user_id": {
+            "format": "uuid",
+            "title": "Portal User Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portal_user_id",
+          "unit_id",
+          "kind",
+          "text",
+          "follows_id"
+        ],
+        "title": "SubmitArchitecturalRequestPayload",
+        "type": "object"
+      },
+      "SubmitArchitecturalRequestResult": {
+        "properties": {
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "SubmitArchitecturalRequestResult",
+        "type": "object"
+      },
       "SubmitVendorInvoicePayload": {
         "additionalProperties": false,
         "properties": {
@@ -20173,6 +21421,18 @@
       "TargetOut": {
         "description": "Where an item is worked: a page, and what its address needs. Null\nfor what it has not.",
         "properties": {
+          "architectural_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Architectural Request Id"
+          },
           "association_id": {
             "anyOf": [
               {
@@ -20223,7 +21483,8 @@
               "inspections",
               "owner_email",
               "owner_question",
-              "vendor_submission"
+              "vendor_submission",
+              "architectural_request"
             ],
             "title": "Page",
             "type": "string"
@@ -20341,7 +21602,8 @@
           "photograph_id",
           "violation_id",
           "question_id",
-          "submission_id"
+          "submission_id",
+          "architectural_request_id"
         ],
         "title": "TargetOut",
         "type": "object"
@@ -20428,7 +21690,8 @@
               "violation",
               "owner_email",
               "owner_question",
-              "vendor_submission"
+              "vendor_submission",
+              "architectural_request"
             ],
             "title": "Kind",
             "type": "string"
@@ -20525,6 +21788,18 @@
       "ThingTargetOut": {
         "description": "Where a thing is shown: a page, and what its address needs. Null\nfor what it has not.",
         "properties": {
+          "architectural_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Architectural Request Id"
+          },
           "association_id": {
             "anyOf": [
               {
@@ -20599,7 +21874,8 @@
               "inspections",
               "owner_email",
               "owner_question",
-              "vendor_submission"
+              "vendor_submission",
+              "architectural_request"
             ],
             "title": "Page",
             "type": "string"
@@ -20714,7 +21990,8 @@
           "photograph_id",
           "violation_id",
           "question_id",
-          "submission_id"
+          "submission_id",
+          "architectural_request_id"
         ],
         "title": "ThingTargetOut",
         "type": "object"
@@ -23573,8 +24850,12 @@
         "type": "object"
       },
       "WaitingOut": {
-        "description": "How many things wait beside five links of the side navigation.\nEach is the number its own page counts, and has no rule of its own.",
+        "description": "How many things wait beside six links of the side navigation.\nEach is the number its own page counts, and has no rule of its own.",
         "properties": {
+          "architectural_requests": {
+            "title": "Architectural Requests",
+            "type": "integer"
+          },
           "invoice_emails": {
             "title": "Invoice Emails",
             "type": "integer"
@@ -23606,7 +24887,8 @@
           "questionnaires",
           "owner_emails",
           "owner_questions",
-          "vendor_submissions"
+          "vendor_submissions",
+          "architectural_requests"
         ],
         "title": "WaitingOut",
         "type": "object"
@@ -23856,7 +25138,8 @@
               "photograph_to_look_at",
               "owner_email",
               "owner_question",
-              "vendor_submission"
+              "vendor_submission",
+              "architectural_request"
             ],
             "title": "Kind",
             "type": "string"
@@ -24018,6 +25301,147 @@
           }
         ],
         "summary": "Get Agent Run"
+      }
+    },
+    "/api/architectural-requests": {
+      "get": {
+        "description": "The company's architectural requests, one page at a time: those that\nwait by the day to decide by, those of another status or all of them\nnewest first, and of one association where one is given. Two statements\nfor a page of any size: the page, and what was recorded of its\nrequests.",
+        "operationId": "architectural_api_list_architectural_requests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "approved",
+                    "approved_with_conditions",
+                    "denied",
+                    "more_information",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "association_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Association Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchitecturalPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Architectural Requests"
+      }
+    },
+    "/api/architectural-requests/{request_id}": {
+      "get": {
+        "description": "One request: what the owner wrote, the requests linked to it, the\nothers of its home, the day to decide by, and everything recorded of\nit.",
+        "operationId": "architectural_api_architectural_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchitecturalDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Architectural Request"
       }
     },
     "/api/associations": {
@@ -27509,6 +28933,91 @@
         "summary": "Command Create Vendor"
       }
     },
+    "/api/commands/decide_architectural_request": {
+      "post": {
+        "description": "Run the decide_architectural_request command as the signed-in staff user.",
+        "operationId": "command_decide_architectural_request",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_decide_architectural_request_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_decide_architectural_request_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Decide Architectural Request"
+      }
+    },
     "/api/commands/finalize_lender_questionnaire": {
       "post": {
         "description": "Run the finalize_lender_questionnaire command as the signed-in staff user.",
@@ -30059,6 +31568,91 @@
         "summary": "Command Record Answer Sheet Sent"
       }
     },
+    "/api/commands/record_architectural_decide_by_day": {
+      "post": {
+        "description": "Run the record_architectural_decide_by_day command as the signed-in staff user.",
+        "operationId": "command_record_architectural_decide_by_day",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_architectural_decide_by_day_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_architectural_decide_by_day_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Architectural Decide By Day"
+      }
+    },
     "/api/commands/record_bank_item": {
       "post": {
         "description": "Run the record_bank_item command as the signed-in staff user.",
@@ -32524,6 +34118,91 @@
         "summary": "Command Start Inspection Round"
       }
     },
+    "/api/commands/submit_architectural_request": {
+      "post": {
+        "description": "Run the submit_architectural_request command as the signed-in staff user.",
+        "operationId": "command_submit_architectural_request",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_submit_architectural_request_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_submit_architectural_request_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Submit Architectural Request"
+      }
+    },
     "/api/commands/submit_vendor_invoice": {
       "post": {
         "description": "Run the submit_vendor_invoice command as the signed-in staff user.",
@@ -33962,6 +35641,123 @@
           }
         },
         "summary": "Activate"
+      }
+    },
+    "/api/portal/architectural-requests": {
+      "get": {
+        "description": "The signed-in owner's own requests, newest first, a page at a\ntime.",
+        "operationId": "architectural_api_list_own_architectural_requests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalArchitecturalPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "List Own Architectural Requests"
+      },
+      "post": {
+        "description": "Send a request about a home the owner owns today. A home that is not\ntheirs answers 404, whether or not it exists, and an earlier request\nthat is not theirs cannot be followed, whether or not it exists.",
+        "operationId": "architectural_api_send_architectural_request",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitArchitecturalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalArchitecturalOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalArchitecturalRefusedOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "Send Architectural Request"
       }
     },
     "/api/portal/associations/{association_id}/assessments": {
@@ -35857,7 +37653,7 @@
     },
     "/api/work/waiting": {
       "get": {
-        "description": "The six counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's counts under no scope, and\nthe sum of the board's `totals`. The five lists are counted by the\ncondition each gives `status=waiting`. The six rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
+        "description": "The seven counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's counts under no scope, and\nthe sum of the board's `totals`. The six lists are counted by the\ncondition each gives `status=waiting`. The seven rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
         "operationId": "work_api_waiting",
         "parameters": [],
         "responses": {

@@ -5,7 +5,8 @@ import { dayInWords, monthInWords } from "../dates";
 import { amountText } from "../pages/packetText";
 import { type PortalMe, portalApi } from "./client";
 import { PortalHeader, type SignOut } from "./PortalHeader";
-import { duesPath, SignedOut, useLeaveWhenSignedOut } from "./PortalHome";
+import { duesPath } from "./PortalHome";
+import { SignedOut, useLeaveWhenSignedOut } from "./readings";
 import { PORTAL_DATA_KEY } from "./session";
 import { FAILED, LOADING } from "./texts";
 

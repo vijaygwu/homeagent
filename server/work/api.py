@@ -19,7 +19,7 @@ header above its tabs, and every association of the company for their
 list. Each reads, every role may read both, and no figure or order of
 either comes from a time a row was written or from the day's date.
 
-And one reading for the shell: how many things wait beside five of its
+And one reading for the shell: how many things wait beside six of its
 links, one of them the sum of two figures, each the number its own page counts
 (docs/specs/u5-rows-that-name-the-thing.md).
 """
@@ -36,6 +36,8 @@ from ninja import Query, Router, Schema, Status
 from accounts.auth import StaffRequest, StaffSessionAuth
 from agents.api import emails_not_finished, questionnaires_not_finished
 from agents.models import InboundEmail, LenderQuestionnaire
+from architectural.models import ArchitecturalRequest
+from architectural.status import requests_not_finished
 from assistant.models import OwnerQuestion
 from assistant.status import owner_questions_not_finished
 from audit.things import ThingOut
@@ -77,6 +79,7 @@ WorkKind = Literal[
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 ]
 TargetPage = Literal[
     "invoices",
@@ -92,10 +95,12 @@ TargetPage = Literal[
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 ]
 # The pages of an association: a target of one of these names it. A
 # questionnaire's page is a page of the company, as the inbox is, and so is
-# an owner's email's, an owner's question's and a vendor's submission's.
+# an owner's email's, an owner's question's, a vendor's submission's and an
+# architectural request's.
 _ASSOCIATION_PAGES = (
     "bills",
     "bank",
@@ -185,6 +190,9 @@ class TargetOut(Schema):
     # The invoice a vendor sent that it opens, for the page
     # `vendor_submission`.
     submission_id: UUID | None
+    # The request to change a home that it opens, for the page
+    # `architectural_request`.
+    architectural_request_id: UUID | None
 
 
 class WorkItemOut(Schema):
@@ -217,7 +225,9 @@ class WorkItemOut(Schema):
     # The day the item is due by (docs/specs/w1-when-it-is-due.md): for a
     # line of bills the earliest due day among its bills, by the one rule
     # of `ledger/due.py`; for the proposal of a questionnaire's draft that
-    # questionnaire's return-by day, while it is not finished and has one.
+    # questionnaire's return-by day, while it is not finished and has one;
+    # for an architectural request the day it is to be decided by, where a
+    # person recorded one (docs/specs/m2-3-architectural-requests.md).
     # Null for every other item. The queue takes no day and says nothing
     # of what is overdue: the page marks that from its own day.
     due: datetime.date | None
@@ -230,7 +240,8 @@ class WorkKindOut(Schema):
     # violations that wait for a notice the number of violations.
     count: int
     # The first 20, oldest date first and then by id; of the proposals,
-    # those with a `due` first, the earliest first. For the two kinds of
+    # those with a `due` first, the earliest first, and of the
+    # architectural requests the same. For the two kinds of
     # bill, a line for each association that has such bills, every one of
     # them, by the day its first bill is due and then by the association's
     # name. For the violations that wait for a notice, a line for each
@@ -247,7 +258,7 @@ class QueueOut(Schema):
     scope: ScopeName
     # The association that was asked for, or null.
     association: WorkAssociationOut | None
-    # The twelve kinds, in order.
+    # The thirteen kinds, in order.
     kinds: list[WorkKindOut]
 
 
@@ -346,6 +357,7 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
             "violation_id": item.violation_id,
             "question_id": item.question_id,
             "submission_id": item.submission_id,
+            "architectural_request_id": item.architectural_request_id,
         },
         "thing": None if item.thing is None else item.thing.out(),
         "total_cents": item.total_cents,
@@ -463,7 +475,7 @@ def work_queue(
 
 
 class WaitingOut(Schema):
-    """How many things wait beside five links of the side navigation.
+    """How many things wait beside six links of the side navigation.
     Each is the number its own page counts, and has no rule of its own."""
 
     # The items of the scope the Work page opens with for the person who
@@ -483,14 +495,17 @@ class WaitingOut(Schema):
     # that wait (docs/specs/m3-6-a-vendor-sends-an-invoice.md). The inbox's
     # link shows this figure and `invoice_emails` added up.
     vendor_submissions: int
+    # The architectural requests that page opens on: those that wait for a
+    # decision (docs/specs/m2-3-architectural-requests.md).
+    architectural_requests: int
 
 
 @router.get("/work/waiting", auth=StaffSessionAuth(), response=WaitingOut)
 def waiting(request: StaffRequest) -> dict[str, Any]:
-    """The six counts of the shell. `work` is a whole count of the
+    """The seven counts of the shell. `work` is a whole count of the
     board, by `tally`: the sum of the queue's counts under no scope, and
-    the sum of the board's `totals`. The five lists are counted by the
-    condition each gives `status=waiting`. The six rules are read by
+    the sum of the board's `totals`. The six lists are counted by the
+    condition each gives `status=waiting`. The seven rules are read by
     their names when this is asked. It reads, and it reads no name."""
     _, scope = _scope(None, _mine(request))
     counted = tally(scope)
@@ -507,6 +522,9 @@ def waiting(request: StaffRequest) -> dict[str, Any]:
         ).count(),
         "vendor_submissions": VendorSubmission.objects.filter(
             submissions_not_finished()
+        ).count(),
+        "architectural_requests": ArchitecturalRequest.objects.filter(
+            requests_not_finished()
         ).count(),
     }
 

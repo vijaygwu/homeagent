@@ -75,6 +75,13 @@ const PAGE = pageOf(ASSOCIATION);
 const CSRF = "GET /api/auth/csrf";
 const ME = "GET /api/portal/me";
 const UNITS = "GET /api/portal/units";
+// What the owner's home asks as it is drawn: the homes, and what the owner
+// asked and asked to change.
+const HOME_ASKS = [
+  UNITS,
+  "GET /api/portal/questions?limit=50",
+  "GET /api/portal/architectural-requests?limit=50",
+];
 const LOGIN = "POST /api/portal/login";
 const LOGOUT = "POST /api/portal/logout";
 function readingOf(association: Association): string {
@@ -1381,7 +1388,7 @@ test("a visitor with no session who opens the page's address is led to sign in, 
       expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
       await settled();
       expect(where()).toBe(HOMES);
-      expect(seenAll()).toEqual([CSRF, ME, LOGIN, UNITS]);
+      expect(seenAll()).toEqual([CSRF, ME, LOGIN, ...HOME_ASKS]);
     } else {
       // With no company remembered there is no form to sign in with.
       expect(screen.getByText(NO_ADDRESS)).toBeTruthy();
@@ -1412,9 +1419,19 @@ function unitOf(number: number, association: Association): PortalUnit {
   };
 }
 
-// "Each home's section of PortalHome.tsx gains one link under the
-// association's name, Where the assessments go, to its association's page."
-test("on the owner's home each home's section holds the link under its association's name, to that association's page, and following it draws the page", async () => {
+/** The two links of a home that lead to what an owner can ask. */
+const ASKING = [
+  ["Ask a questionYour home, your account or the rules", "/portal/ask"],
+  [
+    "Ask to change the outside of your homeA fence, a color, a roof, solar, planting",
+    "/portal/changes",
+  ],
+];
+const DUES_ROW = `${TITLE}Your association's budget, line by line`;
+
+// Each home's section holds the three links of the home's page, the last
+// of them Where the assessments go, to its own association's page.
+test("on the owner's home each home's section holds the link to that association's page, and following it draws the page", async () => {
   stubLocation(HOMES);
   const items = [
     unitOf(1, ASSOCIATION),
@@ -1435,35 +1452,34 @@ test("on the owner's home each home's section holds the link under its associati
   const sections: HTMLElement[] = [];
   for (const item of items) {
     const heading = await screen.findByRole("heading", {
-      name: `${item.unit.label}, ${item.unit.street}`,
+      name: item.unit.street,
     });
     const section = heading.closest("section");
     if (!section) {
       throw new Error(`no section for ${item.unit.label}`);
     }
     sections.push(section);
-    // The section's one link, to the page of the home's own association:
+    // The section's three links, the last to the page of the home's own association:
     // the association's id is in its address, and the home's is not.
     expect(links(section), item.unit.label).toEqual([
-      [TITLE, pageOf(item.association)],
+      ...ASKING,
+      [DUES_ROW, pageOf(item.association)],
     ]);
-    // It stands under the association's name, which stands under the
-    // home's heading.
-    const name = within(section).getByText(item.association.name);
-    expect(heading.nextElementSibling).toBe(name);
-    expect(
-      name.nextElementSibling?.contains(
-        within(section).getByRole("link", { name: TITLE }),
-      ),
-    ).toBe(true);
+    // The home and its association stand under the home's heading.
+    expect(heading.nextElementSibling?.textContent).toBe(
+      `Home ${item.unit.label} · ${item.association.name}`,
+    );
   }
-  // Over the homes the one link to ask a question, then a link for each
-  // home, and no other link in `main`.
+  // Those of each home, then the sign-in page to keep, and no other link
+  // in `main`.
   expect(links(screen.getByRole("main"))).toEqual([
-    ["Ask a question", "/portal/ask"],
-    [TITLE, PAGE],
-    [TITLE, pageOf(OTHER_ASSOCIATION)],
-    [TITLE, PAGE],
+    ...ASKING,
+    [DUES_ROW, PAGE],
+    ...ASKING,
+    [DUES_ROW, pageOf(OTHER_ASSOCIATION)],
+    ...ASKING,
+    [DUES_ROW, PAGE],
+    ["Bookmark your sign-in page", `/portal/signin/${OWNER.company.id}`],
   ]);
 
   // Followed from the second home, it draws the page of that home's
@@ -1475,7 +1491,12 @@ test("on the owner's home each home's section holds the link under its associati
   expect(where()).toBe(pageOf(OTHER_ASSOCIATION));
   expect(paragraphs(main).slice(0, 2)).toEqual([OTHER_ASSOCIATION.name, BACK]);
   await settled();
-  expect(seenAll()).toEqual([CSRF, ME, UNITS, readingOf(OTHER_ASSOCIATION)]);
+  expect(seenAll()).toEqual([
+    CSRF,
+    ME,
+    ...HOME_ASKS,
+    readingOf(OTHER_ASSOCIATION),
+  ]);
 });
 
 // --- What the server sends is text ("The page") -------------------------------

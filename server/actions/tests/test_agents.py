@@ -279,6 +279,7 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "submit_vendor_invoice",
         "ask_for_a_person",
         "log_assistant_reading",
+        "submit_architectural_request",
     }
     # The payload validator refuses an autonomy row for a control command,
     # so the rows that try to open the door are inserted through the ORM.
@@ -306,6 +307,13 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "ask_for_a_person": {
             "portal_user_id": str(login_id),
             "question_id": str(asked),
+        },
+        "submit_architectural_request": {
+            "portal_user_id": str(login_id),
+            "unit_id": str(unit_id),
+            "kind": "fence",
+            "text": "A cedar fence along the back.",
+            "follows_id": None,
         },
         "log_assistant_reading": {
             "question_id": str(asked),

@@ -92,12 +92,20 @@ const TABLE: [Kind, string, string, string][] = [
     "vendor invoice to record",
     "vendor invoices to record",
   ],
+  // The thirteenth, which the requests to change the outside of a home gave
+  // it (docs/specs/m2-3-architectural-requests.md).
+  [
+    "architectural_request",
+    "Architectural requests to decide",
+    "architectural request to decide",
+    "architectural requests to decide",
+  ],
 ];
 
 // protects=U4-12: a kind of work reads the same on Today and on Work: its card's heading, and a count of its items with its noun, in the singular for one;
 // fails_when=the table lacks a kind or holds another, a heading or a count's words differ from the spec's, the kinds stand in another order than the queue gives them, a count of one reads with the plural or any other number with the singular, or a value that is no kind is read as one;
 // no_claim=the words alone; that the two pages draw them is held by the pages' own tests. That no kind is left out is also the type check's, which refuses a table that lacks a key.
-test("the words of the twelve kinds are the spec's, and a count carries its noun", () => {
+test("the words of the thirteen kinds are the spec's, and a count carries its noun", () => {
   expect(KINDS).toEqual(TABLE.map(([kind]) => kind));
   expect(Object.keys(KIND_WORDS)).toEqual(TABLE.map(([kind]) => kind));
   expect(KIND_WORDS).toEqual(
@@ -219,6 +227,7 @@ test("the generated schema holds the shapes this piece sends", () => {
   expect(of("WorkItemOut").required).toContain("count");
   expect(valuesOf(of("WorkItemOut").properties.date)).toContain(null);
   expect(Object.keys(of("TargetOut").properties).sort()).toEqual([
+    "architectural_request_id",
     "association_id",
     "bank_account_id",
     "email_id",
@@ -246,6 +255,7 @@ test("the generated schema holds the shapes this piece sends", () => {
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
   ]);
   expect(Object.keys(of("BoardOut").properties).sort()).toEqual([
     "items",

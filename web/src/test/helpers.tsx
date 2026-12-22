@@ -89,7 +89,16 @@ export function stubFetch(
         owner_emails: 0,
         owner_questions: 0,
         vendor_submissions: 0,
+        architectural_requests: 0,
       });
+    }
+    // The owner's home page reads both beside the homes. A test that says
+    // nothing of them has an owner who asked nothing.
+    if (key === "GET /api/portal/questions") {
+      return json(200, { items: [], next_cursor: null, suggested: [] });
+    }
+    if (key === "GET /api/portal/architectural-requests") {
+      return json(200, { items: [], next_cursor: null });
     }
     throw new Error(`unexpected request: ${key}`);
   });

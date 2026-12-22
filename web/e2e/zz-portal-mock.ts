@@ -13,9 +13,9 @@ const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 
 export const OWNER_NAME = "Casey Morgan";
 export const COMPANY_NAME = "Alder Management";
-/** The heading of the one home: its label and its street. */
-export const HOME_HEADING = "114, 114 Alder Way";
-export const BALANCE_SENTENCE = "You owe $347.00 as of 2025-02-28.";
+/** The heading of the one home: its street. */
+export const HOME_HEADING = "114 Alder Way";
+export const BALANCE_SENTENCE = "You owe $347.00 as of Feb 28, 2025.";
 /** The association of the one home, as the home and the page of where its
  * assessments go both name it. */
 export const ASSOCIATION_NAME = "Alder Homeowners Association";
@@ -88,6 +88,72 @@ const ACTIVITY = {
       kind: "payment",
       description: "Payment by card",
       amount_cents: 34700,
+    },
+  ],
+  next_cursor: null,
+};
+
+/** The activity with another amount in its newest charge. */
+export function withLargeCharge(cents: number) {
+  return {
+    ...ACTIVITY,
+    items: ACTIVITY.items.map((item, place) =>
+      place === 0 ? { ...item, amount_cents: cents } : item,
+    ),
+  };
+}
+
+// What the owner asked: two questions and one request to change the home,
+// so that the card of the home shows three states.
+const QUESTIONS = {
+  items: [
+    {
+      id: "01960000-0000-7000-8000-0000000000d2",
+      unit: { id: UNIT_ID, label: "114" },
+      asked_on: "2025-02-26",
+      text: "When is the pool open this year, and do I need a new key for the gate?",
+      state: "with_staff",
+      answer: null,
+      person_asked: false,
+      may_ask_for_a_person: false,
+      reply: null,
+    },
+    {
+      id: "01960000-0000-7000-8000-0000000000d1",
+      unit: { id: UNIT_ID, label: "114" },
+      asked_on: "2025-01-20",
+      text: "How do I pay by bank transfer?",
+      state: "answered",
+      answer: null,
+      person_asked: false,
+      may_ask_for_a_person: false,
+      reply: { text: "Use the form we sent you.", day: "2025-01-21" },
+    },
+  ],
+  next_cursor: null,
+  suggested: [],
+};
+const CHANGES = {
+  items: [
+    {
+      id: "01960000-0000-7000-8000-0000000000e1",
+      unit: { id: UNIT_ID, label: "114", street: "114 Alder Way" },
+      association: { id: ASSOCIATION_ID, name: ASSOCIATION_NAME },
+      kind: "fence",
+      text: "A cedar fence, six feet high, along the back of the lot.",
+      sent_on: "2025-02-10",
+      state: "approved_with_conditions",
+      follows_sent_on: null,
+      sent_again_on: null,
+      may_send_again: false,
+      corrects_shown_on: null,
+      decision: {
+        decided_by: "committee",
+        decided_on: "2025-02-20",
+        recorded_on: "2025-02-21",
+        text: "Stain it in a natural color.",
+        section: null,
+      },
     },
   ],
   next_cursor: null,
@@ -417,6 +483,13 @@ export async function answerPortal(page: Page): Promise<void> {
       path === `/api/portal/units/${UNIT_ID}/activity`
     ) {
       body = ACTIVITY;
+    } else if (request.method() === "GET" && path === "/api/portal/questions") {
+      body = QUESTIONS;
+    } else if (
+      request.method() === "GET" &&
+      path === "/api/portal/architectural-requests"
+    ) {
+      body = CHANGES;
     } else if (
       request.method() === "GET" &&
       path === `/api/portal/associations/${ASSOCIATION_ID}/assessments`

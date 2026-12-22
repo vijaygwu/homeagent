@@ -238,6 +238,78 @@ export const VENDOR_SENT: Record<
   returned: { text: "Returned", colour: "amber" },
 };
 
+/**
+ * A question an owner asked, on the owner's own home page
+ * (docs/specs/m2-3-architectural-requests.md). While it is looked at and
+ * while the staff have it, nothing is asked of the owner who reads it.
+ */
+export const OWN_QUESTION: Record<
+  Schemas["PortalQuestionOut"]["state"],
+  State
+> = {
+  looking: { text: "Looking for an answer", colour: "blue" },
+  with_staff: { text: "With the staff", colour: "blue" },
+  answered: { text: "Answered", colour: "green" },
+  closed: { text: "Closed", colour: "grey" },
+};
+
+/**
+ * A request to change the outside of a home, on the owner's own pages
+ * (docs/specs/m2-3-architectural-requests.md). One for which more
+ * information is needed waits for the owner who reads it, and for nobody
+ * else. A denial is decided, and nothing went wrong.
+ */
+export const OWN_CHANGE: Record<
+  Schemas["PortalArchitecturalOut"]["state"],
+  State
+> = {
+  waiting: { text: "With the staff", colour: "blue" },
+  approved: { text: "Approved", colour: "green" },
+  approved_with_conditions: {
+    text: "Approved with conditions",
+    colour: "green",
+  },
+  denied: { text: "Denied", colour: "grey" },
+  more_information: { text: "More information needed", colour: "amber" },
+  closed: { text: "Closed", colour: "grey" },
+};
+
+/**
+ * The same request on the staff's page. One that waits needs a person to
+ * record what was decided, and one for which more information was asked
+ * waits for its owner.
+ */
+export const ARCHITECTURAL_REQUEST: Record<
+  Schemas["ArchitecturalOut"]["status"],
+  State
+> = {
+  waiting: { text: "Decision needed", colour: "amber" },
+  approved: { text: "Approved", colour: "green" },
+  approved_with_conditions: {
+    text: "Approved with conditions",
+    colour: "green",
+  },
+  denied: { text: "Denied", colour: "grey" },
+  more_information: { text: "More information asked for", colour: "blue" },
+  closed: { text: "Closed", colour: "grey" },
+};
+
+/** The kinds of change a request asks for, in the order the form offers
+ * them, as the owner and the staff both read them: plain words with no
+ * pill, by the kind as stored. */
+export const CHANGE_KIND: Record<
+  Schemas["PortalArchitecturalOut"]["kind"],
+  string
+> = {
+  paint: "Paint or color",
+  fence: "Fence or gate",
+  roof: "Roof",
+  solar: "Solar",
+  landscaping: "Trees and planting",
+  addition: "Addition or structure",
+  other: "Something else",
+};
+
 /** Why an owner's email was set aside, as the form offers the five and as
  * a finished email reads: plain words with no pill, by the reason as
  * stored. */
@@ -485,7 +557,8 @@ export const BOARD_COUNT: Record<Schemas["BoardItemOut"]["state"], Colour> = {
 /**
  * A thing that waits past the day it is due by
  * (docs/specs/w1-when-it-is-due.md): a bill that waits past its due day,
- * a questionnaire that is not finished past its return-by day, and on
+ * a questionnaire that is not finished past its return-by day, an
+ * architectural request that waits past its day to decide by, and on
  * Work a line of bills or a questionnaire's proposal past its day. A
  * person must act, so it is amber. It is a mark from the reader's own
  * day and no state of the books: `dueState` gives it. The word also
@@ -740,6 +813,9 @@ export const STATES = {
   vendorInvoice: VENDOR_INVOICE,
   vendorSubmission: VENDOR_SUBMISSION,
   vendorSent: VENDOR_SENT,
+  ownQuestion: OWN_QUESTION,
+  ownChange: OWN_CHANGE,
+  architecturalRequest: ARCHITECTURAL_REQUEST,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */

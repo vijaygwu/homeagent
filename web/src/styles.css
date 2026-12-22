@@ -658,7 +658,6 @@ p.in-balance {
 .vendor-figures,
 .bill-figures,
 .cash-card,
-.portal-balance,
 main.signin {
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -977,10 +976,16 @@ th button.sort:hover {
   margin: 0 0 18px;
 }
 
-.owners-address span,
-.portal-address span {
+.owners-address span {
   overflow-wrap: anywhere;
   color: var(--ink);
+}
+
+.portal-address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
 }
 
 .row-actions {
@@ -1829,61 +1834,236 @@ p.vendor-status + .vendor-figures {
   overflow-wrap: anywhere;
 }
 
-/* --- The owner's home ---------------------------------------------------- */
+/* --- The owner's home ----------------------------------------------------
+   (docs/specs/m2-3-architectural-requests.md). A home: its street and its
+   association across the page; under them, on the left, what it owes, what
+   the owner can go on to and what they have asked, each in a card; and on
+   the right the activity. In a small window all of it is one column. */
 
-/* The sentence of the balance, whole and large. */
-.portal-balance {
-  margin: 0 0 18px;
-  padding: 22px 24px;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-
-/* A home: its name and its association across the page, then the balance
-   in a card and the activity in a card beside it. */
 .portal-unit {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
   align-items: start;
   column-gap: 20px;
   margin-bottom: 40px;
 }
 
-.portal-unit > * {
+.portal-unit > h1 {
   grid-column: 1 / -1;
-}
-
-.portal-unit > .portal-balance {
-  grid-column: 1;
-}
-
-.portal-unit > .portal-balance ~ * {
-  grid-column: 2;
+  font-size: 30px;
+  overflow-wrap: anywhere;
 }
 
 .portal-association {
-  margin: 2px 0 20px;
+  grid-column: 1 / -1;
+  margin: 4px 0 22px;
   color: var(--muted);
 }
 
-.portal-unit .table-card {
-  margin-bottom: 14px;
+.home-side,
+.home-activity {
+  min-width: 0;
+}
+
+.home-card {
+  margin: 0 0 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* A quiet line beside or under what a card says. */
+.portal-home .home-note {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* The balance: one sentence, its amount large and what is around it
+   small, each on a line of its own. */
+.home-balance {
+  padding: 22px 24px 6px;
+}
+
+.portal-balance {
+  margin: 0 0 16px;
+  color: var(--ink);
+}
+
+.balance-words,
+.balance-figure {
+  display: block;
+}
+
+.balance-words {
+  color: var(--muted);
+}
+
+.balance-figure {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.home-balance > .home-note {
+  margin: 0 0 16px;
+}
+
+.home-balance dl {
+  margin: 0;
+}
+
+.home-fact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.home-balance dt {
+  color: var(--muted);
+}
+
+.home-balance dd {
+  margin: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-balance dd strong {
+  font-weight: 650;
+}
+
+/* What the owner can go on to: rows that are links from edge to edge,
+   each with an arrow the style sheet draws. */
+.home-actions,
+.home-recent ul {
+  padding: 0;
+  list-style: none;
+}
+
+.home-actions {
+  overflow: hidden;
+}
+
+.home-actions li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.home-actions a {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 13px 48px 13px 24px;
+}
+
+.home-actions a::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 26px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--faint);
+  border-right: 2px solid var(--faint);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.home-actions a:hover {
+  background: var(--primary-tint);
+  text-decoration: none;
+}
+
+.home-actions a:hover::after {
+  border-color: var(--primary);
+}
+
+/* The card hides what is outside it: the outline stands inside the row. */
+.home-actions a:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--radius);
+}
+
+.home-actions .home-name {
+  font-weight: 600;
+}
+
+/* What the owner asked: its first words on one line, and under them its
+   day and where it stands. */
+.home-recent {
+  padding: 16px 24px 8px;
+}
+
+.home-recent h2 {
+  font-size: 15px;
+}
+
+.home-recent ul {
+  margin: 4px 0 0;
+}
+
+.home-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px 8px;
+  padding: 11px 0;
+}
+
+.home-line + .home-line {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The day is one piece: where the state leaves it no room the state goes
+   under it. */
+.home-line-day {
+  white-space: nowrap;
+}
+
+.home-recent a {
+  flex: 0 0 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* A payment lowers what is owed: it is told from a charge by its colour as
+   well as by its words and its column. */
+.portal-activity td.paid {
+  color: var(--green-ink);
+}
+
+.portal-activity th,
+.portal-activity td {
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
+.portal-activity th:first-child,
+.portal-activity td:first-child {
+  padding-left: 22px;
+}
+
+.portal-activity th:last-child,
+.portal-activity td:last-child {
+  padding-right: 22px;
+}
+
+.portal-activity caption .home-note {
+  float: right;
 }
 
 .portal-activity .brought-forward td {
   border-top: 1px solid var(--line);
   font-style: italic;
-}
-
-/* The link to where the assessments go: close under the association's
-   name, which keeps its own room, and as far above the balance as the
-   name was. */
-.portal-unit > .portal-where {
-  margin: -14px 0 20px;
 }
 
 /* --- The statements ------------------------------------------------------ */
@@ -5786,6 +5966,345 @@ h1 + .list-note {
   width: 100%;
 }
 
+/* --- Architectural requests: the list, and beside it the request that is
+   open (docs/specs/m2-3-architectural-requests.md) ------------------------ */
+
+/* Every rule of the page begins with the class of its section, and names an
+   element by a class of its own where it has one. The list stands alone
+   until a request is open at its own address, and its table stands in the
+   card every table stands in: nothing else scrolls. */
+.architectural-requests .architectural-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.architectural-requests .architectural-columns:has(> .architectural-pane) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.architectural-requests .architectural-list {
+  min-width: 0;
+}
+
+.architectural-requests .architectural-list > .table-card {
+  margin-bottom: 0;
+}
+
+.architectural-requests .architectural-list > .load-more {
+  margin: 14px 0 0;
+}
+
+/* The day to decide by, quiet under the day a request was sent. */
+.architectural-requests .architectural-decide-by {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The owner and, under the name, the home and its association: each a block
+   of its own in the cell. */
+.architectural-requests .architectural-owner,
+.architectural-requests .architectural-home {
+  display: block;
+  min-width: 9em;
+  overflow-wrap: anywhere;
+}
+
+.architectural-requests .architectural-home {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The kind of change and, under it, the first two lines of the owner's
+   text. The rest is read in the pane. */
+.architectural-requests .architectural-kind {
+  display: block;
+}
+
+.architectural-requests .architectural-words {
+  display: -webkit-box;
+  min-width: 10em;
+  margin-top: 2px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The row of the request that is open beside the list. */
+.architectural-requests .architectural-table tbody tr.chosen td {
+  background: var(--primary-tint);
+}
+
+.architectural-requests .architectural-table tbody tr.chosen td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* The request that is open: a card that does not scroll. A text a person
+   typed wraps anywhere in it, so that a long word widens nothing. */
+.architectural-requests .architectural-pane {
+  min-width: 0;
+  padding: 14px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* "Close": the link the pane begins with, which leads back to the list. */
+.architectural-requests .architectural-back {
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-align: right;
+}
+
+/* The facts of the request, as names and values. */
+.architectural-requests .architectural-head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 12px 0 14px;
+}
+
+.architectural-requests .architectural-term {
+  color: var(--muted);
+}
+
+.architectural-requests .architectural-fact {
+  margin: 0;
+}
+
+/* The owner's text, and one a person typed that was not saved, as they were
+   written: their line breaks are kept. */
+.architectural-requests .architectural-text,
+.architectural-requests .architectural-typed {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.architectural-requests .architectural-text {
+  margin-bottom: 14px;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.architectural-requests .architectural-typed {
+  margin-top: 8px;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+/* A plain line of the pane, and the quiet ones: who recorded something and
+   when, and what a field is for. */
+.architectural-requests .architectural-line {
+  margin: 0;
+}
+
+.architectural-requests .architectural-by {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.architectural-requests .architectural-link,
+.architectural-requests .architectural-former,
+.architectural-requests .architectural-notice,
+.architectural-requests .architectural-unsaved {
+  margin: 0 0 12px;
+}
+
+/* A part of the pane under a heading of its own. */
+.architectural-requests .architectural-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* Directly under the owner's text, whose own line parts the two. */
+.architectural-requests .architectural-text + .architectural-part {
+  margin-top: 0;
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.architectural-requests .architectural-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+/* The other requests of the home: a line each, with its day, its kind and
+   its state. */
+.architectural-requests .architectural-other-list,
+.architectural-requests .architectural-record-list,
+.architectural-requests .architectural-hits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architectural-requests .architectural-other-list {
+  gap: 8px;
+}
+
+.architectural-requests .architectural-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.architectural-requests .architectural-other-day {
+  min-width: 6.5em;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* The day that stands, and the field that records one with its button. */
+.architectural-requests .architectural-day-stands {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.architectural-requests .architectural-day-form,
+.architectural-requests .architectural-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  max-width: 100%;
+}
+
+/* What the documents say: a line that names each section, a part of its
+   text and, while a form needs one, the button that chooses it. */
+.architectural-requests .architectural-hits {
+  gap: 16px;
+}
+
+.architectural-requests .architectural-hit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 4px;
+}
+
+.architectural-requests .architectural-snippet {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.architectural-requests .architectural-choose {
+  margin-top: 4px;
+  padding: 5px 11px;
+  font-size: 13px;
+}
+
+.architectural-requests .architectural-choose[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* What was recorded: the record that stands and, set in behind a line, each
+   one it took the place of. */
+.architectural-requests .architectural-record-list {
+  gap: 18px;
+}
+
+.architectural-requests .architectural-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.architectural-requests .architectural-earlier {
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+.architectural-requests .architectural-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.architectural-requests .architectural-earlier-mark {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* The form, and what the owner will read before it is recorded. */
+.architectural-requests .architectural-form,
+.architectural-requests .architectural-confirm {
+  justify-items: stretch;
+  gap: 14px;
+}
+
+.architectural-requests .architectural-field {
+  width: 100%;
+}
+
+.architectural-requests .architectural-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+/* A word the search found, as on the documents page. */
+.architectural-requests .architectural-mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--highlight);
+  color: var(--ink);
+}
+
+.architectural-requests .architectural-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.architectural-requests .architectural-section-name {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.architectural-requests .architectural-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--head);
+}
+
+/* The button that opens the form stands off from what is above it. */
+.architectural-requests .architectural-open {
+  margin-top: 20px;
+}
+
 /* --- Where the assessments go, for an owner -------------------------------
    (docs/specs/m3-4-where-the-assessments-go.md). Every rule of the page
    begins with the class of its `main`, so that none reaches the owner's
@@ -5979,6 +6498,153 @@ h1 + .list-note {
 /* Under an answer: what the owner can press where it did not answer. */
 .portal-ask .ask-person {
   margin: 12px 0;
+}
+
+/* --- A request to change the outside of a home, for an owner --------------
+   (docs/specs/m2-3-architectural-requests.md). Every rule of the page begins
+   with the class of its `main`. The form and each request stand in the card
+   the owner's home has, which is no card on paper. What can be pressed is
+   at least 44px high in every window. */
+
+.portal-changes .changes-back {
+  margin: 0 0 6px;
+}
+
+.portal-changes .changes-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.portal-changes .changes-line {
+  max-width: 720px;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.portal-changes .changes-heading {
+  margin: 32px 0 14px;
+}
+
+/* The form: each part under the one before, never wider than the page. */
+.portal-changes .changes-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 720px;
+  margin-top: 22px;
+  padding: 20px 22px;
+}
+
+.portal-changes .changes-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-changes .changes-form select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.portal-changes .changes-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.portal-changes .changes-form .changes-follows {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.portal-changes .changes-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.portal-changes .changes-button {
+  min-height: 44px;
+}
+
+/* A quiet line: what to write, and of what day and home a request is. */
+.portal-changes .changes-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The requests: a card each, with where it stands at its head. */
+.portal-changes .changes-list {
+  max-width: 720px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-changes .changes-request {
+  padding: 18px 22px;
+  overflow-wrap: anywhere;
+}
+
+.portal-changes .changes-request h3 {
+  margin: 10px 0 2px;
+  font-size: 17px;
+}
+
+.portal-changes .changes-request p {
+  margin: 0 0 2px;
+}
+
+/* What the owner wrote: its own line breaks are kept. */
+.portal-changes .changes-request .changes-words {
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+/* What was decided, set apart from what was asked. */
+.portal-changes .changes-decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* --- What the owner reads of a decision -----------------------------------
+   (docs/specs/m2-3-architectural-requests.md). The owner's page and the
+   staff's form draw it alike. What a person wrote and the section's own
+   text keep their line breaks. */
+.change-decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.change-decision .change-decision-line {
+  margin: 0;
+}
+
+.change-decision .change-decision-words {
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.change-decision summary {
+  width: fit-content;
+  padding: 11px 0;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.change-decision .change-decision-replaced {
+  font-size: 13px;
+  color: var(--muted);
 }
 
 /* --- An answer of the homeowner assistant ---------------------------------
@@ -6300,6 +6966,16 @@ h1 + .list-note {
   .owner-questions .owner-question-pane {
     order: -1;
   }
+
+  /* The architectural requests, the same way. */
+  .architectural-requests .architectural-columns,
+  .architectural-requests .architectural-columns:has(> .architectural-pane) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .architectural-requests .architectural-pane {
+    order: -1;
+  }
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
@@ -6406,12 +7082,80 @@ h1 + .list-note {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .portal-unit > .portal-balance ~ * {
+  .balance-figure {
+    font-size: 34px;
+  }
+
+  /* What leads somewhere is high enough to press. The link of a question or
+     a request takes its whole line: the area is drawn over the day and the
+     state under it. */
+  .home-line {
+    position: relative;
+  }
+
+  .home-recent a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .portal-address a {
+    padding: 13px 0;
+  }
+
+  .home-activity .load-more {
+    min-height: 44px;
+  }
+
+  /* A charge and a payment share one place at the end of a line, and the
+     day stands under what the line is, so that nothing scrolls. */
+  .portal-activity thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .portal-activity tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 14px;
+    padding: 10px 22px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .portal-activity tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .portal-activity tbody td,
+  .portal-activity tbody td:first-child,
+  .portal-activity tbody td:last-child,
+  .portal-activity .brought-forward td {
+    padding: 0;
+    border: 0;
+  }
+
+  .portal-activity tbody td:first-child {
+    grid-row: 2;
+    grid-column: 1;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .portal-activity tbody td:nth-child(2) {
+    grid-row: 1;
     grid-column: 1;
   }
 
-  .portal-balance {
-    font-size: 22px;
+  .portal-activity tbody td:nth-child(n + 3) {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .portal-activity tbody td:empty {
+    display: none;
   }
 }
 
@@ -6502,7 +7246,7 @@ h1 + .list-note {
   .bill-figures,
   .cash-card,
   .entries-panel,
-  .portal-balance,
+  .home-card,
   main.signin {
     overflow: visible;
     border: 0;
@@ -6522,8 +7266,27 @@ h1 + .list-note {
   .vendor-figures,
   .bill-figures,
   .cash-card,
-  .portal-balance {
+  .home-balance,
+  .home-recent {
     padding: 0;
+  }
+
+  /* An owner's requests print as they stand, without the form, a link or a
+     button. */
+  .portal-changes .changes-request {
+    padding: 0;
+  }
+
+  .portal-changes .changes-form,
+  .portal-changes .changes-back,
+  .portal-changes .changes-button {
+    display: none;
+  }
+
+  /* Nothing that prints is a link to somewhere else. */
+  .home-actions,
+  .portal-address {
+    display: none;
   }
 
   caption,
@@ -6835,6 +7598,28 @@ h1 + .list-note {
   }
 
   .owner-questions .owner-question-pane {
+    padding-right: 0;
+    padding-left: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* Of the architectural requests the row of the choices, the link "Close",
+     the search and the forms are not printed, and the pane is no card. */
+  .architectural-requests > .filters,
+  .architectural-requests .architectural-back,
+  .architectural-requests .architectural-documents,
+  .architectural-requests .architectural-day-form,
+  .architectural-requests .architectural-change,
+  .architectural-requests .architectural-form,
+  .architectural-requests .architectural-confirm,
+  .architectural-requests .architectural-open {
+    display: none;
+  }
+
+  .architectural-requests .architectural-pane {
     padding-right: 0;
     padding-left: 0;
     border: 0;

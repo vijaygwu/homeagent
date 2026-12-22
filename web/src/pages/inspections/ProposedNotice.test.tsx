@@ -909,6 +909,7 @@ const KINDS: Kind[] = [
   "photograph_to_look_at",
   "owner_email",
   "owner_question",
+  "architectural_request",
 ];
 
 /** The queue with one proposal that waits, of `make_violation_notice`,
@@ -950,6 +951,7 @@ function queueWithAProposedNotice(): Queue {
                   photograph_id: null,
                   question_id: null,
                   submission_id: null,
+                  architectural_request_id: null,
                   ...violationOf,
                 },
                 thing: {
@@ -977,6 +979,7 @@ function queueWithAProposedNotice(): Queue {
                     photograph_id: null,
                     question_id: null,
                     submission_id: null,
+                    architectural_request_id: null,
                     ...violationOf,
                   },
                 },

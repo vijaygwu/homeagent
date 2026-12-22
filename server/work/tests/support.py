@@ -23,7 +23,7 @@ from ledger.tests.books import Books, new_books
 BOARD = "/api/work/board"
 QUEUE = "/api/work/queue"
 
-# The twelve kinds, in the order of the spec's table, written out here and
+# The thirteen kinds, in the order of the spec's table, written out here and
 # not imported.
 KINDS = [
     "proposal",
@@ -38,6 +38,7 @@ KINDS = [
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 ]
 
 # The cash the opening entry gives each of the two cash accounts of
@@ -57,7 +58,7 @@ def board(client: ApiClient, **query: Any) -> dict[str, Any]:
 
 
 def queue(client: ApiClient, **query: Any) -> dict[str, Any]:
-    """The queue, which must answer 200 with the twelve kinds in order."""
+    """The queue, which must answer 200 with the thirteen kinds in order."""
     response = client.get(QUEUE, query)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -104,6 +105,7 @@ def target(page: str, **fields: Any) -> dict[str, Any]:
         "violation_id": None,
         "question_id": None,
         "submission_id": None,
+        "architectural_request_id": None,
         **{name: _text(value) for name, value in fields.items()},
     }
 
@@ -151,6 +153,7 @@ def thing_target(page: str, **fields: Any) -> dict[str, Any]:
         "violation_id": None,
         "question_id": None,
         "submission_id": None,
+        "architectural_request_id": None,
         **{name: _text(value) for name, value in fields.items()},
     }
 

@@ -28,8 +28,8 @@ each of the proposals, the associations, the vendors, the bills, the bank
 accounts, the statements, the bank lines, the units, the people, the staff,
 the questionnaires, the emails, the packets, the documents, the
 reconciliations, the answer sheets, the inspection rounds, the inspection
-photographs, the violations, the owners' emails, the owners' questions and
-the invoices vendors sent. A statement's month
+photographs, the violations, the owners' emails, the owners' questions, the
+invoices vendors sent and the architectural requests. A statement's month
 and a bank line's
 statement are read in the statement that reads the row, by a join, and so
 are a reconciliation's bank account and month, a packet's month, an answer
@@ -57,6 +57,7 @@ from ninja import Schema
 from accounts.models import StaffUser
 from actions.models import Proposal
 from agents.models import InboundEmail, LenderQuestionnaire, QuestionnaireAnswerSheet
+from architectural.models import ArchitecturalRequest
 from assistant.models import OwnerQuestion
 from correspondence.models import OwnerEmail
 from documents.models import Document
@@ -101,6 +102,7 @@ ThingKind = Literal[
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 ]
 # The pages a thing is shown on by itself, or as the one subject of the
 # page.
@@ -118,6 +120,7 @@ ThingPage = Literal[
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 ]
 # The kinds of rule an inspection holds a home to
 # (docs/specs/m4-7-1-inspections.md, docs/specs/m4-7-3-three-more-kinds.md),
@@ -150,6 +153,8 @@ class ThingTargetOut(Schema):
     question_id: UUID | None
     # For the page `vendor_submission`: an invoice a vendor sent.
     submission_id: UUID | None
+    # For the page `architectural_request`: a request to change a home.
+    architectural_request_id: UUID | None
 
 
 class ThingOut(Schema):
@@ -204,6 +209,7 @@ class Target:
     violation_id: UUID | None = None
     question_id: UUID | None = None
     submission_id: UUID | None = None
+    architectural_request_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -451,6 +457,17 @@ def _read_submissions(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     }
 
 
+def _read_architectural_requests(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The home's label, by a join, and the day it was sent; nothing of the
+    # request's text or kind, of a decision or of who sent it.
+    return {
+        row[0]: row
+        for row in ArchitecturalRequest.objects.filter(pk__in=ids).values_list(
+            "id", "unit__label", "sent_on"
+        )
+    }
+
+
 def _read_packets(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     # The month's first day is read here, by a join.
     return {
@@ -563,6 +580,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "owner_email": _read_owner_emails,
     "owner_question": _read_owner_questions,
     "submission": _read_submissions,
+    "architectural_request": _read_architectural_requests,
 }
 
 
@@ -1003,6 +1021,37 @@ def _submission_thing(submission: tuple[Any, ...]) -> Thing:
     )
 
 
+def _submit_architectural_request(call: Call, rows: _Rows) -> Thing:
+    """A request an owner sent: the request's home, day and own address
+    where the call stored one, and else the home the payload names, read.
+    Nothing of its text or of the login that sent it."""
+    request = rows.row("architectural_request", _id(call.result, "request_id"))
+    if request is not None:
+        return _request_thing(request)
+    unit = rows.row("unit", _id(call.payload, "unit_id"))
+    return Thing("architectural_request", home=None if unit is None else unit[1])
+
+
+def _an_architectural_request(call: Call, rows: _Rows) -> Thing:
+    """The request the payload names, read: its home and the day it was
+    sent. The day to decide by, and what was decided with its text, are in
+    the payload and are not named."""
+    request = rows.row("architectural_request", _id(call.payload, "request_id"))
+    return (
+        Thing("architectural_request") if request is None else _request_thing(request)
+    )
+
+
+def _request_thing(request: tuple[Any, ...]) -> Thing:
+    request_id, home, sent_on = request
+    return Thing(
+        "architectural_request",
+        home=home,
+        day=sent_on,
+        target=Target("architectural_request", architectural_request_id=request_id),
+    )
+
+
 def _create_vendor(call: Call, rows: _Rows) -> Thing:
     vendor_id = _id(call.result, "vendor_id")
     return Thing(
@@ -1369,6 +1418,9 @@ RULES: dict[str, Rule] = {
     "close_owner_question": _an_owner_question,
     "submit_vendor_invoice": _submit_vendor_invoice,
     "return_vendor_submission": _a_submission,
+    "submit_architectural_request": _submit_architectural_request,
+    "record_architectural_decide_by_day": _an_architectural_request,
+    "decide_architectural_request": _an_architectural_request,
 }
 
 # The commands whose call names nothing: a row of such a call shows its
