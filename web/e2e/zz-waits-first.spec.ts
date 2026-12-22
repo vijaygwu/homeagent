@@ -571,13 +571,17 @@ test("the audit log, the inbox and the questionnaires have no link under their t
       main.getByRole("link", { name: "Associations", exact: true }),
       address,
     ).toHaveCount(0);
-    // What follows the title is the row of the filter.
-    expect(
-      await main
-        .locator("h1")
-        .evaluate((title) => title.nextElementSibling?.className),
-      address,
-    ).toBe("filters");
+    // What follows the title is the row of the filter; on the inbox its two
+    // tabs stand between them.
+    const following = await main.locator("h1").evaluate((title) => {
+      const first = title.nextElementSibling;
+      return [first?.className, first?.nextElementSibling?.className];
+    });
+    if (address === "/invoices") {
+      expect(following, address).toEqual(["inbox-tabs", "filters"]);
+    } else {
+      expect(following[0], address).toBe("filters");
+    }
     await side.getByRole("link", { name: "Associations", exact: true }).click();
     await expect(page).toHaveURL(/\/associations$/);
     await expect(heading(page, "Associations")).toBeVisible();
