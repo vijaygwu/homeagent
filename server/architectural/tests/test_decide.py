@@ -143,8 +143,8 @@ def test_a_nul_is_not_valid_and_the_ends_are_taken_off(
     """protects="The tables": a text with a NUL character is refused, and
     white space at the ends is not kept;
     fails_when=the payload takes the one or keeps the other;
-    no_claim=the payload alone is asked of the NUL: the action layer cannot
-    store such a payload in its audit entry either.
+    no_claim=the payload alone is asked of the NUL: what the action layer
+    does with one is server/actions/tests/test_nul.py.
     """
     request_id = sent(world, asker)
     with pytest.raises(ValueError, match="NUL"):

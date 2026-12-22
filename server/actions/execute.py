@@ -9,7 +9,7 @@ steps of docs/specs/m0-2-actions-audit.md.
 import hashlib
 import json
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
@@ -41,6 +41,11 @@ logger = logging.getLogger(__name__)
 # The outcomes that took effect. Their result is stored against the key and
 # replayed; every other outcome frees the key so the call can be retried.
 SUCCESS_OUTCOMES = frozenset({"executed", "proposed", "held_over_cap"})
+
+# The one character PostgreSQL holds in no text and no JSON, and the
+# character the audit entry of a refused call shows in its place.
+NUL = "\x00"
+NUL_SHOWN = "\N{SYMBOL FOR NULL}"
 
 
 @dataclass(frozen=True)
@@ -84,6 +89,8 @@ def execute(
     """
     if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200:
         raise ValueError("idempotency_key must be a string of 1 to 200 characters")
+    if NUL in idempotency_key:
+        raise ValueError("idempotency_key must not hold a NUL character")
     command = get_command(name)
     if not connection.in_atomic_block:
         raise RuntimeError("execute() must be called inside a transaction")
@@ -111,7 +118,18 @@ def execute(
                 error_code="validation_error",
                 detail=payload_error_detail(exc.errors()),
             )
-    call.payload_json = valid.model_dump(mode="json")
+    payload_json = valid.model_dump(mode="json")
+    # A text the database cannot take is refused here, for every command,
+    # whatever its own payload checks. The entry keeps the cleaned payload.
+    nuls = [{"loc": loc, "type": "nul_character"} for loc in _nul_places(payload_json)]
+    if nuls:
+        return _conclude(
+            call,
+            "rejected_invalid",
+            error_code="validation_error",
+            detail=payload_error_detail(nuls),
+        )
+    call.payload_json = payload_json
     digest = payload_sha256(call.payload_json)
 
     # 3. Replay check: a stored result for this key is returned as it is.
@@ -249,10 +267,39 @@ def _scoped_value(
 
 
 def _json_safe(payload: Any) -> Any:
-    """The payload as plain JSON data, whatever the caller handed over."""
+    """The payload as plain JSON data the audit log can hold, whatever the
+    caller handed over: each NUL character is written as `NUL_SHOWN`."""
     if isinstance(payload, BaseModel):
-        return payload.model_dump(mode="json")
-    return json.loads(json.dumps(payload, default=str))
+        return _nul_shown(payload.model_dump(mode="json"))
+    return _nul_shown(json.loads(json.dumps(payload, default=str)))
+
+
+def _nul_shown(value: Any) -> Any:
+    """JSON data with each NUL character, in a key or a text, made visible."""
+    if isinstance(value, str):
+        return value.replace(NUL, NUL_SHOWN)
+    if isinstance(value, list):
+        return [_nul_shown(item) for item in value]
+    if isinstance(value, dict):
+        return {_nul_shown(key): _nul_shown(item) for key, item in value.items()}
+    return value
+
+
+def _nul_places(
+    value: Any, place: tuple[str | int, ...] = ()
+) -> Iterator[tuple[str | int, ...]]:
+    """Where JSON data holds a NUL character, in a key or a text."""
+    if isinstance(value, str):
+        if NUL in value:
+            yield place
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _nul_places(item, (*place, index))
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if NUL in key:
+                yield (*place, key)
+            yield from _nul_places(item, (*place, key))
 
 
 def _stored_result(company_id: UUID, idempotency_key: str) -> CommandResult | None:
@@ -369,6 +416,9 @@ def _conclude(
     """Steps 10 and 11: write the one audit entry, then settle the key."""
     if error_code is not None and detail is None:
         detail = error_text(error_code)
+    if detail is not None:
+        # A field's name the caller made up stands in the detail.
+        detail = _nul_shown(detail)
 
     # 10. One audit entry, in the outer transaction.
     entry = AuditEntry.objects.create(
