@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">Proposal lifecycle</title>
+  <desc id="d">An agent's command meets the autonomy level set for it. Off blocks it. Suggest, the default, stores it as a pending proposal. Auto sends it to the spend cap, zero by default: over the cap it also becomes a pending proposal, within the cap it is executed. A staff member then approves the proposal, which runs the stored command after fresh checks, or rejects it. An agent can never decide.</desc>
+  <!-- Traced to: server/actions/execute.py (steps 7-8, autonomy_level, spend_cap_cents, _propose,
+       _permitted), server/actions/models.py (Proposal, PROPOSAL_REASONS, PROPOSAL_STATUSES, AUTONOMY_LEVELS),
+       server/actions/commands/approve_proposal.py, server/actions/commands/reject_proposal.py,
+       server/actions/registry.py (CONTROL_COMMANDS, agent_may_execute, moves_money). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: {{ink}}; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: {{muted}}; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: {{muted}}; text-anchor: middle; }
+    .tag { font-size: 17px; fill: {{muted}}; }
+    .on-accent { font-size: 17px; fill: {{accent}}; font-weight: 600; }
+    .box { fill: {{surface}}; stroke: {{ink}}; stroke-width: 1.5; }
+    .group { fill: none; stroke: {{line}}; stroke-width: 1.5; }
+    .band { fill: none; stroke: {{line}}; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: {{person-tint}}; stroke: {{person}}; stroke-width: 1.5; }
+    .agent { fill: {{accent-tint}}; stroke: {{accent}}; stroke-width: 1.5; }
+    .stored { fill: {{stored-tint}}; stroke: {{stored}}; stroke-width: 1.5; }
+    .key { fill: {{surface}}; stroke: {{accent}}; stroke-width: 3; }
+    .flow { fill: none; stroke: {{muted}}; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: {{accent}}; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{muted}}"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{accent}}"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="{{ground}}"/>
+
+  <text class="title" x="60" y="72">Proposal lifecycle</text>
+  <text class="sub" x="60" y="104">By default an agent's command waits as a proposal until a staff member approves it.</text>
+
+  <!-- Agent -->
+  <path class="agent" d="M76 400 h168 l16 16 v56 l-16 16 h-168 l-16 -16 v-56 z"/>
+  <text class="label" x="160" y="440">Agent</text>
+  <text class="note" x="160" y="468">sends a command</text>
+  <path class="main" d="M260 444 H336"/>
+
+  <!-- Autonomy level -->
+  <rect class="box" x="340" y="400" width="240" height="88" rx="10"/>
+  <text class="label" x="460" y="440">Autonomy level</text>
+  <text class="note" x="460" y="468">suggest by default</text>
+
+  <!-- off -->
+  <path class="flow" d="M460 400 V274"/>
+  <text class="tag" x="476" y="343">off</text>
+  <rect class="box" x="340" y="200" width="240" height="70" rx="10"/>
+  <text class="label" x="460" y="243">Blocked</text>
+
+  <!-- suggest -->
+  <path class="main" d="M580 444 H676"/>
+  <text class="on-accent" x="598" y="432">suggest</text>
+
+  <!-- auto -->
+  <path class="flow" d="M460 488 V636"/>
+  <text class="tag" x="476" y="570">auto</text>
+  <rect class="box" x="340" y="640" width="240" height="88" rx="10"/>
+  <text class="label" x="460" y="680">Spend cap</text>
+  <text class="note" x="460" y="708">zero by default</text>
+  <path class="flow" d="M580 684 H790 V500"/>
+  <text class="tag" x="600" y="672">over cap</text>
+  <path class="flow" d="M460 728 V790 H1440 V492"/>
+  <text class="tag" x="480" y="778">within cap</text>
+
+  <!-- Proposal -->
+  <path class="stored" d="M680 410 a110 18 0 0 1 220 0 v68 a110 18 0 0 1 -220 0 z M680 410 a110 18 0 0 0 220 0"/>
+  <text class="label" x="790" y="456">Proposal</text>
+  <text class="note" x="790" y="482">pending</text>
+  <path class="main" d="M900 444 H996"/>
+
+  <!-- Staff member -->
+  <rect class="person" x="1000" y="412" width="220" height="64" rx="32"/>
+  <text class="label" x="1110" y="452">Staff member</text>
+  <text class="note" x="1110" y="512">An agent can never decide</text>
+
+  <!-- rejects -->
+  <path class="flow" d="M1110 412 V274"/>
+  <text class="tag" x="1126" y="343">rejects</text>
+  <rect class="box" x="1000" y="200" width="220" height="70" rx="10"/>
+  <text class="label" x="1110" y="243">Rejected</text>
+
+  <!-- approves -->
+  <path class="main" d="M1220 444 H1336"/>
+  <text class="on-accent" x="1242" y="432">approves</text>
+  <rect class="box" x="1340" y="400" width="200" height="88" rx="10"/>
+  <text class="label" x="1440" y="452">Executed</text>
+  <text class="note" x="1440" y="348">Stored command runs</text>
+  <text class="note" x="1440" y="372">after fresh checks</text>
+</svg>

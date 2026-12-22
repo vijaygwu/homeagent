@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">One run of an agent</title>
+  <desc id="d">The invoice agent's runner, which is code, asks Postgres which emails are not handled yet, builds a prompt with the email's text inside untrusted tags, and has the spend guard reserve the cost. One call goes to the model API. Code checks the answer's ids, amounts and lengths, and calls the action layer as the agent under the key invoice-agent:{email id}. The result is a proposal that waits for a person. Nothing is remembered between runs: the database is the memory.</desc>
+  <!-- Traced to: server/agents/invoice.py (uncoded_email_ids, build_request, _code_one, check_answer,
+       _propose: execute under invoice-agent:{email_id} as Actor.for_agent), server/agents/model.py (user_text's
+       untrusted_email tags, messages.parse with output_format, max_retries=0, _GuardHooks), server/agents/spend.py
+       (reserve), server/agents/models.py (InboundEmail, InvoiceCoding, EmailHandling). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: {{ink}}; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: {{muted}}; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: {{muted}}; text-anchor: middle; }
+    .tag { font-size: 17px; fill: {{muted}}; }
+    .on-accent { font-size: 17px; fill: {{accent}}; font-weight: 600; }
+    .box { fill: {{surface}}; stroke: {{ink}}; stroke-width: 1.5; }
+    .group { fill: none; stroke: {{line}}; stroke-width: 1.5; }
+    .band { fill: none; stroke: {{line}}; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: {{person-tint}}; stroke: {{person}}; stroke-width: 1.5; }
+    .agent { fill: {{accent-tint}}; stroke: {{accent}}; stroke-width: 1.5; }
+    .stored { fill: {{stored-tint}}; stroke: {{stored}}; stroke-width: 1.5; }
+    .key { fill: {{surface}}; stroke: {{accent}}; stroke-width: 3; }
+    .flow { fill: none; stroke: {{muted}}; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: {{accent}}; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{muted}}"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{accent}}"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="{{ground}}"/>
+
+  <text class="title" x="60" y="72">One run of an agent</text>
+  <text class="sub" x="60" y="104">Code picks the work and checks the answer; the model makes one call in between; the result is a proposal.</text>
+
+  <!-- The database: what is not handled yet -->
+  <path class="stored" d="M60 446 a95 16 0 0 1 190 0 v68 a95 16 0 0 1 -190 0 z M60 446 a95 16 0 0 0 190 0"/>
+  <text class="label" x="155" y="498">Postgres</text>
+  <text class="note" x="155" y="564">Which emails are</text>
+  <text class="note" x="155" y="588">not handled yet?</text>
+  <path class="flow" d="M250 480 H306"/>
+
+  <!-- The runner -->
+  <rect class="group" x="290" y="380" width="710" height="240" rx="16"/>
+  <text class="tag" x="310" y="412">Invoice agent's runner · code</text>
+
+  <rect class="box" x="310" y="440" width="190" height="80" rx="10"/>
+  <text class="label" x="405" y="488">Build prompt</text>
+  <text class="note" x="405" y="564">Email text inside</text>
+  <text class="note" x="405" y="588">untrusted tags</text>
+  <path class="flow" d="M500 480 H546"/>
+
+  <rect class="box" x="550" y="440" width="190" height="80" rx="10"/>
+  <text class="label" x="645" y="488">Spend guard</text>
+  <text class="note" x="645" y="564">Reserves the cost first</text>
+
+  <rect class="box" x="790" y="440" width="190" height="80" rx="10"/>
+  <text class="label" x="885" y="488">Check answer</text>
+  <text class="note" x="885" y="564">Ids, amounts, lengths</text>
+
+  <!-- The one model call -->
+  <rect class="box" x="685" y="220" width="160" height="80" rx="10"/>
+  <text class="label" x="765" y="268">Model API</text>
+  <text class="note" x="765" y="334">One call for each email</text>
+  <path class="flow" d="M645 440 V260 H681"/>
+  <text class="tag" x="631" y="350" text-anchor="end">request</text>
+  <path class="flow" d="M845 260 H885 V436"/>
+  <text class="tag" x="899" y="350">answer</text>
+
+  <!-- The result is a proposal -->
+  <path class="main" d="M980 480 H1056"/>
+  <rect class="key" x="1060" y="440" width="200" height="80" rx="12"/>
+  <text class="label" x="1160" y="488">Action layer</text>
+  <text class="note" x="1160" y="564">As the agent, under the key</text>
+  <text class="note" x="1160" y="588">invoice-agent:{email id}</text>
+
+  <path class="main" d="M1260 480 H1336"/>
+  <path class="stored" d="M1340 446 a100 16 0 0 1 200 0 v68 a100 16 0 0 1 -200 0 z M1340 446 a100 16 0 0 0 200 0"/>
+  <text class="label" x="1440" y="498">Proposal</text>
+  <text class="note" x="1440" y="564">Waits for a person</text>
+
+  <text class="note" x="800" y="730">Nothing is remembered between runs: the database is the memory.</text>
+</svg>

@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1100" role="img" aria-labelledby="t d">
+  <title id="t">Command pipeline</title>
+  <desc id="d">A command passes the numbered steps of execute(): company fence, validate, replay check, references exist, permission, claim the key, autonomy level and spend cap for agents only, and run the handler. A step that refuses ends the call with a named outcome: rejected_invalid, denied_permission, blocked_off, proposed, held_over_cap; the handler can refuse with rejected_invalid or fail; a call that passes ends as executed. Step 10 writes one audit entry for every ending except a replay, which returns the stored result.</desc>
+  <!-- Traced to: server/actions/execute.py (execute steps 1-10, _replay_or_mismatch, _propose,
+       _failed, _conclude step 10, SUCCESS_OUTCOMES, CommandOutcome.replayed). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1F1E1D; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: #63625D; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: #63625D; text-anchor: middle; }
+    .tag { font-size: 17px; fill: #63625D; }
+    .on-accent { font-size: 17px; fill: #B5532F; font-weight: 600; }
+    .box { fill: #FFFFFF; stroke: #1F1E1D; stroke-width: 1.5; }
+    .group { fill: none; stroke: #B9B7AE; stroke-width: 1.5; }
+    .band { fill: none; stroke: #B9B7AE; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: #E6EEF3; stroke: #34617F; stroke-width: 1.5; }
+    .agent { fill: #F7E9E2; stroke: #B5532F; stroke-width: 1.5; }
+    .stored { fill: #E8EEE3; stroke: #4F6B3F; stroke-width: 1.5; }
+    .key { fill: #FFFFFF; stroke: #B5532F; stroke-width: 3; }
+    .flow { fill: none; stroke: #63625D; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: #B5532F; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#63625D"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#B5532F"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1100" fill="#FAF9F5"/>
+
+  <text class="title" x="60" y="72">Command pipeline</text>
+  <text class="sub" x="60" y="104">Every write takes the same steps, and every ending but a replay writes one audit entry.</text>
+
+  <path class="main" d="M400 128 V166"/>
+  <text class="on-accent" x="418" y="152">command</text>
+
+  <!-- 1. Company fence -->
+  <rect class="box" x="240" y="170" width="320" height="56" rx="10"/>
+  <text class="label" x="210" y="206">1</text>
+  <text class="label" x="400" y="206">Company fence</text>
+  <path class="main" d="M400 226 V250"/>
+
+  <!-- 2. Validate -->
+  <rect class="box" x="240" y="254" width="320" height="56" rx="10"/>
+  <text class="label" x="210" y="290">2</text>
+  <text class="label" x="400" y="290">Validate</text>
+  <path class="flow" d="M560 282 H716"/>
+  <rect class="box" x="720" y="262" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="290">rejected_invalid</text>
+  <path class="flow" d="M1020 282 H1320 V964"/>
+  <path class="main" d="M400 310 V334"/>
+
+  <!-- 3. Replay check -->
+  <rect class="box" x="240" y="338" width="320" height="56" rx="10"/>
+  <text class="label" x="210" y="374">3</text>
+  <text class="label" x="400" y="374">Replay check</text>
+  <path class="flow" d="M560 366 H716"/>
+  <rect class="box" x="720" y="346" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="374">replayed</text>
+  <text class="tag" x="1038" y="372">stored result, no new entry</text>
+  <path class="main" d="M400 394 V418"/>
+
+  <!-- 4. References exist -->
+  <rect class="box" x="240" y="422" width="320" height="56" rx="10"/>
+  <text class="label" x="210" y="458">4</text>
+  <text class="label" x="400" y="458">References exist</text>
+  <path class="flow" d="M560 450 H716"/>
+  <rect class="box" x="720" y="430" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="458">rejected_invalid</text>
+  <path class="flow" d="M1020 450 H1320 V964"/>
+  <path class="main" d="M400 478 V502"/>
+
+  <!-- 5. Permission -->
+  <rect class="box" x="240" y="506" width="320" height="56" rx="10"/>
+  <text class="label" x="210" y="542">5</text>
+  <text class="label" x="400" y="542">Permission</text>
+  <path class="flow" d="M560 534 H716"/>
+  <rect class="box" x="720" y="514" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="542">denied_permission</text>
+  <path class="flow" d="M1020 534 H1320 V964"/>
+  <path class="main" d="M400 562 V586"/>
+
+  <!-- 6. Claim the key -->
+  <rect class="box" x="240" y="590" width="320" height="56" rx="10"/>
+  <text class="label" x="210" y="626">6</text>
+  <text class="label" x="400" y="626">Claim the key</text>
+  <path class="main" d="M400 646 V670"/>
+
+  <!-- 7. Autonomy level -->
+  <rect class="box" x="240" y="674" width="320" height="88" rx="10"/>
+  <text class="label" x="210" y="726">7</text>
+  <text class="label" x="400" y="726">Autonomy level</text>
+  <path class="flow" d="M560 694 H716"/>
+  <text class="tag" x="640" y="686" text-anchor="middle">off</text>
+  <rect class="box" x="720" y="674" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="702">blocked_off</text>
+  <path class="flow" d="M1020 694 H1320 V964"/>
+  <path class="flow" d="M560 742 H716"/>
+  <text class="tag" x="640" y="734" text-anchor="middle">suggest</text>
+  <rect class="box" x="720" y="722" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="750">proposed</text>
+  <path class="flow" d="M1020 742 H1320 V964"/>
+  <path class="main" d="M400 762 V786"/>
+
+  <rect class="band" x="180" y="660" width="400" height="200" rx="16"/>
+  <text class="tag" x="60" y="766">Agents only</text>
+
+  <!-- 8. Spend cap -->
+  <rect class="box" x="240" y="790" width="320" height="56" rx="10"/>
+  <text class="label" x="210" y="826">8</text>
+  <text class="label" x="400" y="826">Spend cap</text>
+  <path class="flow" d="M560 818 H716"/>
+  <text class="tag" x="640" y="810" text-anchor="middle">over cap</text>
+  <rect class="box" x="720" y="798" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="826">held_over_cap</text>
+  <path class="flow" d="M1020 818 H1320 V964"/>
+  <path class="main" d="M400 846 V870"/>
+
+  <!-- 9. Run the handler -->
+  <rect class="box" x="240" y="874" width="320" height="88" rx="10"/>
+  <text class="label" x="210" y="926">9</text>
+  <text class="label" x="400" y="926">Run the handler</text>
+  <path class="flow" d="M560 894 H716"/>
+  <text class="tag" x="640" y="886" text-anchor="middle">refused</text>
+  <rect class="box" x="720" y="874" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="902">rejected_invalid</text>
+  <path class="flow" style="marker-end: none" d="M1020 894 H1320"/>
+  <path class="flow" d="M560 942 H716"/>
+  <text class="tag" x="640" y="934" text-anchor="middle">error</text>
+  <rect class="box" x="720" y="922" width="300" height="40" rx="10"/>
+  <text class="label" x="870" y="950">failed</text>
+  <path class="flow" d="M1020 942 H1320 V964"/>
+  <path class="main" d="M400 962 V982"/>
+
+  <!-- Executed, and the audit entry (step 10, in _conclude) -->
+  <rect class="box" x="240" y="986" width="320" height="56" rx="10"/>
+  <text class="label" x="400" y="1022">executed</text>
+  <path class="main" d="M560 1014 H1196"/>
+  <path class="stored" d="M1200 984 a120 16 0 0 1 240 0 v64 a120 16 0 0 1 -240 0 z M1200 984 a120 16 0 0 0 240 0"/>
+  <text class="label" x="1462" y="1032">10</text>
+  <text class="label" x="1320" y="1032">Audit entry</text>
+</svg>

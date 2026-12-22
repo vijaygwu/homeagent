@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">Propose, then approve</title>
+  <desc id="d">A vendor's invoice arrives as an inbound email. The invoice agent codes it with one model call and may only suggest, so its command is held as a proposal that waits for a person. A staff member approves it; the action layer checks permission and runs the stored command, which posts a journal entry with a vendor bill and writes an audit entry.</desc>
+  <!-- Traced to: server/agents/invoice.py (code_emails, _propose, _only_suggests), server/agents/models.py
+       (InboundEmail), server/actions/execute.py (execute steps 5 and 7, _propose, _conclude),
+       server/actions/models.py (Proposal), server/actions/commands/approve_proposal.py,
+       server/ledger/commands/record_vendor_invoice.py, server/ledger/models.py (JournalEntry, VendorBill),
+       server/audit/models.py (AuditEntry). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: {{ink}}; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: {{muted}}; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: {{muted}}; text-anchor: middle; }
+    .tag { font-size: 17px; fill: {{muted}}; }
+    .on-accent { font-size: 17px; fill: {{accent}}; font-weight: 600; }
+    .box { fill: {{surface}}; stroke: {{ink}}; stroke-width: 1.5; }
+    .group { fill: none; stroke: {{line}}; stroke-width: 1.5; }
+    .band { fill: none; stroke: {{line}}; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: {{person-tint}}; stroke: {{person}}; stroke-width: 1.5; }
+    .agent { fill: {{accent-tint}}; stroke: {{accent}}; stroke-width: 1.5; }
+    .stored { fill: {{stored-tint}}; stroke: {{stored}}; stroke-width: 1.5; }
+    .key { fill: {{surface}}; stroke: {{accent}}; stroke-width: 3; }
+    .flow { fill: none; stroke: {{muted}}; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: {{accent}}; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{muted}}"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{accent}}"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="{{ground}}"/>
+
+  <text class="title" x="60" y="72">Propose, then approve</text>
+  <text class="sub" x="60" y="104">An agent reads and proposes; the books change only after a person approves.</text>
+
+  <!-- The agent's side -->
+  <path class="stored" d="M60 240 a110 16 0 0 1 220 0 v120 a110 16 0 0 1 -220 0 z M60 240 a110 16 0 0 0 220 0"/>
+  <text class="label" x="170" y="300">Inbound email</text>
+  <text class="note" x="170" y="328">A vendor's invoice</text>
+
+  <path class="flow" d="M280 300 H356"/>
+
+  <path class="agent" d="M376 260 h208 l16 16 v48 l-16 16 h-208 l-16 -16 v-48 z"/>
+  <text class="label" x="480" y="308">Invoice agent</text>
+  <text class="note" x="480" y="374">Codes it with one model call</text>
+  <text class="note" x="480" y="398">May only suggest</text>
+
+  <path class="flow" d="M600 300 H676"/>
+
+  <path class="stored" d="M680 240 a110 16 0 0 1 220 0 v120 a110 16 0 0 1 -220 0 z M680 240 a110 16 0 0 0 220 0"/>
+  <text class="label" x="790" y="300">Proposal</text>
+  <text class="note" x="790" y="328">Waits for a person</text>
+
+  <!-- The person's side -->
+  <path class="main" d="M790 378 V588"/>
+
+  <rect class="person" x="670" y="592" width="240" height="56" rx="28"/>
+  <text class="label" x="790" y="628">Staff member</text>
+
+  <path class="main" d="M910 620 H1016"/>
+  <text class="on-accent" x="963" y="606" text-anchor="middle">approves</text>
+
+  <rect class="key" x="1020" y="500" width="270" height="240" rx="12"/>
+  <text class="label" x="1155" y="584">Action layer</text>
+  <text class="note" x="1155" y="632">Checks permission, then</text>
+  <text class="note" x="1155" y="658">runs the stored command</text>
+
+  <path class="main" d="M1290 555 H1346"/>
+  <path class="stored" d="M1350 510 a95 14 0 0 1 190 0 v90 a95 14 0 0 1 -190 0 z M1350 510 a95 14 0 0 0 190 0"/>
+  <text class="label" x="1445" y="560">Journal entry</text>
+  <text class="note" x="1445" y="586">and a vendor bill</text>
+
+  <path class="flow" d="M1290 685 H1346"/>
+  <path class="stored" d="M1350 650 a95 14 0 0 1 190 0 v70 a95 14 0 0 1 -190 0 z M1350 650 a95 14 0 0 0 190 0"/>
+  <text class="label" x="1445" y="698">Audit entry</text>
+</svg>

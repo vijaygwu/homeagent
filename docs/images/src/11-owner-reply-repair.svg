@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">Where LangGraph fits</title>
+  <desc id="d">An owner's stored email enters a graph of three steps inside the Owner reply agent. Draft makes one model call. Check is code that holds each answer to its sources, quotations and figures. An answer that fails goes to repair, which asks again for that one answer and returns to check, at most three times; an answer that still fails is left out. The answers that passed become a proposal, and a person finalizes the reply. The graph's state lives in memory for one email.</desc>
+  <!-- Traced to: server/agents/owner_reply_graph.py (nodes draft, check, repair; compile(checkpointer=False);
+       State; _next: len(entered) >= repair.calls), server/agents/owner_reply_repair.py (MAX_REPAIR_CALLS,
+       Repair, ask_repair), server/agents/owner_reply.py (broken_rule, check_draft, _draft_one, _propose,
+       FINALIZE_COMMAND). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: {{ink}}; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: {{muted}}; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: {{muted}}; text-anchor: middle; }
+    .tag { font-size: 17px; fill: {{muted}}; }
+    .on-accent { font-size: 17px; fill: {{accent}}; font-weight: 600; }
+    .box { fill: {{surface}}; stroke: {{ink}}; stroke-width: 1.5; }
+    .group { fill: none; stroke: {{line}}; stroke-width: 1.5; }
+    .band { fill: none; stroke: {{line}}; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: {{person-tint}}; stroke: {{person}}; stroke-width: 1.5; }
+    .agent { fill: {{accent-tint}}; stroke: {{accent}}; stroke-width: 1.5; }
+    .stored { fill: {{stored-tint}}; stroke: {{stored}}; stroke-width: 1.5; }
+    .key { fill: {{surface}}; stroke: {{accent}}; stroke-width: 3; }
+    .flow { fill: none; stroke: {{muted}}; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: {{accent}}; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{muted}}"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{accent}}"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="{{ground}}"/>
+
+  <text class="title" x="60" y="72">Where LangGraph fits</text>
+  <text class="sub" x="60" y="104">LangGraph runs one loop inside one agent, for one email: draft, check, repair.</text>
+
+  <g transform="translate(0 50)">
+  <!-- The email -->
+  <path class="stored" d="M60 290 a110 16 0 0 1 220 0 v90 a110 16 0 0 1 -220 0 z M60 290 a110 16 0 0 0 220 0"/>
+  <text class="label" x="170" y="352">Owner's email</text>
+  <path class="flow" d="M280 335 H336"/>
+
+  <!-- The graph -->
+  <rect class="group" x="310" y="190" width="700" height="540" rx="16"/>
+  <text class="tag" x="330" y="222">LangGraph · inside the Owner reply agent</text>
+
+  <rect class="box" x="340" y="275" width="280" height="120" rx="10"/>
+  <text class="label" x="480" y="328">Draft</text>
+  <text class="note" x="480" y="358">one model call</text>
+  <path class="main" d="M620 335 H696"/>
+
+  <rect class="box" x="700" y="275" width="280" height="120" rx="10"/>
+  <text class="label" x="840" y="316">Check</text>
+  <text class="note" x="840" y="346">code checks sources,</text>
+  <text class="note" x="840" y="370">quotations and figures</text>
+
+  <path class="flow" d="M770 395 V516"/>
+  <text class="tag" x="756" y="462" text-anchor="end">an answer fails</text>
+  <path class="flow" d="M910 520 V399"/>
+
+  <rect class="box" x="700" y="520" width="280" height="100" rx="10"/>
+  <text class="label" x="840" y="562">Repair</text>
+  <text class="note" x="840" y="592">ask again for one answer</text>
+  <text class="note" x="840" y="656">at most three repairs;</text>
+  <text class="note" x="840" y="682">a failing answer is left out</text>
+
+  <text class="note" x="480" y="562">State lives in memory</text>
+  <text class="note" x="480" y="588">for one email</text>
+
+  <!-- Out of the graph -->
+  <path class="main" d="M980 335 H1066"/>
+  <rect class="box" x="1070" y="275" width="200" height="120" rx="10"/>
+  <text class="label" x="1170" y="328">Proposal</text>
+  <text class="note" x="1170" y="358">answers that passed</text>
+  <path class="main" d="M1270 335 H1326"/>
+
+  <rect class="person" x="1330" y="295" width="210" height="80" rx="40"/>
+  <text class="label" x="1435" y="343">A person</text>
+  <text class="note" x="1435" y="412">finalizes the reply</text>
+  </g>
+</svg>
