@@ -1368,6 +1368,7 @@ RULES: dict[str, Rule] = {
     "update_vendor": _a_vendor,
     "record_vendor_tax_form": _a_vendor,
     "record_vendor_insurance": _a_vendor,
+    "record_insurance_certificate": _a_vendor,
     "record_vendor_license": _a_vendor,
     "record_document": _record_document,
     "create_unit": _create_unit,
@@ -1425,8 +1426,10 @@ RULES: dict[str, Rule] = {
 }
 
 # The commands whose call names nothing: a row of such a call shows its
-# phrase alone. `test_spend` is registered only where the tests run.
-NO_THING = frozenset({"test_spend"})
+# phrase alone. What insurance is required is the company's own, of every
+# vendor alike, and its phrase says enough. `test_spend` is registered only
+# where the tests run.
+NO_THING = frozenset({"set_liability_requirement", "test_spend"})
 
 
 def _asked(call: Call, rows: _Rows) -> Thing | None:

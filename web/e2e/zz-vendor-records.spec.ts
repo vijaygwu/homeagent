@@ -4,6 +4,7 @@ import { chooseVendor, moneyText } from "./zz-vendor-choice";
 import {
   associationName,
   dayInWords,
+  hasLiability,
   linesOf,
   needingAttention,
   paidIn2025,
@@ -96,6 +97,13 @@ test("the vendors that need attention on a stated day are those the world's reco
   const every = vendorsByName();
   expect(every).toHaveLength(122);
   expect(lines).toHaveLength(695);
+  // Each has a certificate of general liability, and no line has an amount:
+  // so no vendor of the world is in either of the two states that follow
+  // from what the company requires.
+  expect(every.filter((vendor) => !hasLiability(vendor.key, lines))).toEqual(
+    [],
+  );
+  expect(lines.filter((line) => "each_occurrence_cents" in line)).toEqual([]);
 
   // On the stated day five vendors stand one in each of the five states
   // that are not good, and the other 117 are in good standing.
@@ -253,6 +261,22 @@ test("a vendor's page shows its records and its year as the world's files have t
     STATED_DAY,
   );
   expect(cover.map((entry) => entry.state)).toContain("Expired");
+  // The world's certificates hold no first day and no amount: those three
+  // cells are empty, and nothing stands under a row.
+  await expect(
+    page
+      .getByRole("table", { name: "Insurance", exact: true })
+      .getByRole("columnheader"),
+  ).toHaveText([
+    "Cover",
+    "Carrier",
+    "Policy number",
+    "Begins",
+    "Expires",
+    "Each occurrence",
+    "In total",
+    "State",
+  ]);
   expect(
     await bodyRows(page.getByRole("table", { name: "Insurance", exact: true })),
   ).toEqual(
@@ -262,7 +286,10 @@ test("a vendor's page shows its records and its year as the world's files have t
         : "Workers' compensation",
       row.carrier,
       row.policy_number,
+      "",
       dayInWords(row.expires_on ?? ""),
+      "",
+      "",
       state,
     ]),
   );

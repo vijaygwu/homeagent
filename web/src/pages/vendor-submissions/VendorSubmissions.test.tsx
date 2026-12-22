@@ -223,3 +223,28 @@ test("the list is read on, and a row opens beside it", async () => {
   expect(address()).toBe(`${PATH}?status=returned`);
   expect(document.querySelector(".inbox-detail")).toBeNull();
 });
+
+// protects=criterion 12 of docs/specs/v3-insurance-required.md: on the list of what vendors sent, a vendor in either of the two new standings carries its mark, in words;
+// fails_when=either is drawn as nothing, or with other words or another colour;
+// no_claim=the answers are stubbed; that the reading gives the two is the server's test's.
+test("a vendor with no insurance, or too little, carries its mark on the list", async () => {
+  const of = (number: number, state: "insurance_missing" | "insurance_below") =>
+    row(number, "waiting", {
+      vendor: {
+        id: `v${number}`,
+        name: `Vendor ${number}`,
+        standing: { state, soon_days: 30 },
+      },
+    });
+  stub({
+    [LIST]: () =>
+      json(200, page([of(1, "insurance_missing"), of(2, "insurance_below")])),
+  });
+  renderPage(staff("read_only"), PATH);
+  for (const words of [
+    "No liability insurance on file",
+    "Insurance below what is required",
+  ]) {
+    expect((await screen.findByText(words)).className).toBe("pill amber");
+  }
+});

@@ -28,6 +28,15 @@ function heading(page: Page, text: string): Locator {
     .getByRole("heading", { name: text, exact: true, level: 1 });
 }
 
+/** The card above the list that says what insurance is required
+ * (docs/specs/v3-insurance-required.md). No file before the one that sets a
+ * requirement meets one. */
+function required(page: Page): Locator {
+  return page.locator("section.insurance-required");
+}
+const NOTHING_REQUIRED =
+  "No insurance requirement is set. No vendor is held to an amount.";
+
 /** One of the four figures of a vendor's card, found by its label: the
  * figure itself and the small text under it. */
 function figure(page: Page, label: string): { value: Locator; note: Locator } {
@@ -95,6 +104,13 @@ test("an admin finds a vendor and reads its page against the world's files", asy
   await expect(heading(page, "Vendors")).toBeVisible();
   const rows = page.locator("table.vendors tbody tr");
   await expect(rows).toHaveCount(50);
+  // Above the table, what insurance is required: nothing yet.
+  await expect(required(page).getByText(NOTHING_REQUIRED)).toBeVisible();
+  const above = await required(page).boundingBox();
+  const table = await page.locator("table.vendors").boundingBox();
+  expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual(
+    table?.y ?? 0,
+  );
   await page.getByRole("button", { name: "Load more", exact: true }).click();
   await expect(rows).toHaveCount(100);
   const names = vendorNames();
@@ -227,6 +243,7 @@ test("at 390 by 844 the vendors and a vendor's page fit the window", async ({
   await page.goto("/vendors");
   await expect(heading(page, "Vendors")).toBeVisible();
   await expect(page.locator("table.vendors tbody tr")).toHaveCount(50);
+  await expect(required(page).getByText(NOTHING_REQUIRED)).toBeVisible();
   await expectNoSidewaysScroll("the vendors");
   // The table is wider than the window: it scrolls inside its card.
   expect(
@@ -295,8 +312,8 @@ async function expectPaper(page: Page, where: string) {
   expect(main.width, where).toBe(main.page);
 }
 
-// protects=on paper the vendors and a vendor's page have no navigation and fill the paper, no card is a card and nothing scrolls, so that a wide table is not cut off;
-// fails_when=under print media the side navigation shows, `main` is narrower than the page, or the search, the four figures or the card of a table keeps a border, a ground, round corners, a shadow or its scrolling;
+// protects=on paper the vendors and a vendor's page have no navigation and fill the paper, no card is a card and nothing scrolls, so that a wide table is not cut off, and the card of what insurance is required is left out;
+// fails_when=under print media the side navigation or the card of what is required shows, `main` is narrower than the page, or the search, the four figures or the card of a table keeps a border, a ground, round corners, a shadow or its scrolling;
 // no_claim=Chromium only; print is checked by the styles a browser computes under print media, not on paper. Found by a deliberate break that no test caught.
 test("on paper the vendors and a vendor's page have no navigation and no card", async ({
   page,
@@ -313,6 +330,7 @@ test("on paper the vendors and a vendor's page have no navigation and no card", 
   const search = page.locator("form.vendor-search");
   const list = page.locator(".table-card");
   await expect(list).toHaveCount(1);
+  await expect(required(page).getByText(NOTHING_REQUIRED)).toBeVisible();
   for (const card of [search, list]) {
     const onScreen = await styleOf(card);
     expect(onScreen.boxShadow).not.toBe("none");
@@ -323,6 +341,7 @@ test("on paper the vendors and a vendor's page have no navigation and no card", 
   expect((await styleOf(list)).overflowX).toBe("auto");
   await page.emulateMedia({ media: "print" });
   await expectPaper(page, "the vendors");
+  await expect(required(page)).toBeHidden();
   expect(await styleOf(search), "the search").toEqual(NO_CARD);
   expect(await styleOf(list), "the list").toEqual(NO_CARD);
   await page.emulateMedia({ media: "screen" });

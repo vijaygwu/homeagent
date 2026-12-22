@@ -80,6 +80,12 @@ from tenancy.models import Association
 from vendorportal import logins as vendor_logins
 from vendorportal.tests.raw_rows import insert_login as insert_vendor_login
 from vendorportal.tests.raw_rows import submission_row
+from vendors.tests.support import (
+    certificate_payload,
+    compensation_payload,
+    cover_payload,
+    requirement_payload,
+)
 from work.tests.support import (
     MISSING,
     QUEUE,
@@ -156,6 +162,10 @@ def _statements(client: ApiClient, path: str, **query: Any) -> list[str]:
     return [entry["sql"] for entry in captured.captured_queries]
 
 
+# The commands whose call names nothing.
+NAMES_NOTHING = {"set_liability_requirement", "test_spend"}
+
+
 # --- U5-1 --------------------------------------------------------------------------
 
 
@@ -181,7 +191,8 @@ def test_the_rule_holds_every_command() -> None:
     fails_when=a registered command, or one of the six names written
     outside the action layer, has no rule and is not listed as having
     none; a name has a rule or is listed that no command has; a name is
-    both; or another name than `test_spend` is listed as having none;
+    both; or another name than `test_spend` and the command that sets what
+    insurance is required is listed as having none;
     no_claim=the names alone are held, and what each rule gives by the
     test of U5-8; the six names are read from the three files as text.
     """
@@ -194,9 +205,11 @@ def test_the_rule_holds_every_command() -> None:
     assert not with_a_rule & set(things.NO_THING)
     every_name = set(registered_commands()) | outside
     assert with_a_rule | set(things.NO_THING) == every_name
-    assert set(things.NO_THING) == {"test_spend"}
-    # The three commands of the vendor records are among those with a rule.
+    assert set(things.NO_THING) == NAMES_NOTHING
+    # The four commands that record what is on file for a vendor are among
+    # those with a rule.
     assert {
+        "record_insurance_certificate",
         "record_vendor_tax_form",
         "record_vendor_insurance",
         "record_vendor_license",
@@ -1090,6 +1103,14 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             "expires_on": "2031-06-01",
         },
     )
+    # One certificate with both kinds of cover, and what stands on it.
+    did(
+        "record_insurance_certificate",
+        certificate_payload(vendor_id, cover_payload(), compensation_payload()),
+    )
+    # What the company requires of every vendor names nothing: its phrase
+    # says enough.
+    required = _call("set_liability_requirement", requirement_payload(), admin)
     # The four names of a vendor's login, two of them written outside the
     # action layer: a staff member takes the link, and the vendor sets a
     # password.
@@ -1106,6 +1127,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "record_vendor_tax_form",
         "record_vendor_insurance",
         "record_vendor_license",
+        "record_insurance_certificate",
         "invite_vendor",
         "take_vendor_link",
         "activate_vendor_login",
@@ -2237,6 +2259,9 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     )
     # And the call that was held names nothing: its command has no rule.
     assert entries[str(over_cap.audit_id)]["thing"] is None
+    # Nor does what insurance is required, which was carried out.
+    assert entries[str(required.audit_id)]["outcome"] == "executed"
+    assert entries[str(required.audit_id)]["thing"] is None
     # Two due days of one bill read apart, by their days and by nothing
     # else, and neither has a target.
     first_due = entries[ids["record_vendor_bill_due_day"]]["thing"]
@@ -2553,7 +2578,7 @@ def test_an_entry_of_the_inboxs_three_commands_names_its_email(
     admin = world.admin
     client = world.client("read_only")
     set_company(a.id)
-    assert set(things.NO_THING) == {"test_spend"}
+    assert set(things.NO_THING) == NAMES_NOTHING
     for name in (
         "mark_email_recorded",
         "mark_email_set_aside",

@@ -9,7 +9,7 @@ Every day a test hands in is a fixed day. The readings read no clock.
 import ast
 import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 from uuid import UUID
 
 import pytest
@@ -20,7 +20,7 @@ from actions.tests.world import ROLES, World, table_counts
 from conftest import ApiClient, executed
 from ledger import api as ledger_api
 from ledger import vendors_api
-from ledger.api import MAX_SAFE_CENTS
+from ledger.api import MAX_SAFE_CENTS, StandingState
 from ledger.tests.books import Books, books_of, new_association, set_up_payload
 from ledger.tests.payments import approve, new_bill, pay_bill
 from ledger.tests.year_end import open_year
@@ -34,10 +34,17 @@ from vendors.tests.support import (
     CARRIER,
     ENDED,
     ISSUER,
+    LEAST_EACH,
+    LEAST_TOTAL,
     NOT_SOON,
     ON,
     SOON,
+    certificate_payload,
+    compensation_payload,
+    cover_payload,
+    hold_to,
     new_vendor,
+    record_certificate,
     record_insurance,
     record_license,
     record_tax_form,
@@ -147,8 +154,8 @@ def test_the_three_readings_give_one_standing(
     fails_when=a reading works the standing out for itself, takes the row
     with the latest day and not the row recorded last, or the list keeps
     another set of vendors than the rule gives;
-    no_claim=the fixture's vendor and nine vendors made by commands, each
-    with one bill in one association.
+    no_claim=the fixture's vendor and eleven vendors made by commands,
+    each with one bill in one association.
     """
     admin = world.admin
     vendors = vendors_in_every_state(admin)
@@ -180,7 +187,7 @@ def test_the_three_readings_give_one_standing(
             name: detail["standing"][name] for name in ("state", "soon_days")
         } == expected, label
         assert vendor_standing(facts[vendor_id], ON) == state_of(label), label
-        # The three facts the vendor's reading states are those the one
+        # The five facts the vendor's reading states are those the one
         # statement of `standing_facts` reads.
         assert detail["standing"] == {
             **expected,
@@ -188,6 +195,8 @@ def test_the_three_readings_give_one_standing(
             "tax_form_on_file": facts[vendor_id].tax_form_on_file,
             "insured_through": _iso(facts[vendor_id].insured_through),
             "licensed_through": _iso(facts[vendor_id].licensed_through),
+            "insurance_missing": facts[vendor_id].insurance_missing,
+            "insurance_below": facts[vendor_id].insurance_below,
         }, label
         # Each row's state is what `record_state` gives, with the row
         # recorded last of its kind or number as the one that stands.
@@ -228,7 +237,7 @@ def test_the_three_readings_give_one_standing(
         for label, vendor_id in vendors.items()
         if state_of(label) != "good"
     }
-    assert len(not_good) == 7
+    assert len(not_good) == 9
     needing = _listed(client, on=ON, attention="true", limit=200)
     assert set(needing) == not_good | {FIXTURE_VENDOR}
     assert all(item["standing"]["state"] != "good" for item in needing.values())
@@ -258,10 +267,10 @@ def test_the_three_readings_give_one_standing(
         monkeypatch.setattr(standing, "vendor_standing", lambda facts, on, s=fixed: s)
         answer = {"state": fixed, "soon_days": 30}
         every = _listed(client, on=ON, limit=200)
-        assert len(every) == 10
+        assert len(every) == 12
         assert all(item["standing"] == answer for item in every.values()), fixed
         bills = _get(client, _bills_url(books.association_id), on=ON, limit=200)
-        assert len(bills["items"]) == 9
+        assert len(bills["items"]) == 11
         assert all(item["vendor"]["standing"] == answer for item in bills["items"])
         for vendor_id in (*vendors.values(), world.company.vendor_id):
             detail = _get(client, _url(vendor_id), on=ON)
@@ -607,7 +616,10 @@ def test_a_vendors_records_and_years(
         "tax_form_on_file": False,
         "insured_through": None,
         "licensed_through": None,
+        "insurance_missing": False,
+        "insurance_below": False,
     }
+    assert body["requirement"] is None
     assert _get(client, _url(bare))["standing"] is None
 
     # Nine records: two tax forms, four certificates of two kinds and three
@@ -677,6 +689,12 @@ def test_a_vendors_records_and_years(
             "carrier": CARRIER,
             "policy_number": "DEMO-GL-000042",
             "expires_on": SOON.isoformat(),
+            "begins_on": None,
+            "each_occurrence_cents": None,
+            "total_cents": None,
+            "insured_name": None,
+            "also_insured": [],
+            "name_differs": False,
             "state": "expiring",
         },
         {
@@ -685,6 +703,12 @@ def test_a_vendors_records_and_years(
             "carrier": CARRIER,
             "policy_number": "DEMO-GL-000042",
             "expires_on": "2026-06-30",
+            "begins_on": None,
+            "each_occurrence_cents": None,
+            "total_cents": None,
+            "insured_name": None,
+            "also_insured": [],
+            "name_differs": False,
             "state": "replaced",
         },
         {
@@ -693,6 +717,12 @@ def test_a_vendors_records_and_years(
             "carrier": "Corvane General Mutual",
             "policy_number": "DEMO-WC-000043",
             "expires_on": "2031-01-01",
+            "begins_on": None,
+            "each_occurrence_cents": None,
+            "total_cents": None,
+            "insured_name": None,
+            "also_insured": [],
+            "name_differs": False,
             "state": "in_force",
         },
         {
@@ -701,6 +731,12 @@ def test_a_vendors_records_and_years(
             "carrier": "Corvane General Mutual",
             "policy_number": "DEMO-WC-000042",
             "expires_on": NOT_SOON.isoformat(),
+            "begins_on": None,
+            "each_occurrence_cents": None,
+            "total_cents": None,
+            "insured_name": None,
+            "also_insured": [],
+            "name_differs": False,
             "state": "replaced",
         },
     ]
@@ -728,7 +764,7 @@ def test_a_vendors_records_and_years(
             "state": "expired",
         },
     ]
-    # The three facts: the earliest of the rows that stand, of two kinds
+    # The five facts: the earliest of the rows that stand, of two kinds
     # of cover and of two license numbers. The license that ended comes
     # before the cover that ends soon.
     assert body["standing"] == {
@@ -738,6 +774,8 @@ def test_a_vendors_records_and_years(
         "tax_form_on_file": True,
         "insured_through": SOON.isoformat(),
         "licensed_through": ENDED.isoformat(),
+        "insurance_missing": False,
+        "insurance_below": False,
     }
     # Without `on` the standing is null, and so is the state of each
     # certificate and license; a tax form's state needs no day.
@@ -971,7 +1009,7 @@ def test_a_bills_vendor_carries_its_standing(world: World) -> None:
     fails_when=a standing is given with no day, a bill carries another
     vendor's standing, a statement is sent for each bill or each vendor,
     or the vendor's own bills reading changes;
-    no_claim=nine vendors with two bills each in one association.
+    no_claim=eleven vendors with two bills each in one association.
     """
     admin = world.admin
     vendors = vendors_in_every_state(admin)
@@ -992,7 +1030,7 @@ def test_a_bills_vendor_carries_its_standing(world: World) -> None:
     # One statement names `vendor_bill`, with `on` and without.
     assert sum(1 for sql in sent if "vendor_bill" in sql) == 1
     assert not any("vendor_tax_form" in sql for sql in sent)
-    assert len(without["items"]) == 18
+    assert len(without["items"]) == 22
     assert {item["vendor"]["standing"] for item in without["items"]} == {None}
     assert set(without["items"][0]["vendor"]) == {"id", "name", "standing"}
 
@@ -1016,7 +1054,7 @@ def test_a_bills_vendor_carries_its_standing(world: World) -> None:
     }
     # A page of one bill and a later page, both of the bills that wait:
     # the same number of statements, and the standing of that bill's
-    # vendor. The eighteen bills all wait, so the list under `waiting`
+    # vendor. The twenty-two bills all wait, so the list under `waiting`
     # holds the bills `with_day` holds, by due day and then by id: a
     # cursor of the list with no status would answer 422 there.
     due_first = sorted(
@@ -1034,11 +1072,14 @@ def test_a_bills_vendor_carries_its_standing(world: World) -> None:
     with CaptureQueriesContext(connection) as captured:
         assert _get(client, _bills_url(empty.association_id), on=ON)["items"] == []
     assert not any("vendor_tax_form" in sql["sql"] for sql in captured.captured_queries)
-    # Another day, another standing.
+    # Another day, another standing: what is required is asked on every day
+    # alike, so its two states stay.
     earlier = _get(client, url, on="2025-03-10")
     assert {item["vendor"]["standing"]["state"] for item in earlier["items"]} == {
         "good",
         "no_tax_form",
+        "insurance_missing",
+        "insurance_below",
     }
     # A day that is no day answers 422.
     for query in ({"on": "2026-02-31"}, {"on": "today"}, {"on": ""}, {"on": "2026"}):
@@ -1074,7 +1115,7 @@ def test_the_readings_change_nothing(world: World, api_client: ApiClient) -> Non
     fails_when=a read inserts, updates or deletes anything but the session,
     a table's row count moves, a reading accepts a POST, answers without a
     session, or refuses a role;
-    no_claim=nine vendors with a paid bill each in one association.
+    no_claim=eleven vendors with a paid bill each in one association.
     """
     admin = world.admin
     vendors = vendors_in_every_state(admin)
@@ -1234,3 +1275,187 @@ def test_the_readings_answer_for_the_last_day(world: World) -> None:
             "Covered To The End": covered_state,
             "Licensed To The End": licensed_state,
         }
+
+
+# --- docs/specs/v3-insurance-required.md: what a vendor must carry -------------------
+
+
+def test_the_answers_name_every_state_of_the_rule() -> None:
+    """protects=criterion 12, the server's half: the states an answer can
+    give are those of the rule, in its order;
+    fails_when=`StandingState` lacks a state of `STANDINGS`, holds another
+    or holds them in another order;
+    no_claim=the words of each state are held by a web test.
+    """
+    assert get_args(StandingState) == STANDINGS
+
+
+@pytest.mark.django_db
+def test_no_reading_sends_a_statement_more_for_a_requirement(world: World) -> None:
+    """protects=criterion 13: the list sends one statement, a vendor's page
+    four and the bills two, with and without a requirement and details;
+    fails_when=what is required, or what stands on a certificate, is read
+    by a statement of its own;
+    no_claim=the statements that name a table of the vendors or of the
+    requirement; three vendors with a bill each.
+    """
+    admin = world.admin
+    books = _books(world, "Required Commons")
+    vendors = [new_vendor(admin) for _ in range(3)]
+    for vendor_id in vendors:
+        record_tax_form(admin, vendor_id)
+        new_bill(admin, books, vendor_id, 1_000, "2025-03-10")
+    client = world.client("read_only")
+
+    def sent(url: str, **query: Any) -> int:
+        with CaptureQueriesContext(connection) as captured:
+            _get(client, url, **query)
+        return sum(
+            "vendor" in query["sql"] or "liability_requirement" in query["sql"]
+            for query in captured.captured_queries
+        )
+
+    def as_they_were() -> None:
+        assert sent(LIST_URL) == 1
+        assert sent(LIST_URL, on=ON) == 1
+        assert sent(LIST_URL, on=ON, attention="true") == 1
+        assert sent(_url(vendors[0])) == 4
+        assert sent(_url(vendors[0]), on=ON) == 4
+        assert sent(_bills_url(books.association_id), on=ON) == 2
+
+    as_they_were()
+    set_company(world.company.id)
+    record_certificate(admin, vendors[0], cover_payload(), compensation_payload())
+    record_certificate(admin, vendors[1], cover_payload(each_occurrence_cents=1))
+    as_they_were()
+    set_company(world.company.id)
+    hold_to(admin)
+    as_they_were()
+    # The requirement does reach the three.
+    assert [
+        _get(client, _url(vendor_id), on=ON)["standing"]["state"]
+        for vendor_id in vendors
+    ] == ["good", "insurance_below", "insurance_missing"]
+
+
+@pytest.mark.django_db
+def test_a_vendors_page_gives_what_stands_on_a_certificate(world: World) -> None:
+    """protects="What the readings gain": a certificate gives its first
+    day, its amounts and its names as written, and says where the insured
+    is another than the vendor; the page gives what is required now, and
+    the two facts of it;
+    fails_when=a value is lost or changed, an earlier certificate gives
+    anything but nulls and an empty list, a name that is one by `same_name`
+    is said to differ, or the requirement follows the day asked;
+    no_claim=one vendor; the words are the page's.
+    """
+    admin = world.admin
+    client = world.client("read_only")
+    set_company(world.company.id)
+    vendor_id = new_vendor(admin, "Harris & Sons, Inc.")
+    record_tax_form(admin, vendor_id)
+    plain = record_insurance(admin, vendor_id)
+    markup = "<b>Oak Commons</b>"
+    first = certificate_payload(
+        vendor_id,
+        compensation_payload(begins_on="2026-01-01"),
+        cover_payload(each_occurrence_cents=LEAST_EACH // 2, total_cents=None),
+        insured_name="Bright Roofs LLC",
+        also_insured=["Alder Management", markup],
+    )
+    compensation, liability = (
+        UUID(row_id)
+        for row_id in executed("record_insurance_certificate", first, admin)[
+            "certificate_ids"
+        ]
+    )
+    body = _get(client, _url(vendor_id), on=ON)
+    assert body["requirement"] is None
+    assert body["standing"]["state"] == "good"
+    names = {
+        "insured_name": "Bright Roofs LLC",
+        "also_insured": ["Alder Management", markup],
+        "name_differs": True,
+    }
+    assert body["insurance"] == [
+        {
+            "id": str(liability),
+            "kind": "general_liability",
+            "carrier": CARRIER,
+            "policy_number": "DEMO-GL-000042",
+            "expires_on": "2031-06-01",
+            "begins_on": "2024-06-01",
+            "each_occurrence_cents": LEAST_EACH // 2,
+            "total_cents": None,
+            **names,
+            "state": "in_force",
+        },
+        {
+            "id": str(plain),
+            "kind": "general_liability",
+            "carrier": CARRIER,
+            "policy_number": "DEMO-GL-000042",
+            "expires_on": "2031-06-01",
+            "begins_on": None,
+            "each_occurrence_cents": None,
+            "total_cents": None,
+            "insured_name": None,
+            "also_insured": [],
+            "name_differs": False,
+            "state": "replaced",
+        },
+        {
+            "id": str(compensation),
+            "kind": "workers_compensation",
+            "carrier": CARRIER,
+            "policy_number": "DEMO-WC-000042",
+            "expires_on": "2031-06-01",
+            "begins_on": "2026-01-01",
+            "each_occurrence_cents": None,
+            "total_cents": None,
+            **names,
+            "state": "in_force",
+        },
+    ]
+
+    # What is required now is given on every day alike, and without one.
+    set_company(world.company.id)
+    hold_to(admin)
+    required = {
+        "certificate_required": True,
+        "least_each_cents": LEAST_EACH,
+        "least_total_cents": LEAST_TOTAL,
+    }
+    for query in ({}, {"on": ON}, {"on": "2020-01-01"}):
+        assert _get(client, _url(vendor_id), **query)["requirement"] == required
+    standing_now = _get(client, _url(vendor_id), on=ON)["standing"]
+    assert (
+        standing_now["state"],
+        standing_now["insurance_missing"],
+        standing_now["insurance_below"],
+    ) == ("insurance_below", False, True)
+
+    # One name, written another way, does not differ.
+    set_company(world.company.id)
+    record_certificate(admin, vendor_id, insured_name="HARRIS AND SONS")
+    newest = _get(client, _url(vendor_id), on=ON)["insurance"][0]
+    assert (newest["insured_name"], newest["name_differs"]) == (
+        "HARRIS AND SONS",
+        False,
+    )
+
+    # A requirement that is taken back is given as it is, and marks nobody.
+    set_company(world.company.id)
+    hold_to(
+        admin,
+        certificate_required=False,
+        least_each_cents=None,
+        least_total_cents=None,
+    )
+    body = _get(client, _url(vendor_id), on=ON)
+    assert body["requirement"] == {
+        "certificate_required": False,
+        "least_each_cents": None,
+        "least_total_cents": None,
+    }
+    assert body["standing"]["state"] == "good"

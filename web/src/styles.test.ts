@@ -4440,3 +4440,30 @@ test("every rule of the vendor's screens begins with .vendor-portal, writes no c
   );
   expect("background-image: none").toMatch(/image/i);
 });
+
+// protects=what insurance a vendor must carry (docs/specs/v3-insurance-required.md): on a telephone everything that is pressed or typed in, on the card above the list and in the form of a certificate, is 44 px high or more and a field takes the form's width; and on paper the card above the list is left out;
+// fails_when=a button, a box with its words, a field of an amount or the names of others insured is lower than 44 px in the block for a small window, or the card of what is required is printed;
+// no_claim=the style sheet is read as text: what a browser computes at 390 by 844 is the browser file's, and how the card looks is judged by eye.
+test("the insurance's forms are pressed with a finger, and the card of what is required is not printed", () => {
+  const small = mediaBlocks()
+    .filter((block) => block.query === "(max-width: 900px)")
+    .map((block) => block.rules)
+    .join("\n");
+  for (const pressed of [
+    ".insurance-required button",
+    ".insurance-card button",
+    ".insurance-tick",
+    '.insurance-form input[type="text"]',
+    '.insurance-card input:not([type="checkbox"])',
+    ".insurance-card textarea",
+  ]) {
+    expect(ruleOf(pressed, small).get("min-height"), pressed).toBe("44px");
+  }
+  expect(ruleOf('.insurance-form input[type="text"]', small).get("width")).toBe(
+    "100%",
+  );
+  expect(ruleOf(".insurance-required", printRules()).get("display")).toBe(
+    "none",
+  );
+  expect(ruleOf(".insurance-required").get("display")).not.toBe("none");
+});

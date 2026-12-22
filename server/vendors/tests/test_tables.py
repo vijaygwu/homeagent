@@ -87,12 +87,15 @@ def test_the_tables_refuse_changes(world: World) -> None:
         "UPDATE vendor_insurance_certificate SET carrier = 'Another carrier'",
         "DELETE FROM vendor_insurance_certificate",
         "DELETE FROM vendor_insurance_certificate WHERE kind = 'general_liability'",
-        "TRUNCATE vendor_insurance_certificate",
+        "TRUNCATE vendor_insurance_certificate, vendor_insurance_detail",
         "UPDATE vendor_license SET expires_on = '2099-01-01'",
         "UPDATE vendor_license SET license_number = 'DEMO-LIC-999999'",
         "DELETE FROM vendor_license",
         "TRUNCATE vendor_license",
-        "TRUNCATE vendor_tax_form, vendor_insurance_certificate, vendor_license",
+        (
+            "TRUNCATE vendor_tax_form, vendor_insurance_certificate, "
+            "vendor_insurance_detail, vendor_license"
+        ),
         "TRUNCATE vendor_license CASCADE",
     ]
     for sql in attempts:
@@ -104,8 +107,8 @@ def test_the_tables_refuse_changes(world: World) -> None:
     for model in MODELS:
         with pytest.raises(ProgrammingError), transaction.atomic():
             model._default_manager.update(vendor_id=uuid4())
-        # Nothing references a record, so the ORM gets as far as the
-        # database.
+        # No certificate here has a detail, and nothing else references a
+        # record, so the ORM gets as far as the database.
         with pytest.raises(ProgrammingError), transaction.atomic():
             model._default_manager.all().delete()
     assert record_rows() == stored
@@ -321,12 +324,16 @@ def test_owner_role_cannot_truncate_the_tables() -> None:
     no_claim=the owner role can still drop a trigger.
     """
     # No fixture and no insert in this test: a TRUNCATE in the transaction
-    # of an insert fails earlier, on pending trigger events.
+    # of an insert fails earlier, on pending trigger events. A certificate's
+    # table is named with the one that references it, for the same reason.
     assert _current_user("owner") == "homeagent_owner"
     for sql, table in (
         ("TRUNCATE vendor_tax_form", "vendor_tax_form"),
         ("TRUNCATE vendor_tax_form CASCADE", "vendor_tax_form"),
-        ("TRUNCATE vendor_insurance_certificate", "vendor_insurance_certificate"),
+        (
+            "TRUNCATE vendor_insurance_certificate, vendor_insurance_detail",
+            "vendor_insurance_certificate",
+        ),
         (
             "TRUNCATE vendor_insurance_certificate CASCADE",
             "vendor_insurance_certificate",
@@ -334,7 +341,10 @@ def test_owner_role_cannot_truncate_the_tables() -> None:
         ("TRUNCATE vendor_license", "vendor_license"),
         ("TRUNCATE vendor_license CASCADE", "vendor_license"),
         (
-            "TRUNCATE vendor_tax_form, vendor_insurance_certificate, vendor_license",
+            (
+                "TRUNCATE vendor_tax_form, vendor_insurance_certificate, "
+                "vendor_insurance_detail, vendor_license"
+            ),
             "vendor_tax_form",
         ),
         ("TRUNCATE vendor_license, vendor_tax_form CASCADE", "vendor_license"),

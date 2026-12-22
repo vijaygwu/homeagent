@@ -16,8 +16,11 @@ from ledger.tests.books import new_books
 from ledger.tests.payments import approve_payload, new_bill, pay_payload
 from vendors.standing import STANDINGS, standing_facts, vendor_standing
 from vendors.tests.support import (
+    LEAST_EACH,
     ON,
+    cover_payload,
     new_vendor,
+    record_certificate,
     record_insurance,
     record_license,
     record_tax_form,
@@ -27,14 +30,25 @@ from vendors.tests.support import (
 
 # The day the bills of the test are paid, and what a vendor has on file to
 # stand in each state that is not good on that very day: the kind of
-# record, and the day it ends.
+# record, and the day it ends. The company requires a certificate, of an
+# amount "half" is below and "insurance" has none of.
 PAID_ON = datetime.date(2025, 3, 12)
 ON_THE_DAY_OF_PAYMENT: dict[str, tuple[tuple[str, str], ...]] = {
     "no_tax_form": (("insurance", "2031-06-01"),),
+    "insurance_missing": (("tax_form", ""),),
     "insurance_expired": (("tax_form", ""), ("insurance", "2025-03-11")),
-    "license_expired": (("tax_form", ""), ("license", "2025-03-11")),
+    "license_expired": (
+        ("tax_form", ""),
+        ("insurance", "2031-06-01"),
+        ("license", "2025-03-11"),
+    ),
+    "insurance_below": (("tax_form", ""), ("half", "2031-06-01")),
     "insurance_expiring": (("tax_form", ""), ("insurance", "2025-04-11")),
-    "license_expiring": (("tax_form", ""), ("license", "2025-03-12")),
+    "license_expiring": (
+        ("tax_form", ""),
+        ("insurance", "2031-06-01"),
+        ("license", "2025-03-12"),
+    ),
 }
 
 
@@ -56,8 +70,9 @@ def test_a_standing_does_not_block_a_bill(world: World) -> None:
     assert states == {label: state_of(label) for label in vendors}
     assert set(states.values()) == set(STANDINGS)
 
-    # The same five states on the day the bills are paid, so that a
+    # The same seven states on the day the bills are paid, so that a
     # command that told a standing against its own day would refuse.
+    assert set(ON_THE_DAY_OF_PAYMENT) == set(STANDINGS) - {"good"}
     for state, records in ON_THE_DAY_OF_PAYMENT.items():
         vendor_id = new_vendor(admin)
         for record, ends in records:
@@ -65,6 +80,11 @@ def test_a_standing_does_not_block_a_bill(world: World) -> None:
                 record_tax_form(admin, vendor_id)
             elif record == "insurance":
                 record_insurance(admin, vendor_id, expires_on=ends)
+            elif record == "half":
+                cover = cover_payload(
+                    each_occurrence_cents=LEAST_EACH // 2, expires_on=ends
+                )
+                record_certificate(admin, vendor_id, cover)
             else:
                 record_license(admin, vendor_id, expires_on=ends)
         label = f"{state}: on the day of payment"
@@ -91,17 +111,17 @@ def test_a_standing_does_not_block_a_bill(world: World) -> None:
             paid.outcome,
             paid.error_code,
         )
-    # Each of the fourteen ends as the vendor in good standing does.
-    assert len(vendors) == 14
+    # Each of the eighteen ends as the vendor in good standing does.
+    assert len(vendors) == 18
     assert endings == dict.fromkeys(vendors, ("executed", None, "executed", None))
-    assert len([label for label in vendors if state_of(label) != "good"]) == 12
+    assert len([label for label in vendors if state_of(label) != "good"]) == 16
 
 
 def test_no_command_of_the_ledger_reads_a_vendors_record() -> None:
     """protects=no command of the ledger reads a vendor's record, so that
     none can come to refuse a bill for it;
     fails_when=a module under server/ledger/commands/ imports `vendors`,
-    names one of the three tables, or names the rule or its facts;
+    names one of the five tables, or names the rule or its facts;
     no_claim=the modules are read on their syntax trees and as text; a
     record read through another module would not be seen.
     """
@@ -122,7 +142,15 @@ def test_no_command_of_the_ledger_reads_a_vendors_record() -> None:
             "vendor_tax_form",
             "vendor_insurance_certificate",
             "vendor_license",
+            "vendor_insurance_detail",
+            "liability_requirement",
         ):
             assert table not in source, (path.name, table)
-        for name in ("vendor_standing", "standing_facts", "StandingFacts"):
+        for name in (
+            "vendor_standing",
+            "standing_facts",
+            "StandingFacts",
+            "VendorInsuranceDetail",
+            "LiabilityRequirement",
+        ):
             assert name not in source, (path.name, name)

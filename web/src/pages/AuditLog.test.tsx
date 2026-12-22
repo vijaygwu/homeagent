@@ -2307,3 +2307,53 @@ test("the entry of an architectural request's reading shows no quotation", async
   }
   expect(document.body.querySelector("b")).toBeNull();
 });
+
+// protects=criterion 20 of docs/specs/v3-insurance-required.md: the log reads the two commands by their phrases, names the vendor whose certificate was recorded, as a link to its page, and names no thing for what the company requires; a try that was refused says that nothing was set;
+// fails_when=a phrase differs from the spec's, the vendor is missing or is no link, a requirement names a thing, or a refused try reads as done;
+// no_claim=the entries are stubbed. That the server names the vendor and nothing else is the server's test's.
+test("the two commands of a vendor's insurance read as their phrases", async () => {
+  const items = [
+    entry({
+      id: "01960000-0000-7000-8000-00000000e301",
+      command_name: "record_insurance_certificate",
+      thing: thing("named", {
+        name: "Harris Group",
+        target: shownAt("vendor", { vendor_id: VENDOR_ID }),
+      }),
+    }),
+    entry({
+      id: "01960000-0000-7000-8000-00000000e302",
+      command_name: "set_liability_requirement",
+      thing: null,
+    }),
+    entry({
+      id: "01960000-0000-7000-8000-00000000e303",
+      command_name: "set_liability_requirement",
+      outcome: "denied_permission",
+      thing: null,
+    }),
+  ];
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () => json(200, { items, next_cursor: null }),
+  });
+  renderAt("/audit", <AuditLog />);
+  await findCell(
+    "Recorded an insurance certificate record_insurance_certificate",
+  );
+  expect(rowTexts().map((cells) => cells[2])).toEqual([
+    "Recorded an insurance certificate record_insurance_certificate",
+    "Set what insurance is required set_liability_requirement",
+    "Change what insurance is required set_liability_requirement",
+  ]);
+  const [certificate, set, refused] = whatCells();
+  expect(certificate?.textContent).toBe("Harris Group");
+  expect(certificate?.querySelector("a")?.getAttribute("href")).toBe(
+    `/vendors/${VENDOR_ID}`,
+  );
+  for (const cell of [set, refused]) {
+    expect(cell?.textContent).toBe("");
+    expect(cell?.children).toHaveLength(0);
+  }
+});

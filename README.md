@@ -269,7 +269,7 @@ A level is set per command, for one association or the whole company; `autonomy_
 
 Two lists in the code limit agents whatever level is set.
 
-- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 43 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
+- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 45 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
 - **Never.** The 19 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the ones by which the system speaks for a signed-in owner or vendor, `ask_owner_question`, `submit_architectural_request` and `submit_vendor_invoice` among them.
 
 </details>
@@ -614,10 +614,10 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-22) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 453 `test_*.py` files in 19 `tests/` folders, holding 3,600 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 458 `test_*.py` files in 19 `tests/` folders, holding 3,634 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
-| Screens tests | Vitest | 131 `*.test.ts(x)` files under `web/src` |
-| Browser tests | Playwright, 11 configs: one main (`web/e2e`) and ten that each run one folder alone | 40 `*.spec.ts` files, 30 of them in `web/e2e` |
+| Screens tests | Vitest | 133 `*.test.ts(x)` files under `web/src` |
+| Browser tests | Playwright, 12 configs: one main (`web/e2e`) and eleven that each run one folder alone | 41 `*.spec.ts` files, 30 of them in `web/e2e` |
 | End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 22 scripts; `make check` runs 20 |
 | Production image | `scripts/check_prod.sh`, by `make check-prod` | 1 script, outside `make check` |
 | All 24 months | `scripts/check_all_months.sh`, by `make check-years` | 1 script, outside `make check` |
@@ -638,7 +638,7 @@ The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimi
 ## Where to read next
 
 - [`docs/plans/2026-11-23-agent-first-hoa-platform.md`](docs/plans/2026-11-23-agent-first-hoa-platform.md): the approved plan for the whole product.
-- [`docs/specs/`](docs/specs/): 59 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/specs/`](docs/specs/): 60 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
 - [`docs/decision-logs/`](docs/decision-logs/): 89 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](CLAUDE.md): the working rules, written for coding agents; long, so search it.
 

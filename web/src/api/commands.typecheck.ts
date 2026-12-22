@@ -1249,6 +1249,55 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // set_liability_requirement. Each amount may be null, and none is left out.
+  const required = await api.POST("/api/commands/set_liability_requirement", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        certificate_required: true,
+        least_each_cents: 100_000_000,
+        least_total_cents: null,
+      },
+    },
+  });
+  const requirementId: string | undefined =
+    required.data?.result.requirement_id;
+
+  // record_insurance_certificate. Both kinds of cover go in one call.
+  const both = await api.POST("/api/commands/record_insurance_certificate", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
+        insured_name: "Harris Group",
+        also_insured: ["Alder Management"],
+        covers: [
+          {
+            kind: "general_liability",
+            carrier: "Alderwick Casualty Mutual",
+            policy_number: "DEMO-GL-000001",
+            begins_on: "2026-06-01",
+            expires_on: "2031-06-01",
+            each_occurrence_cents: 100_000_000,
+            total_cents: 200_000_000,
+          },
+          {
+            // @ts-expect-error kind is one of the two kinds of cover
+            kind: "umbrella",
+            carrier: "Alderwick Casualty Mutual",
+            policy_number: "DEMO-WC-000001",
+            begins_on: "2026-06-01",
+            expires_on: "2031-06-01",
+            each_occurrence_cents: null,
+            total_cents: null,
+          },
+        ],
+      },
+    },
+  });
+  const certificateIds: string[] | undefined =
+    both.data?.result.certificate_ids;
+
   // record_vendor_license.
   const license = await api.POST("/api/commands/record_vendor_license", {
     body: {
@@ -1920,6 +1969,8 @@ export async function commandBodiesTypeCheck() {
     questionnaireId,
     answerSheetId,
     taxFormId,
+    requirementId,
+    certificateIds,
     certificateId,
     licenseId,
     handlingId,

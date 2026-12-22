@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { addCents, figureCents, formatCents, tableCents } from "./money";
+import {
+  addCents,
+  figureCents,
+  formatCents,
+  requiredMoney,
+  tableCents,
+} from "./money";
 import bankSource from "./pages/Bank.tsx?raw";
 import monthControlSource from "./pages/MonthControl.tsx?raw";
 import statementsSource from "./pages/Statements.tsx?raw";
@@ -183,4 +189,19 @@ test("the money pages and their files do not name formatCents", () => {
   expect(sheetsSource).toMatch(
     /import \{ addCents, tableCents \} from "\.\.\/money";/,
   );
+});
+
+// --- The insurance a vendor must carry (docs/specs/v3-insurance-required.md) ---
+
+// protects=an amount in a sentence on the insurance a vendor must carry carries the dollar sign and every digit;
+// fails_when=the sign, a comma or a cent is missing, or a number that is no whole number of cents is written as money;
+// no_claim=which sentences of a page use it is the pages' own tests'.
+test("an amount of insurance in a sentence carries the dollar sign", () => {
+  expect(requiredMoney(100_000_000)).toBe("$1,000,000.00");
+  expect(requiredMoney(50_000_000)).toBe("$500,000.00");
+  expect(requiredMoney(99_999_999)).toBe("$999,999.99");
+  expect(requiredMoney(100_000_000_000)).toBe("$1,000,000,000.00");
+  expect(requiredMoney(1)).toBe("$0.01");
+  expect(requiredMoney(0)).toBe("$0.00");
+  expect(() => requiredMoney(1.5)).toThrow(RangeError);
 });

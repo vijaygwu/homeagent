@@ -6,6 +6,9 @@
 // standing on a day: the day the address names, or the reader's own, which
 // `web/src/today.ts` gives. The page reads no clock, and the words and the
 // colour of a standing are those of `web/src/states.ts`.
+//
+// Since docs/specs/v3-insurance-required.md the card of what insurance the
+// vendors must carry stands above the table and asks for itself.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -14,6 +17,7 @@ import type { components } from "../api/schema";
 import { formatCents } from "../money";
 import { pillClass, standingState, UNPAID, VENDOR } from "../states";
 import { dayAsked, isDay } from "../today";
+import { InsuranceRequired } from "./InsuranceRequired";
 
 type VendorItem = components["schemas"]["VendorListOut"];
 
@@ -236,6 +240,7 @@ export function Vendors() {
           />
         </label>
       </div>
+      <InsuranceRequired />
       {content()}
     </section>
   );

@@ -1164,9 +1164,9 @@ def test_a_standing_refuses_nothing_in_the_inbox(inbox: Inbox) -> None:
     email is finished with it;
     fails_when=`record_vendor_invoice` under an email's key or
     `mark_email_recorded` refuses, holds or proposes for the standing of
-    the bill's vendor, in one of the five states that are not good, or an
+    the bill's vendor, in one of the seven states that are not good, or an
     email cannot be set aside while such a vendor's bills stand;
-    no_claim=vendors made by commands, one in each of the six states on
+    no_claim=vendors made by commands, one in each of the eight states on
     the fixed day 2026-12-15; the bills are of March 2025.
     """
     manager = inbox.world.actors["manager"]
@@ -1175,7 +1175,7 @@ def test_a_standing_refuses_nothing_in_the_inbox(inbox: Inbox) -> None:
     states = {label: vendor_standing(facts[vendors[label]], ON) for label in vendors}
     assert states == {label: state_of(label) for label in vendors}
     not_good = {state for state in states.values() if state != "good"}
-    assert len(not_good) == 5
+    assert len(not_good) == 7
 
     for number, (label, vendor_id) in enumerate(vendors.items()):
         email_id = inbox.take_in(number=f"GW-V{number}")

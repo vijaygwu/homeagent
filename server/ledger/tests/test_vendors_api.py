@@ -366,6 +366,7 @@ def test_a_vendors_figures_are_those_of_its_bills(world: World) -> None:
         "standing",
         "tax_forms",
         "insurance",
+        "requirement",
         "licenses",
         "by_year",
     }

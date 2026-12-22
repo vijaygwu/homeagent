@@ -250,9 +250,10 @@ def expected_lines(world: Json) -> list[Json]:
 
 
 def facts_of(lines: list[Json]) -> StandingFacts:
-    """The three facts of one vendor from its lines: the row that stands
+    """The five facts of one vendor from its lines: the row that stands
     is the one written last, of a kind of cover and of a license number,
-    since the lines are recorded in file order."""
+    since the lines are recorded in file order. Nothing is required in the
+    world, so the two facts of a requirement are false."""
     cover: dict[str, datetime.date] = {}
     licenses: dict[str, datetime.date] = {}
     for line in lines:
@@ -266,6 +267,8 @@ def facts_of(lines: list[Json]) -> StandingFacts:
         tax_form_on_file=any(line["record"] == "tax_form" for line in lines),
         insured_through=min(cover.values(), default=None),
         licensed_through=min(licenses.values(), default=None),
+        insurance_missing=False,
+        insurance_below=False,
     )
 
 

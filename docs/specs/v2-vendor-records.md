@@ -785,6 +785,8 @@ Not changed, and this list is closed too: `world.json`, `events.jsonl` and every
 
 ## Known limits accepted for this piece
 
+`docs/specs/v3-insurance-required.md` ended two of these: a company can say what general liability cover every vendor must have, and a certificate holds its first day and its amounts. What license a vendor needs, and a certificate's file, are still not held.
+
 - An association's payments of a year are held to the threshold whatever their method and whatever the vendor's classification. The ledger pays by check and by bank transfer only. Which payments the tax instructions count is not worked out, and the card says in plain words that "Reached" says nothing of whether a payment is to be reported.
 - The page states facts and no duty. It files nothing, withholds nothing and sends nothing to a vendor. The company's total has no verdict, and no list says which vendors reached a threshold across the company.
 - A threshold exists only for a year the settings hold: 2025 and 2026. A change to a setting is a change to the code, and a change to the seven classifications is a migration as well.

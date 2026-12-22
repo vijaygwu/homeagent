@@ -20,8 +20,12 @@ from audit.models import AuditEntry
 from conftest import executed
 from ledger.tests.actors import system_actor
 from tenancy.context import set_company
+from tenancy.models import Vendor
+from vendors.api import liability_counts
 from vendors.models import VendorInsuranceCertificate, VendorLicense, VendorTaxForm
-from vendors.tests.support import run_sql
+from vendors.standing import standing_facts
+from vendors.tests.support import LEAST_EACH, REQUIRE, requirement_payload, run_sql
+from world import vendor_records
 from world.generator import EVENTS_FILE, WORLD_FILE, dump_line, write_world
 from world.loader import ID_MAP_FILE, LOAD_REPORT_FILE
 from world.tests.conftest import Written
@@ -637,3 +641,57 @@ def test_the_load_records_as_the_system_actor(folder: Path) -> None:
     assert staff_ids and not staff_ids & {
         str(actor_id) for actor_id in entries.values_list("actor_id", flat=True)
     }
+
+
+# --- What a vendor must carry ------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_the_made_up_company_has_no_amount_recorded(folder: Path) -> None:
+    """protects=criterion 14 of docs/specs/v3-insurance-required.md for the
+    made-up company: with an amount required, every vendor is counted as
+    one whose amount is not recorded, and none is marked for it;
+    fails_when=a certificate of the world is counted as enough or below, a
+    vendor of the world has none of general liability, or a vendor is given
+    one of the two new states;
+    no_claim=seed 1, small scale, 24 vendors; that each of the 122 of the
+    full world has such a certificate is held by the test after this one.
+    """
+    assert load(folder).exit_code == 0
+    company_id = UUID(read_id_map(folder)["company"])
+    set_company(company_id)
+    executed(
+        REQUIRE,
+        requirement_payload(least_total_cents=None),
+        system_actor(company_id),
+    )
+    assert liability_counts(LEAST_EACH, None) == {
+        "active": 24,
+        "enough": 0,
+        "below": 0,
+        "none_on_file": 0,
+        "not_recorded": 24,
+    }
+    found = standing_facts(Vendor.objects.values_list("id", flat=True))
+    assert len(found) == 24
+    assert not any(
+        one.insurance_missing or one.insurance_below for one in found.values()
+    )
+
+
+def test_each_vendor_of_the_full_world_has_general_liability(
+    full_world: Written,
+) -> None:
+    """protects=the counts of the made-up company, 0, 0, 0 and 122: each of
+    its vendors is active and has a general liability certificate;
+    fails_when=a vendor of the full world has none, or is not active;
+    no_claim=the lines as built, with no database.
+    """
+    vendors = full_world.world["vendors"]
+    assert len(vendors) == 122
+    assert all(vendor.get("is_active", True) for vendor in vendors)
+    assert {
+        line["vendor"]
+        for line in vendor_records.build(full_world.world).lines
+        if line.get("kind") == "general_liability"
+    } == {vendor["key"] for vendor in vendors}

@@ -246,6 +246,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         "architectural_decide_by": 0,
         "architectural_decision": 0,
         "architectural_reading": 0,
+        # Nor says what insurance a vendor must carry, nor records what
+        # stands on a certificate: the world's certificates hold no amount.
+        "liability_requirement": 0,
+        "vendor_insurance_detail": 0,
     }
 
 

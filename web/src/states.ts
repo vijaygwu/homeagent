@@ -499,18 +499,31 @@ type Standing = Schemas["VendorStandingOut"];
  * (docs/specs/v2-vendor-records.md): on the list of the vendors, on a
  * vendor's page and on a bill's row. A person must act, so each is amber.
  * The two standings that expire soon carry the server's number of days
- * and stand in no table: `standingState` gives them.
+ * and stand in no table: `standingState` gives them. The two of the
+ * insurance a vendor must carry are docs/specs/v3-insurance-required.md's.
  */
 export const VENDOR_STANDING: Record<
   Extract<
     Standing["state"],
-    "no_tax_form" | "insurance_expired" | "license_expired"
+    | "no_tax_form"
+    | "insurance_missing"
+    | "insurance_expired"
+    | "license_expired"
+    | "insurance_below"
   >,
   State
 > = {
   no_tax_form: { text: "No tax form on file", colour: "amber" },
+  insurance_missing: {
+    text: "No liability insurance on file",
+    colour: "amber",
+  },
   insurance_expired: { text: "Insurance expired", colour: "amber" },
   license_expired: { text: "License expired", colour: "amber" },
+  insurance_below: {
+    text: "Insurance below what is required",
+    colour: "amber",
+  },
 };
 
 /** A vendor in good standing: plain words on a vendor's page, and nothing
@@ -904,9 +917,13 @@ export function runState(kind: RunKind, outcome: string): State {
 
 /**
  * The state of a vendor's standing, as a pill shows it: the table's for
- * the three whose words are fixed; for the two that expire soon, their
+ * the five whose words are fixed; for the two that expire soon, their
  * words with the answer's own number of days, amber; and none for a
  * vendor in good standing, and for an answer that holds no standing.
+ *
+ * Whoever adds a state to the server's `StandingState` adds its words
+ * here: the file does not compile without them, and a test asks this
+ * function for every name of the generated schema.
  */
 export function standingState(
   standing: Standing | null | undefined,
@@ -916,8 +933,10 @@ export function standingState(
   }
   switch (standing.state) {
     case "no_tax_form":
+    case "insurance_missing":
     case "insurance_expired":
     case "license_expired":
+    case "insurance_below":
       return VENDOR_STANDING[standing.state];
     case "insurance_expiring":
       return {
@@ -929,7 +948,12 @@ export function standingState(
         text: `License expires within ${standing.soon_days} days`,
         colour: "amber",
       };
+    case "good":
+      return null;
     default:
+      // No name of the schema comes here: the line does not compile if
+      // one does.
+      standing.state satisfies never;
       return null;
   }
 }

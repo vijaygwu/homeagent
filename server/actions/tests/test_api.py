@@ -25,6 +25,7 @@ from inspections.tests.raw_rows import one_of_each
 from tenancy.context import set_company
 from tenancy.models import Vendor
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
+from vendors.tests.raw_rows import one_of_each as one_of_each_of_insurance
 
 
 def _unit_payload(world: World, label: str) -> dict[str, Any]:
@@ -190,6 +191,9 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     # (docs/specs/m2-3-architectural-requests.md): B is given one of
     # each.
     one_of_each_of_architectural_requests(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of what insurance a vendor must carry
+    # (docs/specs/v3-insurance-required.md): B is given one of each.
+    one_of_each_of_insurance(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

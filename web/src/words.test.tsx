@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { App } from "./App";
 import { queryClient } from "./api/client";
-import type { components } from "./api/schema";
+import type { components, paths } from "./api/schema";
 import { COMMAND_NAMES, COMMAND_PHRASES } from "./commands";
 import sampleText from "./pages/board-packet-v1.sample.json?raw";
 import {
@@ -113,10 +113,10 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 90 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 92 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(90);
+  expect(COMMAND_NAMES).toHaveLength(92);
   // The four commands of who checked and what was sent
   // (docs/specs/r1-who-checked-and-what-was-sent.md, R1-32), each with
   // its two phrases written out: a proposal, a trail entry and an audit
@@ -207,7 +207,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(90);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(92);
   // A proposal of each of the four reads as its phrase for a thing asked
   // for.
   for (const { place, name, proposed } of signoffs) {
@@ -261,7 +261,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(90);
+  expect(trail).toHaveLength(92);
   // A trail entry of each of the four reads as one of its two phrases, by
   // how the call ended.
   for (const { place, name, proposed, done } of signoffs) {
@@ -320,7 +320,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(180);
+  expect(rows).toHaveLength(184);
   // An audit entry of each of the four, carried out and failed: its two
   // phrases, each with the name as stored under it.
   for (const { place, name, proposed, done } of signoffs) {
@@ -349,7 +349,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(180);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(184);
   // An entry of the command that gives a bill its due day, carried out
   // and failed: its two phrases, each with the name as stored under it.
   expect(
@@ -365,7 +365,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   ]);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 91 + 1);
+  expect(main.querySelectorAll("option").length).toBe(8 + 93 + 1);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -861,7 +861,10 @@ const VENDOR: Schemas["VendorDetailOut"] = {
     tax_form_on_file: true,
     insured_through: "2027-01-09",
     licensed_through: "2031-03-01",
+    insurance_missing: false,
+    insurance_below: false,
   },
+  requirement: null,
   tax_forms: [
     {
       id: id(44),
@@ -876,7 +879,13 @@ const VENDOR: Schemas["VendorDetailOut"] = {
       kind: "general_liability",
       carrier: "Fenwright Surety Mutual",
       policy_number: "DEMO-GL-A",
+      begins_on: "2026-01-09",
       expires_on: "2027-01-09",
+      each_occurrence_cents: 100000000,
+      total_cents: 200000000,
+      insured_name: "Greenway Lawn Care",
+      also_insured: [],
+      name_differs: false,
       state: "expiring",
     },
   ],
@@ -1919,9 +1928,22 @@ const PAGES: Page[] = [
         ],
         next_cursor: null,
       } satisfies Schemas["VendorPage"],
+      // The card of what insurance is required
+      // (docs/specs/v3-insurance-required.md), set at a time that is the day
+      // after in Kolkata.
+      "GET /api/liability-requirement": {
+        requirement: {
+          certificate_required: false,
+          least_each_cents: null,
+          least_total_cents: null,
+          set_by: { type: "staff", id: id(47), label: "Dana Whitcombe" },
+          set_at: LATE,
+        },
+        counts: null,
+      } satisfies paths["/api/liability-requirement"]["get"]["responses"][200]["content"]["application/json"],
     },
     ready: "Greenway Lawn Care",
-    words: [],
+    words: ["Set by Dana Whitcombe on Nov 27, 2026."],
     times: 0,
   },
   {
@@ -1956,6 +1978,8 @@ const PAGES: Page[] = [
       "Standing as of Dec 15, 2026",
       "Oct 11, 2024",
       "On file, received Oct 11, 2024",
+      // The first and the last day of the certificate.
+      "Jan 9, 2026",
       "Jan 9, 2027",
       "Mar 1, 2031",
     ],

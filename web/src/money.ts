@@ -26,6 +26,17 @@ export function formatCents(cents: number): string {
   return `${cents < 0 ? "-" : ""}${groups.join(",")}.${digits.slice(-2)}`;
 }
 
+/**
+ * An amount in a sentence on the insurance a vendor must carry
+ * (docs/specs/v3-insurance-required.md): "$1,000,000.00", with the dollar
+ * sign those sentences carry. A table's amounts have none, and are written
+ * by `formatCents`, which writes the digits here too; an amount of nothing
+ * is written out, as a sentence has no empty cell.
+ */
+export function requiredMoney(cents: number): string {
+  return `$${cents === 0 ? "0.00" : formatCents(cents)}`;
+}
+
 // --- The money pages ---------------------------------------------------------
 //
 // The Bank reconciliation page and the Statements page write money as an

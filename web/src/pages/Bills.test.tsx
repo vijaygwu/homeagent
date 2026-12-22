@@ -3015,7 +3015,7 @@ function confirmedVendors(): [string, string[]][] {
 
 // protects=V2-29: a bill whose vendor is not in good standing carries the standing's amber pill after the vendor's link, with the words the one table gives it and the answer's own number of days; a bill whose vendor is in good standing, or has a null standing, or has none in the answer at all, has its cell as it was;
 // fails_when=the mark is missing, stands before the link or in another cell, has other words or another colour, a vendor in good standing or with no standing gains an element or a word, or the status pill of a row changes;
-// no_claim=five bills of five vendors, answered by the test; the standing itself is the server's to work out.
+// no_claim=seven bills of seven vendors, answered by the test; the standing itself is the server's to work out.
 test("a bill's row carries its vendor's mark after the link, and no other row changes", async () => {
   const noStanding = billOfVendor(5, "paid", "No Standing Paving", null);
   // An answer of before this piece: the vendor has no `standing` at all.
@@ -3038,6 +3038,15 @@ test("a bill's row carries its vendor's mark after the link, and no other row ch
       soon_days: 30,
     }),
     { ...noStanding, vendor: bare as Bill["vendor"] },
+    // The two of docs/specs/v3-insurance-required.md.
+    billOfVendor(6, "open", "Bare Roofing", {
+      state: "insurance_missing",
+      soon_days: 30,
+    }),
+    billOfVendor(7, "approved", "Low Paving", {
+      state: "insurance_below",
+      soon_days: 30,
+    }),
   ];
   stubFetch({ ...reads(() => bills) });
   renderPage(ADMIN, `${PAGE}?status=all`);
@@ -3058,6 +3067,14 @@ test("a bill's row carries its vendor's mark after the link, and no other row ch
     ["Good Plumbing", ["a.row-link"]],
     ["Lapsed Roofing License expired", ["a.row-link", "span.pill amber"]],
     ["No Standing Paving", ["a.row-link"]],
+    [
+      "Bare Roofing No liability insurance on file",
+      ["a.row-link", "span.pill amber"],
+    ],
+    [
+      "Low Paving Insurance below what is required",
+      ["a.row-link", "span.pill amber"],
+    ],
   ]);
   // The link is the vendor's, with nothing after its id, and the pill
   // holds its words and nothing else.
@@ -3083,6 +3100,8 @@ test("a bill's row carries its vendor's mark after the link, and no other row ch
     ["To pay", "pill amber"],
     ["Paid", "pill green"],
     ["Paid", "pill green"],
+    ["To approve", "pill amber"],
+    ["To pay", "pill amber"],
   ]);
   // Neither the words of good standing nor "Active" are written.
   expect(screen.queryByText("In good standing")).toBeNull();

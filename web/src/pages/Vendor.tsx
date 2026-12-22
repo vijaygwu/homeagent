@@ -16,6 +16,12 @@
 // page, each through its command. The page states what is on file and
 // what was paid, and gives no tax advice.
 //
+// Since docs/specs/v3-insurance-required.md a certificate is recorded with
+// what stands on it, both kinds of cover in one call, and the card says
+// under a certificate what of it is short of what the company requires. A
+// cover that has not begun is not recorded: that is told by the reader's own
+// day, `today()`, and never by the day of the address.
+//
 // Since docs/specs/m3-5-a-vendors-own-view.md the page also holds the card
 // "Portal access": the state of the vendor's login to the vendor's portal
 // and, for an admin and a manager, the buttons that invite the vendor,
@@ -30,17 +36,20 @@ import {
 } from "@tanstack/react-query";
 import {
   type FormEvent,
+  Fragment,
   type ReactNode,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { centsOf } from "../amounts";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { dayInWords, monthInWords } from "../dates";
 import { keyFor } from "../idempotency";
-import { formatCents } from "../money";
+import { formatCents, requiredMoney } from "../money";
 import { SESSION_KEY } from "../session";
 import {
   BILL,
@@ -55,8 +64,9 @@ import {
   VENDOR_RECORD_WORDS,
   VENDOR_STANDING,
 } from "../states";
-import { dayAsked } from "../today";
+import { dayAsked, today } from "../today";
 import { signInAddress as vendorSignInAddress } from "../vendor-portal/company";
+import { AmountField, amountProblem } from "./InsuranceRequired";
 import { amountText, utcDay } from "./packetText";
 import { FIRST_DAY, LAST_DAY, onOf, tradeText } from "./Vendors";
 
@@ -67,7 +77,9 @@ type Certificate = components["schemas"]["VendorInsuranceOut"];
 type License = components["schemas"]["VendorLicenseOut"];
 type Year = components["schemas"]["VendorYearOut"];
 type TaxFormPayload = components["schemas"]["RecordVendorTaxFormPayload"];
-type InsurancePayload = components["schemas"]["RecordVendorInsurancePayload"];
+type CertificatePayload =
+  components["schemas"]["Command_record_insurance_certificate_Body"]["payload"];
+type Kind = Certificate["kind"];
 type LicensePayload = components["schemas"]["RecordVendorLicensePayload"];
 type Role = StaffUser["role"];
 type Totals = components["schemas"]["VendorTotalsOut"];
@@ -149,11 +161,11 @@ function classificationText(stored: string): string {
 }
 
 // The two kinds of cover, in words.
-const COVER_TEXT: Record<InsurancePayload["kind"], string> = {
+const COVER_TEXT: Record<Kind, string> = {
   general_liability: "General liability",
   workers_compensation: "Workers' compensation",
 };
-const COVERS = Object.keys(COVER_TEXT) as InsurancePayload["kind"][];
+const COVERS = Object.keys(COVER_TEXT) as Kind[];
 
 /** The longest carrier and issuer, and the longest policy number and
  * license number, a field takes: the server's limits. */
@@ -211,11 +223,11 @@ async function postTaxForm(
 
 async function postInsurance(
   key: string,
-  payload: InsurancePayload,
+  payload: CertificatePayload,
 ): Promise<Sent> {
   try {
     const { data, response } = await api.POST(
-      "/api/commands/record_vendor_insurance",
+      "/api/commands/record_insurance_certificate",
       { body: { idempotency_key: key, payload } },
     );
     return data
@@ -263,11 +275,17 @@ type RecordCardProps<Payload> = {
   submitWords: string;
   recordedWords: string;
   command: string;
+  /** A class of the card's own, for what is drawn otherwise in it alone. */
+  own?: string;
   recording: Recording;
   /** Sends the command under a key. */
   post: (key: string, payload: Payload) => Promise<Sent>;
   /** The payload the form holds; null while a required field is empty. */
   payload: () => Payload | null;
+  /** Whether the form's own button is off, where the form says why. */
+  held?: boolean;
+  /** Told of each press of the form's own button, before anything is sent. */
+  onTry?: () => void;
   /** Empties the form's fields. */
   onClose: () => void;
   /** The fields of the form. */
@@ -291,9 +309,12 @@ function RecordCard<Payload>({
   submitWords,
   recordedWords,
   command,
+  own,
   recording,
   post,
   payload,
+  held: off = false,
+  onTry,
   onClose,
   fields,
   children,
@@ -328,6 +349,7 @@ function RecordCard<Payload>({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    onTry?.();
     const held = payload();
     // A required field left empty sends nothing.
     if (busy || held === null) {
@@ -358,7 +380,13 @@ function RecordCard<Payload>({
   }
 
   return (
-    <div className="table-card vendor-record">
+    <div
+      className={
+        own === undefined
+          ? "table-card vendor-record"
+          : `table-card vendor-record ${own}`
+      }
+    >
       <h2 className="vendor-heading" id={headingId}>
         {heading}
       </h2>
@@ -381,7 +409,7 @@ function RecordCard<Payload>({
         <form className="record-form" ref={form} onSubmit={submit}>
           <div className="record-fields">{fields}</div>
           <div className="form-buttons">
-            <button type="submit" className="primary" disabled={busy}>
+            <button type="submit" className="primary" disabled={busy || off}>
               {submitWords}
             </button>
             <button type="button" disabled={busy} onClick={close}>
@@ -500,33 +528,325 @@ function TaxForms({ rows, recording }: { rows: TaxForm[] } & RecordsProps) {
   );
 }
 
+/** What a person types of one kind of cover. */
+type CoverFields = {
+  ticked: boolean;
+  carrier: string;
+  policyNumber: string;
+  beginsOn: string;
+  expiresOn: string;
+  each: string;
+  total: string;
+};
+
+const NO_COVER: CoverFields = {
+  ticked: false,
+  carrier: "",
+  policyNumber: "",
+  beginsOn: "",
+  expiresOn: "",
+  each: "",
+  total: "",
+};
+
+/** The most names of others insured a certificate is recorded with: the
+ * server's limit. */
+const MAX_ALSO_INSURED = 10;
+
+const LAST_BEFORE_FIRST = "The last day is before the first day.";
+const NOTHING_TICKED = "Tick at least one kind of cover.";
+const TOO_MANY_NAMES = `At most ${MAX_ALSO_INSURED} names, one a line.`;
+const NAME_TOO_LONG = `A name has at most ${MAX_NAME_LENGTH} characters.`;
+const TOTAL_BELOW =
+  "The total is less than the amount for each occurrence. Is that what it says?";
+
+/** The names typed one a line, without the empty lines. */
+function namesOf(text: string): string[] {
+  return text
+    .split("\n")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+}
+
+/** What is wrong with the names of others insured; null for none. */
+function namesProblem(names: string[]): string | null {
+  if (names.length > MAX_ALSO_INSURED) {
+    return TOO_MANY_NAMES;
+  }
+  return names.some((name) => name.length > MAX_NAME_LENGTH)
+    ? NAME_TOO_LONG
+    : null;
+}
+
+/** Whether a cover begins after today. The day is the reader's own, and
+ * never the one an address names: the certificate recorded last is the one
+ * that counts, whatever day the page is read for. */
+function notBegun(cover: CoverFields): boolean {
+  return cover.beginsOn !== "" && cover.beginsOn > today();
+}
+
+/** Whether the last day stands before the first. */
+function endsBeforeItBegins(cover: CoverFields): boolean {
+  return (
+    cover.beginsOn !== "" &&
+    cover.expiresOn !== "" &&
+    cover.expiresOn < cover.beginsOn
+  );
+}
+
+/** One kind of cover on the form: the box to tick and, once it is ticked,
+ * its fields. Workers' compensation has no amounts. */
+function CoverPart({
+  kind,
+  cover,
+  onChange,
+  tried,
+}: {
+  kind: Kind;
+  cover: CoverFields;
+  onChange: (changed: Partial<CoverFields>) => void;
+  tried: boolean;
+}) {
+  const id = useId();
+  const each = centsOf(cover.each);
+  const total = centsOf(cover.total);
+  const disordered = endsBeforeItBegins(cover);
+  return (
+    <fieldset className="insurance-cover" aria-label={COVER_TEXT[kind]}>
+      <label className="insurance-tick">
+        <input
+          type="checkbox"
+          checked={cover.ticked}
+          onChange={(event) => onChange({ ticked: event.target.checked })}
+        />
+        {COVER_TEXT[kind]}
+      </label>
+      {cover.ticked && (
+        <>
+          <div className="record-fields">
+            <label>
+              Carrier
+              <input
+                className="vendor-field"
+                type="text"
+                required
+                maxLength={MAX_NAME_LENGTH}
+                value={cover.carrier}
+                onChange={(event) => onChange({ carrier: event.target.value })}
+              />
+            </label>
+            <label>
+              Policy number
+              <input
+                className="vendor-field"
+                type="text"
+                required
+                maxLength={MAX_NUMBER_LENGTH}
+                value={cover.policyNumber}
+                onChange={(event) =>
+                  onChange({ policyNumber: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              First day
+              <input
+                className="vendor-field"
+                type="date"
+                required
+                min={FIRST_DAY}
+                max={LAST_DAY}
+                value={cover.beginsOn}
+                onChange={(event) => onChange({ beginsOn: event.target.value })}
+              />
+            </label>
+            <div className="insurance-field">
+              <label>
+                Last day
+                <input
+                  className="vendor-field"
+                  type="date"
+                  required
+                  min={FIRST_DAY}
+                  max={LAST_DAY}
+                  value={cover.expiresOn}
+                  aria-invalid={disordered}
+                  aria-describedby={disordered ? id : undefined}
+                  onChange={(event) =>
+                    onChange({ expiresOn: event.target.value })
+                  }
+                />
+              </label>
+              {disordered && (
+                <p className="insurance-problem" id={id}>
+                  {LAST_BEFORE_FIRST}
+                </p>
+              )}
+            </div>
+            {kind === "general_liability" && (
+              <>
+                <AmountField
+                  label="Amount for each occurrence (optional)"
+                  value={cover.each}
+                  onChange={(value) => onChange({ each: value })}
+                  tried={tried}
+                />
+                <AmountField
+                  label="Amount in total (optional)"
+                  value={cover.total}
+                  onChange={(value) => onChange({ total: value })}
+                  tried={tried}
+                />
+              </>
+            )}
+          </div>
+          {/* It is recorded as it is, since it is what the paper says. */}
+          {kind === "general_liability" &&
+            each !== null &&
+            total !== null &&
+            total < each && <p className="insurance-note">{TOTAL_BELOW}</p>}
+          {notBegun(cover) && (
+            <p className="insurance-problem" role="status">
+              {`This cover begins on ${dayInWords(cover.beginsOn)}. Record it on or after that day: the certificate recorded last is the one that counts.`}
+            </p>
+          )}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+/** A sentence that ends in a name, with one dot at its end: a name may
+ * bring its own, as "Bright Roofs Inc." does. */
+function endingIn(sentence: string): string {
+  return sentence.endsWith(".") ? sentence : `${sentence}.`;
+}
+
+/** What stands under the row of a certificate that stands, each line only
+ * where it applies and in the spec's order. A certificate that a newer one
+ * replaced has none. */
+function linesUnder(
+  row: Certificate,
+  vendorName: string,
+  requirement: VendorDetail["requirement"],
+): { about: string; text: string }[] {
+  if (row.state === "replaced") {
+    return [];
+  }
+  const lines: { about: string; text: string }[] = [];
+  if (row.kind === "general_liability" && requirement !== null) {
+    const amounts = [
+      {
+        about: "for each occurrence",
+        recorded: row.each_occurrence_cents,
+        least: requirement.least_each_cents,
+      },
+      {
+        about: "in total",
+        recorded: row.total_cents,
+        least: requirement.least_total_cents,
+      },
+    ];
+    for (const { about, recorded, least } of amounts) {
+      if (recorded !== null && least !== null && recorded < least) {
+        lines.push({
+          about: `below ${about}`,
+          text: `${requiredMoney(recorded)} ${about}. ${requiredMoney(least)} is required.`,
+        });
+      }
+    }
+    for (const { about, recorded, least } of amounts) {
+      if (recorded === null && least !== null) {
+        lines.push({
+          about: `missing ${about}`,
+          text: `The amount ${about} is not recorded. ${requiredMoney(least)} is required.`,
+        });
+      }
+    }
+  }
+  if (row.name_differs && row.insured_name !== null) {
+    lines.push({
+      about: "name",
+      text: `${endingIn(`The certificate names ${row.insured_name}`)} ${endingIn(`This vendor is ${vendorName}`)}`,
+    });
+  }
+  if (row.also_insured.length > 0) {
+    lines.push({
+      about: "also insured",
+      text: endingIn(`Also insured: ${row.also_insured.join(", ")}`),
+    });
+  }
+  return lines;
+}
+
 function Insurance({
   rows,
   recording,
   soonDays,
-}: { rows: Certificate[] } & RecordsProps) {
-  const [kind, setKind] =
-    useState<InsurancePayload["kind"]>("general_liability");
-  const [carrier, setCarrier] = useState("");
-  const [policyNumber, setPolicyNumber] = useState("");
-  const [expiresOn, setExpiresOn] = useState("");
+  vendorName,
+  requirement,
+}: {
+  rows: Certificate[];
+  vendorName: string;
+  requirement: VendorDetail["requirement"];
+} & RecordsProps) {
+  const [insuredName, setInsuredName] = useState("");
+  const [alsoInsured, setAlsoInsured] = useState("");
+  const [covers, setCovers] = useState<Record<Kind, CoverFields>>({
+    general_liability: NO_COVER,
+    workers_compensation: NO_COVER,
+  });
+  const [tried, setTried] = useState(false);
+  const namesId = useId();
 
-  function payload(): InsurancePayload | null {
+  const names = namesOf(alsoInsured);
+  const wrongNames = namesProblem(names);
+  const ticked = COVERS.filter((kind) => covers[kind].ticked);
+
+  function payload(): CertificatePayload | null {
     if (
-      carrier.trim() === "" ||
-      policyNumber.trim() === "" ||
-      expiresOn === ""
+      insuredName.trim() === "" ||
+      wrongNames !== null ||
+      ticked.length === 0 ||
+      ticked.some((kind) => {
+        const cover = covers[kind];
+        return (
+          cover.carrier.trim() === "" ||
+          cover.policyNumber.trim() === "" ||
+          cover.beginsOn === "" ||
+          cover.expiresOn === "" ||
+          endsBeforeItBegins(cover) ||
+          notBegun(cover) ||
+          (kind === "general_liability" &&
+            (amountProblem(cover.each) !== null ||
+              amountProblem(cover.total) !== null))
+        );
+      })
     ) {
       return null;
     }
     return {
       vendor_id: recording.vendorId,
-      kind,
-      carrier: carrier.trim(),
-      policy_number: policyNumber.trim(),
-      expires_on: expiresOn,
+      insured_name: insuredName.trim(),
+      also_insured: names,
+      covers: ticked.map((kind) => {
+        const cover = covers[kind];
+        const amounts = kind === "general_liability";
+        return {
+          kind,
+          carrier: cover.carrier.trim(),
+          policy_number: cover.policyNumber.trim(),
+          begins_on: cover.beginsOn,
+          expires_on: cover.expiresOn,
+          each_occurrence_cents: amounts ? centsOf(cover.each) : null,
+          total_cents: amounts ? centsOf(cover.total) : null,
+        };
+      }),
     };
   }
+
+  const has = (kind: Kind) => rows.some((row) => row.kind === kind);
+  const oneRequired = requirement?.certificate_required === true;
 
   return (
     <RecordCard
@@ -535,78 +855,75 @@ function Insurance({
       openWords="Record a certificate"
       submitWords="Record certificate"
       recordedWords="Certificate recorded."
-      command="record_vendor_insurance"
+      command="record_insurance_certificate"
+      own="insurance-card"
       recording={recording}
       post={postInsurance}
       payload={payload}
+      held={ticked.some((kind) => notBegun(covers[kind]))}
+      onTry={() => setTried(true)}
       onClose={() => {
-        setKind("general_liability");
-        setCarrier("");
-        setPolicyNumber("");
-        setExpiresOn("");
+        setInsuredName("");
+        setAlsoInsured("");
+        setCovers({
+          general_liability: NO_COVER,
+          workers_compensation: NO_COVER,
+        });
+        setTried(false);
       }}
       fields={
         <>
-          <label>
-            Cover
-            <select
-              className="vendor-field"
-              required
-              value={kind}
-              onChange={(event) =>
-                setKind(
-                  COVERS.find((stored) => stored === event.target.value) ??
-                    "general_liability",
-                )
-              }
-            >
-              {COVERS.map((stored) => (
-                <option key={stored} value={stored}>
-                  {COVER_TEXT[stored]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Carrier
+          <label className="insurance-names">
+            Insured name
             <input
               className="vendor-field"
               type="text"
               required
               maxLength={MAX_NAME_LENGTH}
-              value={carrier}
-              onChange={(event) => setCarrier(event.target.value)}
+              value={insuredName}
+              onChange={(event) => setInsuredName(event.target.value)}
             />
           </label>
-          <label>
-            Policy number
-            <input
-              className="vendor-field"
-              type="text"
-              required
-              maxLength={MAX_NUMBER_LENGTH}
-              value={policyNumber}
-              onChange={(event) => setPolicyNumber(event.target.value)}
+          <div className="insurance-field insurance-names">
+            <label>
+              Others insured, one a line (optional)
+              <textarea
+                rows={3}
+                value={alsoInsured}
+                aria-invalid={wrongNames !== null}
+                aria-describedby={wrongNames === null ? undefined : namesId}
+                onChange={(event) => setAlsoInsured(event.target.value)}
+              />
+            </label>
+            {wrongNames !== null && (
+              <p className="insurance-problem" id={namesId}>
+                {wrongNames}
+              </p>
+            )}
+          </div>
+          {COVERS.map((kind) => (
+            <CoverPart
+              key={kind}
+              kind={kind}
+              cover={covers[kind]}
+              tried={tried}
+              onChange={(changed) =>
+                setCovers((before) => ({
+                  ...before,
+                  [kind]: { ...before[kind], ...changed },
+                }))
+              }
             />
-          </label>
-          <label>
-            Expires on
-            <input
-              className="vendor-field"
-              type="date"
-              required
-              min={FIRST_DAY}
-              max={LAST_DAY}
-              value={expiresOn}
-              onChange={(event) => setExpiresOn(event.target.value)}
-            />
-          </label>
+          ))}
+          {tried && ticked.length === 0 && (
+            <p className="insurance-problem" role="alert">
+              {NOTHING_TICKED}
+            </p>
+          )}
         </>
       }
     >
-      {rows.length === 0 ? (
-        <p className="status">No certificate on file.</p>
-      ) : (
+      {rows.length > 0 && (
         <table
           className="vendor-insurance"
           aria-labelledby="vendor-insurance-heading"
@@ -616,23 +933,69 @@ function Insurance({
               <th scope="col">Cover</th>
               <th scope="col">Carrier</th>
               <th scope="col">Policy number</th>
+              <th scope="col">Begins</th>
               <th scope="col">Expires</th>
+              <th scope="col" className="number">
+                Each occurrence
+              </th>
+              <th scope="col" className="number">
+                In total
+              </th>
               <th scope="col">State</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{COVER_TEXT[row.kind]}</td>
-                {/* Text, as the server sent it: never set as HTML. */}
-                <td>{row.carrier}</td>
-                <td>{row.policy_number}</td>
-                <td>{dayInWords(row.expires_on)}</td>
-                <StateCell state={row.state} soonDays={soonDays} />
-              </tr>
-            ))}
+            {rows.map((row) => {
+              const lines = linesUnder(row, vendorName, requirement);
+              return (
+                <Fragment key={row.id}>
+                  <tr
+                    className={lines.length > 0 ? "insurance-over" : undefined}
+                  >
+                    <td>{COVER_TEXT[row.kind]}</td>
+                    {/* Text, as the server sent it: never set as HTML. */}
+                    <td>{row.carrier}</td>
+                    <td>{row.policy_number}</td>
+                    {/* A certificate recorded before its first day and its
+                        amounts were asked for has empty cells. */}
+                    <td>{dayInWords(row.begins_on ?? "")}</td>
+                    <td>{dayInWords(row.expires_on)}</td>
+                    <td className="number">
+                      {formatCents(row.each_occurrence_cents ?? 0)}
+                    </td>
+                    <td className="number">
+                      {formatCents(row.total_cents ?? 0)}
+                    </td>
+                    <StateCell state={row.state} soonDays={soonDays} />
+                  </tr>
+                  {lines.length > 0 && (
+                    <tr className="insurance-lines">
+                      <td colSpan={8}>
+                        {/* A name is text, as the server sent it. */}
+                        {lines.map((line) => (
+                          <p key={line.about}>{line.text}</p>
+                        ))}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
+      )}
+      {rows.length === 0 && !oneRequired && (
+        <p className="status">No certificate on file.</p>
+      )}
+      {oneRequired && !has("general_liability") && (
+        <p className="insurance-missing">
+          No general liability certificate is on file. One is required.
+        </p>
+      )}
+      {(rows.length > 0 || oneRequired) && !has("workers_compensation") && (
+        <p className="insurance-absent">
+          No workers' compensation certificate is on file.
+        </p>
       )}
     </RecordCard>
   );
@@ -1645,8 +2008,12 @@ export function Vendor() {
     useQueryClient().getQueryData<StaffUser | null>(SESSION_KEY) ?? null;
 
   const vendor = useQuery({
-    // The day is part of the key, so another day fetches afresh.
+    // The day is part of the key, so another day fetches afresh. While it
+    // does, what was read of the same vendor stands, so that a form that is
+    // open when the reader's day turns keeps what was typed in it.
     queryKey: ["vendor", vendorId, on],
+    placeholderData: (before, query) =>
+      query?.queryKey[1] === vendorId ? before : undefined,
     queryFn: async (): Promise<VendorDetail | null> => {
       const { data, response } = await api.GET("/api/vendors/{vendor_id}", {
         params: { path: { vendor_id: vendorId }, query: { on } },
@@ -1662,6 +2029,14 @@ export function Vendor() {
       throw new Error(`GET vendor answered ${response.status}`);
     },
   });
+  // The last vendor read at this address. The reading of another day holds
+  // nothing of its own where it fails, and what stood before then stays.
+  const [last, setLast] = useState<{ id: string; data: VendorDetail } | null>(
+    null,
+  );
+  if (vendor.data && !vendor.isPlaceholderData && last?.data !== vendor.data) {
+    setLast({ id: vendorId, data: vendor.data });
+  }
 
   // The link back to the list carries the day the address names.
   const links = (
@@ -1689,17 +2064,23 @@ export function Vendor() {
   if (vendor.isPending) {
     return without(<p className="status">Loading vendor…</p>);
   }
-  if (vendor.isError) {
-    return without(
-      <p className="error" role="alert">
-        Could not load the vendor.{" "}
-        <button type="button" onClick={() => vendor.refetch()}>
-          Try again
-        </button>
-      </p>,
-    );
+  const failure = vendor.isError ? (
+    <p className="error" role="alert">
+      Could not load the vendor.{" "}
+      <button type="button" onClick={() => vendor.refetch()}>
+        Try again
+      </button>
+    </p>
+  ) : null;
+  const data =
+    vendor.data === undefined && last?.id === vendorId
+      ? last.data
+      : vendor.data;
+  // A failed first reading has nothing to show. A failed later one says so
+  // above what the page held: a form that is open keeps what was typed.
+  if (data === undefined) {
+    return without(failure);
   }
-  const data = vendor.data;
   if (data === null) {
     return without(<p className="status">This vendor was not found.</p>);
   }
@@ -1712,6 +2093,7 @@ export function Vendor() {
       {/* Text, as the server sent it: never set as HTML. */}
       <h1>{data.name}</h1>
       {links}
+      {failure}
       <p className="vendor-line">{line}</p>
       {standing(data)}
       <Figures totals={data.totals} />
@@ -1721,9 +2103,12 @@ export function Vendor() {
         soonDays={soonDays(data)}
       />
       <Insurance
+        key={`insurance-${data.id}`}
         rows={data.insurance}
         recording={recording(data.id)}
         soonDays={soonDays(data)}
+        vendorName={data.name}
+        requirement={data.requirement}
       />
       <Licenses
         rows={data.licenses}

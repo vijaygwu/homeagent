@@ -1006,7 +1006,10 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
       tax_form_on_file: true,
       insured_through: "2027-01-09",
       licensed_through: "2031-03-01",
+      insurance_missing: false,
+      insurance_below: false,
     },
+    requirement: null,
     tax_forms: [
       {
         id: "01960000-0000-7000-8000-0000000000f2",
@@ -1027,6 +1030,12 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
         kind: "general_liability",
         carrier: "Elmhollow General Mutual",
         policy_number: "DEMO-GL-324798",
+        begins_on: null,
+        each_occurrence_cents: null,
+        total_cents: null,
+        insured_name: null,
+        also_insured: [],
+        name_differs: false,
         expires_on: "2027-01-09",
         state: "expiring",
       },
@@ -1035,6 +1044,12 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
         kind: "general_liability",
         carrier: "Elmhollow General Mutual",
         policy_number: "DEMO-GL-324798",
+        begins_on: null,
+        each_occurrence_cents: null,
+        total_cents: null,
+        insured_name: null,
+        also_insured: [],
+        name_differs: false,
         expires_on: "2026-05-01",
         state: "replaced",
       },
@@ -1094,6 +1109,8 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
     payment: null,
   };
   stubFetch({
+    "GET /api/liability-requirement": () =>
+      json(200, { requirement: null, counts: null }),
     "GET /api/vendors": () =>
       json(200, {
         items: [
@@ -1103,6 +1120,14 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
             standing: { state: "no_tax_form", soon_days: 30 },
           }),
           item(2, { name: "Good Plumbing" }),
+          item(3, {
+            name: "Bare Roofing",
+            standing: { state: "insurance_missing", soon_days: 30 },
+          }),
+          item(4, {
+            name: "Low Paving",
+            standing: { state: "insurance_below", soon_days: 30 },
+          }),
         ],
         next_cursor: null,
       }),
@@ -1151,6 +1176,8 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
   expect(pills(list.container)).toEqual([
     ["Inactive", "pill grey"],
     ["No tax form on file", "pill amber"],
+    ["No liability insurance on file", "pill amber"],
+    ["Insurance below what is required", "pill amber"],
   ]);
   list.unmount();
   queryClient.clear();

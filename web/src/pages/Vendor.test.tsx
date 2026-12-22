@@ -108,6 +108,7 @@ const EVERGREEN: VendorDetail = {
   insurance: [],
   licenses: [],
   by_year: [],
+  requirement: null,
 };
 
 function bill(number: number, more: Partial<VendorBill> = {}): VendorBill {
@@ -865,7 +866,7 @@ type Role = StaffUser["role"];
 type Sent = { idempotency_key: string; payload: Record<string, unknown> };
 
 const TAX_FORM = "/api/commands/record_vendor_tax_form";
-const INSURANCE = "/api/commands/record_vendor_insurance";
+const INSURANCE = "/api/commands/record_insurance_certificate";
 const LICENSE = "/api/commands/record_vendor_license";
 // A name for the instructions a threshold was read in: the page shows the
 // name the answer holds, whatever it is.
@@ -887,6 +888,8 @@ function standing(
     tax_form_on_file: true,
     insured_through: null,
     licensed_through: null,
+    insurance_missing: false,
+    insurance_below: false,
     ...more,
   };
 }
@@ -926,7 +929,13 @@ const ON_FILE: Pick<VendorDetail, "tax_forms" | "insurance" | "licenses"> = {
       kind: "general_liability",
       carrier: "Fenwright <b>Surety</b> Mutual",
       policy_number: "DEMO-GL-458311",
+      begins_on: "2026-01-09",
       expires_on: "2027-01-09",
+      each_occurrence_cents: 100_000_000,
+      total_cents: 200_000_000,
+      insured_name: "Evergreen Landscaping LLC",
+      also_insured: [],
+      name_differs: false,
       state: "expiring",
     },
     {
@@ -934,6 +943,12 @@ const ON_FILE: Pick<VendorDetail, "tax_forms" | "insurance" | "licenses"> = {
       kind: "general_liability",
       carrier: "Fenwright <b>Surety</b> Mutual",
       policy_number: "DEMO-GL-458311",
+      begins_on: null,
+      each_occurrence_cents: null,
+      total_cents: null,
+      insured_name: null,
+      also_insured: [],
+      name_differs: false,
       expires_on: "2026-06-30",
       state: "replaced",
     },
@@ -942,6 +957,12 @@ const ON_FILE: Pick<VendorDetail, "tax_forms" | "insurance" | "licenses"> = {
       kind: "workers_compensation",
       carrier: "Corvane General Mutual",
       policy_number: "DEMO-WC-000042",
+      begins_on: null,
+      each_occurrence_cents: null,
+      total_cents: null,
+      insured_name: null,
+      also_insured: [],
+      name_differs: false,
       expires_on: "2031-05-01",
       state: "in_force",
     },
@@ -1013,11 +1034,23 @@ async function fill(field: HTMLElement, value: string) {
 
 // protects=V2-27: a vendor's standing stands where "Active" stood: an amber pill with the words of a state that is not good, plain words for good standing, the grey pill before it for a vendor that is not active, and under them a quiet line with the day the standing is of, which is the answer's own;
 // fails_when=a state has other words or another colour, "In good standing" is drawn as a pill, the grey pill is missing or stands after the standing, the number of days is not the answer's, or the line shows the day the page asked with and not the day the answer holds;
-// no_claim=twelve answers, given by the test; a null standing, which shows nothing, is held by the test of the name and the line above.
+// no_claim=ten answers, given by the test; a null standing, which shows nothing, is held by the test of the name and the line above.
 test.each([
   ["no_tax_form", 30, true, ["No tax form on file", "pill amber"]],
   ["insurance_expired", 30, true, ["Insurance expired", "pill amber"]],
   ["license_expired", 30, true, ["License expired", "pill amber"]],
+  [
+    "insurance_missing",
+    30,
+    true,
+    ["No liability insurance on file", "pill amber"],
+  ],
+  [
+    "insurance_below",
+    30,
+    true,
+    ["Insurance below what is required", "pill amber"],
+  ],
   [
     "insurance_expiring",
     30,
@@ -1139,7 +1172,10 @@ test("the three cards of what is on file, their columns, their days and their st
     "Cover",
     "Carrier",
     "Policy number",
+    "Begins",
     "Expires",
+    "Each occurrence",
+    "In total",
     "State",
   ]);
   expect(cellsOf(cover)).toEqual([
@@ -1147,7 +1183,10 @@ test("the three cards of what is on file, their columns, their days and their st
       ["General liability", []],
       ["Fenwright <b>Surety</b> Mutual", []],
       ["DEMO-GL-458311", []],
+      ["Jan 9, 2026", []],
       ["Jan 9, 2027", []],
+      ["1,000,000.00", []],
+      ["2,000,000.00", []],
       // The number is the answer's.
       ["Expires within 45 days", ["pill amber"]],
     ],
@@ -1155,14 +1194,21 @@ test("the three cards of what is on file, their columns, their days and their st
       ["General liability", []],
       ["Fenwright <b>Surety</b> Mutual", []],
       ["DEMO-GL-458311", []],
+      // No first day and no amount was recorded: empty cells.
+      ["", []],
       ["Jun 30, 2026", []],
+      ["", []],
+      ["", []],
       ["Replaced", []],
     ],
     [
       ["Workers' compensation", []],
       ["Corvane General Mutual", []],
       ["DEMO-WC-000042", []],
+      ["", []],
       ["May 1, 2031", []],
+      ["", []],
+      ["", []],
       ["In force", []],
     ],
   ]);
@@ -1527,14 +1573,28 @@ test.each([
     expect(form?.previousElementSibling?.tagName).toBe("TABLE");
   }
   expect(container.querySelectorAll("form")).toHaveLength(3);
-  // The fields of each form, each required, with the server's limits.
+  // The kinds of cover are two boxes, neither ticked, and the fields of one
+  // stand under it once it is ticked.
+  const boxes = within(cards[1] as HTMLElement).getAllByRole(
+    "checkbox",
+  ) as HTMLInputElement[];
+  expect(boxes.map((box) => box.checked)).toEqual([false, false]);
+  expect(cards[1]?.querySelectorAll("form label")).toHaveLength(4);
+  for (const box of boxes) {
+    await userEvent.click(box);
+  }
+  // The fields of each form, with the server's limits. Each is required
+  // but the names of others insured, the boxes and the two amounts.
   const fields = cards.map((card) =>
     Array.from(card.querySelectorAll("form label"), (label) => {
-      const field = label.querySelector("input, select") as
+      const field = label.querySelector("input, select, textarea") as
         | HTMLInputElement
         | HTMLSelectElement;
       return [
-        label.firstChild?.textContent,
+        // A box stands before its words, and every other field after them.
+        (field as HTMLInputElement).type === "checkbox"
+          ? label.textContent
+          : label.firstChild?.textContent,
         field.tagName === "SELECT"
           ? "select"
           : (field as HTMLInputElement).type,
@@ -1549,10 +1609,20 @@ test.each([
       ["Tax classification", "select", true, -1],
     ],
     [
-      ["Cover", "select", true, -1],
+      ["Insured name", "text", true, 200],
+      ["Others insured, one a line (optional)", "textarea", false, -1],
+      ["General liability", "checkbox", false, -1],
       ["Carrier", "text", true, 200],
       ["Policy number", "text", true, 40],
-      ["Expires on", "date", true, -1],
+      ["First day", "date", true, -1],
+      ["Last day", "date", true, -1],
+      ["Amount for each occurrence (optional)", "text", false, -1],
+      ["Amount in total (optional)", "text", false, -1],
+      ["Workers' compensation", "checkbox", false, -1],
+      ["Carrier", "text", true, 200],
+      ["Policy number", "text", true, 40],
+      ["First day", "date", true, -1],
+      ["Last day", "date", true, -1],
     ],
     [
       ["License number", "text", true, 40],
@@ -1560,8 +1630,7 @@ test.each([
       ["Expires on", "date", true, -1],
     ],
   ]);
-  // The seven classifications, after an empty choice, and the two kinds
-  // of cover.
+  // The seven classifications, after an empty choice.
   expect(
     Array.from(
       (
@@ -1580,19 +1649,6 @@ test.each([
     ["trust_or_estate", "Trust or estate"],
     ["limited_liability_company", "Limited liability company"],
     ["other", "Other"],
-  ]);
-  expect(
-    Array.from(
-      (
-        within(cards[1] as HTMLElement).getByLabelText(
-          "Cover",
-        ) as HTMLSelectElement
-      ).options,
-      (option) => [option.value, option.textContent],
-    ),
-  ).toEqual([
-    ["general_liability", "General liability"],
-    ["workers_compensation", "Workers' compensation"],
   ]);
   // Each form has its own button and "Cancel", which closes it and sends
   // nothing.
@@ -1643,7 +1699,7 @@ test("each form sends its one command, and a carried-out command closes the form
     [DETAIL]: () => json(200, withRecords(recorded === 0 ? {} : ON_FILE)),
     [PORTAL]: portalWaits,
     [`POST ${TAX_FORM}`]: done({ tax_form_id: VENDOR_ID }),
-    [`POST ${INSURANCE}`]: done({ certificate_id: VENDOR_ID }),
+    [`POST ${INSURANCE}`]: done({}),
     [`POST ${LICENSE}`]: done({ license_id: VENDOR_ID }),
   });
   renderAs(staff("accountant"));
@@ -1686,9 +1742,12 @@ test("each form sends its one command, and a carried-out command closes the form
   await userEvent.click(
     within(card).getByRole("button", { name: "Record a certificate" }),
   );
-  await userEvent.selectOptions(
-    within(card).getByLabelText("Cover"),
-    "Workers' compensation",
+  await userEvent.type(
+    within(card).getByLabelText("Insured name"),
+    " Evergreen Landscaping LLC ",
+  );
+  await userEvent.click(
+    within(card).getByRole("checkbox", { name: "Workers' compensation" }),
   );
   await userEvent.type(
     within(card).getByLabelText("Carrier"),
@@ -1698,7 +1757,8 @@ test("each form sends its one command, and a carried-out command closes the form
     within(card).getByLabelText("Policy number"),
     "DEMO-WC-000042",
   );
-  await fill(within(card).getByLabelText("Expires on"), "2031-05-01");
+  await fill(within(card).getByLabelText("First day"), "2026-05-01");
+  await fill(within(card).getByLabelText("Last day"), "2031-05-01");
   await userEvent.click(
     within(card).getByRole("button", { name: "Record certificate" }),
   );
@@ -1709,10 +1769,19 @@ test("each form sends its one command, and a carried-out command closes the form
   expect((await sentTo(calls, INSURANCE)).map((sent) => sent.payload)).toEqual([
     {
       vendor_id: VENDOR_ID,
-      kind: "workers_compensation",
-      carrier: "Corvane General Mutual",
-      policy_number: "DEMO-WC-000042",
-      expires_on: "2031-05-01",
+      insured_name: "Evergreen Landscaping LLC",
+      also_insured: [],
+      covers: [
+        {
+          kind: "workers_compensation",
+          carrier: "Corvane General Mutual",
+          policy_number: "DEMO-WC-000042",
+          begins_on: "2026-05-01",
+          expires_on: "2031-05-01",
+          each_occurrence_cents: null,
+          total_cents: null,
+        },
+      ],
     },
   ]);
 
@@ -1922,7 +1991,7 @@ test("a form opens with the keyboard's place in its first field, and gives it ba
 
   const forms: [string, string, string][] = [
     ["Tax form", "Record a tax form", "Received on"],
-    ["Insurance", "Record a certificate", "Cover"],
+    ["Insurance", "Record a certificate", "Insured name"],
     ["Licenses", "Record a license", "License number"],
   ];
   for (const [heading, words, first] of forms) {

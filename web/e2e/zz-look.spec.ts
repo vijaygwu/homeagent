@@ -514,6 +514,7 @@ test("photographs the vendors and one vendor's page", async ({ page }) => {
   await page.goto("/vendors");
   await expect(heading("Vendors")).toBeVisible();
   await page.locator("table.vendors tbody tr").first().waitFor();
+  await page.getByText("No insurance requirement is set.").waitFor();
   await photograph(page, "21-vendors");
 
   // The vendor the helper chooses, found by its name and opened by its
@@ -1459,6 +1460,7 @@ test("photographs the vendors' records", async ({ page }) => {
   await page.goto(`/vendors?on=${day}&show=attention`);
   await expect(heading("Vendors")).toBeVisible();
   await expect(page.locator("table.vendors tbody tr")).toHaveCount(5);
+  await page.getByText("No insurance requirement is set.").waitFor();
   await photograph(page, "48-vendors-attention");
 
   // The page of the vendor with expired insurance, as of that day.

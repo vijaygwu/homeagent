@@ -254,6 +254,13 @@ FENCED_TABLES = {
     "architectural_decide_by": ("company_id", 0),
     "architectural_decision": ("company_id", 0),
     "architectural_reading": ("company_id", 0),
+    # What insurance a vendor must carry, and what stands on a certificate
+    # beside its days. The fixture gains nothing: neither command of the
+    # two is among its 57, and the certificate it records has no detail.
+    # vendors/tests/test_insurance_tables.py holds a row of each for each
+    # of two companies and shows that neither reads the other's.
+    "liability_requirement": ("company_id", 0),
+    "vendor_insurance_detail": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -502,6 +509,9 @@ SAME_COMPANY_REFERENCES = {
     ("architectural_reading", "association_id", "association"),
     ("architectural_reading", "agent_id", "agent"),
     ("architectural_reading", "proposal_id", "proposal"),
+    # What stands on a certificate names its certificate, and what is
+    # required names nothing but its company.
+    ("vendor_insurance_detail", "certificate_id", "vendor_insurance_certificate"),
 }
 
 
