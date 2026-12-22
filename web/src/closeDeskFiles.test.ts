@@ -85,7 +85,7 @@ test("the desk's browser file stands outside the first run, and runs alone after
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-18)).toEqual([
+  expect(lines.slice(-19)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -100,6 +100,7 @@ test("the desk's browser file stands outside the first run, and runs alone after
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-replies.config.ts",
     "scripts/check_violation_follow.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.violations.config.ts",
+    "scripts/check_owner_questions.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.vendor-submissions.config.ts",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts",

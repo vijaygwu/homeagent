@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
-// A question an owner asks in the portal, answered by a person
+// Two questions an owner asks in the portal: one the assistant drafts an
+// answer to, which a person approves, and one a person replies to
 // (docs/specs/m4-3-homeowner-assistant.md, "The gate"), against the real
 // server.
 //
@@ -13,8 +14,9 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 // ask one question, has the manager the world assigns that association
 // reply, and has the owner read the reply. A question and a reply are never
 // changed or deleted, and an owner is invited once, so this file passes
-// once for each database `make check` builds. It leaves no question that
-// waits.
+// once for each database `make check` builds. Of its own
+// it leaves no question that waits; the four that
+// scripts/check_owner_questions.sh left before it still do.
 //
 // People, homes, the association and the staff are the world's files'; no
 // name of the world is written here. The question and the reply are
@@ -27,9 +29,29 @@ const NARROW = { width: 390, height: 844 };
 const LOOK_DIR = "/repo/var/look";
 const THE_OWNERS_PAGE = "120-owner-asked-question";
 const THE_STAFFS_PAGE = "121-owner-question-staff";
-const NAMES = [THE_STAFFS_PAGE, THE_OWNERS_PAGE];
+// The numbers between are the vendors' invoices', whose file came first.
+const THE_DRAFT = "124-owner-question-drafted-answer";
+const THE_CARD = "125-agents-homeowner-assistant-card";
+const NAMES = [THE_DRAFT, THE_STAFFS_PAGE, THE_OWNERS_PAGE, THE_CARD];
 const taken: string[] = [];
 
+const DOCUMENTS_FILE = "/repo/var/world/seed-1-full/documents.jsonl";
+// The questions the script before this file left for a person: three with a
+// drafted answer and one with none.
+const LEFT_WAITING = 4;
+// The assistant's card once this file has decided: three of the script's
+// drafts wait; its roof and this file's pets were approved; and its two
+// questions with no answer and this file's own needed a person.
+const CARD: [string, string][] = [
+  ["To decide", "3"],
+  ["Posted with no person between", "0"],
+  ["Carried out as proposed", "2"],
+  ["Rejected", "0"],
+  ["Stopped: a person was needed", "3"],
+  ["Its owner then asked for a person", "0"],
+];
+
+const SUGGESTED = "How many pets may I keep?";
 const QUESTION = "May I plant a small tree beside my front door?";
 const REPLY =
   "Yes, a small tree is fine.\nPlease keep it a step away from the path.";
@@ -78,6 +100,28 @@ function cast() {
     }
   }
   throw new Error(`no owner of one home in ${ASSOCIATION_KEY}`);
+}
+
+/** The first sentence that holds "pets" of the section "Pets" of the
+ * association's documents, from the world's own file. */
+function firstSentenceOnPets(): string {
+  type Document = {
+    association: string;
+    sections: { heading: string; body: string }[];
+  };
+  const sections = readFileSync(DOCUMENTS_FILE, "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line): Document => JSON.parse(line))
+    .filter((document) => document.association === ASSOCIATION_KEY)
+    .flatMap((document) => document.sections)
+    .filter(({ heading }) => heading === "Pets");
+  expect(sections, "one section on pets").toHaveLength(1);
+  const sentence = (sections[0]?.body ?? "")
+    .split(/(?<=\.)\s+/)
+    .find((words) => /pets/i.test(words));
+  expect(sentence, "a sentence on pets").toBeTruthy();
+  return sentence ?? "";
 }
 
 /** A page of its own, signed in as a staff member. */
@@ -153,10 +197,14 @@ async function setsPassword(page: Page, link: string): Promise<string> {
   }
 }
 
-test("an owner asks a question in the portal, a manager replies, and the owner reads the reply", async ({
+// protects=criterion 20 of docs/specs/m4-3-homeowner-assistant.md, in a real browser: an owner a manager invited presses a suggested question and writes one of their own; the assistant's stand-in, which calls no model, drafts an answer to the first, which waits for a person, and finds nothing for the second; the manager approves the first, reads why the second needs a person and replies; the owner reads both, the first with the section's own words; and the Agents page counts what became of the assistant's questions;
+// fails_when=the owner's page does not say that an automated assistant answers, offers other than six suggested questions, or shows a draft before it was approved; the drafted answer quotes other words than the first sentence on pets of the world's documents; Approve or Reply does not leave its question finished; the list does not hold the four questions scripts/check_owner_questions.sh left waiting, before and after; the assistant's card is not the seventh or its counts are other than these; or a page is wider than its window at 1440 by 960 or at 390 by 844;
+// no_claim=Chromium only; the stand-in is no model; the four questions of the script are opened by nothing here.
+test("an owner asks two questions, a manager approves one answer and replies to the other, and the owner reads both", async ({
   browser,
 }) => {
   const { company, association, manager, home, person } = cast();
+  const quotation = firstSentenceOnPets();
   const staff = await signedInStaff(browser, manager);
 
   // The manager invites the owner from the association's owners page.
@@ -180,45 +228,93 @@ test("an owner asks a question in the portal, a manager replies, and the owner r
   const came = await setsPassword(owner, link);
   expect(came, "the owner opens the link and sets a password").toBe("done");
 
-  // Nothing waits before the owner asks.
-  await expect(staff.getByText("No question waits.")).toBeVisible();
+  // What the script before this file left waiting, and nothing more.
+  const rows = staff.locator(".owner-question-table tbody tr");
+  await expect(rows).toHaveCount(LEFT_WAITING);
 
-  // The owner goes from their homes to the page and asks.
+  // The owner goes from their homes to the page, which says who answers.
   await owner.getByRole("link", { name: "Ask a question" }).click();
   await expect(owner).toHaveURL(/\/portal\/ask$/);
+  await expect(owner.getByText("An automated assistant answers")).toBeVisible();
   await expect(
     owner.getByText("You have not asked a question yet."),
   ).toBeVisible();
   await expect(
     owner.getByText(`Your question is about ${home.label}, ${home.street}.`),
   ).toBeVisible();
-  await owner.getByRole("textbox", { name: "Your question" }).fill(QUESTION);
-  await owner.getByRole("button", { name: "Send question" }).click();
-  await expect(
-    owner.getByText(`Your question was sent to the staff of ${company}.`),
-  ).toBeVisible();
-  const asked = owner.locator(".ask-list > li");
-  await expect(asked).toHaveCount(1);
-  await expect(asked).toContainText(QUESTION);
-  await expect(asked).toContainText(
-    `Sent to the staff of ${company}. Their reply will be shown here.`,
-  );
 
-  // The manager finds it on Work, which names it by its home and holds
-  // none of its text, and follows it to its own address.
-  await staff.goto("/work");
-  const waits = staff.locator('main a[href^="/owner-questions/"]');
-  await expect(waits).toHaveCount(1);
-  await expect(waits).toContainText(home.label);
-  await expect(staff.getByRole("main")).not.toContainText(QUESTION);
-  await waits.click();
-  await expect(staff).toHaveURL(/\/owner-questions\/[0-9a-f-]{36}$/);
+  // One suggested question, by its button, which fills the text box.
+  const box = owner.getByRole("textbox", { name: "Your question" });
+  const send = owner.getByRole("button", { name: "Send question" });
+  const sent = owner.getByText(
+    `Your question was sent to the staff of ${company}.`,
+  );
+  const asked = owner.locator(".ask-list > li");
+  await expect(owner.locator(".ask-suggested button")).toHaveCount(6);
+  await owner.getByRole("button", { name: SUGGESTED, exact: true }).click();
+  await expect(box).toHaveValue(SUGGESTED);
+  await send.click();
+  await expect(sent).toBeVisible();
+  await expect(asked).toHaveCount(1);
+  // And one of their own.
+  await box.fill(QUESTION);
+  await send.click();
+  await expect(asked).toHaveCount(2);
+  await expect(sent).toBeVisible();
+  // Newest first. Neither shows an answer: a person has both.
+  const own = asked.filter({ hasText: QUESTION });
+  const suggested = asked.filter({ hasText: SUGGESTED });
+  for (const one of [own, suggested]) {
+    await expect(one).toContainText(
+      `Sent to the staff of ${company}. Their reply will be shown here.`,
+    );
+    await expect(one.locator(".assistant-answer")).toHaveCount(0);
+  }
+
+  // The manager opens the drafted answer from the list and approves it.
+  await staff.reload();
+  await expect(rows).toHaveCount(LEFT_WAITING + 2);
+  const rowOf = (text: string) =>
+    rows
+      .filter({ hasText: person.full_name })
+      .filter({ hasText: association })
+      .filter({ hasText: text });
+  await expect(rowOf(SUGGESTED)).toContainText("To decide");
+  await rowOf(SUGGESTED).getByRole("link").click();
+  await expect(staff).toHaveURL(/\/owner-questions\/[0-9a-f-]{36}/);
   const pane = staff.locator(".owner-question-pane");
+  await expect(pane.locator(".owner-question-text")).toHaveText(SUGGESTED);
+  const draft = pane.locator(".owner-question-draft");
+  await expect(draft.locator("blockquote")).toHaveText(quotation);
+  await expectFits(staff, "the staff's page with a drafted answer");
+  await photograph(staff, THE_DRAFT);
+  await staff.setViewportSize(NARROW);
+  await expectFits(staff, "a drafted answer at 390 by 844");
+  await staff.setViewportSize(WIDE);
+  await draft.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(pane.locator(".owner-question-posted blockquote")).toHaveText(
+    quotation,
+  );
+  await expect(draft).toHaveCount(0);
+  await expect(rows).toHaveCount(LEFT_WAITING + 1);
+
+  // The other is on Work, which names it by its home and holds none of its
+  // text, and which leads to its own address.
+  await staff.goto("/work");
+  const waits = staff
+    .locator('main a[href^="/owner-questions/"]')
+    .filter({ hasText: home.label });
+  await expect(waits.first()).toBeVisible();
+  await expect(staff.getByRole("main")).not.toContainText(QUESTION);
+  await staff.goto("/owner-questions");
+  await rowOf(QUESTION).getByRole("link").click();
   await expect(
     pane.getByRole("heading", { name: `Question from ${person.full_name}` }),
   ).toBeVisible();
   await expect(pane.locator(".owner-question-text")).toHaveText(QUESTION);
-  await expect(pane.getByText("Nobody has replied yet.")).toBeVisible();
+  await expect(
+    pane.getByText("The assistant found nothing that answers this."),
+  ).toBeVisible();
   await expectFits(staff, "the staff's page with a question that waits");
   await photograph(staff, THE_STAFFS_PAGE);
   await staff.setViewportSize(NARROW);
@@ -229,23 +325,41 @@ test("an owner asks a question in the portal, a manager replies, and the owner r
   await pane.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(pane.locator(".owner-question-reply")).toHaveText(REPLY);
   await expect(pane.getByRole("textbox")).toHaveCount(0);
-  await expect(staff.getByText("No question waits.")).toBeVisible();
+  // Nothing this file asked waits.
+  await expect(rows).toHaveCount(LEFT_WAITING);
 
-  // The owner reads the reply where they asked.
+  // The owner reads both where they asked.
   await owner.reload();
-  await expect(asked).toHaveCount(1);
-  await expect(asked).toContainText(`Reply from the staff of ${company}, `);
-  await expect(asked.locator(".ask-reply .ask-words")).toHaveText(REPLY);
-  await expectFits(owner, "the owner's page with a reply");
+  await expect(asked).toHaveCount(2);
+  await expect(suggested.locator("blockquote")).toHaveText(quotation);
+  await expect(
+    suggested.getByRole("button", { name: "Ask a person" }),
+  ).toBeVisible();
+  await expect(own).toContainText(`Reply from the staff of ${company}, `);
+  await expect(own.locator(".ask-reply .ask-words")).toHaveText(REPLY);
+  await expectFits(owner, "the owner's page with an answer and a reply");
   await photograph(owner, THE_OWNERS_PAGE);
   await owner.setViewportSize(NARROW);
   await expectFits(owner, "the owner's page at 390 by 844");
-  await expect(
-    owner.getByRole("button", { name: "Send question" }),
-  ).toBeVisible();
+  await expect(send).toBeVisible();
+
+  // The assistant's card, the seventh: the script's six questions and
+  // these two.
+  await staff.goto("/agents");
+  const cards = staff.locator("main section.agent-card");
+  await expect(cards).toHaveCount(7);
+  await expect(cards.nth(6).locator("h3")).toHaveText("Homeowner assistant");
+  const counts = cards.nth(6).locator("dl > div");
+  await expect(counts).toHaveCount(CARD.length);
+  for (const [place, [label, count]] of CARD.entries()) {
+    await expect(counts.nth(place).locator("dt")).toHaveText(label);
+    await expect(counts.nth(place).locator("dd")).toHaveText(count);
+  }
+  await expectFits(staff, "the Agents page");
+  await photograph(staff, THE_CARD);
 });
 
-// The photographs a run wrote are the two named above.
-test("the run took the two photographs it names", () => {
+// The photographs a run wrote are the four named above.
+test("the run took the four photographs it names", () => {
   expect(taken).toEqual(NAMES);
 });

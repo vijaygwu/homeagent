@@ -88,7 +88,7 @@ from world.tests.upkeeping import SMALL_ENTRIES_2, the_four_steps_said
 # kinds (docs/specs/m4-7-3-three-more-kinds.md). Written out here, not
 # taken from the code.
 BEFORE = 69
-ALL = 77
+ALL = 78
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
@@ -239,7 +239,7 @@ def test_the_two_steps_are_the_demos_70th_and_71st() -> None:
     """protects=a copy that holds what the first 69 steps loaded gains the
     owners' emails at its next load, after its documents are recorded,
     since the two steps come after every step it holds;
-    fails_when=the list holds another number of steps than 77, one of the
+    fails_when=the list holds another number of steps than 78, one of the
     two steps is missing or stands twice, the two stand anywhere but as
     the 70th and the 71st, in that order, are given anything but the
     folder, the second writes another report than the one `load_demo`
