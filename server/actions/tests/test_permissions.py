@@ -120,6 +120,9 @@ SYSTEM_ACTOR_FILES = {
     # M2-3: architectural requests, where the system sends one for a
     # signed-in owner.
     "architectural/submitting.py",
+    # M4-8: the same app's log of what the Architectural request agent found,
+    # where the system records it.
+    "architectural/reading_log.py",
 }
 
 
@@ -130,7 +133,8 @@ def test_system_actor_is_built_only_by_the_loader_and_tests() -> None:
     world/vendor_records_load.py, world/staff_names_load.py,
     world/inspections_load.py, agents/inspection.py, agents/owner_reply.py,
     assistant/asking.py, vendorportal/submitting.py,
-    architectural/submitting.py and tests/ folders."""
+    architectural/submitting.py, architectural/reading_log.py and tests/
+    folders."""
     call = re.compile(r"Actor\s*\.\s*system\s*\(")
     offenders = []
     scanned = 0

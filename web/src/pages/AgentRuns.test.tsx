@@ -744,6 +744,18 @@ const LISTED_AS: Record<
     subject: ["Taylor Homeowners Association", "0042", "2025-03-05"],
     words: "Taylor Homeowners Association · 0042 · Mar 5, 2025",
   },
+  // A request to change a home
+  // (docs/specs/m4-8-architectural-request-agent.md): the association, the
+  // home and the day it was sent, and never its text. Its runs are held by
+  // `AgentRunsArchitectural.test.tsx`.
+  architectural_reading: {
+    agent: {
+      id: "01960000-0000-7000-8000-0000000000e8",
+      name: "Architectural request agent",
+    },
+    subject: ["Taylor Homeowners Association", "0042", "2025-03-05"],
+    words: "Taylor Homeowners Association · 0042 · Mar 5, 2025",
+  },
 };
 
 // protects=C1-9: the Agents page lists what every agent did: each run with its agent's name, what it worked on as the link to the run, and what came of it in the words and the pill its agent's own page gives that state;

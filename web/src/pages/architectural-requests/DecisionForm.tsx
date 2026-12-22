@@ -34,6 +34,8 @@ const ANSWERS = Object.keys(ANSWER) as Outcome[];
 
 type Props = {
   correction: boolean;
+  /** Whether the keyboard starts at the text, which was filled in. */
+  atText: boolean;
   values: Values;
   onValues: (values: Values) => void;
   /** The line that names the chosen section, where a choice puts the
@@ -48,6 +50,7 @@ type Props = {
 
 export function DecisionForm({
   correction,
+  atText,
   values,
   onValues,
   sectionLine,
@@ -61,8 +64,10 @@ export function DecisionForm({
   const words = useRef<HTMLTextAreaElement>(null);
   // Continue was pressed with no section chosen.
   const [needsSection, setNeedsSection] = useState(false);
+  // Where the keyboard starts is settled as the form is drawn first.
+  const start = useRef(atText);
   useEffect(() => {
-    first.current?.focus();
+    ((start.current ? words.current : null) ?? first.current)?.focus();
   }, []);
   const { outcome, section } = values;
 

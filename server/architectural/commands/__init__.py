@@ -1,7 +1,7 @@
 """The commands of architectural requests. Importing this package registers
-the three there are: the one by which the system sends a request for an
-owner, and the two by which a person records the day to decide by and what
-was decided."""
+the four there are: the one by which the system sends a request for an
+owner, the one by which it records what the agent found for a request, and
+the two by which a person records the day to decide by and what was decided."""
 
 from importlib import import_module
 from uuid import UUID
@@ -51,6 +51,7 @@ def no_nul(value: str) -> str:
 # Imported after the helpers, which the command modules take from here.
 for _module in (
     "decide_architectural_request",
+    "log_architectural_reading",
     "record_architectural_decide_by_day",
     "submit_architectural_request",
 ):

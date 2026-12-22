@@ -362,6 +362,7 @@ def test_staff_read_a_row_and_the_whole_request(world: World, asker: Asker) -> N
         "sent_at": iso_utc(row.created_at),
         "status": "denied",
         "decide_by": day(30),
+        "silence_approves": False,
     }
     records = {found.id: found for found in ArchitecturalDecision.objects.all()}
     recorded_day = row.architecturaldecideby_set.get()
@@ -402,6 +403,7 @@ def test_staff_read_a_row_and_the_whole_request(world: World, asker: Asker) -> N
         ],
         "may_correct": True,
         "company_name": world.company.name,
+        "reading": None,
     }
 
 

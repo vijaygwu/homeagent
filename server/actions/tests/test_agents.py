@@ -10,6 +10,7 @@ from actions.execute import autonomy_level, spend_cap_cents
 from actions.models import Agent, AutonomySetting, Proposal, SpendCap
 from actions.registry import CONTROL_COMMANDS
 from actions.tests.world import World, audit_entry_of, table_counts
+from architectural.tests.raw_rows import request_row
 from assistant.tests.raw_rows import a_login, question_row
 from conftest import TwoCompanies, agent_actor, executed, run_command, staff_actor
 from correspondence.tests.raw_rows import insert
@@ -280,6 +281,7 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "ask_for_a_person",
         "log_assistant_reading",
         "submit_architectural_request",
+        "log_architectural_reading",
     }
     # The payload validator refuses an autonomy row for a control command,
     # so the rows that try to open the door are inserted through the ORM.
@@ -295,6 +297,13 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
     asked = insert(
         "owner_question",
         question_row(
+            world.company.id, login_id, world.company.association_ids[0], unit_id
+        ),
+    )
+    # And a request to change that home, which the same holds of.
+    change = insert(
+        "architectural_request",
+        request_row(
             world.company.id, login_id, world.company.association_ids[0], unit_id
         ),
     )
@@ -314,6 +323,19 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
             "kind": "fence",
             "text": "A cedar fence along the back.",
             "follows_id": None,
+        },
+        "log_architectural_reading": {
+            "request_id": str(change),
+            "agent_id": str(world.company.agent_id),
+            "outcome": "needs_person",
+            "disposition": "level_off",
+            "sections_sent": 0,
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
         },
         "log_assistant_reading": {
             "question_id": str(asked),

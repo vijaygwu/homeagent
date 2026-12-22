@@ -2263,3 +2263,47 @@ test("a file holds no payload and no id, is named by the filters' days, and a pr
     "GET /api/audit?limit=200&to_day=2026-11-30",
   ]);
 });
+
+// protects=criterion 16 of docs/specs/m4-8-architectural-request-agent.md: the page shows the entry of an architectural request's reading, and nothing of what the reading quotes or of the markup in it, though the entry's payload holds each quotation;
+// fails_when=a quotation of the payload stands in the page's text or in an attribute, its markup is drawn as an element, or the entry is left out or under another phrase;
+// no_claim=the entry is stubbed. The payload keeps the quotations, as every command's keeps what it was sent; a person who asks the server for the list, and not the page, reads them there.
+test("the entry of an architectural request's reading shows no quotation", async () => {
+  const quotation = (word: string) =>
+    `The committee shall decide <b>${word}</b> within sixty (60) days.`;
+  const source = (word: string) => ({
+    document_id: "01960000-0000-7000-8000-0000000000d1",
+    section_number: "7.1",
+    quotation: quotation(word),
+  });
+  const words = ["quokka", "numbat", "bilby", "potoroo"];
+  const [limit = "", silence = "", asked = "", upkeep = ""] = words;
+  const read: AuditEntry = {
+    ...VENDOR_CREATED,
+    command_name: "log_architectural_reading",
+    payload: {
+      outcome: "read",
+      limit: { source: source(limit), days: 60, withheld: null },
+      silence: { source: source(silence), means: "approved" },
+      asked: [{ source: source(asked), things: ["drawings"] }],
+      upkeep: { source: source(upkeep), who: "association" },
+    },
+    thing: null,
+  };
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () => json(200, { items: [read], next_cursor: null }),
+  });
+  renderAt("/audit", <AuditLog />);
+
+  const cell = await findCell(
+    "Recorded the reading of an architectural request log_architectural_reading",
+  );
+  expect(cell).toBeTruthy();
+  const drawn = document.body.innerHTML;
+  for (const word of [...words, "sixty (60) days"]) {
+    expect(JSON.stringify(read.payload)).toContain(word);
+    expect(drawn).not.toContain(word);
+  }
+  expect(document.body.querySelector("b")).toBeNull();
+});

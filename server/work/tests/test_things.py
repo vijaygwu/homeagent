@@ -2138,6 +2138,23 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         system,
     )["request_id"]
     did(
+        "log_architectural_reading",
+        {
+            "request_id": requested,
+            "agent_id": str(company.agent_id),
+            "outcome": "needs_person",
+            "disposition": "level_off",
+            "sections_sent": 0,
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        system,
+    )
+    did(
         "record_architectural_decide_by_day",
         {"request_id": requested, "day": "2999-12-31"},
     )
@@ -2156,6 +2173,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     )
     for name in (
         "submit_architectural_request",
+        "log_architectural_reading",
         "record_architectural_decide_by_day",
         "decide_architectural_request",
     ):

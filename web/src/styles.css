@@ -6221,6 +6221,38 @@ h1 + .list-note {
   color: var(--primary);
 }
 
+/* "Silence approves", under the status of a request in the list. */
+.architectural-requests .architectural-silence {
+  display: block;
+  margin-top: 6px;
+}
+
+/* What was found in the documents
+   (docs/specs/m4-8-architectural-request-agent.md): a block for each part,
+   with its sentence behind a line and, under it, where that stands. */
+.architectural-requests .architectural-found {
+  gap: 16px;
+}
+
+.architectural-requests .architectural-finding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+}
+
+.architectural-requests .architectural-quote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.architectural-requests .architectural-replaced {
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* What was recorded: the record that stands and, set in behind a line, each
    one it took the place of. */
 .architectural-requests .architectural-record-list {
@@ -6976,6 +7008,11 @@ h1 + .list-note {
   .architectural-requests .architectural-pane {
     order: -1;
   }
+
+  /* What can be pressed in an open request is as high as a finger needs. */
+  .architectural-requests .architectural-pane button {
+    min-height: 44px;
+  }
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
@@ -7613,6 +7650,7 @@ h1 + .list-note {
   .architectural-requests .architectural-documents,
   .architectural-requests .architectural-day-form,
   .architectural-requests .architectural-change,
+  .architectural-requests .architectural-found-buttons,
   .architectural-requests .architectural-form,
   .architectural-requests .architectural-confirm,
   .architectural-requests .architectural-open {

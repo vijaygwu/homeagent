@@ -42,7 +42,12 @@ KIND = "architectural_request"
 WAITING = "/api/work/waiting"
 BOARD = "/api/work/board"
 QUEUE = "/api/work/queue"
-TABLES = ("architectural_request", "architectural_decide_by", "architectural_decision")
+TABLES = (
+    "architectural_request",
+    "architectural_decide_by",
+    "architectural_decision",
+    "architectural_reading",
+)
 
 
 def _kind(client: Any, **query: Any) -> dict[str, Any]:

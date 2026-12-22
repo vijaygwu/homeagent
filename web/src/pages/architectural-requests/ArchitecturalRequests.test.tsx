@@ -106,6 +106,30 @@ test("the list opens on what waits, and a row holds its day to decide by", async
   ).toBe("table-card");
 });
 
+// protects=M4-8, "On the list and on Work": a row whose request waits and whose documents count a silence as an approval shows the pill "Silence approves" after its status, in the colour of what waits, and no quotation; another row shows none;
+// fails_when=the pill is missing, reworded, of another colour or before the status, or stands on a row the server does not name;
+// no_claim=the answers are stubbed: which rows the server names is the server's test.
+test("a row says where silence approves", async () => {
+  const rows = [row(1, "waiting", { silence_approves: true }), NO_DAY];
+  stub({ [LIST]: () => json(200, page(rows)) });
+  renderPage(staff("read_only"));
+  await waitFor(() => expect(lines()).toHaveLength(2));
+  expect(
+    lines().map((line) =>
+      Array.from(line.querySelectorAll("td:last-child .pill")).map((pill) => [
+        pill.textContent,
+        pill.className,
+      ]),
+    ),
+  ).toEqual([
+    [
+      ["Decision needed", "pill amber"],
+      ["Silence approves", "pill amber"],
+    ],
+    [["Decision needed", "pill amber"]],
+  ]);
+});
+
 // protects=M2-3, "What the staff see": the status and the association are kept in the address, each asks the server with its stored value, neither drops the other nor the open request, and a value that is no choice is ignored;
 // fails_when=a choice is missing, asks with another value or is not in the address, one choice empties the other or closes the request, "All" sends a status, or a made-up value reaches the server;
 // no_claim=the answers are stubbed: that the server filters is its own test.

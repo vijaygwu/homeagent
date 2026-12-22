@@ -328,7 +328,7 @@ def test_no_command_of_the_inspections_reaches_another_company(
     # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): B is given one of
     # each, for its own vendor.
     one_of_each_of_vendor_portal(b.id)
-    # Nor of the three tables of architectural requests
+    # Nor of the four tables of architectural requests
     # (docs/specs/m2-3-architectural-requests.md): B is given one of
     # each.
     one_of_each_of_architectural_requests(b.id, b.association_ids[0], b.unit_ids[0])

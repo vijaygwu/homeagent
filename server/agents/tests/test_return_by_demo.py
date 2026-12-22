@@ -60,7 +60,7 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m4-7-3-three-more-kinds.md) last. Written out here, not
 # taken from the code.
 BEFORE = 61
-ALL = 78
+ALL = 79
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
@@ -178,7 +178,7 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     """protects=W1-24: a copy that holds what the first 61 steps loaded
     gains the questionnaire with a return-by day at its next load, since
     the step comes after them;
-    fails_when=the list holds another number of steps than 78, the step is
+    fails_when=the list holds another number of steps than 79, the step is
     missing or stands anywhere but directly after the 61, as the 62nd, as
     before the two of the vendors' records, one of the 61 before it is
     changed, moved or renumbered, the step is given anything but the
@@ -209,7 +209,7 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     ]
     # The one after the 61, and before the fifteen steps that follow it.
     assert lines[BEFORE : BEFORE + 1] == [(STEP, ["--dir", str(folder)], None)]
-    assert len(lines[BEFORE + 1 :]) == 16
+    assert len(lines[BEFORE + 1 :]) == 17
     # The 61 before it are as they were, the two of the vendors' records
     # the 60th and the 61st.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (

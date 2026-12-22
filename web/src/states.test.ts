@@ -261,6 +261,18 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     more_information: ["More information asked for", "blue"],
     closed: ["Closed", "grey"],
   },
+  // What was read of such a request, in the list and on the Agents page
+  // (docs/specs/m4-8-architectural-request-agent.md).
+  silenceApproves: {
+    approves: ["Silence approves", "amber"],
+  },
+  architecturalReading: {
+    needs_person: ["Needs a person", "amber"],
+    read: ["Read", "green"],
+    pending: ["To decide", "amber"],
+    approved: ["Approved", "green"],
+    rejected: ["Rejected", "grey"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -294,7 +306,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(106);
+  expect(all).toHaveLength(112);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -332,6 +344,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "runStep.waiting",
     "ownerEmail.drafted",
     "ownerQuestion.to_approve",
+    "architecturalReading.pending",
   ]);
   expect(placesOf("Needs a person")).toEqual([
     "email.needs_person",
@@ -342,11 +355,13 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "photograph.needs_person",
     "ownerEmail.needs_person",
     "ownerQuestion.needs_person",
+    "architecturalReading.needs_person",
   ]);
   expect(placesOf("Rejected")).toEqual([
     "email.rejected",
     "closeStep.rejected",
     "runStep.rejected",
+    "architecturalReading.rejected",
   ]);
   expect(placesOf("Not used")).toEqual([
     "report.rejected",
@@ -375,6 +390,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "vendorInvoice.approved",
     "ownChange.approved",
     "architecturalRequest.approved",
+    "architecturalReading.approved",
   ]);
 
   // What is no state of one thing: the bills that are open or approved,
@@ -395,7 +411,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
 
 // protects=a pill's class is made in one place from a state's colour, and a run's state on the Agents page is the state of the thing it worked on, by the same table;
 // fails_when=a pill's class is not `pill` and its colour, a run of a kind reads another kind's words, or a state a kind does not have is printed in a colour or fails the page;
-// no_claim=the thirteen pairs are drawn on the Agents page by that page's own test.
+// no_claim=the eighteen pairs are drawn on the Agents page by that page's own test.
 test("a pill's class is its colour's, and a run's state is its thing's", () => {
   expect(
     (["amber", "blue", "green", "grey", "red"] as const).map(pillOf),
@@ -417,6 +433,11 @@ test("a pill's class is its colour's, and a run's state is its thing's", () => {
     ["board_report_draft", "approved", "Made as drafted", "green"],
     ["board_report_draft", "rejected", "Not used", "grey"],
     ["board_report_draft", "needs_person", "Needs a person", "amber"],
+    ["architectural_reading", "needs_person", "Needs a person", "amber"],
+    ["architectural_reading", "read", "Read", "green"],
+    ["architectural_reading", "pending", "To decide", "amber"],
+    ["architectural_reading", "approved", "Approved", "green"],
+    ["architectural_reading", "rejected", "Rejected", "grey"],
   ];
   for (const [kind, outcome, text, colour] of pairs) {
     expect(runState(kind, outcome), `${kind} ${outcome}`).toEqual({
@@ -720,6 +741,8 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "ownQuestion",
     "ownChange",
     "architecturalRequest",
+    "silenceApproves",
+    "architecturalReading",
   ]);
   const tables: unknown[] = Object.values(STATES);
   for (const words of [AGENT_RECORD, STAFF_ROLE]) {
@@ -870,7 +893,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(106);
+  expect(ofTheTable).toHaveLength(112);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

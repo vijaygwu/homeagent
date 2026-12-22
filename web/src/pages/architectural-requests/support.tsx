@@ -16,7 +16,17 @@ import {
   type Stubs,
 } from "../owner-emails/support";
 import { ArchitecturalRequests } from "./ArchitecturalRequests";
-import type { Decision, Detail, Hit, Row, Section, Status } from "./reading";
+import type {
+  ArchitecturalReading,
+  Decision,
+  Detail,
+  Hit,
+  Proposal,
+  ReadSource,
+  Row,
+  Section,
+  Status,
+} from "./reading";
 
 export {
   ABBOTT,
@@ -36,6 +46,8 @@ export const LIST_PATH = "/api/architectural-requests";
 export const LIST = `GET ${LIST_PATH}`;
 export const DAY_PATH = "/api/commands/record_architectural_decide_by_day";
 export const DECIDE_PATH = "/api/commands/decide_architectural_request";
+export const APPROVE_PATH = "/api/commands/approve_proposal";
+export const REJECT_PATH = "/api/commands/reject_proposal";
 export const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000c1";
 export const DOCUMENT = `GET /api/documents/${DOCUMENT_ID}`;
 export const SEARCH_PATH = `/api/associations/${ABBOTT.id}/document-search`;
@@ -65,6 +77,7 @@ export function row(
     sent_at: "2026-12-05T17:03:11.000000Z",
     status,
     decide_by: null,
+    silence_approves: false,
     ...given,
   };
 }
@@ -119,9 +132,93 @@ export function detail(of: Row, given: Partial<Detail> = {}): Detail {
     standing_id: records[0]?.id ?? null,
     records,
     may_correct: of.status !== "waiting",
+    reading: null,
     ...given,
   };
 }
+
+/** Where a part of a reading stands. */
+export function source(
+  number: string,
+  quotation: string,
+  given: Partial<ReadSource> = {},
+): ReadSource {
+  return {
+    document_id: DOCUMENT_ID,
+    title: SECTION.title,
+    section_number: number,
+    heading: "Review of Requests",
+    quotation,
+    replaced: false,
+    ...given,
+  };
+}
+
+export const PROPOSAL_ID = "01960000-0000-7000-8000-0000000000f1";
+
+/** A proposed day that waits: 45 days from the day before `row` was sent. */
+export function proposal(given: Partial<Proposal> = {}): Proposal {
+  return {
+    id: PROPOSAL_ID,
+    status: "pending",
+    day: "2027-01-18",
+    counted_from: "2026-12-04",
+    ...given,
+  };
+}
+
+/** A reading in which every part was found, of a request that names neither
+ * its colors nor its materials. */
+export function reading(
+  given: Partial<ArchitecturalReading> = {},
+): ArchitecturalReading {
+  return {
+    outcome: "read",
+    limit: {
+      source: source("7.1", "It gives a written decision within 45 days."),
+      days: 45,
+    },
+    silence: {
+      source: source("7.2", "A request not answered is treated as denied.", {
+        heading: "Requests Left Unanswered",
+      }),
+      means: "denied",
+    },
+    asked: [
+      {
+        source: source("7", "Send plans, colors and materials.", {
+          title: "Rules of Abbott",
+          heading: "Architectural Requests",
+        }),
+        things: ["plans", "colors", "materials"],
+      },
+    ],
+    given_read: true,
+    missing: ["colors", "materials"],
+    by_hand: ["plans"],
+    upkeep: {
+      source: source("5.4", "The owner maintains the patio.", {
+        heading: "Balconies and Patios",
+      }),
+      who: "owner",
+    },
+    proposal: proposal(),
+    ...given,
+  };
+}
+
+/** The reading of a request that needs a person: nothing was read. */
+export const NEEDS_PERSON: ArchitecturalReading = {
+  outcome: "needs_person",
+  limit: null,
+  silence: null,
+  asked: [],
+  given_read: false,
+  missing: [],
+  by_hand: [],
+  upkeep: null,
+  proposal: null,
+};
 
 export function hit(number: string, given: Partial<Hit> = {}): Hit {
   return {
@@ -177,18 +274,20 @@ export function stub(routes: Stubs) {
   });
 }
 
-/** A server whose request changes as a test says, and whose two commands
- * answer as it says. */
+/** A server whose request changes as a test says, and whose four commands
+ * answer as it says, each by its path. */
 export function server(
   start: Detail,
-  answer: () => Response | Promise<Response>,
+  answer: (path: string) => Response | Promise<Response>,
 ) {
   const state = { current: start, readFails: false };
   const stubbed = stub({
     [detailOf(start)]: () =>
       state.readFails ? json(500, {}) : json(200, state.current),
-    [`POST ${DAY_PATH}`]: () => answer(),
-    [`POST ${DECIDE_PATH}`]: () => answer(),
+    [`POST ${DAY_PATH}`]: () => answer(DAY_PATH),
+    [`POST ${DECIDE_PATH}`]: () => answer(DECIDE_PATH),
+    [`POST ${APPROVE_PATH}`]: () => answer(APPROVE_PATH),
+    [`POST ${REJECT_PATH}`]: () => answer(REJECT_PATH),
   });
   return { ...stubbed, state };
 }

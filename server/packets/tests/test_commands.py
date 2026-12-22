@@ -1452,7 +1452,7 @@ def test_making_a_packet_changes_no_books(
     # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): it is given one
     # of each, for its own vendor.
     one_of_each_of_vendor_portal(world.company.id)
-    # Nor of the three tables of architectural requests
+    # Nor of the four tables of architectural requests
     # (docs/specs/m2-3-architectural-requests.md): it is given one
     # of each.
     one_of_each_of_architectural_requests(

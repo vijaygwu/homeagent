@@ -60,7 +60,7 @@ MAKE = "make_board_packet"
 # (docs/specs/m4-7-3-three-more-kinds.md) last.
 BEFORE = 53
 PLACES = (54, 55)
-ALL = 78
+ALL = 79
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and

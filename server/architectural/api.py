@@ -5,15 +5,19 @@ Two are the owner's, behind an owner's session: their requests, and sending
 one. An owner reads only what their own login sent, and only of homes they
 own today, by the database's date. Whose request it is comes from the
 session and never from the body. An owner's answer holds no staff member's
-name, no day to decide by, and nothing of a record that no longer stands
-but the day it was shown on. Every answer is marked not to be stored.
+name, no day to decide by, nothing of what the agent read for it, and
+nothing of a record that no longer stands but the day it was shown on.
+Every answer is marked not to be stored.
 
 Two are the staff's, behind a staff session: the list and one request. They
 read, and write no row and no audit entry. A person records what was
-decided by the commands.
+decided by the commands. One request comes with what the Architectural
+request agent found for it in the documents
+(docs/specs/m4-8-architectural-request-agent.md): quotations and codes, and
+nothing of what to decide.
 
-The text of a request and of a decision is data: sent as it is stored, for
-a page to show as text.
+The text of a request, of a decision and of a quotation is data: sent as it
+is stored, for a page to show as text.
 """
 
 import base64
@@ -21,10 +25,10 @@ import binascii
 import datetime
 import json
 from collections.abc import Iterable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from django.db.models import Q, QuerySet
+from django.db.models import OuterRef, Q, QuerySet, Subquery
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from ninja import Field, Query, Router, Schema, Status
@@ -37,15 +41,24 @@ from agents import papers
 from architectural import due
 from architectural.commands import no_nul
 from architectural.models import (
+    BY_HAND,
     MAX_REQUEST_LENGTH,
     NOT_DECIDED,
     ArchitecturalDecideBy,
     ArchitecturalDecision,
+    ArchitecturalReading,
     ArchitecturalRequest,
+    AskedThing,
+    ByHandThing,
     DecidedBy,
     Kind,
+    NamedThing,
     Outcome,
+    ReadingOutcome,
+    SilenceMeans,
+    UpkeepWho,
 )
+from architectural.reading_at_once import read_at_once
 from architectural.status import (
     MAY_BE_FOLLOWED,
     Records,
@@ -112,12 +125,20 @@ def _association_out(request: ArchitecturalRequest) -> dict[str, Any]:
     return {"id": request.association_id, "name": request.association.name}
 
 
-def _sections_of(decisions: Iterable[ArchitecturalDecision]) -> Sections:
-    """The sections these decisions rest on."""
+def _sections_of(
+    decisions: Iterable[ArchitecturalDecision],
+    quoted: Iterable[tuple[UUID, str]] = (),
+) -> Sections:
+    """The sections these decisions rest on, and those a reading quotes."""
     return papers.sections(
-        (row.document_id, row.section_number)
-        for row in decisions
-        if row.document_id is not None and row.section_number is not None
+        [
+            *(
+                (row.document_id, row.section_number)
+                for row in decisions
+                if row.document_id is not None and row.section_number is not None
+            ),
+            *quoted,
+        ]
     )
 
 
@@ -407,6 +428,10 @@ def send_architectural_request(
         return Status(409, {"error": str(outcome.error_code)})
     if outcome.outcome != "executed" or outcome.result is None:
         return Status(500, {"detail": "internal error"})
+    # The stand-in reads it at once, where the setting says so. Whatever
+    # becomes of that, the request is stored, and the owner is told nothing
+    # of it.
+    read_at_once(login.company_id, UUID(outcome.result["request_id"]))
     # Read as the list reads it. A press sent again after the home was sold
     # is answered from what was stored, and its request is not the owner's
     # to read any more.
@@ -447,6 +472,9 @@ class ArchitecturalOut(Schema):
     status: RequestStatus
     # The day a person recorded last for it, or null.
     decide_by: datetime.date | None
+    # Whether the request waits and its documents say that one nobody answers
+    # in time counts as approved, after the checks of what was read.
+    silence_approves: bool
 
 
 class ArchitecturalPage(Schema):
@@ -488,6 +516,72 @@ class ArchitecturalRecordOut(Schema):
     at: str
 
 
+class ArchitecturalSourceOut(Schema):
+    """Where a part of a reading is from, and what it quotes."""
+
+    document_id: UUID
+    title: str
+    section_number: str
+    heading: str
+    quotation: str
+    # Whether an amendment now stands in the section's place.
+    replaced: bool
+
+
+class ArchitecturalLimitOut(Schema):
+    source: ArchitecturalSourceOut
+    # Null where the sentence stands and no day was worked out from it.
+    days: int | None
+
+
+class ArchitecturalSilenceOut(Schema):
+    source: ArchitecturalSourceOut
+    means: SilenceMeans
+
+
+class ArchitecturalAskedOut(Schema):
+    source: ArchitecturalSourceOut
+    # What the rules ask for, each thing under the first section alone.
+    things: list[AskedThing]
+
+
+class ArchitecturalUpkeepOut(Schema):
+    source: ArchitecturalSourceOut
+    who: UpkeepWho
+
+
+class ArchitecturalProposedDayOut(Schema):
+    """The day the agent proposed, whatever became of it."""
+
+    # The proposal's id, which approve_proposal and reject_proposal take.
+    id: UUID
+    status: Literal["pending", "approved", "rejected"]
+    day: datetime.date
+    # The day before the stored day the request was sent: the earliest day it
+    # can have been sent, and the one the days are counted from.
+    counted_from: datetime.date
+
+
+class ArchitecturalReadingOut(Schema):
+    """What the agent found for a request in its association's documents. For
+    one that needs a person every part is null, empty or false, and why is
+    said on the run's own page."""
+
+    outcome: ReadingOutcome
+    limit: ArchitecturalLimitOut | None
+    silence: ArchitecturalSilenceOut | None
+    asked: list[ArchitecturalAskedOut]
+    # Whether the request itself was read for what it names. Where it was
+    # not, nothing is called missing.
+    given_read: bool
+    missing: list[NamedThing]
+    # What the rules ask for that a person looks for by hand.
+    by_hand: list[ByHandThing]
+    upkeep: ArchitecturalUpkeepOut | None
+    # Null where no day was worked out, or a person had recorded one.
+    proposal: ArchitecturalProposedDayOut | None
+
+
 class ArchitecturalDetailOut(ArchitecturalOut):
     text: str
     # Whether the owner owns the home today. One who no longer does reads
@@ -508,14 +602,24 @@ class ArchitecturalDetailOut(ArchitecturalOut):
     may_correct: bool
     # The company, as the owner's page names it.
     company_name: str
+    # Null where nothing was read for it.
+    reading: ArchitecturalReadingOut | None
 
 
 def _with_names() -> QuerySet[ArchitecturalRequest]:
     """The company's requests, each with its association, its home, its
-    owner and the day that stands for it, in one statement."""
+    owner, the day that stands for it and what its documents say of a
+    request nobody answers, in one statement."""
     return ArchitecturalRequest.objects.select_related(
         "association", "unit", "portal_user__person"
-    ).annotate(decide_by=due.standing_day())
+    ).annotate(
+        decide_by=due.standing_day(),
+        silence_means=Subquery(
+            ArchitecturalReading.objects.filter(request_id=OuterRef("pk")).values(
+                "silence_means"
+            )[:1]
+        ),
+    )
 
 
 def _decide_by(request: ArchitecturalRequest) -> datetime.date | None:
@@ -524,8 +628,15 @@ def _decide_by(request: ArchitecturalRequest) -> datetime.date | None:
     return day
 
 
+def _silence_means(request: ArchitecturalRequest) -> str | None:
+    """What silence means, as `_with_names` read it beside a request."""
+    means: str | None = request.silence_means  # type: ignore[attr-defined]
+    return means
+
+
 def _row(request: ArchitecturalRequest, records: Records) -> dict[str, Any]:
     person = request.portal_user.person
+    status = request_status(records)
     return {
         "id": request.id,
         "person": {"id": person.id, "full_name": person.full_name},
@@ -535,8 +646,10 @@ def _row(request: ArchitecturalRequest, records: Records) -> dict[str, Any]:
         "text_start": request.text[:TEXT_START_LENGTH],
         "sent_on": request.sent_on,
         "sent_at": iso_utc(request.created_at),
-        "status": request_status(records),
+        "status": status,
         "decide_by": _decide_by(request),
+        "silence_approves": status == "waiting"
+        and _silence_means(request) == "approved",
     }
 
 
@@ -605,6 +718,85 @@ def _record_out(
     }
 
 
+def _place(source: dict[str, Any]) -> tuple[UUID, str]:
+    """The document and the section a stored source names."""
+    return UUID(source["document_id"]), source["section_number"]
+
+
+def _quoted(reading: ArchitecturalReading | None) -> list[tuple[UUID, str]]:
+    """Every section a reading quotes."""
+    if reading is None:
+        return []
+    sources = [
+        reading.limit_source,
+        reading.silence_source,
+        *(entry["source"] for entry in reading.asked),
+        reading.upkeep_source,
+    ]
+    return [_place(source) for source in sources if source is not None]
+
+
+def _source_out(source: dict[str, Any], sections: Sections) -> dict[str, Any]:
+    document_id, number = _place(source)
+    # The log held it to the document, and no document is changed or deleted.
+    section = sections[(document_id, number)]
+    return {
+        "document_id": document_id,
+        "title": section.title,
+        "section_number": section.number,
+        "heading": section.heading,
+        "quotation": source["quotation"],
+        "replaced": section.replaced,
+    }
+
+
+def _reading_out(
+    reading: ArchitecturalReading | None, sent_on: datetime.date, sections: Sections
+) -> dict[str, Any] | None:
+    if reading is None:
+        return None
+    limit, silence, upkeep = (
+        reading.limit_source,
+        reading.silence_source,
+        reading.upkeep_source,
+    )
+    asked = {thing for entry in reading.asked for thing in entry["things"]}
+    proposal = reading.proposal
+    return {
+        "outcome": reading.outcome,
+        "limit": None
+        if limit is None
+        else {"source": _source_out(limit, sections), "days": reading.limit_days},
+        "silence": None
+        if silence is None
+        else {
+            "source": _source_out(silence, sections),
+            "means": reading.silence_means,
+        },
+        "asked": [
+            {
+                "source": _source_out(entry["source"], sections),
+                "things": entry["things"],
+            }
+            for entry in reading.asked
+        ],
+        "given_read": reading.given_read,
+        "missing": reading.missing,
+        "by_hand": [thing for thing in BY_HAND if thing in asked],
+        "upkeep": None
+        if upkeep is None
+        else {"source": _source_out(upkeep, sections), "who": reading.upkeep_who},
+        "proposal": None
+        if proposal is None
+        else {
+            "id": proposal.id,
+            "status": proposal.status,
+            "day": reading.day,
+            "counted_from": sent_on - datetime.timedelta(days=1),
+        },
+    }
+
+
 @router.get(
     "/architectural-requests/{request_id}",
     auth=StaffSessionAuth(),
@@ -614,8 +806,10 @@ def architectural_request(
     request: StaffRequest, request_id: UUID
 ) -> Status[dict[str, Any]]:
     """One request: what the owner wrote, the requests linked to it, the
-    others of its home, the day to decide by, and everything recorded of
-    it."""
+    others of its home, the day to decide by, everything recorded of it, and
+    what the agent found for it in the documents. The reading and its
+    proposal are one statement more, and its sections are read in the
+    statements the decisions' are."""
     found = (
         _with_names().select_related("company", "follows").filter(pk=request_id).first()
     )
@@ -634,7 +828,12 @@ def architectural_request(
     labels = audit_api.staff_labels(
         row.staff_user_id for row in (*own.line, day) if row is not None
     )
-    sections = _sections_of(own.line)
+    reading = (
+        ArchitecturalReading.objects.select_related("proposal")
+        .filter(request_id=found.id)
+        .first()
+    )
+    sections = _sections_of(own.line, _quoted(reading))
     owned = ownership.units_owned_today(found.portal_user.person_id)
     return Status(
         200,
@@ -652,5 +851,6 @@ def architectural_request(
             "records": [_record_out(row, sections, labels) for row in own.line],
             "may_correct": own.standing is not None and later is None,
             "company_name": found.company.name,
+            "reading": _reading_out(reading, found.sent_on, sections),
         },
     )

@@ -24,6 +24,7 @@ import {
   dueState,
   NOT_FINISHED,
   pillClass,
+  SILENCE_APPROVES,
 } from "../../states";
 import { BETWEEN } from "../../things";
 import { today } from "../../today";
@@ -310,6 +311,15 @@ export function ArchitecturalRequests() {
                     >
                       {ARCHITECTURAL_REQUEST[row.status].text}
                     </span>
+                    {/* The documents count a silence as an approval. The
+                        sentence itself is read in the pane. */}
+                    {row.silence_approves && (
+                      <span className="architectural-silence">
+                        <span className={pillClass(SILENCE_APPROVES.approves)}>
+                          {SILENCE_APPROVES.approves.text}
+                        </span>
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

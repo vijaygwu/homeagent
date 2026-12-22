@@ -143,6 +143,30 @@ export const ASSISTANT_TASK: Record<
   post_answer: "Post the answer",
 };
 
+/**
+ * The Architectural request agent's card of the Agents page
+ * (docs/specs/m4-8-architectural-request-agent.md): the two labels of its
+ * own. What became of the days it proposed reads by the words every card
+ * has, `AGENT_RECORD`'s. They are the words of a count and no state of one
+ * thing: none has a pill.
+ */
+export const ARCHITECTURAL_RECORD: Record<"read" | "days", string> = {
+  read: "Requests read",
+  days: "Days proposed",
+};
+
+/** What each step of a request that agent read is called, in a run of the
+ * Agents page, after its own `read_documents`: plain words with no pill. */
+export const ARCHITECTURAL_TASK: Record<
+  "read_request" | "leave_out" | "work_out_day" | "propose_day",
+  string
+> = {
+  read_request: "Find what the documents say",
+  leave_out: "Leave out what failed a check",
+  work_out_day: "Work out the day to decide by",
+  propose_day: "Propose the day",
+};
+
 /** A staff member's role in words, on the Staff page, by the role as
  * stored. Plain words with no pill. */
 export const STAFF_ROLE: Record<Schemas["StaffMemberOut"]["role"], string> = {
@@ -292,6 +316,28 @@ export const ARCHITECTURAL_REQUEST: Record<
   denied: { text: "Denied", colour: "grey" },
   more_information: { text: "More information asked for", colour: "blue" },
   closed: { text: "Closed", colour: "grey" },
+};
+
+/** What the documents of a request that waits say of silence, beside its
+ * status in the staff's list
+ * (docs/specs/m4-8-architectural-request-agent.md): nobody need decide for it
+ * to count as approved, so a person must act. */
+export const SILENCE_APPROVES: Record<"approves", State> = {
+  approves: { text: "Silence approves", colour: "amber" },
+};
+
+/** What the Architectural request agent's reading of a request has come to,
+ * on the Agents page: that a person is needed, that it was read and no day
+ * was proposed, or what became of the proposed day. */
+export const ARCHITECTURAL_READING: Record<
+  "needs_person" | "read" | "pending" | "approved" | "rejected",
+  State
+> = {
+  needs_person: NEEDS_A_PERSON,
+  read: { text: "Read", colour: "green" },
+  pending: TO_DECIDE,
+  approved: { text: "Approved", colour: "green" },
+  rejected: { text: "Rejected", colour: "grey" },
 };
 
 /** The kinds of change a request asks for, in the order the form offers
@@ -816,6 +862,8 @@ export const STATES = {
   ownQuestion: OWN_QUESTION,
   ownChange: OWN_CHANGE,
   architecturalRequest: ARCHITECTURAL_REQUEST,
+  silenceApproves: SILENCE_APPROVES,
+  architecturalReading: ARCHITECTURAL_READING,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */
@@ -832,7 +880,8 @@ type RunKind = Schemas["AgentRunOut"]["kind"];
 
 // What a run has come to is the state of the thing it worked on: an email,
 // a questionnaire, a drafted report, a photograph or an owner's email. Each
-// is the thing's own table: a run has no words of its own.
+// is the thing's own table. A request to change a home is decided apart from
+// what was read of it, so its reading has a table beside the request's.
 const RUN: Record<RunKind, Record<string, State>> = {
   invoice_coding: EMAIL,
   questionnaire_draft: QUESTIONNAIRE,
@@ -840,6 +889,7 @@ const RUN: Record<RunKind, Record<string, State>> = {
   photograph_reading: PHOTOGRAPH,
   owner_reply_draft: OWNER_EMAIL,
   assistant_reading: OWNER_QUESTION,
+  architectural_reading: ARCHITECTURAL_READING,
 };
 
 /**

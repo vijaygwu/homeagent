@@ -469,7 +469,8 @@
               "close_preparation",
               "photograph_reading",
               "owner_reply_draft",
-              "assistant_reading"
+              "assistant_reading",
+              "architectural_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -617,7 +618,8 @@
               "board_report_draft",
               "photograph_reading",
               "owner_reply_draft",
-              "assistant_reading"
+              "assistant_reading",
+              "architectural_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -644,7 +646,8 @@
               "replied",
               "to_approve",
               "answered",
-              "closed"
+              "closed",
+              "read"
             ],
             "title": "Outcome",
             "type": "string"
@@ -674,6 +677,7 @@
           "trigger": {
             "discriminator": {
               "mapping": {
+                "architectural_request": "#/components/schemas/RunArchitecturalRequestTriggerOut",
                 "closed_month": "#/components/schemas/RunMonthTriggerOut",
                 "inspection_photograph": "#/components/schemas/RunPhotographTriggerOut",
                 "invoice_email": "#/components/schemas/RunEmailTriggerOut",
@@ -701,6 +705,9 @@
               },
               {
                 "$ref": "#/components/schemas/RunOwnerQuestionTriggerOut"
+              },
+              {
+                "$ref": "#/components/schemas/RunArchitecturalRequestTriggerOut"
               }
             ],
             "title": "Trigger"
@@ -778,7 +785,8 @@
               "board_report_draft",
               "photograph_reading",
               "owner_reply_draft",
-              "assistant_reading"
+              "assistant_reading",
+              "architectural_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -801,7 +809,8 @@
               "replied",
               "to_approve",
               "answered",
-              "closed"
+              "closed",
+              "read"
             ],
             "title": "Outcome",
             "type": "string"
@@ -1163,6 +1172,33 @@
         "title": "ApproveVendorBillResult",
         "type": "object"
       },
+      "ArchitecturalAskedOut": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ArchitecturalSourceOut"
+          },
+          "things": {
+            "items": {
+              "enum": [
+                "plans",
+                "drawings",
+                "samples",
+                "colors",
+                "materials"
+              ],
+              "type": "string"
+            },
+            "title": "Things",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "things"
+        ],
+        "title": "ArchitecturalAskedOut",
+        "type": "object"
+      },
       "ArchitecturalDecideByOut": {
         "properties": {
           "at": {
@@ -1274,6 +1310,16 @@
           "person": {
             "$ref": "#/components/schemas/ArchitecturalPersonOut"
           },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "records": {
             "items": {
               "$ref": "#/components/schemas/ArchitecturalRecordOut"
@@ -1289,6 +1335,10 @@
             "format": "date",
             "title": "Sent On",
             "type": "string"
+          },
+          "silence_approves": {
+            "title": "Silence Approves",
+            "type": "boolean"
           },
           "standing_id": {
             "anyOf": [
@@ -1337,6 +1387,7 @@
           "sent_at",
           "status",
           "decide_by",
+          "silence_approves",
           "text",
           "owner_still_owns",
           "follows",
@@ -1346,9 +1397,34 @@
           "standing_id",
           "records",
           "may_correct",
-          "company_name"
+          "company_name",
+          "reading"
         ],
         "title": "ArchitecturalDetailOut",
+        "type": "object"
+      },
+      "ArchitecturalLimitOut": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ArchitecturalSourceOut"
+          }
+        },
+        "required": [
+          "source",
+          "days"
+        ],
+        "title": "ArchitecturalLimitOut",
         "type": "object"
       },
       "ArchitecturalLinkOut": {
@@ -1534,6 +1610,10 @@
             "title": "Sent On",
             "type": "string"
           },
+          "silence_approves": {
+            "title": "Silence Approves",
+            "type": "boolean"
+          },
           "status": {
             "enum": [
               "waiting",
@@ -1564,7 +1644,8 @@
           "sent_on",
           "sent_at",
           "status",
-          "decide_by"
+          "decide_by",
+          "silence_approves"
         ],
         "title": "ArchitecturalOut",
         "type": "object"
@@ -1614,6 +1695,143 @@
           "full_name"
         ],
         "title": "ArchitecturalPersonOut",
+        "type": "object"
+      },
+      "ArchitecturalProposedDayOut": {
+        "description": "The day the agent proposed, whatever became of it.",
+        "properties": {
+          "counted_from": {
+            "format": "date",
+            "title": "Counted From",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "day",
+          "counted_from"
+        ],
+        "title": "ArchitecturalProposedDayOut",
+        "type": "object"
+      },
+      "ArchitecturalReadingOut": {
+        "description": "What the agent found for a request in its association's documents. For\none that needs a person every part is null, empty or false, and why is\nsaid on the run's own page.",
+        "properties": {
+          "asked": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitecturalAskedOut"
+            },
+            "title": "Asked",
+            "type": "array"
+          },
+          "by_hand": {
+            "items": {
+              "enum": [
+                "plans",
+                "drawings",
+                "samples"
+              ],
+              "type": "string"
+            },
+            "title": "By Hand",
+            "type": "array"
+          },
+          "given_read": {
+            "title": "Given Read",
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalLimitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "enum": [
+                "colors",
+                "materials"
+              ],
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "read",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalProposedDayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "silence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalSilenceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitecturalUpkeepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "limit",
+          "silence",
+          "asked",
+          "given_read",
+          "missing",
+          "by_hand",
+          "upkeep",
+          "proposal"
+        ],
+        "title": "ArchitecturalReadingOut",
         "type": "object"
       },
       "ArchitecturalRecordOut": {
@@ -1753,6 +1971,68 @@
         "title": "ArchitecturalSectionOut",
         "type": "object"
       },
+      "ArchitecturalSilenceOut": {
+        "properties": {
+          "means": {
+            "enum": [
+              "approved",
+              "denied",
+              "other"
+            ],
+            "title": "Means",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ArchitecturalSourceOut"
+          }
+        },
+        "required": [
+          "source",
+          "means"
+        ],
+        "title": "ArchitecturalSilenceOut",
+        "type": "object"
+      },
+      "ArchitecturalSourceOut": {
+        "description": "Where a part of a reading is from, and what it quotes.",
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "quotation": {
+            "title": "Quotation",
+            "type": "string"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "section_number": {
+            "title": "Section Number",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "section_number",
+          "heading",
+          "quotation",
+          "replaced"
+        ],
+        "title": "ArchitecturalSourceOut",
+        "type": "object"
+      },
       "ArchitecturalUnitOut": {
         "properties": {
           "id": {
@@ -1775,6 +2055,28 @@
           "street"
         ],
         "title": "ArchitecturalUnitOut",
+        "type": "object"
+      },
+      "ArchitecturalUpkeepOut": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ArchitecturalSourceOut"
+          },
+          "who": {
+            "enum": [
+              "association",
+              "owner",
+              "shared"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "who"
+        ],
+        "title": "ArchitecturalUpkeepOut",
         "type": "object"
       },
       "AskForAPersonPayload": {
@@ -5950,6 +6252,49 @@
         "title": "Command_invite_vendor_Response",
         "type": "object"
       },
+      "Command_log_architectural_reading_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogArchitecturalReadingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_architectural_reading_Body",
+        "type": "object"
+      },
+      "Command_log_architectural_reading_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogArchitecturalReadingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_architectural_reading_Response",
+        "type": "object"
+      },
       "Command_log_assistant_reading_Body": {
         "properties": {
           "idempotency_key": {
@@ -9382,6 +9727,40 @@
         "title": "DraftSectionSourceOut",
         "type": "object"
       },
+      "DroppedPartPayload": {
+        "additionalProperties": false,
+        "description": "A part code dropped, and the first rule it broke.",
+        "properties": {
+          "part": {
+            "enum": [
+              "limit",
+              "silence",
+              "asked",
+              "given",
+              "upkeep"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "malformed",
+              "unknown_source",
+              "false_quotation",
+              "words_not_given",
+              "who_not_quoted"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "rule"
+        ],
+        "title": "DroppedPartPayload",
+        "type": "object"
+      },
       "DuplicateDetailOut": {
         "description": "A possible duplicate of an opened email, and the bill it led to.",
         "properties": {
@@ -11467,6 +11846,203 @@
           "path"
         ],
         "title": "LinkOut",
+        "type": "object"
+      },
+      "LogArchitecturalReadingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "asked": {
+            "items": {
+              "$ref": "#/components/schemas/ReadAskedPayload"
+            },
+            "maxItems": 3,
+            "title": "Asked",
+            "type": "array"
+          },
+          "cache_read_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "disposition": {
+            "enum": [
+              "usable",
+              "level_off",
+              "nothing_to_send",
+              "tag_in_text",
+              "too_large",
+              "call_failed",
+              "refused",
+              "truncated",
+              "unparsed",
+              "invalid_answer"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedPartPayload"
+            },
+            "maxItems": 12,
+            "title": "Dropped",
+            "type": "array"
+          },
+          "given_read": {
+            "default": false,
+            "title": "Given Read",
+            "type": "boolean"
+          },
+          "input_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadLimitPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "enum": [
+                "colors",
+                "materials"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Missing",
+            "type": "array"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "read",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "sections_sent": {
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Sections Sent",
+            "type": "integer"
+          },
+          "silence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadSilencePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadUpkeepPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "agent_id",
+          "outcome",
+          "disposition",
+          "sections_sent",
+          "model",
+          "prompt_version",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "title": "LogArchitecturalReadingPayload",
+        "type": "object"
+      },
+      "LogArchitecturalReadingResult": {
+        "properties": {
+          "reading_id": {
+            "format": "uuid",
+            "title": "Reading Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reading_id"
+        ],
+        "title": "LogArchitecturalReadingResult",
         "type": "object"
       },
       "LogAssistantReadingPayload": {
@@ -17464,6 +18040,157 @@
         "title": "QueueParams",
         "type": "object"
       },
+      "ReadAskedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ReadSourcePayload"
+          },
+          "things": {
+            "items": {
+              "enum": [
+                "plans",
+                "drawings",
+                "samples",
+                "colors",
+                "materials"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Things",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "things"
+        ],
+        "title": "ReadAskedPayload",
+        "type": "object"
+      },
+      "ReadLimitPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReadSourcePayload"
+          },
+          "withheld": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_plain_days",
+                  "number_not_quoted",
+                  "other_number",
+                  "out_of_range"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withheld"
+          }
+        },
+        "required": [
+          "source",
+          "days",
+          "withheld"
+        ],
+        "title": "ReadLimitPayload",
+        "type": "object"
+      },
+      "ReadSilencePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "means": {
+            "enum": [
+              "approved",
+              "denied",
+              "other"
+            ],
+            "title": "Means",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReadSourcePayload"
+          }
+        },
+        "required": [
+          "source",
+          "means"
+        ],
+        "title": "ReadSilencePayload",
+        "type": "object"
+      },
+      "ReadSourcePayload": {
+        "additionalProperties": false,
+        "description": "The sentence a part rests on, and the section it stands in.",
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "quotation": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Quotation",
+            "type": "string"
+          },
+          "section_number": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Section Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "section_number",
+          "quotation"
+        ],
+        "title": "ReadSourcePayload",
+        "type": "object"
+      },
+      "ReadUpkeepPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ReadSourcePayload"
+          },
+          "who": {
+            "enum": [
+              "association",
+              "owner",
+              "shared"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "who"
+        ],
+        "title": "ReadUpkeepPayload",
+        "type": "object"
+      },
       "ReadingProposalPayload": {
         "additionalProperties": false,
         "description": "One finding the reading led to.",
@@ -18188,6 +18915,17 @@
             "format": "date",
             "title": "Day",
             "type": "string"
+          },
+          "none_recorded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "None Recorded"
           },
           "request_id": {
             "format": "uuid",
@@ -19931,6 +20669,41 @@
         "title": "RunAgentOut",
         "type": "object"
       },
+      "RunArchitecturalRequestTriggerOut": {
+        "description": "What set the Architectural request agent off: an owner's request to\nchange one home. It holds what the request's own address needs, the\nrequest, and names it by its home and its day. It holds nothing of the\nrequest's text and not who sent it.",
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "kind": {
+            "const": "architectural_request",
+            "title": "Kind",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/QuestionnaireUnitOut"
+          }
+        },
+        "required": [
+          "kind",
+          "request_id",
+          "association",
+          "unit",
+          "sent_on"
+        ],
+        "title": "RunArchitecturalRequestTriggerOut",
+        "type": "object"
+      },
       "RunEmailTriggerOut": {
         "description": "What set an invoice coding off: an email.",
         "properties": {
@@ -20214,7 +20987,11 @@
               "find_answer",
               "leave_to_person",
               "propose_answer",
-              "post_answer"
+              "post_answer",
+              "read_request",
+              "leave_out",
+              "work_out_day",
+              "propose_day"
             ],
             "title": "Task",
             "type": "string"
@@ -25400,7 +26177,7 @@
     },
     "/api/architectural-requests/{request_id}": {
       "get": {
-        "description": "One request: what the owner wrote, the requests linked to it, the\nothers of its home, the day to decide by, and everything recorded of\nit.",
+        "description": "One request: what the owner wrote, the requests linked to it, the\nothers of its home, the day to decide by, everything recorded of it, and\nwhat the agent found for it in the documents. The reading and its\nproposal are one statement more, and its sections are read in the\nstatements the decisions' are.",
         "operationId": "architectural_api_architectural_request",
         "parameters": [
           {
@@ -29441,6 +30218,91 @@
           }
         ],
         "summary": "Command Invite Vendor"
+      }
+    },
+    "/api/commands/log_architectural_reading": {
+      "post": {
+        "description": "Run the log_architectural_reading command as the signed-in staff user.",
+        "operationId": "command_log_architectural_reading",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_architectural_reading_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_architectural_reading_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Architectural Reading"
       }
     },
     "/api/commands/log_assistant_reading": {

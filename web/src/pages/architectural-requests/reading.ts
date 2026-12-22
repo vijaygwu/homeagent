@@ -11,7 +11,8 @@ import { clean } from "../owner-emails/words";
 
 type Schemas = components["schemas"];
 
-// GET /api/architectural-requests: the list.
+// GET /api/architectural-requests: the list. `silence_approves` says that
+// the request waits and that its documents count a silence as an approval.
 export type Row = Schemas["ArchitecturalOut"];
 export type RowPage = Schemas["ArchitecturalPage"];
 export type Status = Row["status"];
@@ -23,6 +24,17 @@ export type Decision = Schemas["ArchitecturalRecordOut"];
 export type Outcome = Decision["outcome"];
 export type DecidedBy = NonNullable<Decision["decided_by"]>;
 export type Section = NonNullable<Decision["section"]>;
+
+// What the Architectural request agent read of a request
+// (docs/specs/m4-8-architectural-request-agent.md): quotations and codes,
+// after the server's checks. For one that needs a person every part is null,
+// empty or false.
+export type ArchitecturalReading = Schemas["ArchitecturalReadingOut"];
+export type ReadSource = Schemas["ArchitecturalSourceOut"];
+export type Proposal = Schemas["ArchitecturalProposedDayOut"];
+/** What a request can be without, and what a person looks for by hand. */
+export type MayBeMissing = ArchitecturalReading["missing"][number];
+export type ByHand = ArchitecturalReading["by_hand"][number];
 
 // GET /api/associations/{association_id}/document-search: one result.
 export type Hit = Schemas["DocumentHitOut"];
@@ -139,6 +151,24 @@ export function standingOf(request: Detail): Decision | null {
  * stands, and the request does not wait. */
 export function isCorrection(request: Detail): boolean {
   return request.status !== "waiting";
+}
+
+// --- The reading ---------------------------------------------------------------
+
+/** What the rules can ask for that a request names in words, in the order
+ * a sentence has them. */
+export const MAY_BE_MISSING: readonly MayBeMissing[] = ["colors", "materials"];
+
+/** The proposed day that waits for a person, or null. */
+export function waitingProposal(request: Detail): Proposal | null {
+  const proposal = request.reading?.proposal ?? null;
+  return proposal?.status === "pending" ? proposal : null;
+}
+
+/** Whether a request still needs a day to decide by: it waits, and nobody
+ * recorded one. */
+export function takesDay(request: Detail): boolean {
+  return request.status === "waiting" && request.decide_by_record === null;
 }
 
 // --- The list ------------------------------------------------------------------

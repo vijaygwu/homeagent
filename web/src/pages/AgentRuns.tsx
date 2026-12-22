@@ -17,7 +17,7 @@
 // (docs/specs/u3-one-set-of-words.md).
 //
 // Above the runs, on the list and not on a run's page, a card for each of
-// the seven agents says what became of its proposals in this company
+// the eight agents says what became of its proposals in this company
 // (docs/specs/n1-names-and-records.md): counts of what people decided, as
 // `GET /api/agent-records` sends them, under the words `web/src/states.ts`
 // has for them. A card holds no rate, no percentage and no score, and says
@@ -47,7 +47,15 @@
 // question, named by its home and its day and never by its text, as a link
 // to the question on its own page, and its steps say what the reading's row
 // shows: how it ended, what was left to a person, and what became of the
-// answer. Its card stands last and has six rows, two of them its own.
+// answer. Its card stands seventh and has six rows, two of them its own.
+//
+// The eighth agent reads the requests owners send to change the outside of
+// their homes (docs/specs/m4-8-architectural-request-agent.md). A run of it
+// is one request's reading: its trigger is the request, named by its home
+// and its day and never by its text, as a link to the request on its own
+// page, and its steps say what was sent, which parts were found and which
+// were left out, the day that was worked out or why none was, and what
+// became of the proposed day. Its card stands last.
 import {
   type InfiniteData,
   type UseInfiniteQueryResult,
@@ -64,6 +72,8 @@ import { formatCents } from "../money";
 import {
   AGENT_RECORD,
   ANSWER_LABEL,
+  ARCHITECTURAL_RECORD,
+  ARCHITECTURAL_TASK,
   ASSISTANT_RECORD,
   ASSISTANT_TASK,
   EMAIL,
@@ -81,6 +91,12 @@ import {
   runState,
 } from "../states";
 import { Time } from "../times";
+import { architecturalRequestAddress } from "./architectural-requests/reading";
+import {
+  leftOutWords,
+  readingWords,
+  workedOutWords,
+} from "./architectural-requests/words";
 import { KIND_TEXT } from "./BoardReports";
 import { accountLine } from "./InvoiceInbox";
 import { roundAddress } from "./inspections/reading";
@@ -152,6 +168,14 @@ export const TASKS: Record<Task, { text: string; proposes: boolean }> = {
   leave_to_person: { text: ASSISTANT_TASK.leave_to_person, proposes: false },
   propose_answer: { text: ASSISTANT_TASK.propose_answer, proposes: true },
   post_answer: { text: ASSISTANT_TASK.post_answer, proposes: false },
+  // A request to change a home the Architectural request agent read
+  // (docs/specs/m4-8-architectural-request-agent.md), after its own
+  // `read_documents`: the parts that stood, those code left out, the day and
+  // its proposal.
+  read_request: { text: ARCHITECTURAL_TASK.read_request, proposes: false },
+  leave_out: { text: ARCHITECTURAL_TASK.leave_out, proposes: false },
+  work_out_day: { text: ARCHITECTURAL_TASK.work_out_day, proposes: false },
+  propose_day: { text: ARCHITECTURAL_TASK.propose_day, proposes: true },
 };
 
 /** The state a step reads and looks as: the one the server sent, but for a
@@ -166,11 +190,12 @@ function stateOf(step: Step): RunStepState {
  * questionnaire's lender and association, or a report's association and
  * month, or a photograph's association, home and round's day, or an
  * owner's email's subject and the day it was received, or the association,
- * the home and the day of an owner's question. The month is written in
- * words, for a report's run, and the day for a photograph's reading, for a
- * drafted reply and for a question, and for no other: a lender may be named
- * as a month is written. An owner's email with no subject is sent with an
- * empty one, and reads as every email with none. */
+ * the home and the day of an owner's question or of a request to change a
+ * home. The month is written in words, for a report's run, and the day for a
+ * photograph's reading, for a drafted reply, for a question and for a
+ * request, and for no other: a lender may be named as a month is written.
+ * An owner's email with no subject is sent with an empty one, and reads as
+ * every email with none. */
 function subjectText(kind: Kind, subject: RunItem["subject"]): string {
   if (subject === null) {
     return NO_SUBJECT;
@@ -183,7 +208,8 @@ function subjectText(kind: Kind, subject: RunItem["subject"]): string {
       ? monthInWords
       : kind === "photograph_reading" ||
           kind === "owner_reply_draft" ||
-          kind === "assistant_reading"
+          kind === "assistant_reading" ||
+          kind === "architectural_reading"
         ? dayInWords
         : null;
   const values =
@@ -285,7 +311,8 @@ function resultText(step: Step): string {
     case "propose_answers":
     case "propose_packet":
     case "propose_reply":
-    case "propose_answer": {
+    case "propose_answer":
+    case "propose_day": {
       // Who decided, and the day.
       const [label, day] = values;
       return decisionText(step, label, day);
@@ -310,6 +337,17 @@ function resultText(step: Step): string {
       }
       return whyWords(String(disposition));
     }
+    case "read_request": {
+      // How the reading ended, by a name, and the parts that stood.
+      const [disposition, ...parts] = values;
+      return readingWords(String(disposition), parts.map(String));
+    }
+    case "leave_out":
+      // Each part that was left out, with the rule it broke after it.
+      return leftOutWords(values.map(String));
+    case "work_out_day":
+      // The day, or the name of why there is none.
+      return typeof result === "string" ? workedOutWords(result) : "";
     case "leave_to_person":
       // Why a person has the rest, in the same words, one after another.
       return values.map((code) => whyWords(String(code))).join(" ");
@@ -538,6 +576,25 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
           </p>
         </div>
       );
+    case "architectural_request":
+      // The request is the link, named by its home and its day, and opens on
+      // its own page. Its text is not sent for a run.
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">
+            An owner asked to change their home
+          </p>
+          <p className="run-trigger-subject">
+            {trigger.association.name}
+            {" · "}
+            <Link to={architecturalRequestAddress(trigger.request_id)}>
+              {trigger.unit.label}
+              {" · "}
+              {dayInWords(trigger.sent_on)}
+            </Link>
+          </p>
+        </div>
+      );
   }
 }
 
@@ -724,6 +781,10 @@ export const RECORD_WORDS: Record<RecordKind, { line: string; note?: string }> =
       line: "Reads a question an owner asked in the portal, picks what answers it from the association's documents and the home's account, and proposes the answer. A person approves it, rejects it or replies.",
       note: `An answer that a person posted with the figures of now, or replied past, is counted under ${AGENT_RECORD.rejected}. The last row counts answers that are counted above as well.`,
     },
+    architectural_reading: {
+      line: "Reads a request to change a home and the association's documents, shows what they say of it, and proposes the day to decide by where they set a time limit. It does not say what to decide. A person records the day, records another or dismisses it.",
+      note: `A proposed day that a person did not use, since they recorded another or the request was decided first, is counted under ${AGENT_RECORD.rejected}.`,
+    },
   };
 
 /**
@@ -884,16 +945,50 @@ function assistantRows(record: AgentRecord): CountRow[] {
   ].map((row) => ({ ...row, part: false }));
 }
 
+/** The rows of the Architectural request agent's card
+ * (docs/specs/m4-8-architectural-request-agent.md): the requests it read,
+ * the days it proposed with what became of them, and the requests that
+ * needed a person. The days proposed are the three counts under them
+ * added. */
+function architecturalRows(record: AgentRecord): CountRow[] {
+  const { waiting, as_proposed: asProposed, rejected } = record;
+  return [
+    {
+      key: "read",
+      label: ARCHITECTURAL_RECORD.read,
+      count: record.read,
+      part: false,
+    },
+    {
+      key: "days",
+      label: ARCHITECTURAL_RECORD.days,
+      count: totalOf([waiting, asProposed, rejected]),
+      part: false,
+    },
+    ...decidedRows("days", waiting, asProposed, rejected),
+    {
+      key: "needs_person",
+      label: AGENT_RECORD.needs_person,
+      count: record.needs_person,
+      part: false,
+    },
+  ];
+}
+
 /** The rows of a card, in the order the card shows them: the Inspection
- * agent's own, the Homeowner assistant's own, and for every other agent the
- * seven counts of a card, each under the label every card has for it, or
- * under the card's own where it has one. */
+ * agent's own, the Homeowner assistant's own, the Architectural request
+ * agent's own, and for every other agent the seven counts of a card, each
+ * under the label every card has for it, or under the card's own where it
+ * has one. */
 function rowsOf(record: AgentRecord): CountRow[] {
   if (record.kind === "photograph_reading") {
     return inspectionRows(record);
   }
   if (record.kind === "assistant_reading") {
     return assistantRows(record);
+  }
+  if (record.kind === "architectural_reading") {
+    return architecturalRows(record);
   }
   const own = OWN_LABELS[record.kind] ?? {};
   return COUNTS.map((name) => ({

@@ -71,19 +71,20 @@ def _day(moment: datetime | None) -> str:
 
 def test_the_sixth_kind_of_run_and_the_names_it_gained() -> None:
     """protects=work rule 3: a question the assistant read is the sixth kind
-    of run, the last, with four tasks of its own, the statuses of a question
+    of run, with four tasks of its own, the statuses of a question
     as what it can come to, and a trigger that names the question by its
     home and its day;
-    fails_when=the kind is not the last of `RUN_KINDS` or not in `RunKind`;
+    fails_when=the kind is not the sixth of `RUN_KINDS` or not in `RunKind`;
     a task is missing; a status other than `new` is no outcome of a run; or
     the trigger holds another name than these, as a text or a person's name
     would be;
-    no_claim=the names are read, and no request is made.
+    no_claim=the names are read, and no request is made. The seventh kind
+    and what it brought are `test_architectural_runs.py`'s.
     """
-    assert RUN_KINDS[-1] == KIND and len(RUN_KINDS) == 6
+    assert RUN_KINDS[5] == KIND and len(RUN_KINDS) == 7
     assert get_args(RunKind) == RUN_KINDS
     tasks = get_args(RunTask)
-    assert tasks[25:] == (
+    assert tasks[25:29] == (
         "find_answer",
         "leave_to_person",
         "propose_answer",
@@ -92,7 +93,7 @@ def test_the_sixth_kind_of_run_and_the_names_it_gained() -> None:
     assert "read_documents" in tasks
     outcomes = get_args(RunOutcome)
     assert set(OWNER_QUESTION_STATUSES) - {"new"} <= set(outcomes)
-    assert outcomes[14:] == ("to_approve", "answered", "closed")
+    assert outcomes[14:17] == ("to_approve", "answered", "closed")
     assert list(RunOwnerQuestionTriggerOut.model_fields) == [
         "kind",
         "question_id",

@@ -84,8 +84,8 @@ def test_test_spend_is_registered_only_under_testing() -> None:
     )
 
 
-def test_control_commands_are_the_eighteen_named() -> None:
-    """The control commands are exactly the eighteen an agent can never
+def test_control_commands_are_the_nineteen_named() -> None:
+    """The control commands are exactly the nineteen an agent can never
     call: the five of the action layer, the one that logs an agent's coding,
     the one that logs an agent's draft of a lender questionnaire, the one
     that logs an agent's draft of a board report, the one that logs an
@@ -97,8 +97,9 @@ def test_control_commands_are_the_eighteen_named() -> None:
     owner signed in to the portal, the one by which it sends an invoice for
     a vendor signed in to its own, the one by which it sends an answered
     question to the staff for its owner, the one that logs what the
-    assistant made of a question, and the one by which the system sends an
-    architectural request for an owner."""
+    assistant made of a question, the one by which the system sends an
+    architectural request for an owner, and the one that logs what an agent
+    found for such a request."""
     assert CONTROL_COMMANDS == {
         "set_autonomy_level",
         "set_spend_cap",
@@ -118,8 +119,9 @@ def test_control_commands_are_the_eighteen_named() -> None:
         "ask_for_a_person",
         "log_assistant_reading",
         "submit_architectural_request",
+        "log_architectural_reading",
     }
-    assert len(CONTROL_COMMANDS) == 18
+    assert len(CONTROL_COMMANDS) == 19
     assert CONTROL_COMMANDS <= set(registered_commands())
 
 
