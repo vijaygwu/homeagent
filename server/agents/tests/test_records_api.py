@@ -21,6 +21,7 @@ from accounts.names import RUNNER_AGENT_NAMES
 from actions.execute import execute
 from actions.models import Proposal
 from actions.tests.world import ROLES, World, build_world, table_counts, table_rows
+from agents import architectural_request as architectural_runner
 from agents import close as close_runner
 from agents import homeowner_assistant as assistant_runner
 from agents import inspection as inspection_runner
@@ -56,6 +57,7 @@ from agents.tests.lender_support import (
 )
 from agents.tests.report_support import ScriptedReportModel, build_office
 from agents.tests.support import Inbox, build_inbox
+from architectural.models import ArchitecturalReading
 from assistant.models import AssistantReading, PersonAsked
 from audit.models import AuditEntry
 from conftest import PASSWORD, ApiClient, TwoCompanies, executed
@@ -72,7 +74,7 @@ from tenancy.models import Association
 
 RECORDS = "/api/agent-records"
 
-# The seven kinds in the order of the cards, written out here and not
+# The eight kinds in the order of the cards, written out here and not
 # imported, and the name each runner gives its agent. The fifth is the
 # Inspection agent's (docs/specs/m4-7-2-photograph-reading.md): the rows of
 # these tests hold no reading, and its counts with rows are held by
@@ -82,7 +84,10 @@ RECORDS = "/api/agent-records"
 # `test_owner_reply_card.py`. The seventh is the Homeowner assistant's
 # (docs/specs/m4-3-homeowner-assistant.md): the rows of these tests hold no
 # question it read, and its counts with rows are held by
-# `test_assistant_card.py`.
+# `test_assistant_card.py`. The eighth is the Architectural request agent's
+# (docs/specs/m4-8-architectural-request-agent.md): the rows of these tests
+# hold no request it read, and its counts with rows are held by
+# `test_architectural_card.py`.
 KINDS = (
     "invoice_coding",
     "questionnaire_draft",
@@ -91,6 +96,7 @@ KINDS = (
     "photograph_reading",
     "owner_reply_draft",
     "assistant_reading",
+    "architectural_reading",
 )
 NAMES = (
     "Invoice agent",
@@ -100,9 +106,11 @@ NAMES = (
     "Inspection agent",
     "Owner reply agent",
     "Homeowner assistant",
+    "Architectural request agent",
 )
-# The five counts of the Inspection agent's card alone, which are null for
-# the six other agents.
+# The five counts of the Inspection agent's card, which are null for the
+# seven other agents, but for `read`, which the Architectural request
+# agent's card has as well.
 INSPECTION_COUNTS = (
     "read",
     "nothing_found",
@@ -111,7 +119,7 @@ INSPECTION_COUNTS = (
     "closings_rejected",
 )
 # The two counts of the Homeowner assistant's card alone, which are null for
-# the six other agents.
+# the seven other agents.
 ASSISTANT_COUNTS = ("posted_alone", "person_asked")
 # The fourteen counts of an item, in the order of the card's rows.
 COUNTS = (
@@ -143,6 +151,7 @@ AGENT_TABLES = (
     "owner_reply_draft",
     "assistant_reading",
     "person_asked",
+    "architectural_reading",
     "proposal",
 )
 
@@ -262,6 +271,20 @@ MADE: Counted = {
         "posted_alone": 0,
         "person_asked": 0,
     },
+    # No request to change a home is read by these rows: nothing is added to
+    # the Architectural request agent's record, whose counts are whole
+    # numbers but for those it has no place for.
+    "architectural_reading": {
+        "waiting": 0,
+        "as_proposed": 0,
+        "changed": None,
+        "rejected": 0,
+        "needs_person": 0,
+        "then_by_hand": None,
+        "then_set_aside": None,
+        **NOT_READ_BY_IT,
+        "read": 0,
+    },
 }
 
 
@@ -324,6 +347,15 @@ def _nothing_asked() -> dict[str, int | None]:
     return counts
 
 
+def _nothing_changed() -> dict[str, int | None]:
+    """The counts of the Architectural request agent with no row: noughts,
+    and null for the three counts its record has no place for, for four of
+    the Inspection agent's five and for the Homeowner assistant's two."""
+    counts = _nothing(changed=None, then_by_hand=None, then_set_aside=None)
+    counts["read"] = 0
+    return counts
+
+
 def _add(counts: dict[str, int | None], name: str, by: int = 1) -> None:
     held = counts[name]
     assert held is not None, name
@@ -377,6 +409,11 @@ def proposals_named() -> dict[str, list[UUID]]:
             question_read.proposal_id
             for question_read in AssistantReading.objects.all()
             if question_read.proposal_id is not None
+        ],
+        "architectural_reading": [
+            request_read.proposal_id
+            for request_read in ArchitecturalReading.objects.all()
+            if request_read.proposal_id is not None
         ],
     }
 
@@ -486,6 +523,14 @@ def counted_from_the_tables() -> Counted:
         if question_read.proposal_id is not None:
             _add(questions, place[statuses[question_read.proposal_id]])
 
+    # The Architectural request agent's: the requests it read, those that
+    # needed a person, and what became of the days it proposed.
+    changes = _nothing_changed()
+    for request_read in ArchitecturalReading.objects.all():
+        _add(changes, request_read.outcome)
+        if request_read.proposal_id is not None:
+            _add(changes, place[statuses[request_read.proposal_id]])
+
     return {
         "invoice_coding": invoice,
         "questionnaire_draft": lender,
@@ -494,6 +539,7 @@ def counted_from_the_tables() -> Counted:
         "photograph_reading": readings,
         "owner_reply_draft": replies,
         "assistant_reading": questions,
+        "architectural_reading": changes,
     }
 
 
@@ -744,7 +790,7 @@ def a_company_with_no_row() -> ApiClient:
 @pytest.mark.django_db
 def test_the_counts_are_the_rows(inbox: Inbox, desk: Desk) -> None:
     """protects=N1-34 and rule 6: GET /api/agent-records gives, for each of
-    the seven agents, exactly what became of its proposals as the stored
+    the eight agents, exactly what became of its proposals as the stored
     rows hold it;
     fails_when=a count of any kind is not the one this test works out from
     the rows, one row at a time: a questionnaire's draft that was changed
@@ -814,12 +860,14 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
     is null and not a nought, and a change is a label, a sentence or a
     value that differs;
     fails_when=`changed` is a number for the invoice agent, the board
-    report agent, the close agent, the Inspection agent or the Homeowner
-    assistant, with rows or with none, or null for the lender questionnaire agent or the Owner
+    report agent, the close agent, the Inspection agent, the Homeowner
+    assistant or the Architectural request agent, with rows or with none,
+    or null for the lender questionnaire agent or the Owner
     reply agent; `then_by_hand` or `then_set_aside` is null for the
     invoice agent or the Owner reply agent, or a number for one of the
-    five others; one of the five counts of the Inspection agent's card is
-    a number for another agent or null for the Inspection agent, or one of
+    six others; one of the five counts of the Inspection agent's card is
+    a number for another agent or null for the Inspection agent, but for
+    `read`, a number for the Architectural request agent too; or one of
     the two of the Homeowner assistant's the same; a drafted report
     that a manager changed is counted apart from one that was turned down;
     or `answers_changed` misses a label, a sentence or a value that
@@ -845,6 +893,7 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
             "close_preparation",
             "photograph_reading",
             "assistant_reading",
+            "architectural_reading",
         ):
             assert counts[kind]["changed"] is None, kind
         assert isinstance(counts["questionnaire_draft"]["changed"], int)
@@ -852,21 +901,24 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
         for name in ("then_by_hand", "then_set_aside"):
             assert isinstance(counts["invoice_coding"][name], int), name
             # The four between the first and the Owner reply agent's, and
-            # the last: the Owner reply agent's record holds the two, of the drafts that needed a
+            # the last two: the Owner reply agent's record holds the two, of the drafts that needed a
             # person (docs/specs/m4-2-2-owner-reply-agent.md).
-            for kind in (*KINDS[1:5], KINDS[6]):
+            for kind in (*KINDS[1:5], *KINDS[6:]):
                 assert counts[kind][name] is None, (kind, name)
             assert isinstance(counts["owner_reply_draft"][name], int), name
         # The five counts of the Inspection agent's card: whole numbers for
-        # it, and null for each of the six other agents. And the two of the
+        # it, and null for each of the seven other agents, but for `read`,
+        # which is the Architectural request agent's too. And the two of the
         # Homeowner assistant's.
         for name in INSPECTION_COUNTS:
             assert isinstance(counts["photograph_reading"][name], int), name
-            for kind in (*KINDS[:4], *KINDS[5:]):
+            for kind in (*KINDS[:4], *KINDS[5:7]):
                 assert counts[kind][name] is None, (kind, name)
+            of_the_last = counts["architectural_reading"][name]
+            assert (of_the_last is None) == (name != "read"), name
         for name in ASSISTANT_COUNTS:
             assert isinstance(counts["assistant_reading"][name], int), name
-            for kind in KINDS[:6]:
+            for kind in (*KINDS[:6], KINDS[7]):
                 assert counts[kind][name] is None, (kind, name)
         # Every other count is a whole number, for every kind.
         for kind in KINDS:
@@ -885,6 +937,7 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
         "photograph_reading": _nothing_read(),
         "owner_reply_draft": _nothing(),
         "assistant_reading": _nothing_asked(),
+        "architectural_reading": _nothing_changed(),
     }
     # The report that was turned down and the one that was changed before
     # the packet was made are both rejected, and neither is carried out.
@@ -977,16 +1030,17 @@ def test_the_records_sums_names_fence_and_statements(
     name, a company reads its own rows alone, and the reading asks the
     database a fixed number of times;
     fails_when=for a kind, `waiting`, `as_proposed`, `changed` and
-    `rejected` do not add up to the proposals its rows name, or the seven
+    `rejected` do not add up to the proposals its rows name, or the eight
     `waiting` to the pending proposals those rows name; a proposal no row
     of the agents' tables names is counted; `then_by_hand` and
     `then_set_aside` come to more than `needs_person`; a name is not the
     runner's own or not that of `RUNNER_AGENT_NAMES`, in a company with
     rows or in one with none; a row of one company is in a count of the
-    other; or the reading sends more than eleven statements that name a
+    other; or the reading sends more than twelve statements that name a
     table of an agent or `proposal`, six for the first four agents,
-    three for the Inspection agent, one for the Owner reply agent and one
-    for the Homeowner assistant, or
+    three for the Inspection agent, one for the Owner reply agent, one
+    for the Homeowner assistant and one for the Architectural request
+    agent, or
     another number for the rows of N1-34 and for three times as many in
     thirty associations more;
     no_claim=how long a statement takes on more rows than these; the
@@ -1042,12 +1096,13 @@ def test_the_records_sums_names_fence_and_statements(
         inspection_runner.AGENT_NAME,
         owner_reply_runner.AGENT_NAME,
         assistant_runner.AGENT_NAME,
+        architectural_runner.AGENT_NAME,
     )
     assert [item["name"] for item in listed] == list(NAMES) == list(runners)
     assert runners == RUNNER_AGENT_NAMES
     # The close agent has a record and no run, and the Inspection agent's
-    # kind, the Owner reply agent's and then the Homeowner assistant's are
-    # the last three of both.
+    # kind, the Owner reply agent's, the Homeowner assistant's and then the
+    # Architectural request agent's are the last four of both.
     assert (
         RECORD_KINDS == (*RUN_KINDS[:3], "close_preparation", *RUN_KINDS[3:]) == KINDS
     )
@@ -1080,15 +1135,16 @@ def test_the_records_sums_names_fence_and_statements(
     # The statements, for these rows.
     every, of_agents = _asked(read)
     of_function = _asked(agent_records)[0]
-    assert len(of_agents) <= 11
-    # Only the eleven of the reading name such a table: the rest of a request
+    assert len(of_agents) <= 12
+    # Only the twelve of the reading name such a table: the rest of a request
     # are the session's and the fence's.
     assert of_function == of_agents
     # The Inspection agent's three: its readings, the proposals of a
     # finding its readings name, whose table's name holds the readings'
     # own, and the proposals of a closing its runner logged. The
-    # Owner reply agent's one: its drafts. And the Homeowner assistant's
-    # one: its readings, with who then asked for a person.
+    # Owner reply agent's one: its drafts. The Homeowner assistant's one:
+    # its readings, with who then asked for a person. And the Architectural
+    # request agent's one: its readings.
     assert [
         sum(table in sql for sql in of_agents)
         for table in (
@@ -1102,8 +1158,9 @@ def test_the_records_sums_names_fence_and_statements(
             "owner_reply_draft",
             "assistant_reading",
             "person_asked",
+            "architectural_reading",
         )
-    ] == [1, 2, 1, 2, 2, 1, 1, 1, 1, 1]
+    ] == [1, 2, 1, 2, 2, 1, 1, 1, 1, 1, 1]
 
     # Three times as many rows, and thirty associations more with a coding.
     rows_in_every_state(inbox, desk, "S2")

@@ -46,6 +46,25 @@ def _assistant_stand_in() -> bool:
 # A hosted copy never has it off: HA_HTTPS=1 refuses it, below.
 ASSISTANT_STAND_IN = _assistant_stand_in()
 
+
+def _architectural_stand_in() -> bool:
+    """Whether an owner's request to change a home is read inside its own
+    request by the architectural request agent's stand-in, which calls no
+    model: on where HA_ARCHITECTURAL_STAND_IN is unset, empty or 1, and off
+    where it is 0, when nothing reads one until the second build. Nothing else
+    is a value of it."""
+    value = os.environ.get("HA_ARCHITECTURAL_STAND_IN", "")
+    if value not in ("", "0", "1"):
+        raise ImproperlyConfigured(
+            "HA_ARCHITECTURAL_STAND_IN is not empty, not the digit zero and "
+            "not the digit one"
+        )
+    return value != "0"
+
+
+# A hosted copy never has it off: HA_HTTPS=1 refuses it, below.
+ARCHITECTURAL_STAND_IN = _architectural_stand_in()
+
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "server", "web"]
 CSRF_TRUSTED_ORIGINS = [
     f"http://localhost:{os.environ.get('HA_WEB_PORT', '5173')}",
@@ -94,8 +113,8 @@ def _refuse_on_a_host() -> None:
     """What a copy on the internet must not run on: a secret that is in git,
     a key that can spend, a key that sends an eval's calls to be read
     elsewhere, the switch that is for tests alone, the switch that
-    lets a person add a photograph, and a homeowner assistant that waits
-    for a runner."""
+    lets a person add a photograph, and a homeowner assistant or an
+    architectural request agent that waits for a runner."""
     for name in _secrets:
         if os.environ.get(name, "").startswith(_development_secret):
             raise ImproperlyConfigured(
@@ -127,6 +146,11 @@ def _refuse_on_a_host() -> None:
             "HA_ASSISTANT_STAND_IN is 0; HA_HTTPS=1 refuses it, since a "
             "hosted copy runs no worker to answer an owner's question"
         )
+    if not ARCHITECTURAL_STAND_IN:
+        raise ImproperlyConfigured(
+            "HA_ARCHITECTURAL_STAND_IN is 0; HA_HTTPS=1 refuses it, since a "
+            "hosted copy runs no worker to read an owner's request"
+        )
 
 
 def _screens_dir() -> Path | None:
@@ -142,7 +166,8 @@ def _screens_dir() -> Path | None:
 # HA_HTTPS=1 is a copy behind a host's edge, which serves HTTPS: the cookies
 # are marked Secure, the local names are left out, and the development
 # secrets, a model key, a Braintrust key, the testing switch, the switch
-# for photographs and the assistant without its stand-in are refused.
+# for photographs, and the assistant or the architectural request agent
+# without its stand-in are refused.
 # Nothing here redirects to HTTPS or trusts a header of a proxy: the server
 # itself sees plain HTTP, and a redirect would turn the host's health check
 # away.

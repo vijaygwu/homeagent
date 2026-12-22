@@ -230,8 +230,9 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         },
     }
     # The kinds the list can hold are the kinds the code names, and this
-    # world holds a run of each but the last, which is a question the
-    # Homeowner assistant read and is held by test_assistant_runs.py.
+    # world holds a run of each but the last two: a question the Homeowner
+    # assistant read, held by test_assistant_runs.py, and a request to change
+    # a home, held by test_architectural_runs.py.
     assert {item["kind"] for item in body["items"]} == set(RUN_KINDS[:5])
     assert set(RUN_KINDS) == set(get_args(RunKind))
 

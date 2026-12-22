@@ -139,6 +139,13 @@ which the homeowner assistant reads with a stand-in for the model. What is
 owed, the last payment and the pets wait as proposals of the answer; the
 roof is approved, and the question on the road replied to, by the manager
 the world assigns; and the question on a key needs a person.
+And after it `seed_architectural_requests`
+(docs/specs/m4-8-architectural-request-agent.md): one owner of one home of
+the third association is given a login and asks to replace the roof with
+metal, and the owner of the step before it asks to add a pergola. The
+Architectural request agent reads the documents for each with a stand-in,
+which calls no model, and proposes the day to decide by. Both requests and
+both proposed days wait for a person; nothing is recorded for the agent.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -524,6 +531,18 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # login is shut or a call is refused the step says so and ends well. It
     # takes the folder alone and writes no report.
     DemoStep("seed_owner_questions"),
+    # Two requests to change the outside of a home, sent in the portal: a
+    # metal roof by an owner of the third association, whose documents say
+    # that a request nobody answers in time is approved, and a pergola by
+    # the owner of the step above, whose documents say that it is denied.
+    # A stand-in reads the documents for each and proposes the day to
+    # decide by: two requests and two proposed days wait for a person. The
+    # first owner is given a login where they have none, as the step above
+    # gives one. A request that was sent is not sent again and one that was
+    # read is not read again, whatever a visitor has done since, and where a
+    # login is shut or a call is refused the step says so and ends well. It
+    # takes the folder alone and writes no report.
+    DemoStep("seed_architectural_requests"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

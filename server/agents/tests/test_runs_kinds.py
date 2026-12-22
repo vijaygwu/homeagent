@@ -384,7 +384,10 @@ def test_the_three_kinds_and_what_is_no_run(
     # one, and what such a run holds is `test_owner_reply_runs.py`'s. The
     # sixth is a question the Homeowner assistant read
     # (docs/specs/m4-3-homeowner-assistant.md): the same again, in
-    # `test_assistant_runs.py`.
+    # `test_assistant_runs.py`. The seventh is an owner's request to change
+    # a home (docs/specs/m4-8-architectural-request-agent.md): no world of
+    # this file holds one, and `test_architectural_runs.py` holds it in the
+    # list beside the others.
     assert RUN_KINDS == (
         "invoice_coding",
         "questionnaire_draft",
@@ -392,9 +395,10 @@ def test_the_three_kinds_and_what_is_no_run(
         "photograph_reading",
         "owner_reply_draft",
         "assistant_reading",
+        "architectural_reading",
     )
     assert set(get_args(RunKind)) == set(RUN_KINDS)
-    assert len(get_args(RunKind)) == 6
+    assert len(get_args(RunKind)) == 7
     coding_id = InvoiceCoding.objects.values_list("id", flat=True).get(
         email_id=a.email_id
     )
@@ -586,8 +590,8 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     started = [item["started_at"] for item in items]
     assert started == sorted(started, reverse=True)
     assert len(set(started)) == 10
-    # This world holds a run of each of the six kinds.
-    assert {item["kind"] for item in items} == set(RUN_KINDS)
+    # This world holds a run of each of the first six kinds.
+    assert {item["kind"] for item in items} == set(RUN_KINDS[:6])
     assert (items[4]["kind"], items[4]["outcome"]) == (
         "photograph_reading",
         "needs_person",
@@ -860,9 +864,10 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
 
     two_of_each, few = asked(12)
     six_of_each, many = asked(36)
-    # Of every kind: this world holds six runs of each of the six.
-    assert two_of_each == dict.fromkeys(RUN_KINDS, 2)
-    assert six_of_each == dict.fromkeys(RUN_KINDS, 6)
+    # Of every kind but the last: this world holds six runs of each of the
+    # first six.
+    assert two_of_each == dict.fromkeys(RUN_KINDS[:6], 2)
+    assert six_of_each == dict.fromkeys(RUN_KINDS[:6], 6)
     assert few == many
 
 

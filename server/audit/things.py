@@ -1034,8 +1034,8 @@ def _submit_architectural_request(call: Call, rows: _Rows) -> Thing:
 
 def _an_architectural_request(call: Call, rows: _Rows) -> Thing:
     """The request the payload names, read: its home and the day it was
-    sent. The day to decide by, and what was decided with its text, are in
-    the payload and are not named."""
+    sent. The day to decide by, what was decided with its text, and what the
+    agent read with its quotations, are in the payload and are not named."""
     request = rows.row("architectural_request", _id(call.payload, "request_id"))
     return (
         Thing("architectural_request") if request is None else _request_thing(request)
@@ -1419,6 +1419,7 @@ RULES: dict[str, Rule] = {
     "submit_vendor_invoice": _submit_vendor_invoice,
     "return_vendor_submission": _a_submission,
     "submit_architectural_request": _submit_architectural_request,
+    "log_architectural_reading": _an_architectural_request,
     "record_architectural_decide_by_day": _an_architectural_request,
     "decide_architectural_request": _an_architectural_request,
 }

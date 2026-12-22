@@ -118,6 +118,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Invite a vendor to the portal",
     done: "Invited a vendor to the portal",
   },
+  log_architectural_reading: {
+    proposed: "Record the reading of an architectural request",
+    done: "Recorded the reading of an architectural request",
+  },
   log_assistant_reading: {
     proposed: "Record the reading of an owner's question",
     done: "Recorded the reading of an owner's question",

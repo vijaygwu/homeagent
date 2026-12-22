@@ -75,7 +75,7 @@ test("the desk's browser file stands outside the first run, and runs alone after
   // (docs/specs/s3-a-violation-followed.md), then the run of the owners'
   // questions (docs/specs/m4-3-homeowner-assistant.md), then the run of the
   // vendors' invoices (docs/specs/m3-6-a-vendor-sends-an-invoice.md), then
-  // the run of the architectural requests
+  // the script that seeds two architectural requests and their run
   // (docs/specs/m2-3-architectural-requests.md), then
   // the inbox's own run
   // (docs/specs/i2-a-next-step-in-the-inbox.md), and last the script
@@ -87,7 +87,7 @@ test("the desk's browser file stands outside the first run, and runs alone after
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-20)).toEqual([
+  expect(lines.slice(-21)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -105,6 +105,7 @@ test("the desk's browser file stands outside the first run, and runs alone after
     "scripts/check_owner_questions.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.vendor-submissions.config.ts",
+    "scripts/check_architectural_requests.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.architectural-requests.config.ts",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts",
     "scripts/check_return_by.sh",

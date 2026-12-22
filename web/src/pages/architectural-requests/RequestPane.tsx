@@ -1,8 +1,9 @@
 // An owner's request to change the outside of a home, open beside the list
 // (docs/specs/m2-3-architectural-requests.md, "What the staff see"): who
-// asked for what, the requests it is linked to, the others of its home, the
-// day to decide by, what the documents say, and what was recorded or the
-// form that records it.
+// asked for what, the requests it is linked to, the others of its home, what
+// software found in the documents
+// (docs/specs/m4-8-architectural-request-agent.md), the day to decide by,
+// what the documents say, and what was recorded or the form that records it.
 //
 // The association decides, and a person records it. A day that has passed
 // marks the request, and nothing here says that it was approved for that.
@@ -10,8 +11,10 @@
 // The texts of a request and of a decision are data: each is shown as text,
 // character for character, and nothing here sets HTML.
 //
-// One call is sent at a time. After one with no answer nothing more is sent
-// until the request was read again. What a person typed is kept through
+// One press is sent at a time: its own call and, where that makes a proposed
+// day needless, once it was carried out the call that rejects the proposal.
+// After one with no answer nothing more is sent until the request was read
+// again. What a person typed is kept through
 // every failure: in the form while it stands, and to copy once it is gone.
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -21,13 +24,22 @@ import { dayInWords } from "../../dates";
 import { ARCHITECTURAL_REQUEST, CHANGE_KIND, pillClass } from "../../states";
 import { BETWEEN } from "../../things";
 import { Time } from "../../times";
-import type { Sent } from "../owner-emails/calls";
+import { approveDraft, rejectDraft, type Sent } from "../owner-emails/calls";
 import { clean, type Refused } from "../owner-emails/words";
 import { Confirm } from "./Confirm";
 import { sendDay, sendDecision } from "./calls";
 import { DecideBy } from "./DecideBy";
 import { DecisionForm } from "./DecisionForm";
 import { DOCUMENTS_SAY, DocumentsSay } from "./DocumentsSay";
+import { FoundInDocuments } from "./FoundInDocuments";
+import {
+  ALREADY_DEALT_WITH,
+  ANOTHER_DAY_RECORDED,
+  DISMISSED_BY_A_PERSON,
+  proposalRefusal,
+  REQUEST_DECIDED,
+  STILL_WAITS,
+} from "./foundWords";
 import { Records } from "./Records";
 import {
   type DecisionPayload,
@@ -36,10 +48,12 @@ import {
   isCorrection,
   isDecision,
   NOTHING_FILLED,
+  type Proposal,
   payloadOf,
   requestKey,
   standingOf,
   type Values,
+  waitingProposal,
 } from "./reading";
 import {
   ALREADY_RECORDED,
@@ -69,19 +83,28 @@ type Props = {
 };
 
 /** Where a press was made, and so where the page says what it came to: at
- * the day, at the form, or at the head of the pane once either is gone. */
-type Place = "day" | "decision" | "head";
+ * the proposed day, at the day, at the form, or at the head of the pane once
+ * its place is gone. */
+type Place = "found" | "day" | "decision" | "head";
 
 /** What the page says of the last call. */
-type Said = { text: string; place: Place };
+type Said = {
+  text: string;
+  place: Place;
+  /** It asks for the proposed day to be dismissed, and is said only while
+   * that day waits. */
+  whileWaits?: boolean;
+};
 
-/** A call that was made: the request as it was, what a reading would show
- * had it been carried out, and what was said where it was refused. */
+/** A press that was made: the request as it was, what a reading would show
+ * had its call been carried out, the call that then rejects the proposed day
+ * it makes needless, and what was said where it was refused. */
 type Tried = {
-  place: "day" | "decision";
+  place: "found" | "day" | "decision";
   before: Detail;
   shows: (read: Detail) => boolean;
-  refused: string | null;
+  rejects: (() => Promise<Sent<unknown>>) | null;
+  refused: { text: string; closesForms: boolean } | null;
 };
 
 /** The form that records: closed, being filled in, or shown as the owner
@@ -115,10 +138,14 @@ export function RequestPane({
   const documents = useRef<HTMLHeadingElement>(null);
   const sectionLine = useRef<HTMLParagraphElement>(null);
   const formButton = useRef<HTMLButtonElement>(null);
+  const anotherButton = useRef<HTMLButtonElement>(null);
   const [form, setForm] = useState<Form>(null);
   const [values, setValues] = useState<Values>(NOTHING_FILLED);
   const [day, setDay] = useState("");
   const [changesDay, setChangesDay] = useState(false);
+  // How often "Ask for these" has filled in the form since it was opened:
+  // each time it is drawn anew, with the keyboard at its text.
+  const [asks, setAsks] = useState(0);
   // A text that was typed for a record that was not stored, once its form
   // is gone.
   const [unsaved, setUnsaved] = useState("");
@@ -137,14 +164,19 @@ export function RequestPane({
   );
   // Where the keyboard's place goes once the pane is drawn again: a form
   // that is gone took it along.
-  const [goTo, setGoTo] = useState<"heading" | "button" | "section" | null>(
-    null,
-  );
+  const [goTo, setGoTo] = useState<
+    "heading" | "button" | "section" | "another" | null
+  >(null);
   useEffect(() => {
     if (goTo === null) {
       return;
     }
-    const at = { heading, button: formButton, section: sectionLine }[goTo];
+    const at = {
+      heading,
+      button: formButton,
+      section: sectionLine,
+      another: anotherButton,
+    }[goTo];
     at.current?.focus();
     setGoTo(null);
   }, [goTo]);
@@ -169,7 +201,7 @@ export function RequestPane({
   });
   const shown = request.data;
 
-  /** Sends one call, and does what its end asks for. */
+  /** Sends a press's calls, and does what their end asks for. */
   async function act(
     call: Omit<Tried, "refused">,
     send: () => Promise<Sent<unknown>>,
@@ -180,23 +212,56 @@ export function RequestPane({
     tried.current = { ...call, refused: null };
     setBusy(true);
     setSaid(null);
-    setUnsaved("");
+    if (call.place !== "found") {
+      setUnsaved("");
+    }
     const answer = await send();
     if (answer.kind === "done") {
-      const { standing_id: stood, decide_by_record: was } = call.before;
-      setCaughtUp(() =>
-        call.place === "day"
-          ? (read: Detail) => read.decide_by_record?.at !== was?.at
-          : (read: Detail) => read.standing_id !== stood,
-      );
-      await Promise.all([request.refetch(), listChanged()]);
-      wasRecorded(call.place);
+      await wasCarriedOut(call);
     } else if (answer.kind === "unknown") {
       await readAgain();
     } else {
       await wasRefused(answer.refused, call.place);
     }
     setBusy(false);
+  }
+
+  /** The press's own call was carried out. The proposed day it makes
+   * needless is then rejected, and where that day still waits after it, the
+   * page says so. */
+  async function wasCarriedOut(call: Omit<Tried, "refused">) {
+    const { place, before, rejects } = call;
+    const rejected = rejects === null || (await rejects()).kind === "done";
+    const { standing_id: stood, decide_by_record: was } = before;
+    const waited = waitingProposal(before)?.id;
+    setCaughtUp(() =>
+      place === "found"
+        ? (read: Detail) => waitingProposal(read)?.id !== waited
+        : place === "day"
+          ? (read: Detail) => read.decide_by_record?.at !== was?.at
+          : (read: Detail) => read.standing_id !== stood,
+    );
+    const [read] = await Promise.all([request.refetch(), listChanged()]);
+    wasRecorded(place);
+    if (place === "day" && rejects !== null) {
+      // A day changes no number of what waits, and a proposal does. It is asked
+      // again however the rejection ended: one with no answer may have been
+      // carried out, and one that was refused may have come second.
+      waitingChanged();
+    }
+    if (!rejected && (read.isError || stillWaits(read.data))) {
+      sayStillWaits(place);
+    }
+  }
+
+  function stillWaits(read: Detail | null | undefined): boolean {
+    return read ? waitingProposal(read) !== null : false;
+  }
+
+  function sayStillWaits(place: Tried["place"]) {
+    if (place !== "found") {
+      setSaid({ text: STILL_WAITS[place], place: "found", whileWaits: true });
+    }
   }
 
   /** The call was carried out: its form is closed and emptied. The form of
@@ -206,17 +271,23 @@ export function RequestPane({
     if (place === "day") {
       setDay("");
       setChangesDay(false);
-    } else {
+      return;
+    }
+    if (place === "decision") {
       setForm(null);
       setValues(NOTHING_FILLED);
-      setGoTo("heading");
-      waitingChanged();
+    } else {
+      setChangesDay(false);
     }
+    setGoTo("heading");
+    waitingChanged();
   }
 
   /** The request is not what the person was shown: the forms are closed,
-   * and a text that was typed stays to copy. */
+   * and a text that was typed stays to copy. Somebody else acted, so the
+   * count of what waits is asked again. */
   function wasChanged(text: string) {
+    waitingChanged();
     const typed =
       values.outcome !== "" && hasText(values.outcome)
         ? clean(values.text)
@@ -234,10 +305,15 @@ export function RequestPane({
 
   /** Nothing was carried out. */
   async function wasRefused(refused: Refused, place: Tried["place"]) {
-    const changed = changedWords(refused);
+    // What was typed in the forms is not of the proposed day, and stays.
+    const ofProposal = place === "found" ? proposalRefusal(refused) : null;
+    const changed = ofProposal ?? changedWords(refused);
     if (changed !== null) {
       if (tried.current !== null) {
-        tried.current.refused = changed;
+        tried.current.refused = {
+          text: changed,
+          closesForms: ofProposal === null,
+        };
       }
       await readAgain();
       return;
@@ -265,29 +341,55 @@ export function RequestPane({
     if (read.isError || !read.data) {
       setStale(true);
       setSaid({
-        text: last.refused ?? UNKNOWN_NOT_FETCHED,
+        text: last.refused?.text ?? UNKNOWN_NOT_FETCHED,
         place: last.place,
       });
       return;
     }
     setStale(false);
     if (last.refused !== null) {
-      wasChanged(last.refused);
+      if (last.refused.closesForms) {
+        wasChanged(last.refused.text);
+      } else {
+        ofProposedDay(last.refused.text);
+      }
     } else if (last.shows(read.data)) {
-      // It was carried out after all.
+      // It was carried out after all. The call that rejects the proposed
+      // day was never sent.
       wasRecorded(last.place);
+      if (last.rejects !== null && stillWaits(read.data)) {
+        sayStillWaits(last.place);
+      }
     } else if (read.data.standing_id !== last.before.standing_id) {
-      waitingChanged();
       wasChanged(ALREADY_RECORDED);
+    } else if (last.place === "found" && !stillWaits(read.data)) {
+      ofProposedDay(ALREADY_DEALT_WITH);
     } else {
       setSaid({ text: UNKNOWN, place: last.place });
     }
+  }
+
+  /** The proposed day is not what the person was shown. The count of
+   * what waits is asked again. The button that was pressed may be gone. */
+  function ofProposedDay(text: string) {
+    waitingChanged();
+    setSaid({ text, place: "found" });
+    setGoTo("heading");
   }
 
   async function readAgainNow() {
     setBusy(true);
     await readAgain();
     setBusy(false);
+  }
+
+  /** The call that rejects the proposed day which waits now, or null where
+   * none does. */
+  function rejecting(person: StaffUser, reason: string): Tried["rejects"] {
+    const proposal = shown ? waitingProposal(shown) : null;
+    return proposal === null
+      ? null
+      : () => rejectDraft(person, requestId, proposal.id, reason);
   }
 
   function recordDay(before: Detail) {
@@ -302,8 +404,34 @@ export function RequestPane({
         shows: (read) =>
           read.decide_by_record?.day === day &&
           read.decide_by_record.at !== stood,
+        rejects: rejecting(user, ANOTHER_DAY_RECORDED),
       },
       () => sendDay(user, before.id, day, stood),
+    );
+  }
+
+  /** Approves the proposed day as it stands, or dismisses it. */
+  function decideProposal(
+    before: Detail,
+    proposal: Proposal,
+    status: "approved" | "rejected",
+  ) {
+    if (user === null) {
+      return;
+    }
+    void act(
+      {
+        place: "found",
+        before,
+        shows: (read) =>
+          read.reading?.proposal?.id === proposal.id &&
+          read.reading.proposal.status === status,
+        rejects: null,
+      },
+      () =>
+        status === "approved"
+          ? approveDraft(user, before.id, proposal.id)
+          : rejectDraft(user, before.id, proposal.id, DISMISSED_BY_A_PERSON),
     );
   }
 
@@ -316,9 +444,23 @@ export function RequestPane({
         place: "decision",
         before,
         shows: (read) => stores(read, payload),
+        // A request that is put back waits again, and may need the day.
+        rejects:
+          payload.outcome === "not_decided"
+            ? null
+            : rejecting(user, REQUEST_DECIDED),
       },
       () => sendDecision(user, payload),
     );
+  }
+
+  /** Opens the decision's form on "Ask for more information" with a text
+   * filled in. Nothing is sent. */
+  function askForThese(of: Detail, text: string) {
+    setSaid(null);
+    setValues({ ...values, outcome: "more_information", text });
+    setForm({ step: "fill", of: form?.of ?? of });
+    setAsks(asks + 1);
   }
 
   return (
@@ -332,7 +474,11 @@ export function RequestPane({
 
   /** What the last call came to, where its press was made. */
   function notice(place: Place): ReactNode {
-    if (said === null || said.place !== place) {
+    if (
+      said === null ||
+      said.place !== place ||
+      (said.whileWaits && !stillWaits(shown))
+    ) {
       return null;
     }
     const later =
@@ -435,15 +581,38 @@ export function RequestPane({
         {!shown.owner_still_owns && (
           <p className="architectural-former">{NO_LONGER_OWNS}</p>
         )}
+        <FoundInDocuments
+          request={shown}
+          mayAct={user !== null}
+          blocked={blocked}
+          dayOpen={changesDay}
+          another={anotherButton}
+          onRecordThis={(proposal) =>
+            decideProposal(shown, proposal, "approved")
+          }
+          onRecordAnother={() => {
+            setChangesDay(true);
+            setSaid(null);
+          }}
+          onDismiss={(proposal) => decideProposal(shown, proposal, "rejected")}
+          formText={form === null ? "" : clean(values.text)}
+          onAsk={(text) => askForThese(shown, text)}
+          toDocuments={toDocuments}
+          notice={notice("found")}
+        />
         {shown.status === "waiting" && (
           <DecideBy
             request={shown}
             mayAct={user !== null}
+            proposed={stillWaits(shown)}
             open={changesDay}
             onOpen={(opens) => {
               setChangesDay(opens);
               setDay("");
               setSaid(null);
+              if (!opens && shown.decide_by_record === null) {
+                setGoTo("another");
+              }
             }}
             day={day}
             onDay={setDay}
@@ -543,6 +712,7 @@ export function RequestPane({
           onClick={() => {
             setSaid(null);
             setUnsaved("");
+            setAsks(0);
             setForm({ step: "fill", of: shown });
           }}
         >
@@ -568,6 +738,8 @@ export function RequestPane({
     }
     return (
       <DecisionForm
+        key={asks}
+        atText={asks > 0}
         correction={isCorrection(form.of)}
         values={values}
         onValues={setValues}
@@ -576,6 +748,7 @@ export function RequestPane({
         onContinue={() => {
           if (payload !== null) {
             setSaid(null);
+            setAsks(0);
             setForm({ ...form, step: "confirm" });
           }
         }}

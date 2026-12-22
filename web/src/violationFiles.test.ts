@@ -89,6 +89,7 @@ const QUESTIONS_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts";
 const SUBMISSIONS_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.vendor-submissions.config.ts";
+const ARCHITECTURAL_SCRIPT = "scripts/check_architectural_requests.sh";
 const ARCHITECTURAL_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.architectural-requests.config.ts";
 
@@ -96,8 +97,8 @@ const ARCHITECTURAL_RUN =
 // other browser files, which is the Owner reply agent's `118`.
 const PHOTOGRAPHS = ["119-violation-proposed-notice"];
 
-// protects=the browser files that were there meet the company they have always met, in which no notice was proposed: the first run of `make check` reads `web/e2e/`, where no file names the element of a proposed notice and none but the helper of the rows names this piece's folder, nor does the close desk's file, the Inspection agent's, the owners' emails', three more kinds', the Owner reply agent's or the inbox's, which runs after this piece's and opens no inspection; and this piece's own file runs alone, by the eighth config, which changes the folder and nothing else, directly after the script that runs a worker which follows the violations, which stands directly after the Owner reply agent's run, and directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before the run of the architectural requests, which stands directly before the inbox's run, which stays the last browser run, with `scripts/check_return_by.sh` the last line;
-// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/`, `web/e2e-owner-emails/`, `web/e2e-kinds/`, `web/e2e-owner-replies/` or `web/e2e-inbox/` names the class `inspection-proposed-notice` or imports from this folder, or one of them but the helper of the rows names this folder; the helper does not name this piece's file, or names this folder outside a comment; the folder `web/e2e-violations/` holds another file or none; the file there no longer reads its row by the helper's `followedViolation`, finds the row of the list by that home's label and its kind together, holds that there is one such row, finds the proposed notice by its class inside the pane and by its heading, presses Approve or holds the one command that press sends, or its code takes the first, the last or the nth of what it finds; `playwright.violations.config.ts` sets anything but `testDir` or does not take the first config's settings; `web/` holds another number of Playwright configurations than eleven, or `make check` does not run each of them exactly once; `make check` does not end with the twenty lines written here, runs the browser another number of times than eleven, runs the script or this file twice, or runs this file anywhere but seventh of the eleven, directly after `scripts/check_violation_follow.sh`, which stands directly after the Owner reply agent's run, and directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before the run of the architectural requests, which stands directly before the inbox's run, which is the last of the eleven, with `scripts/check_return_by.sh` the last line;
+// protects=the browser files that were there meet the company they have always met, in which no notice was proposed: the first run of `make check` reads `web/e2e/`, where no file names the element of a proposed notice and none but the helper of the rows names this piece's folder, nor does the close desk's file, the Inspection agent's, the owners' emails', three more kinds', the Owner reply agent's or the inbox's, which runs after this piece's and opens no inspection; and this piece's own file runs alone, by the eighth config, which changes the folder and nothing else, directly after the script that runs a worker which follows the violations, which stands directly after the Owner reply agent's run, and directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before `scripts/check_architectural_requests.sh`, whose own browser run stands directly before the inbox's run, which stays the last browser run, with `scripts/check_return_by.sh` the last line;
+// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/`, `web/e2e-owner-emails/`, `web/e2e-kinds/`, `web/e2e-owner-replies/` or `web/e2e-inbox/` names the class `inspection-proposed-notice` or imports from this folder, or one of them but the helper of the rows names this folder; the helper does not name this piece's file, or names this folder outside a comment; the folder `web/e2e-violations/` holds another file or none; the file there no longer reads its row by the helper's `followedViolation`, finds the row of the list by that home's label and its kind together, holds that there is one such row, finds the proposed notice by its class inside the pane and by its heading, presses Approve or holds the one command that press sends, or its code takes the first, the last or the nth of what it finds; `playwright.violations.config.ts` sets anything but `testDir` or does not take the first config's settings; `web/` holds another number of Playwright configurations than eleven, or `make check` does not run each of them exactly once; `make check` does not end with the twenty-one lines written here, runs the browser another number of times than eleven, runs the script or this file twice, or runs this file anywhere but seventh of the eleven, directly after `scripts/check_violation_follow.sh`, which stands directly after the Owner reply agent's run, and directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before `scripts/check_architectural_requests.sh`, whose own browser run stands directly before the inbox's run, which is the last of the eleven, with `scripts/check_return_by.sh` the last line;
 // no_claim=the files are read as text: the press that approves is held as the lines of code that name and press it, and every other word with the file's comments, so that a command named in a comment alone would pass; a press written another way would not be seen, as a file that came to a violation's pane by the list and pressed the first button it found there. That Playwright then runs what the files say, and that the script leaves what the file reads, is `make check`'s own run, whose counts the progress file records.
 test("the browser file of the proposed notice stands outside the first run, and runs alone, directly after its script and before the inbox's", () => {
   // The first run reads `e2e`, and nothing there is this piece's file.
@@ -175,8 +176,8 @@ test("the browser file of the proposed notice stands outside the first run, and 
   // second files and three more kinds' own browser run, the script that
   // has the Owner reply agent draft and that agent's own browser run,
   // then this piece's script and this file's run, then the run of the
-  // owners' questions, then the run of the vendors' invoices, then the run of the
-  // architectural requests, then the
+  // owners' questions, then the run of the vendors' invoices, then the script that seeds two
+  // architectural requests and their run, then the
   // inbox's run
   // and the one script after it.
   const makefile = code("../Makefile");
@@ -185,7 +186,7 @@ test("the browser file of the proposed notice stands outside the first run, and 
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-20)).toEqual([
+  expect(lines.slice(-21)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -203,6 +204,7 @@ test("the browser file of the proposed notice stands outside the first run, and 
     QUESTIONS_SCRIPT,
     QUESTIONS_RUN,
     SUBMISSIONS_RUN,
+    ARCHITECTURAL_SCRIPT,
     ARCHITECTURAL_RUN,
     INBOX_RUN,
     "scripts/check_return_by.sh",
@@ -225,9 +227,10 @@ test("the browser file of the proposed notice stands outside the first run, and 
   expect(lines[place + 1]).toBe(QUESTIONS_SCRIPT);
   expect(lines[place + 2]).toBe(QUESTIONS_RUN);
   expect(lines[place + 3]).toBe(SUBMISSIONS_RUN);
-  expect(lines[place + 4]).toBe(ARCHITECTURAL_RUN);
-  expect(lines[place + 5]).toBe(INBOX_RUN);
-  expect(lines[place + 6]).toBe("scripts/check_return_by.sh");
+  expect(lines[place + 4]).toBe(ARCHITECTURAL_SCRIPT);
+  expect(lines[place + 5]).toBe(ARCHITECTURAL_RUN);
+  expect(lines[place + 6]).toBe(INBOX_RUN);
+  expect(lines[place + 7]).toBe("scripts/check_return_by.sh");
   expect(lines.at(-1)).toBe("scripts/check_return_by.sh");
 
   // Eleven Playwright configurations, and each is run exactly once: the

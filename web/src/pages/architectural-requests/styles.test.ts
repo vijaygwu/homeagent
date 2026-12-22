@@ -6,6 +6,7 @@ import confirmSource from "./Confirm.tsx?raw";
 import dayPartSource from "./DecideBy.tsx?raw";
 import formSource from "./DecisionForm.tsx?raw";
 import documentsSource from "./DocumentsSay.tsx?raw";
+import foundSource from "./FoundInDocuments.tsx?raw";
 import recordsSource from "./Records.tsx?raw";
 import paneSource from "./RequestPane.tsx?raw";
 
@@ -26,6 +27,7 @@ const SOURCES = [
   dayPartSource,
   formSource,
   documentsSource,
+  foundSource,
   recordsSource,
   paneSource,
 ];
@@ -49,8 +51,8 @@ function bodies(selector: string): string[] {
 
 const OF = ".architectural-requests ";
 
-// protects=look rules 1, 6, 7 and 13: every rule of the page begins with its class, names a class its files write, holds no colour of its own and scrolls nothing; a person's text keeps its line breaks and breaks anywhere; a found word is marked as on the documents page; a small window has one column with the pane first; and on paper the pane is no card and nothing that acts is printed;
-// fails_when=a rule reaches another page or names a class no file writes, a colour is written out, a text collapses its lines, the small window keeps two columns, or paper shows a card, the choices, a form or a button;
+// protects=look rules 1, 6, 7 and 13: every rule of the page begins with its class, names a class its files write, holds no colour of its own and scrolls nothing; a person's text keeps its line breaks and breaks anywhere; a found word is marked as on the documents page; a small window has one column with the pane first; and on paper the pane is no card and nothing that acts is printed; in a small window what can be pressed in an open request is at least 44px high;
+// fails_when=a rule reaches another page or names a class no file writes, a colour is written out, a text collapses its lines, the small window keeps two columns, paper shows a card, the choices, a form or a button, or a button of a small window is lower;
 // no_claim=the style sheet is read as text: a page's width is a browser file's.
 test("the page's rules are its own, keep a text's lines and hold to a small window and to paper", () => {
   expect(RULES.length).toBeGreaterThan(40);
@@ -85,6 +87,9 @@ test("the page's rules are its own, keep a text's lines and hold to a small wind
   expect(screen).toContain("overflow-wrap: anywhere");
   expect(screen).toContain("min-width: 0");
   expect(small).toContain("order: -1");
+  expect(bodies(`${OF}.architectural-pane button`)).toEqual([
+    expect.stringContaining("min-height: 44px"),
+  ]);
   expect(paper).toContain("box-shadow: none");
   expect(
     bodies(`${OF}.architectural-columns:has(> .architectural-pane)`)[1],
@@ -95,6 +100,7 @@ test("the page's rules are its own, keep a text's lines and hold to a small wind
     `${OF}.architectural-documents`,
     `${OF}.architectural-day-form`,
     `${OF}.architectural-change`,
+    `${OF}.architectural-found-buttons`,
     `${OF}.architectural-form`,
     `${OF}.architectural-confirm`,
     `${OF}.architectural-open`,
@@ -104,7 +110,7 @@ test("the page's rules are its own, keep a text's lines and hold to a small wind
 });
 
 // protects=M2-3 criterion 20: no file of the page sets HTML;
-// fails_when=one of the seven files that draw writes a way to parse a text as markup;
+// fails_when=one of the eight files that draw writes a way to parse a text as markup;
 // no_claim=the sources are read as text; the pane's test draws texts with tags.
 test("no file of the page sets HTML", () => {
   for (const source of SOURCES) {

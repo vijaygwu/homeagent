@@ -1,6 +1,7 @@
-"""The three tables of architectural requests, in the database itself
-(criterion 1 of docs/specs/m2-3-architectural-requests.md), with rows
-written by raw SQL, around the commands. Every test is rolled back.
+"""The four tables of architectural requests, in the database itself
+(criterion 1 of docs/specs/m2-3-architectural-requests.md, and criterion 1
+of docs/specs/m4-8-architectural-request-agent.md for the reading's), with
+rows written by raw SQL, around the commands. Every test is rolled back.
 """
 
 from typing import Any
@@ -14,10 +15,13 @@ from architectural.tests.raw_rows import (
     ARCHITECTURAL_TABLES,
     decide_by_row,
     decision_row,
+    found_columns,
     one_of_each,
+    reading_row,
     request_row,
+    source_text,
 )
-from assistant.tests.raw_rows import a_login
+from assistant.tests.raw_rows import a_login, an_agent
 from conftest import CompanyData, TwoCompanies
 from correspondence.tests.raw_rows import insert
 from correspondence.tests.support import run_sql
@@ -31,6 +35,7 @@ CHANGES = {
     "architectural_request": "text = 'Another text.'",
     "architectural_decide_by": "day = DATE '2025-05-01'",
     "architectural_decision": "text = 'Another reason.'",
+    "architectural_reading": "model = 'another'",
 }
 DECIDED = ("approved", "approved_with_conditions", "denied")
 
@@ -443,3 +448,131 @@ def test_a_row_names_rows_of_its_own_company(two_companies: TwoCompanies) -> Non
     ]
     for table, row in rows:
         _refused(table, row, "violates foreign key constraint")
+
+
+# --- What the agent read --------------------------------------------------------
+
+
+def _reading(company: CompanyData, request_id: UUID, **columns: Any) -> dict[str, Any]:
+    return reading_row(
+        company.id,
+        request_id,
+        company.association_ids[0],
+        an_agent(company.id),
+        **columns,
+    )
+
+
+def test_a_request_is_read_once(two_companies: TwoCompanies) -> None:
+    """protects=criterion 1 of m4-8: a request has at most one reading, and
+    a proposal is one reading's;
+    fails_when=a second reading of a request is stored, or two readings
+    name one proposal;
+    no_claim=what the command answers is test_log_reading.py's.
+    """
+    company = two_companies.a
+    request = _one(company)["architectural_request"]
+    _refused(
+        "architectural_reading",
+        _reading(company, request),
+        "architectural_reading_request_uniq",
+    )
+    proposal = insert(
+        "proposal",
+        {
+            "company_id": company.id,
+            "association_id": company.association_ids[0],
+            "command_name": "record_architectural_decide_by_day",
+            "payload": "{}",
+            "proposed_by_agent_id": an_agent(company.id),
+            "reason": "suggest",
+            "status": "pending",
+        },
+    )
+    first, second = _request(company), _request(company)
+    columns = found_columns(proposal_id=proposal)
+    insert("architectural_reading", _reading(company, first, **columns))
+    _refused(
+        "architectural_reading",
+        _reading(company, second, **columns),
+        "architectural_reading_proposal_uniq",
+    )
+
+
+def test_a_reading_names_rows_of_its_own_association_and_company(
+    two_companies: TwoCompanies,
+) -> None:
+    """protects=criterion 1 of m4-8 and ledger rule 8: a reading is of its
+    request's association, and its request and its agent are its
+    company's;
+    fails_when=a row that names another association, or another company's
+    request or agent, is stored;
+    no_claim=a source is JSON and no foreign key: the command holds it to
+    the association.
+    """
+    a, b = two_companies.a, two_companies.b
+    their_request, their_agent = _one(b)["architectural_request"], an_agent(b.id)
+    set_company(a.id)
+    fresh, agent = _request(a), an_agent(a.id)
+    association = a.association_ids[0]
+    _refused(
+        "architectural_reading",
+        reading_row(a.id, fresh, a.association_ids[1], agent),
+        "architectural_reading_request_id_same_association",
+    )
+    for row in (
+        reading_row(a.id, their_request, association, agent),
+        reading_row(a.id, fresh, association, their_agent),
+    ):
+        _refused("architectural_reading", row, "violates foreign key constraint")
+
+
+def test_what_a_reading_holds_goes_together(two_companies: TwoCompanies) -> None:
+    """protects=criterion 1 of m4-8, "The table": one that needs a person
+    holds nothing found; a request that was read has a day or says why it
+    has none; a day comes of a number of days, which comes of a sentence; a
+    meaning and a party each come with a sentence; a quotation is 1 to 2,000
+    characters; and only a day is proposed;
+    fails_when=one of the rows below is stored, or a right one is refused;
+    no_claim=each is changed alone; what is quoted is the command's.
+    """
+    company = two_companies.a
+    set_company(company.id)
+    fresh = _request(company)
+    for changed, name in (
+        ({"outcome": "read", "no_day": "no_limit"}, "usable"),
+        ({"outcome": "maybe"}, "outcome"),
+        ({"disposition": "bored"}, "disposition"),
+        ({"given_read": True}, "nothing_read"),
+        ({"limit_source": source_text()}, "nothing_read"),
+        ({"dropped": '[{"part": "limit", "rule": "malformed"}]'}, "nothing_read"),
+        ({"no_day": "no_limit"}, "nothing_read"),
+        ({"input_tokens": -1}, "counts"),
+        ({"model": ""}, "names"),
+        (found_columns(day=None), "day"),
+        (found_columns(no_day="no_limit"), "day"),
+        (found_columns(limit_days=None), "day"),
+        (found_columns(limit_days=366), "limit"),
+        (found_columns(limit_source=source_text("")), "limit"),
+        (found_columns(limit_source=source_text("a" * 2_001)), "limit"),
+        (found_columns(limit_source=source_text(said="more")), "limit"),
+        (found_columns(silence_means=None), "silence"),
+        (found_columns(silence_means="perhaps"), "silence_means"),
+        (found_columns(upkeep_source=None), "upkeep"),
+        (found_columns(upkeep_who="nobody"), "upkeep_who"),
+        (found_columns(given_read=False), "lists"),
+        (found_columns(asked="{}"), "lists"),
+    ):
+        _refused(
+            "architectural_reading",
+            _reading(company, fresh, **changed),
+            f"architectural_reading_{name}_check",
+        )
+    for right in (
+        found_columns(),
+        found_columns(limit_days=None, day=None, no_day="no_plain_days"),
+        found_columns(limit_source=None, limit_days=None, day=None, no_day="no_limit"),
+        found_columns(limit_source=source_text("a" * 2_000)),
+        {"disposition": "call_failed", "sections_sent": 4},
+    ):
+        insert("architectural_reading", _reading(company, _request(company), **right))

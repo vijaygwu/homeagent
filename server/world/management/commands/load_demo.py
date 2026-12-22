@@ -37,7 +37,11 @@ draft a reply to the world's own owners' emails that are not finished,
 with a stand-in for the model that knows what each email asks: eight
 drafts wait as a proposal for a person to finalize, two emails need a
 person, and two are passed over, since code can place their sender in no
-association).
+association, the one of docs/specs/m4-3-homeowner-assistant.md, in which
+one owner of assoc-001 asks six questions in the portal, and the one of
+docs/specs/m4-8-architectural-request-agent.md, in which that owner and one
+of assoc-003 each ask to change their home, and a stand-in reads what the
+documents say of it and proposes the day to decide by).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -61,8 +65,9 @@ them, `--steps 69` what it held before it gained its owners' emails,
 `--steps 71` what it held before it gained its second budget,
 `--steps 72` what it held before it gained its three more kinds,
 `--steps 76` what it held before the Owner reply agent drafted replies to
-its owners' emails, and `--steps 77` what it held before an owner asked
-questions in the portal.
+its owners' emails, `--steps 77` what it held before an owner asked
+questions in the portal, and `--steps 78` what it held before an owner
+asked to change their home.
 """
 
 from argparse import ArgumentParser
@@ -150,7 +155,12 @@ class Command(BaseCommand):
         "knows what each email of the world's file asks: eight drafts that "
         "wait as a proposal for a person to finalize, two emails that need "
         "a person and two that are passed over, with nothing carried out "
-        "for the agent. On a database "
+        "for the agent. Then six questions one owner of assoc-001 asks in "
+        "the portal, read by the homeowner assistant's stand-in, and two "
+        "requests to change a home, one of an owner of assoc-003 and one of "
+        "that owner of assoc-001, each read by the Architectural request "
+        "agent's stand-in, whose proposed day waits for a person. On a "
+        "database "
         "that holds the demo it loads nothing, and leaves a name a visitor "
         "has changed and a record a visitor has made as they are, and "
         "reads no photograph a second time, and sends nothing for an "
@@ -180,8 +190,9 @@ class Command(BaseCommand):
         "emails, --steps 71 what it held before it gained its second "
         "budget, --steps 72 what it held before it gained its three "
         "more kinds, --steps 76 what it held before the Owner reply "
-        "agent drafted replies to its owners' emails, and --steps 77 what "
-        "it held before an owner asked questions in the portal. "
+        "agent drafted replies to its owners' emails, --steps 77 what it "
+        "held before an owner asked questions in the portal, and --steps "
+        "78 what it held before an owner asked to change their home. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets for "
         "2025, the documents, the vendors' records, the staff's names, the "

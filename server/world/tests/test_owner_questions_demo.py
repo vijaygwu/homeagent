@@ -3,9 +3,9 @@ commands, on the world of seed 1 at the small scale
 (docs/specs/m4-3-homeowner-assistant.md, "The stand-in and the demo";
 hosting rule 4 of CLAUDE.md).
 
-A hosted copy holds what the first 77 steps loaded. Its next release runs
-the whole list on that database: the 77 are found there, and the one step
-of this piece executes. Every release after that runs it again, on a
+A copy that held what the first 77 steps loaded ran the list through this
+piece's step, the 78th, on that database: the 77 are found there, and the
+one step of this piece executes. Every release after that runs it again, on a
 database that visitors have used, and it must then end well and execute
 nothing: a release that fails is a deploy that fails.
 
@@ -47,9 +47,13 @@ from world.tests.owner_mailing import MANAGER, person
 from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, the last of them the
-# Owner reply agent's drafts, and the list's length with this piece's one.
+# Owner reply agent's drafts, this piece's own, and the list's
+# length.
 BEFORE = 77
-ALL = 78
+THIS = 78
+ALL = 79
+# This piece's step and no later one: `--steps 78`.
+THROUGH = ("--steps", str(THIS))
 SEED = "seed_owner_questions"
 POST = "post_assistant_answer"
 # The matchings of the fourteen reconciled months, once more at a second
@@ -139,7 +143,7 @@ def by_status() -> dict[str, int]:
 def test_the_step_is_the_demos_78th() -> None:
     """protects=hosting rule 4: `load_demo` holds its new step after every
     step a hosted copy holds, and no step that exists is changed;
-    fails_when=the list holds another number of steps than 78; the step is
+    fails_when=the list holds another number of steps than 79; the step is
     missing, stands twice or anywhere but as the 78th; it is given anything
     but the folder, writes a report or is handed `--expect-replay`; one of
     the 77 before it is changed or moved; or the help or the docstring of
@@ -160,7 +164,7 @@ def test_the_step_is_the_demos_78th() -> None:
         for one in demo.DEMO_STEPS[:BEFORE]
     ] == expected_steps(folder)[:BEFORE]
     assert get_commands()[SEED] == "agents"
-    said = "--steps 77 what it held before an owner asked questions in the portal."
+    said = "--steps 77 what it held before an owner asked questions in the portal,"
     assert said in " ".join(command.Command.help.split())
     assert "`--steps 77` what it held before an owner asked questions" in " ".join(
         (command.__doc__ or "").split()
@@ -175,14 +179,14 @@ def test_the_next_release_gains_the_questions_and_a_later_one_gains_nothing(
     gains the six questions at its next load, once, and a release after
     that, on a copy a visitor has used, executes nothing and changes
     nothing the visitor did;
-    fails_when=the whole list on that database gains other entries than the
+    fails_when=the list through this step on that database gains other entries than the
     28 matchings and the 21 calls and one login of this step; the questions
     are not three to approve, one that needs a person, one answered and one
     replied to; the roof's answer or the road's reply is another's than the
     manager's; what waits is not of what is owed, the last payment and the
     pets; the step prints more than its one line; or, after a visitor
     approved one draft, rejected another, closed the question on the key and
-    sent the roof back to a person, the whole list exits other than 0, gains
+    sent the roof back to a person, that list exits other than 0, gains
     an entry or changes a question's status;
     no_claim=seed 1 at the small scale, in one process; the full world and
     a new process are scripts/check_prod.sh's.
@@ -192,13 +196,16 @@ def test_the_next_release_gains_the_questions_and_a_later_one_gains_nothing(
     before = entries(company_id)
     capsys.readouterr()
 
-    ran = run("load_demo", folder, "--expect-replay")
+    ran = run("load_demo", folder, *THROUGH, "--expect-replay")
     assert ran.exit_code == 0, ran.output
     total = MATCHINGS + sum(BY_COMMAND.values())
     assert total == 50
     assert ran.output.splitlines()[-2:] == [
-        f"load_demo: step 78 ({SEED}) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained {total} audit entries",
+        f"load_demo: step {THIS} ({SEED}) of {ALL}: --dir {folder}",
+        (
+            f"load_demo: the first {THIS} of {ALL} steps ran; the company gained "
+            f"{total} audit entries"
+        ),
     ]
     said = [
         line
@@ -239,7 +246,9 @@ def test_the_next_release_gains_the_questions_and_a_later_one_gains_nothing(
     executed("close_owner_question", {"question_id": str(key.id)}, manager)
     assert asking.ask_for_a_person(login, answer.question_id).outcome == "executed"
     stood = by_status()
-    again = run("load_demo", folder, "--expect-replay", "--expect-entries", "0")
+    again = run(
+        "load_demo", folder, *THROUGH, "--expect-replay", "--expect-entries", "0"
+    )
     assert again.exit_code == 0, again.output
     set_company(company_id)
     assert by_status() == stood

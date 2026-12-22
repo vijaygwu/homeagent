@@ -132,11 +132,11 @@ def counted_row_by_row() -> dict[str, int | None]:
 
 
 def card(client: ApiClient) -> dict[str, Any]:
-    """The seventh and last item, named by the runner's own name."""
+    """The seventh item, named by the runner's own name."""
     response = client.get(RECORDS)
     assert response.status_code == 200, response.content
     items = response.json()["items"]
-    assert len(items) == 7
+    assert len(items) == 8
     item: dict[str, Any] = items[6]
     assert (item.pop("kind"), item.pop("name")) == (KIND, AGENT)
     return item
@@ -172,6 +172,7 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     assert card(client) == MADE
     after = client.get(RECORDS).json()["items"]
     assert after[:6] == before[:6]
+    assert after[7] == before[7]
     set_company(world.company.id)
     assert agent_records() == after
     for word in NOT_IN_A_STEP:
@@ -196,18 +197,18 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
 def test_the_card_is_the_seventh_fenced_and_asks_once(
     world: World, two_companies: TwoCompanies
 ) -> None:
-    """protects=work rules 1, 3, 6 and 7: the card stands last, named before
+    """protects=work rules 1, 3, 6 and 7: the card stands seventh, named before
     the assistant has run in a company; a company reads its own rows; and
     the reading sends one statement for this card, whatever the number of
     rows, and writes nothing;
-    fails_when=the kind is not the last of `RECORD_KINDS`, or its name not
+    fails_when=the kind is not the seventh of `RECORD_KINDS`, or its name not
     the runner's; a company with no row reads anything but noughts and the
     nulls, or one company's rows are in the other's counts; the number of
     statements grows with the rows; the statement reads a question, an
     answer or an audit entry; or a row is left behind;
     no_claim=how long the statement takes on more rows than these.
     """
-    assert RECORD_KINDS[-1] == KIND and len(RECORD_KINDS) == 7
+    assert RECORD_KINDS[6] == KIND and len(RECORD_KINDS) == 8
     assert RECORD_AGENT_NAMES[KIND] == AGENT_NAME == AGENT
     other = build_world(two_companies.b)
     email = f"bare-{uuid4().hex[:12]}@example.com"

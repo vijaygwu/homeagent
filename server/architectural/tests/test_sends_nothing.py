@@ -1,5 +1,7 @@
 """The code of architectural requests sends nothing and asks no model
-(criterion 24 of docs/specs/m2-3-architectural-requests.md).
+(criterion 24 of docs/specs/m2-3-architectural-requests.md). What reads a
+request for its owner while they wait is the stand-in, which is code
+(docs/specs/m4-8-architectural-request-agent.md, "Which way it runs").
 
 This file reads the code on its syntax tree and needs no database. It is
 written from `vendorportal/tests/test_sends_nothing.py`, as this app's own.
@@ -38,11 +40,22 @@ SENDS = frozenset(
     }
 )
 SENDS_OF_THIS_PROJECT = ("django.core.mail", "agents")
-# The one module of the agents the app takes reads an association's
-# documents: nothing is sent and no model is asked.
+# What the app takes of the agents: the module that reads an association's
+# documents, the rule of a quotation, and, for the reading inside the
+# request, the runner's code and the stand-in for its model. By none of them
+# is anything sent, and no model is asked: a runner asks the reader it is
+# handed, and the one the app hands it is the stand-in.
 READS_THE_DOCUMENTS = [
     ("api.py", "agents", ("papers",)),
     ("commands/decide_architectural_request.py", "agents", ("papers",)),
+    ("commands/log_architectural_reading.py", "agents", ("papers",)),
+    ("commands/log_architectural_reading.py", "agents.quoting", ("stands_in",)),
+    ("reading_at_once.py", "agents.architectural_request", ("read_requests",)),
+    (
+        "reading_at_once.py",
+        "agents.architectural_request_stand_in",
+        ("StandInRequestReader",),
+    ),
 ]
 
 # The files of the app that are neither a test nor a migration, written
@@ -53,10 +66,13 @@ FILES = (
     "apps.py",
     "commands/__init__.py",
     "commands/decide_architectural_request.py",
+    "commands/log_architectural_reading.py",
     "commands/record_architectural_decide_by_day.py",
     "commands/submit_architectural_request.py",
     "due.py",
     "models.py",
+    "reading_at_once.py",
+    "reading_log.py",
     "status.py",
     "submitting.py",
 )
@@ -97,8 +113,8 @@ def _sends(module: str, names: tuple[str, ...]) -> bool:
 def test_no_file_of_the_app_imports_what_sends() -> None:
     """protects=criterion 24: no file imports a client of a model, of email
     or of any outside service;
-    fails_when=one imports a module of those written out here but
-    `agents.papers`, or the app gains or loses a file and the list here is
+    fails_when=one imports a module of those written out here but those of
+    `READS_THE_DOCUMENTS`, or the app gains or loses a file and the list here is
     not brought to it;
     no_claim=imports are read and none is followed.
     """

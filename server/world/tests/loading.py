@@ -245,6 +245,7 @@ def expected_counts(world: Json) -> dict[str, int]:
         "architectural_request": 0,
         "architectural_decide_by": 0,
         "architectural_decision": 0,
+        "architectural_reading": 0,
     }
 
 

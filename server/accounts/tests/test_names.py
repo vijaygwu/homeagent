@@ -1,8 +1,8 @@
 """The rules of a staff member's name, with no database (N1-2 of
 docs/specs/n1-names-and-records.md): one form and one fold, the two tuples
-held to the runners and to the migrations' thirteen words, the migration's
+held to the runners and to the migrations' fourteen words, the migration's
 class of characters held to `accounts/names.py` character by character, and
-the bytes of the eight files that are written in ASCII alone.
+the bytes of the nine files that are written in ASCII alone.
 
 This file is written in ASCII alone too: a character it needs is written
 as an escape, or worked out from its number. No test here asks for a
@@ -30,6 +30,7 @@ from accounts.names import (
     shape_name,
 )
 from agents import (
+    architectural_request,
     close,
     homeowner_assistant,
     inspection,
@@ -48,16 +49,22 @@ FOURTH_MIGRATION = SERVER / "accounts" / "migrations" / "0004_inspection_agent_n
 # The migration that made it once more, with the sixth runner's name
 # (docs/specs/m4-2-2-owner-reply-agent.md).
 FIFTH_MIGRATION = SERVER / "accounts" / "migrations" / "0005_owner_reply_agent_name.py"
-# And the one that made it last, with the seventh runner's name
-# (docs/specs/m4-3-homeowner-assistant.md): the check as it stands.
-FOLDED_MIGRATION = (
+# The migration after it, with the seventh runner's name
+# (docs/specs/m4-3-homeowner-assistant.md).
+SIXTH_MIGRATION = (
     SERVER / "accounts" / "migrations" / "0006_homeowner_assistant_name.py"
 )
-# The eight files that hold no byte above 127.
+# And the one that made it last, with the eighth runner's name
+# (docs/specs/m4-8-architectural-request-agent.md): the check as it stands.
+FOLDED_MIGRATION = (
+    SERVER / "accounts" / "migrations" / "0007_architectural_request_agent_name.py"
+)
+# The nine files that hold no byte above 127.
 ASCII_FILES = (
     MIGRATION,
     FOURTH_MIGRATION,
     FIFTH_MIGRATION,
+    SIXTH_MIGRATION,
     FOLDED_MIGRATION,
     NAMES_MODULE,
     SERVER / "accounts" / "tests" / "test_names.py",
@@ -367,18 +374,20 @@ def test_a_name_has_one_fold() -> None:
             assert fold_name(once) == once, hex(number)
 
 
-def test_the_two_tuples_and_the_migrations_thirteen_words() -> None:
+def test_the_two_tuples_and_the_migrations_fourteen_words() -> None:
     """protects=N1-2: the words a name may not be are written once in the
     code and once in the database, and the two agree with each other and
-    with the seven runners;
-    fails_when=`RUNNER_AGENT_NAMES` is not the seven runners' `AGENT_NAME`,
+    with the eight runners;
+    fails_when=`RUNNER_AGENT_NAMES` is not the eight runners' `AGENT_NAME`,
     in the order of the cards; a word of `ACTOR_WORDS` is not its own fold,
     or the tuple is not the six words the pages and the log say of an actor
     that is no named person; or the list of the check on the folded column,
     as the migration that made it last writes it, is not `ACTOR_WORDS` and
     then the folds of `RUNNER_AGENT_NAMES`; or the list that migration puts
-    back when it is taken back, which is the fifth migration's own, is not
-    those words less the seventh runner's; or the list the fifth migration
+    back when it is taken back, which is the sixth migration's own, is not
+    those words less the eighth runner's; or the list the sixth migration
+    puts back, or the fifth migration's own, is not those less the seventh
+    runner's; or the list the fifth migration
     puts back, or the fourth migration's own, is not those less the sixth's; or the list the fourth migration
     puts back, or the third migration's own, is not those less the fifth
     runner's as well;
@@ -393,6 +402,7 @@ def test_the_two_tuples_and_the_migrations_thirteen_words() -> None:
         inspection.AGENT_NAME,
         owner_reply.AGENT_NAME,
         homeowner_assistant.AGENT_NAME,
+        architectural_request.AGENT_NAME,
     )
     assert ACTOR_WORDS == (
         "system",
@@ -408,7 +418,7 @@ def test_the_two_tuples_and_the_migrations_thirteen_words() -> None:
     # No runner's name folds to a word of an actor.
     assert not {fold_name(name) for name in RUNNER_AGENT_NAMES} & set(ACTOR_WORDS)
 
-    # The thirteen words of the check as it stands, read from the text of the
+    # The fourteen words of the check as it stands, read from the text of the
     # migration that made it again: its first list is the check it makes,
     # and its second the check it puts back when it is taken back.
     text = FOLDED_MIGRATION.read_text(encoding="ascii")
@@ -416,10 +426,18 @@ def test_the_two_tuples_and_the_migrations_thirteen_words() -> None:
     assert len(lists) == 2, lists
     words = re.findall(r"'([^']*)'", lists[0])
     assert words == [*ACTOR_WORDS, *(fold_name(name) for name in RUNNER_AGENT_NAMES)]
-    assert len(words) == 13
-    # The list it puts back is the fifth migration's own: those thirteen
-    # less the seventh runner's name.
-    assert re.findall(r"'([^']*)'", lists[1]) == words[:12]
+    assert len(words) == 14
+    # The list it puts back is the sixth migration's own: those fourteen
+    # less the eighth runner's name.
+    assert re.findall(r"'([^']*)'", lists[1]) == words[:13]
+    sixth = re.findall(
+        r"name_folded NOT IN \(([^)]*)\)", SIXTH_MIGRATION.read_text(encoding="ascii")
+    )
+    assert len(sixth) == 2, sixth
+    assert re.findall(r"'([^']*)'", sixth[0]) == words[:13]
+    # The list the sixth puts back is the fifth's own: those thirteen less
+    # the seventh runner's name.
+    assert re.findall(r"'([^']*)'", sixth[1]) == words[:12]
     fifth = re.findall(
         r"name_folded NOT IN \(([^)]*)\)", FIFTH_MIGRATION.read_text(encoding="ascii")
     )
@@ -444,7 +462,7 @@ def test_the_two_tuples_and_the_migrations_thirteen_words() -> None:
     assert re.findall(r"'([^']*)'", fourth[1]) == words[:10]
     # Nothing but the quoted words, commas and white space stands in a
     # list.
-    for held in (*lists, *fifth, *fourth, *third):
+    for held in (*lists, *sixth, *fifth, *fourth, *third):
         assert re.sub(r"'[^']*'|[,\s]", "", held) == ""
 
 
@@ -542,9 +560,9 @@ def test_the_five_files_are_written_in_ascii_alone() -> None:
     and typed, in the module, in the migration and in the tests of both: a
     character that is not drawn, or one that turns a line round, is never
     in a file as itself;
-    fails_when=one of the eight files holds a byte above 127, as a character
+    fails_when=one of the nine files holds a byte above 127, as a character
     of the migration's class written as itself and not as an escape;
-    no_claim=the eight files by their paths; an escape is not held to name
+    no_claim=the nine files by their paths; an escape is not held to name
     the character its comment says.
     """
     for path in ASCII_FILES:

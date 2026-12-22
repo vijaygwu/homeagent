@@ -247,12 +247,13 @@ FENCED_TABLES = {
     "vendor_submission": ("company_id", 0),
     "vendor_submission_return": ("company_id", 0),
     # Architectural requests. The fixture gains nothing: no command of the
-    # three is among its 57. architectural/tests/test_tables.py holds a row
+    # four is among its 57. architectural/tests/test_tables.py holds a row
     # of each for each of two companies and shows that neither reads the
     # other's.
     "architectural_request": ("company_id", 0),
     "architectural_decide_by": ("company_id", 0),
     "architectural_decision": ("company_id", 0),
+    "architectural_reading": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -484,7 +485,7 @@ SAME_COMPANY_REFERENCES = {
     ("vendor_submission", "association_id", "association"),
     ("vendor_submission_return", "submission_id", "vendor_submission"),
     ("vendor_submission_return", "staff_user_id", "staff_user"),
-    # Architectural requests: every reference the three tables make.
+    # Architectural requests: every reference the four tables make.
     ("architectural_request", "portal_user_id", "portal_user"),
     ("architectural_request", "association_id", "association"),
     ("architectural_request", "unit_id", "unit"),
@@ -497,6 +498,10 @@ SAME_COMPANY_REFERENCES = {
     ("architectural_decision", "replaces_id", "architectural_decision"),
     ("architectural_decision", "document_id", "document"),
     ("architectural_decision", "staff_user_id", "staff_user"),
+    ("architectural_reading", "request_id", "architectural_request"),
+    ("architectural_reading", "association_id", "association"),
+    ("architectural_reading", "agent_id", "agent"),
+    ("architectural_reading", "proposal_id", "proposal"),
 }
 
 

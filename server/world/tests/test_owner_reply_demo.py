@@ -74,7 +74,7 @@ from world.tests.test_load_demo import expected_steps
 # the list's length. Written out here, not taken from the code.
 BEFORE = 76
 THIS = 77
-ALL = 78
+ALL = 79
 # This piece's step and no later one: `--steps 77`.
 THROUGH = ("--steps", str(THIS))
 SEED = "seed_owner_reply_drafts"
@@ -132,7 +132,7 @@ READING_TABLES = (
 )
 
 GAINED = re.compile(
-    r"^load_demo: the first 77 of 78 steps ran; the company gained (\d+) audit entries$"
+    r"^load_demo: the first 77 of 79 steps ran; the company gained (\d+) audit entries$"
 )
 
 
@@ -230,7 +230,7 @@ def test_the_step_is_the_demos_77th() -> None:
     what the first 76 steps loaded gains the drafted replies at its next
     load, after its owners' emails are loaded and its documents recorded,
     and no step that exists loads anything it did not load;
-    fails_when=the list holds another number of steps than 78; the step is
+    fails_when=the list holds another number of steps than 79; the step is
     missing, stands twice or anywhere but as the 77th; it is given
     anything but the folder, writes a report, is handed `--expect-replay`
     or is said to pass lines over; one of the 76 before it is changed,
@@ -301,7 +301,7 @@ def test_the_next_release_gains_the_drafts_and_a_later_one_gains_nothing(
     matchings and the 17 of the step: 1 `create_agent`, 7
     `finalize_owner_reply` that end `proposed` and 9
     `log_owner_reply_draft`; the last lines do not name the step as the
-    77th of 78 and that count; `--expect-replay` fails that load, which
+    77th of 79 and that count; `--expect-replay` fails that load, which
     holds no step with a report that executed a command; the drafts are
     not 9, 7 proposed and 2 that need a person, or the emails not 2 new,
     7 drafted, 2 that need a person, 4 replied and 1 set aside by the

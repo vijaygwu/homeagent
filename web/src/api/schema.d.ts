@@ -104,8 +104,10 @@ export interface paths {
         /**
          * Architectural Request
          * @description One request: what the owner wrote, the requests linked to it, the
-         *     others of its home, the day to decide by, and everything recorded of
-         *     it.
+         *     others of its home, the day to decide by, everything recorded of it, and
+         *     what the agent found for it in the documents. The reading and its
+         *     proposal are one statement more, and its sections are read in the
+         *     statements the decisions' are.
          */
         get: operations["architectural_api_architectural_request"];
         put?: never;
@@ -1337,6 +1339,26 @@ export interface paths {
          * @description Run the invite_vendor command as the signed-in staff user.
          */
         post: operations["command_invite_vendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/log_architectural_reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Architectural Reading
+         * @description Run the log_architectural_reading command as the signed-in staff user.
+         */
+        post: operations["command_log_architectural_reading"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3937,7 +3959,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading" | "owner_reply_draft" | "assistant_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading";
             /** Name */
             name: string;
             /** Needs Person */
@@ -3973,14 +3995,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading";
             /** Model */
             model: string;
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied" | "to_approve" | "answered" | "closed";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied" | "to_approve" | "answered" | "closed" | "read";
             /** Prompt Version */
             prompt_version: string;
             /** Started At */
@@ -3990,7 +4012,7 @@ export interface components {
             /** Trail */
             trail: components["schemas"]["RunTrailEntryOut"][];
             /** Trigger */
-            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"] | components["schemas"]["RunOwnerEmailTriggerOut"] | components["schemas"]["RunOwnerQuestionTriggerOut"];
+            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"] | components["schemas"]["RunOwnerEmailTriggerOut"] | components["schemas"]["RunOwnerQuestionTriggerOut"] | components["schemas"]["RunArchitecturalRequestTriggerOut"];
         };
         /** AgentRunListParams */
         AgentRunListParams: {
@@ -4012,12 +4034,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading";
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied" | "to_approve" | "answered" | "closed";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied" | "to_approve" | "answered" | "closed" | "read";
             /** Started At */
             started_at: string;
             /** Subject */
@@ -4175,6 +4197,12 @@ export interface components {
              */
             approved_on: string;
         };
+        /** ArchitecturalAskedOut */
+        ArchitecturalAskedOut: {
+            source: components["schemas"]["ArchitecturalSourceOut"];
+            /** Things */
+            things: ("plans" | "drawings" | "samples" | "colors" | "materials")[];
+        };
         /** ArchitecturalDecideByOut */
         ArchitecturalDecideByOut: {
             /** At */
@@ -4214,6 +4242,7 @@ export interface components {
             /** Owner Still Owns */
             owner_still_owns: boolean;
             person: components["schemas"]["ArchitecturalPersonOut"];
+            reading: components["schemas"]["ArchitecturalReadingOut"] | null;
             /** Records */
             records: components["schemas"]["ArchitecturalRecordOut"][];
             /** Sent At */
@@ -4223,6 +4252,8 @@ export interface components {
              * Format: date
              */
             sent_on: string;
+            /** Silence Approves */
+            silence_approves: boolean;
             /** Standing Id */
             standing_id: string | null;
             /**
@@ -4235,6 +4266,12 @@ export interface components {
             /** Text Start */
             text_start: string;
             unit: components["schemas"]["ArchitecturalUnitOut"];
+        };
+        /** ArchitecturalLimitOut */
+        ArchitecturalLimitOut: {
+            /** Days */
+            days: number | null;
+            source: components["schemas"]["ArchitecturalSourceOut"];
         };
         /**
          * ArchitecturalLinkOut
@@ -4317,6 +4354,8 @@ export interface components {
              * Format: date
              */
             sent_on: string;
+            /** Silence Approves */
+            silence_approves: boolean;
             /**
              * Status
              * @enum {string}
@@ -4342,6 +4381,57 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * ArchitecturalProposedDayOut
+         * @description The day the agent proposed, whatever became of it.
+         */
+        ArchitecturalProposedDayOut: {
+            /**
+             * Counted From
+             * Format: date
+             */
+            counted_from: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+        };
+        /**
+         * ArchitecturalReadingOut
+         * @description What the agent found for a request in its association's documents. For
+         *     one that needs a person every part is null, empty or false, and why is
+         *     said on the run's own page.
+         */
+        ArchitecturalReadingOut: {
+            /** Asked */
+            asked: components["schemas"]["ArchitecturalAskedOut"][];
+            /** By Hand */
+            by_hand: ("plans" | "drawings" | "samples")[];
+            /** Given Read */
+            given_read: boolean;
+            limit: components["schemas"]["ArchitecturalLimitOut"] | null;
+            /** Missing */
+            missing: ("colors" | "materials")[];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "read" | "needs_person";
+            proposal: components["schemas"]["ArchitecturalProposedDayOut"] | null;
+            silence: components["schemas"]["ArchitecturalSilenceOut"] | null;
+            upkeep: components["schemas"]["ArchitecturalUpkeepOut"] | null;
         };
         /**
          * ArchitecturalRecordOut
@@ -4388,6 +4478,36 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ArchitecturalSilenceOut */
+        ArchitecturalSilenceOut: {
+            /**
+             * Means
+             * @enum {string}
+             */
+            means: "approved" | "denied" | "other";
+            source: components["schemas"]["ArchitecturalSourceOut"];
+        };
+        /**
+         * ArchitecturalSourceOut
+         * @description Where a part of a reading is from, and what it quotes.
+         */
+        ArchitecturalSourceOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Heading */
+            heading: string;
+            /** Quotation */
+            quotation: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Section Number */
+            section_number: string;
+            /** Title */
+            title: string;
+        };
         /** ArchitecturalUnitOut */
         ArchitecturalUnitOut: {
             /**
@@ -4399,6 +4519,15 @@ export interface components {
             label: string;
             /** Street */
             street: string;
+        };
+        /** ArchitecturalUpkeepOut */
+        ArchitecturalUpkeepOut: {
+            source: components["schemas"]["ArchitecturalSourceOut"];
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "association" | "owner" | "shared";
         };
         /** AskForAPersonPayload */
         AskForAPersonPayload: {
@@ -6029,6 +6158,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["InviteVendorResult"];
         };
+        /** Command_log_architectural_reading_Body */
+        Command_log_architectural_reading_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogArchitecturalReadingPayload"];
+        };
+        /** Command_log_architectural_reading_Response */
+        Command_log_architectural_reading_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogArchitecturalReadingResult"];
+        };
         /** Command_log_assistant_reading_Body */
         Command_log_assistant_reading_Body: {
             /** Idempotency Key */
@@ -7553,6 +7702,22 @@ export interface components {
             title: string;
         };
         /**
+         * DroppedPartPayload
+         * @description A part code dropped, and the first rule it broke.
+         */
+        DroppedPartPayload: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "limit" | "silence" | "asked" | "given" | "upkeep";
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "malformed" | "unknown_source" | "false_quotation" | "words_not_given" | "who_not_quoted";
+        };
+        /**
          * DuplicateDetailOut
          * @description A possible duplicate of an opened email, and the bill it led to.
          */
@@ -8395,6 +8560,69 @@ export interface components {
         LinkOut: {
             /** Path */
             path: string;
+        };
+        /** LogArchitecturalReadingPayload */
+        LogArchitecturalReadingPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Asked */
+            asked?: components["schemas"]["ReadAskedPayload"][];
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Day */
+            day?: string | null;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "usable" | "level_off" | "nothing_to_send" | "tag_in_text" | "too_large" | "call_failed" | "refused" | "truncated" | "unparsed" | "invalid_answer";
+            /** Dropped */
+            dropped?: components["schemas"]["DroppedPartPayload"][];
+            /**
+             * Given Read
+             * @default false
+             */
+            given_read: boolean;
+            /** Input Tokens */
+            input_tokens: number;
+            limit?: components["schemas"]["ReadLimitPayload"] | null;
+            /** Missing */
+            missing?: ("colors" | "materials")[];
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "read" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposal Id */
+            proposal_id?: string | null;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Sections Sent */
+            sections_sent: number;
+            silence?: components["schemas"]["ReadSilencePayload"] | null;
+            upkeep?: components["schemas"]["ReadUpkeepPayload"] | null;
+        };
+        /** LogArchitecturalReadingResult */
+        LogArchitecturalReadingResult: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
         };
         /** LogAssistantReadingPayload */
         LogAssistantReadingPayload: {
@@ -10718,6 +10946,53 @@ export interface components {
             /** Scope */
             scope?: ("mine" | "all") | null;
         };
+        /** ReadAskedPayload */
+        ReadAskedPayload: {
+            source: components["schemas"]["ReadSourcePayload"];
+            /** Things */
+            things: ("plans" | "drawings" | "samples" | "colors" | "materials")[];
+        };
+        /** ReadLimitPayload */
+        ReadLimitPayload: {
+            /** Days */
+            days: number | null;
+            source: components["schemas"]["ReadSourcePayload"];
+            /** Withheld */
+            withheld: ("no_plain_days" | "number_not_quoted" | "other_number" | "out_of_range") | null;
+        };
+        /** ReadSilencePayload */
+        ReadSilencePayload: {
+            /**
+             * Means
+             * @enum {string}
+             */
+            means: "approved" | "denied" | "other";
+            source: components["schemas"]["ReadSourcePayload"];
+        };
+        /**
+         * ReadSourcePayload
+         * @description The sentence a part rests on, and the section it stands in.
+         */
+        ReadSourcePayload: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Quotation */
+            quotation: string;
+            /** Section Number */
+            section_number: string;
+        };
+        /** ReadUpkeepPayload */
+        ReadUpkeepPayload: {
+            source: components["schemas"]["ReadSourcePayload"];
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "association" | "owner" | "shared";
+        };
         /**
          * ReadingProposalPayload
          * @description One finding the reading led to.
@@ -11006,6 +11281,8 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** None Recorded */
+            none_recorded?: boolean | null;
             /**
              * Request Id
              * Format: uuid
@@ -11805,6 +12082,32 @@ export interface components {
             name: string;
         };
         /**
+         * RunArchitecturalRequestTriggerOut
+         * @description What set the Architectural request agent off: an owner's request to
+         *     change one home. It holds what the request's own address needs, the
+         *     request, and names it by its home and its day. It holds nothing of the
+         *     request's text and not who sent it.
+         */
+        RunArchitecturalRequestTriggerOut: {
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "architectural_request";
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            unit: components["schemas"]["QuestionnaireUnitOut"];
+        };
+        /**
          * RunEmailTriggerOut
          * @description What set an invoice coding off: an email.
          */
@@ -11955,7 +12258,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding" | "read_documents" | "read_account" | "draft_reply" | "propose_reply" | "finalize_reply" | "find_answer" | "leave_to_person" | "propose_answer" | "post_answer";
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding" | "read_documents" | "read_account" | "draft_reply" | "propose_reply" | "finalize_reply" | "find_answer" | "leave_to_person" | "propose_answer" | "post_answer" | "read_request" | "leave_out" | "work_out_day" | "propose_day";
         };
         /** RunTrailEntryOut */
         RunTrailEntryOut: {
@@ -16555,6 +16858,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_invite_vendor_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_log_architectural_reading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_architectural_reading_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_architectural_reading_Response"];
                 };
             };
             /** @description Forbidden */

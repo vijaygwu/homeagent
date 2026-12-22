@@ -100,13 +100,15 @@ def hosted(laptop: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """An environment the settings load under with `HA_HTTPS=1`: the four
     secrets have values of the test's own, which do not begin `dev-only-`,
     and neither the testing switch nor a model key nor a Braintrust key
-    nor the switch that takes in a photograph from a person is set."""
+    nor the switch that takes in a photograph from a person is set, nor the
+    one of the architectural request agent's stand-in."""
     for name in SECRETS:
         laptop.setenv(name, f"made-up-for-this-test-{name.lower()}")
     laptop.delenv("HA_TESTING", raising=False)
     laptop.delenv("ANTHROPIC_API_KEY", raising=False)
     laptop.delenv("BRAINTRUST_API_KEY", raising=False)
     laptop.delenv("HA_PHOTOGRAPH_UPLOADS", raising=False)
+    laptop.delenv("HA_ARCHITECTURAL_STAND_IN", raising=False)
     laptop.setenv("HA_HTTPS", "1")
     return laptop
 
@@ -386,3 +388,42 @@ def test_hosted_copy_refuses_a_braintrust_key(hosted: pytest.MonkeyPatch) -> Non
     hosted.delenv("BRAINTRUST_API_KEY")
     hosted.setenv("HA_HTTPS", "1")
     assert load_settings().BRAINTRUST_PROJECT == "a-made-up-project"
+
+
+def test_the_architectural_stand_in_is_on_unless_it_is_switched_off(
+    laptop: pytest.MonkeyPatch,
+) -> None:
+    """protects="Which way it runs" of m4-8: the stand-in reads an owner's
+    request where HA_ARCHITECTURAL_STAND_IN is unset, empty or 1, and only 0
+    switches it off;
+    fails_when=another value is taken for one of them, or the error repeats
+    it;
+    no_claim=what is read is server/architectural/tests/.
+    """
+    laptop.delenv("HA_ARCHITECTURAL_STAND_IN", raising=False)
+    assert load_settings().ARCHITECTURAL_STAND_IN is True
+    for value, expected in (("", True), ("1", True), ("0", False)):
+        laptop.setenv("HA_ARCHITECTURAL_STAND_IN", value)
+        assert load_settings().ARCHITECTURAL_STAND_IN is expected, value
+    for value in ("no", "false", " 0"):
+        laptop.setenv("HA_ARCHITECTURAL_STAND_IN", value)
+        with pytest.raises(ImproperlyConfigured) as refused:
+            load_settings()
+        assert "HA_ARCHITECTURAL_STAND_IN" in str(refused.value)
+        assert repr(value) not in str(refused.value)
+
+
+def test_hosted_copy_refuses_an_architectural_agent_with_no_stand_in(
+    hosted: pytest.MonkeyPatch,
+) -> None:
+    """protects="Which way it runs" of m4-8: a hosted copy runs no worker, so
+    HA_HTTPS=1 refuses HA_ARCHITECTURAL_STAND_IN=0;
+    fails_when=the settings load, or refuse the stand-in where it is on;
+    no_claim=nothing of build 2's runner.
+    """
+    assert load_settings().ARCHITECTURAL_STAND_IN is True
+    hosted.setenv("HA_ARCHITECTURAL_STAND_IN", "0")
+    with pytest.raises(ImproperlyConfigured, match="HA_ARCHITECTURAL_STAND_IN is 0"):
+        load_settings()
+    hosted.setenv("HA_HTTPS", "0")
+    assert load_settings().ARCHITECTURAL_STAND_IN is False

@@ -26,7 +26,7 @@ rest on, the status of its proposal, whether the month has a packet by
 now, and whether the month's figures have changed since the draft.
 
 And one read endpoint for each agent's record: what became of the
-proposals of each of the seven agents in the company, counted from the
+proposals of each of the eight agents in the company, counted from the
 rows its own table holds and from nothing else
 (docs/specs/n1-names-and-records.md). The fifth is the Inspection agent,
 whose table and whose state's rule stand in `inspections/`
@@ -43,6 +43,11 @@ question's status stand in `assistant/`
 is one row of `assistant_reading`, whose outcome is its question's status
 by the one rule of `assistant/status.py`, and its record counts what
 became of its answers. Nothing of a question's text is read into either.
+The eighth is the Architectural request agent, whose table stands in
+`architectural/` (docs/specs/m4-8-architectural-request-agent.md): a run
+of it is one row of `architectural_reading`, and its record counts the
+requests it read and what became of the days it proposed. Nothing of a
+request's text and no quotation is read into either.
 """
 
 import base64
@@ -65,6 +70,7 @@ from actions.api import ProposedByOut
 from actions.models import Agent, Proposal
 from actions.registry import IsoDate
 from agents import duplicates, handling, papers
+from agents.architectural_request import AGENT_NAME as ARCHITECTURAL_AGENT_NAME
 from agents.close import AGENT_NAME as CLOSE_AGENT_NAME
 from agents.datasheet import FIGURE_TEXTS, data_sheet, sheet_values
 from agents.homeowner_assistant import AGENT_NAME as HOMEOWNER_AGENT_NAME
@@ -86,6 +92,7 @@ from agents.questionnaire import AGENT_NAME as LENDER_AGENT_NAME
 from agents.report import AGENT_NAME as REPORT_AGENT_NAME
 from agents.report import month_label
 from agents.report_sheet import report_sheet
+from architectural.models import ArchitecturalReading
 from assistant.models import AssistantReading
 
 # An owner's question's status is asked of its one rule at the time a run
@@ -1495,11 +1502,14 @@ def questionnaire_options(
 # what the Owner reply agent made of one owner's email
 # (docs/specs/m4-2-2-owner-reply-agent.md). An `assistant_reading` is one
 # AssistantReading, what the Homeowner assistant made of one question an
-# owner asked in the portal (docs/specs/m4-3-homeowner-assistant.md). A
+# owner asked in the portal (docs/specs/m4-3-homeowner-assistant.md). An
+# `architectural_reading` is one ArchitecturalReading, what the
+# Architectural request agent found for one owner's request to change a
+# home (docs/specs/m4-8-architectural-request-agent.md). A
 # run's id is its kind, written with hyphens, a colon and the id of the
 # row it is read from: `invoice-coding:`, `questionnaire-draft:`,
-# `board-report-draft:`, `photograph-reading:`, `owner-reply-draft:` or
-# `assistant-reading:`, and the row's id.
+# `board-report-draft:`, `photograph-reading:`, `owner-reply-draft:`,
+# `assistant-reading:` or `architectural-reading:`, and the row's id.
 RUN_KINDS = (
     "invoice_coding",
     "questionnaire_draft",
@@ -1507,15 +1517,16 @@ RUN_KINDS = (
     "photograph_reading",
     "owner_reply_draft",
     "assistant_reading",
+    "architectural_reading",
 )
 # The kinds of record, one for each agent, in the order of the cards of the
 # Agents page (docs/specs/n1-names-and-records.md, part 10), written out,
 # so that the order of the cards is no order of the runs. The fourth is the
 # close agent's, which has no run on that page: its work is shown on the
 # close desk. A `close_preparation` is one ClosePreparation. The fifth is
-# the Inspection agent's, the sixth the Owner reply agent's and the seventh
-# the Homeowner assistant's. A new
-# agent's record is one name more here, with the rule of its counts in
+# the Inspection agent's, the sixth the Owner reply agent's, the seventh
+# the Homeowner assistant's and the eighth the Architectural request
+# agent's. A new agent's record is one name more here, with the rule of its counts in
 # `agent_records` below.
 RECORD_KINDS = (
     "invoice_coding",
@@ -1525,6 +1536,7 @@ RECORD_KINDS = (
     "photograph_reading",
     "owner_reply_draft",
     "assistant_reading",
+    "architectural_reading",
 )
 
 RunKind = Literal[
@@ -1534,6 +1546,7 @@ RunKind = Literal[
     "photograph_reading",
     "owner_reply_draft",
     "assistant_reading",
+    "architectural_reading",
 ]
 # What a run came to, in the words its agent's own endpoint has for that
 # state. A coding: the status of a coded email, every status but `new`,
@@ -1546,8 +1559,10 @@ RunKind = Literal[
 # its email, every status but `new`, by `correspondence/status.py`:
 # `drafted`, `needs_person`, `set_aside` and `replied`. A question the
 # Homeowner assistant read: the status of the question, every status but
-# `new`, by `assistant/status.py`: `needs_person`, `replied` and the last
-# three names here.
+# `new`, by `assistant/status.py`: `needs_person`, `replied` and the three
+# names after it. An owner's request the Architectural request agent read:
+# `needs_person`, `read` where no day was proposed, or the status of the
+# proposal of the day.
 RunOutcome = Literal[
     "proposed",
     "needs_person",
@@ -1566,6 +1581,7 @@ RunOutcome = Literal[
     "to_approve",
     "answered",
     "closed",
+    "read",
 ]
 RunTask = Literal[
     # Of an invoice coding.
@@ -1605,6 +1621,12 @@ RunTask = Literal[
     "leave_to_person",
     "propose_answer",
     "post_answer",
+    # Of an owner's request the Architectural request agent read, which has
+    # `read_documents` as well.
+    "read_request",
+    "leave_out",
+    "work_out_day",
+    "propose_day",
 ]
 
 
@@ -1643,7 +1665,8 @@ class AgentRunOut(Schema):
     # empty text for an email with none, and the day it was received,
     # written YYYY-MM-DD. A question the Homeowner assistant read: the
     # association's name, the home's label and the day it was asked,
-    # written YYYY-MM-DD, and nothing of its text.
+    # written YYYY-MM-DD, and nothing of its text. An owner's request to
+    # change a home: the same three, with the day it was sent.
     subject: str | list[str] | None
     outcome: RunOutcome
     # ISO 8601 in UTC with six microsecond digits.
@@ -1730,6 +1753,19 @@ class RunOwnerQuestionTriggerOut(Schema):
     asked_on: datetime.date
 
 
+class RunArchitecturalRequestTriggerOut(Schema):
+    """What set the Architectural request agent off: an owner's request to
+    change one home. It holds what the request's own address needs, the
+    request, and names it by its home and its day. It holds nothing of the
+    request's text and not who sent it."""
+
+    kind: Literal["architectural_request"]
+    request_id: UUID
+    association: AssociationRef
+    unit: QuestionnaireUnitOut
+    sent_on: datetime.date
+
+
 class RunTrailEntryOut(Schema):
     # ISO 8601 in UTC with six microsecond digits.
     occurred_at: str
@@ -1743,14 +1779,15 @@ class AgentRunDetailOut(Schema):
     kind: RunKind
     agent: RunAgentOut | None
     outcome: RunOutcome
-    # One of six shapes, told apart by its `kind`.
+    # One of seven shapes, told apart by its `kind`.
     trigger: Annotated[
         RunEmailTriggerOut
         | RunQuestionnaireTriggerOut
         | RunMonthTriggerOut
         | RunPhotographTriggerOut
         | RunOwnerEmailTriggerOut
-        | RunOwnerQuestionTriggerOut,
+        | RunOwnerQuestionTriggerOut
+        | RunArchitecturalRequestTriggerOut,
         Field(discriminator="kind"),
     ]
     model: str
@@ -1795,6 +1832,17 @@ def report_run_outcome(draft_outcome: str, proposal_status: str | None) -> str:
     return proposal_status
 
 
+def architectural_run_outcome(reading_outcome: str, proposal_status: str | None) -> str:
+    """What the reading of an owner's request has come to, as the outcome of
+    its run: `needs_person` where nothing was read, `read` where it was and
+    no day was proposed, and otherwise the status of the proposal of the
+    day. Both endpoints for runs read it from here. It is no status of the
+    request: a person decides that beside it."""
+    if reading_outcome == "needs_person" or proposal_status is None:
+        return reading_outcome
+    return proposal_status
+
+
 # The rows a run is read from, one table for each kind.
 _RunRow = (
     InvoiceCoding
@@ -1803,6 +1851,7 @@ _RunRow = (
     | PhotographReading
     | OwnerReplyDraft
     | AssistantReading
+    | ArchitecturalReading
 )
 # The rows that name one proposal each, in a column of their own. A
 # photograph's reading names several, in rows of a table of their own.
@@ -1812,6 +1861,7 @@ _OneProposalRow = (
     | BoardReportDraft
     | OwnerReplyDraft
     | AssistantReading
+    | ArchitecturalReading
 )
 
 
@@ -1837,6 +1887,15 @@ def _question_runs() -> QuerySet[AssistantReading]:
     is not read for a run."""
     return AssistantReading.objects.select_related("agent", "question__unit").defer(
         "question__text"
+    )
+
+
+def _architectural_runs() -> QuerySet[ArchitecturalReading]:
+    """The Architectural request agent's readings, each with its request's
+    home and day, and with nothing of the request's text, which is not read
+    for a run."""
+    return ArchitecturalReading.objects.select_related("request__unit").defer(
+        "request__text"
     )
 
 
@@ -1954,8 +2013,11 @@ def list_agent_runs(
     questions, more_questions = page_newest_first(
         _question_runs(), "created_at", params.cursor, params.limit
     )
+    changes, more_changes = page_newest_first(
+        _architectural_runs(), "created_at", params.cursor, params.limit
+    )
     newest: list[_RunRow] = sorted(
-        [*codings, *answers, *reports, *readings, *replies, *questions],
+        [*codings, *answers, *reports, *readings, *replies, *questions, *changes],
         key=lambda row: (row.created_at, row.id),
         reverse=True,
     )
@@ -1971,6 +2033,7 @@ def list_agent_runs(
             more_readings,
             more_replies,
             more_questions,
+            more_changes,
         )
     )
     next_cursor = (
@@ -2157,6 +2220,14 @@ def list_agent_runs(
             standing = standings[row.question_id]
             # Its question's status, by the one rule, and no rule of its own.
             outcome = owner_question_status(standing)
+        elif isinstance(row, ArchitecturalReading):
+            kind = "architectural_reading"
+            subject = [
+                associations[row.association_id],
+                row.request.unit.label,
+                row.request.sent_on.isoformat(),
+            ]
+            outcome = architectural_run_outcome(row.outcome, status_of(row))
         else:
             kind = "board_report_draft"
             subject = [associations[row.association_id], month_label(row.period)]
@@ -2650,6 +2721,70 @@ def _question_steps_from_the_reading(
     return steps
 
 
+def _architectural_steps_from_the_reading(
+    reading: ArchitecturalReading,
+    proposal: Proposal | None,
+    staff_labels: dict[UUID, str] | None = None,
+) -> list[dict[str, Any]]:
+    """The steps of an owner's request the Architectural request agent read
+    from `read_request` on, which need no row but the reading and its
+    proposal.
+
+    `read_request` holds the disposition, a name the page words, and then
+    the parts that stood, in the order of the card; it is flagged where a
+    person is needed. `leave_out` stands where code left a part out, and
+    holds each one's name with the rule it broke after it, all in one list.
+    `work_out_day` stands where the request was read, and holds the day, or
+    the name of why there is none, and is then flagged. Then the proposal's
+    own step.
+
+    No step holds a quotation or a word of the request."""
+    was_read = reading.outcome == "read"
+    parts = [
+        part
+        for part, stood in (
+            ("limit", reading.limit_source is not None),
+            ("silence", reading.silence_source is not None),
+            ("asked", bool(reading.asked)),
+            ("given", reading.given_read),
+            ("upkeep", reading.upkeep_source is not None),
+        )
+        if stood
+    ]
+    steps: list[dict[str, Any]] = [
+        {
+            "task": "read_request",
+            "result": [reading.disposition, *parts],
+            "state": "done" if was_read else "flagged",
+        }
+    ]
+    if reading.dropped:
+        steps.append(
+            {
+                "task": "leave_out",
+                "result": [
+                    name
+                    for left_out in reading.dropped
+                    for name in (left_out["part"], left_out["rule"])
+                ],
+                "state": "flagged",
+            }
+        )
+    if was_read:
+        steps.append(
+            {
+                "task": "work_out_day",
+                "result": reading.no_day
+                if reading.day is None
+                else reading.day.isoformat(),
+                "state": "flagged" if reading.day is None else "done",
+            }
+        )
+    if proposal is not None:
+        steps.append(_proposal_step("propose_day", proposal, staff_labels))
+    return steps
+
+
 def run_detail(
     row: _RunRow,
     proposal: Proposal | None,
@@ -2676,7 +2811,8 @@ def run_detail(
     of them is ever the last that holds one. Of a drafted reply the two
     steps before `draft_reply` are left out for the same reason: that step
     is always there and always holds a result. So is `read_documents` of a
-    question, before `find_answer`."""
+    question, before `find_answer`, and of an owner's request, before
+    `read_request`."""
     if isinstance(row, InvoiceCoding):
         steps = [
             _read_email_step(row.email),
@@ -2692,6 +2828,8 @@ def run_detail(
         steps = _question_steps_from_the_reading(
             row, proposal, standing or Standing(reading=row), staff_labels
         )
+    elif isinstance(row, ArchitecturalReading):
+        steps = _architectural_steps_from_the_reading(row, proposal, staff_labels)
     else:
         steps = _board_report_draft_steps(row, proposal, staff_labels)
     return next((step for step in reversed(steps) if step["result"] is not None), None)
@@ -2985,6 +3123,51 @@ def _question_run(reading: AssistantReading) -> dict[str, Any]:
     }
 
 
+def _architectural_run(reading: ArchitecturalReading) -> dict[str, Any]:
+    """One owner's request the Architectural request agent read as a run.
+    Its runner's two keys are those of `architectural/reading_log.py`, for
+    the reading, and of `agents/architectural_request.py`, for the day it
+    proposed. The reading comes with its request, of which the home and the
+    day are read and nothing of its text."""
+    asked = reading.request
+    proposal = _proposal_of(reading)
+    association = Association.objects.values("id", "name").get(
+        pk=reading.association_id
+    )
+    return {
+        "id": _run_id("architectural_reading", reading.id),
+        "kind": "architectural_reading",
+        "agent": Agent.objects.values("id", "name").get(pk=reading.agent_id),
+        "outcome": architectural_run_outcome(
+            reading.outcome, None if proposal is None else proposal.status
+        ),
+        "trigger": {
+            "kind": "architectural_request",
+            "request_id": asked.id,
+            "association": association,
+            "unit": {"id": asked.unit_id, "label": asked.unit.label},
+            "sent_on": asked.sent_on,
+        },
+        "model": reading.model,
+        "prompt_version": reading.prompt_version,
+        "started_at": iso_utc(reading.created_at),
+        "steps": [
+            # How many sections the request held, 0 where none was sent, and
+            # the association they are of.
+            {
+                "task": "read_documents",
+                "result": [reading.sections_sent, association["name"]],
+                "state": "done",
+            },
+            *_architectural_steps_from_the_reading(reading, proposal),
+        ],
+        "trail": _trail(
+            [f"architectural-reading:{asked.id}", f"architectural-day:{asked.id}"],
+            reading.proposal_id,
+        ),
+    }
+
+
 @router.get(
     "/agent-runs/{run_id}",
     auth=StaffSessionAuth(),
@@ -3022,6 +3205,9 @@ def get_agent_run(request: StaffRequest, run_id: str) -> Status[dict[str, Any]]:
     elif kind == "assistant_reading":
         read = _question_runs().filter(pk=row_id).first()
         run = None if read is None else _question_run(read)
+    elif kind == "architectural_reading":
+        change = _architectural_runs().filter(pk=row_id).first()
+        run = None if change is None else _architectural_run(change)
     else:
         report = (
             BoardReportDraft.objects.filter(pk=row_id).select_related("period").first()
@@ -3052,6 +3238,7 @@ RecordKind = Literal[
     "photograph_reading",
     "owner_reply_draft",
     "assistant_reading",
+    "architectural_reading",
 ]
 
 # The name each runner gives its agent, by the kind of its record: a record
@@ -3064,6 +3251,7 @@ RECORD_AGENT_NAMES = {
     "photograph_reading": INSPECTION_AGENT_NAME,
     "owner_reply_draft": OWNER_REPLY_AGENT_NAME,
     "assistant_reading": HOMEOWNER_AGENT_NAME,
+    "architectural_reading": ARCHITECTURAL_AGENT_NAME,
 }
 
 # The proposals that the steps of the close agent's preparations name, by
@@ -3098,7 +3286,7 @@ class AgentRecordOut(Schema):
     # the lender questionnaire agent, whose draft and whose answer sheet
     # are both stored, and for the Owner reply agent, for which it counts
     # a rejected proposal whose email a person replied to: the record does
-    # not compare a reply with its draft. Null for the other five, whose
+    # not compare a reply with its draft. Null for the other six, whose
     # record cannot tell a change from a rejection, or has no way to
     # change one.
     changed: int | None
@@ -3114,16 +3302,19 @@ class AgentRecordOut(Schema):
     # whose email a person then set aside. For the Owner reply agent, of
     # the drafts that needed a person: those whose email a person then
     # replied to, and those whose email a person then set aside. Null for
-    # the other five.
+    # the other six.
     then_by_hand: int | None
     then_set_aside: int | None
-    # For the Inspection agent alone, and null for the other six
-    # (docs/specs/m4-7-2-photograph-reading.md). The photographs it read,
+    # For the Inspection agent alone, and null for the other seven, but for
+    # `read` (docs/specs/m4-7-2-photograph-reading.md). The photographs it read,
     # one reading each, a withdrawn photograph's among them: the card
     # counts what the agent did. And of them, those on which it found
     # nothing. Its `needs_person` counts the readings it handed to a
     # person, and its `waiting`, `as_proposed` and `rejected` the findings
     # its runner proposed.
+    # `read` is the Architectural request agent's as well
+    # (docs/specs/m4-8-architectural-request-agent.md): the owners' requests
+    # it read, which are none of those its `needs_person` counts.
     read: int | None
     nothing_found: int | None
     # The closings its runner proposed, by what became of each: those that
@@ -3131,7 +3322,7 @@ class AgentRecordOut(Schema):
     closings_waiting: int | None
     closings_as_proposed: int | None
     closings_rejected: int | None
-    # For the Homeowner assistant alone, and null for the other six
+    # For the Homeowner assistant alone, and null for the other seven
     # (docs/specs/m4-3-homeowner-assistant.md): the answers it posted with
     # no person between, and the questions it read whose owner asked for a
     # person after the answer. Such a question is counted under what became
@@ -3207,7 +3398,8 @@ def _record(
         "needs_person": needs_person,
         "then_by_hand": then_by_hand,
         "then_set_aside": then_set_aside,
-        # The five of the Inspection agent's card: null for every other.
+        # The five of the Inspection agent's card: null for every other, but
+        # for `read`, which the Architectural request agent has too.
         "read": None,
         "nothing_found": None,
         "closings_waiting": None,
@@ -3424,15 +3616,43 @@ def _assistant_record() -> dict[str, int | None]:
     }
 
 
+def _architectural_record() -> dict[str, int | None]:
+    """The Architectural request agent's record, with one statement: its
+    readings by their outcome and by the status of their proposal
+    (docs/specs/m4-8-architectural-request-agent.md, "The table, the command
+    and the readings").
+
+    A proposed day that is pending waits, one a person approved was recorded
+    as proposed, and every other was rejected: also one whose request got
+    another day from a person or was decided first. `read` counts the
+    requests it read, whether or not a day was proposed, and `needs_person`
+    those that were not read. Nothing of a request or of a quotation is
+    read."""
+    proposals: Counter[str] = Counter()
+    outcomes: Counter[str] = Counter()
+    for outcome, status, count in (
+        ArchitecturalReading.objects.order_by()
+        .values_list("outcome", "proposal__status")
+        .annotate(count=Count("id"))
+    ):
+        outcomes[outcome] += count
+        if status is not None:
+            proposals[status] += count
+    return {
+        **_record(proposals, outcomes["needs_person"]),
+        "read": outcomes["read"],
+    }
+
+
 def agent_records() -> list[dict[str, Any]]:
     """What became of each agent's proposals in the company: for each kind
     of RECORD_KINDS, in that order, the name its runner gives its agent
     and its counts. It is the one rule of an agent's record, and it is
-    counted from the stored rows and from nothing else: at most eleven
+    counted from the stored rows and from nothing else: at most twelve
     statements name a table of an agent or `proposal`, whatever the
     associations and the rows. Six are the first four agents', three the
-    Inspection agent's, one the Owner reply agent's and one the Homeowner
-    assistant's."""
+    Inspection agent's, one the Owner reply agent's, one the Homeowner
+    assistant's and one the Architectural request agent's."""
     counts = {
         "invoice_coding": _coding_record,
         "questionnaire_draft": _questionnaire_record,
@@ -3441,6 +3661,7 @@ def agent_records() -> list[dict[str, Any]]:
         "photograph_reading": _inspection_record,
         "owner_reply_draft": _owner_reply_record,
         "assistant_reading": _assistant_record,
+        "architectural_reading": _architectural_record,
     }
     return [
         {"kind": kind, "name": RECORD_AGENT_NAMES[kind], **counts[kind]()}

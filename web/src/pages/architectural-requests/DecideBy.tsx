@@ -3,8 +3,9 @@
 // day that stands, with who recorded it and when, or that none is recorded
 // and where to find the limit; and the one field a person records it with.
 //
-// A person reads the limit and counts: nothing here works a day out. A day
-// that has passed is marked and says nothing of what was decided.
+// Nothing here works a day out: a person reads the limit and counts, or the
+// card "Found in the documents" proposes one. A day that has passed is
+// marked and says nothing of what was decided.
 import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
 import { dayInWords } from "../../dates";
 import { dueState, pillClass } from "../../states";
@@ -18,6 +19,9 @@ type Props = {
   request: Detail;
   /** Whether the person may record a day. */
   mayAct: boolean;
+  /** Whether a proposed day waits, which the card above asks about: the
+   * form then opens only when it is asked for. */
+  proposed: boolean;
   /** Whether the form that changes a day is open. */
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -36,6 +40,7 @@ type Props = {
 export function DecideBy({
   request,
   mayAct,
+  proposed,
   open,
   onOpen,
   day,
@@ -48,8 +53,9 @@ export function DecideBy({
   const field = useRef<HTMLInputElement>(null);
   const change = useRef<HTMLButtonElement>(null);
   const record = request.decide_by_record;
-  // A request with no day has the form at once: one field and one press.
-  const hasForm = mayAct && (record === null || open);
+  // A request with no day has the form at once, one field and one press,
+  // unless a proposed day waits: the page has one form for a day.
+  const hasForm = mayAct && (open || (record === null && !proposed));
   // The keyboard's place goes to the field when a person opens the form,
   // and to the button when it closes.
   const hadForm = useRef(false);
@@ -116,7 +122,7 @@ export function DecideBy({
           <button type="submit" disabled={blocked}>
             Record the day
           </button>
-          {record !== null && (
+          {(record !== null || proposed) && (
             <button
               type="button"
               className="quiet"
@@ -128,7 +134,7 @@ export function DecideBy({
           )}
         </form>
       )}
-      {mayAct && !hasForm && (
+      {mayAct && !hasForm && record !== null && (
         <button
           type="button"
           className="architectural-change"

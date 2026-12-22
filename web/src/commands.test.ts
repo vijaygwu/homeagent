@@ -183,6 +183,11 @@ const TABLE: [string, string, string][] = [
     "Invited a vendor to the portal",
   ],
   [
+    "log_architectural_reading",
+    "Record the reading of an architectural request",
+    "Recorded the reading of an architectural request",
+  ],
+  [
     "log_assistant_reading",
     "Record the reading of an owner's question",
     "Recorded the reading of an owner's question",
@@ -473,7 +478,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(83);
+  expect(registered).toHaveLength(84);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -510,9 +515,9 @@ test("the table holds every command of the product, and no other", () => {
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 83 and those six, none missing and none more.
+  // The table: those 84 and those six, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(89);
+  expect(COMMAND_NAMES).toHaveLength(90);
 
   // No other file of the server writes an audit entry: the action layer's
   // own, the approval's second entry, and the three files above.
@@ -541,7 +546,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(89);
+  expect(TABLE).toHaveLength(90);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -572,9 +577,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(89);
-  expect(new Set(done).size).toBe(89);
-  expect(new Set([...proposed, ...done]).size).toBe(178);
+  expect(new Set(proposed).size).toBe(90);
+  expect(new Set(done).size).toBe(90);
+  expect(new Set([...proposed, ...done]).size).toBe(180);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");

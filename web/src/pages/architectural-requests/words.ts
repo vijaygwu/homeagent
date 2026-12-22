@@ -3,6 +3,7 @@
 // state's words and its colour are `web/src/states.ts`'s, and what the
 // owner reads of a decision is `web/src/changeDecision.tsx`'s.
 import { dayInWords } from "../../dates";
+import { BETWEEN } from "../../things";
 import { NOT_ALLOWED, NOT_SAVED, type Refused } from "../owner-emails/words";
 import type { DecidedBy, Outcome, Status } from "./reading";
 
@@ -163,4 +164,79 @@ export function sectionName(section: {
 /** The day under a request that waits. */
 export function decideByWords(day: string | null): string {
   return day === null ? NO_DAY : `Decide by ${dayInWords(day)}`;
+}
+
+// --- A run of the Architectural request agent ----------------------------------
+//
+// What a run of the Agents page says of one request's reading
+// (docs/specs/m4-8-architectural-request-agent.md), by the names the server
+// gives. A name this page does not know is shown as it came.
+
+const NOT_SENT = "This request could not be sent to the agent.";
+const NO_USABLE = "The agent gave no usable answer.";
+const NOT_READ_FOR: Record<string, string> = {
+  level_off: "The agent is switched off for this association.",
+  nothing_to_send: NOT_SENT,
+  tag_in_text: NOT_SENT,
+  too_large: NOT_SENT,
+  call_failed: "The agent could not be reached.",
+  refused: NO_USABLE,
+  truncated: NO_USABLE,
+  unparsed: NO_USABLE,
+  invalid_answer: NO_USABLE,
+};
+const PART: Record<string, string> = {
+  limit: "Time to decide",
+  silence: "What silence means",
+  asked: "What the rules ask for",
+  given: "What the request names",
+  upkeep: "Who looks after it",
+};
+const LEFT_OUT_FOR: Record<string, string> = {
+  malformed: "not a whole answer",
+  unknown_source: "a section that was not sent",
+  false_quotation: "words that are not in the section",
+  words_not_given: "words that are not in the request",
+  who_not_quoted: "a party the sentence does not name",
+};
+const NO_DAY_FOR: Record<string, string> = {
+  no_limit: "No time limit was found.",
+  no_plain_days: "The sentence gives no plain number of days.",
+  number_not_quoted: "The number of days is not in the sentence.",
+  other_number: "The sentence holds two different times.",
+  out_of_range: "The number of days is under 1 or over 365.",
+};
+
+function wordsOf(table: Record<string, string>, name: string): string {
+  return Object.hasOwn(table, name) ? (table[name] as string) : name;
+}
+
+/** How a reading ended: the parts that stood, or why nothing was read. */
+export function readingWords(
+  disposition: string,
+  parts: readonly string[],
+): string {
+  if (disposition !== "usable") {
+    return wordsOf(NOT_READ_FOR, disposition);
+  }
+  return parts.length === 0
+    ? "Nothing was found."
+    : parts.map((part) => wordsOf(PART, part)).join(BETWEEN);
+}
+
+/** The parts code left out, each a name with the rule it broke after it. */
+export function leftOutWords(values: readonly string[]): string {
+  const said: string[] = [];
+  for (let at = 0; at + 1 < values.length; at += 2) {
+    const part = wordsOf(PART, String(values[at]));
+    said.push(`${part}: ${wordsOf(LEFT_OUT_FOR, String(values[at + 1]))}`);
+  }
+  return said.join(BETWEEN);
+}
+
+/** The day that was worked out, or why none was. */
+export function workedOutWords(value: string): string {
+  return Object.hasOwn(NO_DAY_FOR, value)
+    ? (NO_DAY_FOR[value] as string)
+    : dayInWords(value);
 }

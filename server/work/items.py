@@ -434,6 +434,11 @@ def _first_proposals(scope: Scope) -> list[Item]:
         # and is known by its command too.
         if proposal.command_name == "post_assistant_answer":
             return "owner_question"
+        # A day the agent proposed for a request to change a home is recorded
+        # or dismissed on the request's page. It stands beside the request's
+        # own item: a day to record and a decision to record are two things.
+        if proposal.command_name == "record_architectural_decide_by_day":
+            return "architectural_request"
         # A proposed finding, a proposed closing and a proposed notice are
         # known by their command, whoever made them: no agent's row is asked.
         if proposal.command_name in _INSPECTION_COMMANDS:
@@ -442,11 +447,12 @@ def _first_proposals(scope: Scope) -> list[Item]:
 
     def of_thing(page: str, thing: Thing | None, name: str) -> UUID | None:
         """An id of the thing's own target, for a proposal that is decided
-        on the Inspections page or on an owner's question's: the item's
-        work target is its thing's, the photograph in its round, the
-        violation or the question."""
+        on the Inspections page, on an owner's question's or on a request's
+        to change a home: the item's work target is its thing's, the
+        photograph in its round, the violation, the question or the
+        request."""
         if (
-            page not in ("inspections", "owner_question")
+            page not in ("inspections", "owner_question", "architectural_request")
             or thing is None
             or thing.target is None
         ):
@@ -480,6 +486,7 @@ def _first_proposals(scope: Scope) -> list[Item]:
             photograph_id=of_thing(page, thing, "photograph_id"),
             violation_id=of_thing(page, thing, "violation_id"),
             question_id=of_thing(page, thing, "question_id"),
+            architectural_request_id=of_thing(page, thing, "architectural_request_id"),
         )
         for proposal, thing in zip(proposals, things, strict=True)
         for page in [page_of(proposal)]
