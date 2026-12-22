@@ -16,17 +16,21 @@ from actions.actor import CommandContext
 from actions.registry import (
     ADMIN_MANAGER_ACCOUNTANT,
     Command,
-    CommandPayload,
     register,
 )
-from assistant.commands import lock_login, person, refuse_if_finished
+from assistant.commands import (
+    FinishingPayload,
+    lock_login,
+    person,
+    refuse_if_answered_meanwhile,
+    refuse_if_finished,
+)
 from assistant.models import MAX_REPLY_LENGTH, OwnerQuestion, OwnerQuestionHandling
 
 QuestionReply = Annotated[str, Field(min_length=1, max_length=MAX_REPLY_LENGTH)]
 
 
-class ReplyToOwnerQuestionPayload(CommandPayload):
-    question_id: UUID
+class ReplyToOwnerQuestionPayload(FinishingPayload):
     reply: QuestionReply
 
 
@@ -62,6 +66,7 @@ class ReplyToOwnerQuestion(Command):
         question = OwnerQuestion.objects.get(pk=payload.question_id)
         lock_login(question.portal_user_id)
         refuse_if_finished(question.id)
+        refuse_if_answered_meanwhile(question.id, payload.answer_seen)
         row = OwnerQuestionHandling.objects.create(
             company_id=ctx.company_id,
             question_id=question.id,

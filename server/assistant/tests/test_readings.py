@@ -75,7 +75,17 @@ def test_an_owner_reads_the_reply_and_who_replied_is_not_said(
     ]
     assert items[2]["reply"]["day"] == read_today().iso
     for item in items:
-        assert set(item) == {"id", "unit", "asked_on", "text", "state", "reply"}
+        assert set(item) == {
+            "id",
+            "unit",
+            "asked_on",
+            "text",
+            "state",
+            "answer",
+            "person_asked",
+            "may_ask_for_a_person",
+            "reply",
+        }
         one = asker.client.get(f"{OWN}/{item['id']}")
         assert one.json() == item and "no-store" in one["Cache-Control"]
     sent = json.dumps(items)

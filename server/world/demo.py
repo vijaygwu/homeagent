@@ -132,6 +132,13 @@ person, the broken light and the complaint, to which the agent drafts no
 answer. The two emails from an address on no owner's record of a home are
 passed over and stay new. Nothing is carried out for the agent, nothing is
 sent to anyone, and the step writes no report.
+And after it `seed_owner_questions`
+(docs/specs/m4-3-homeowner-assistant.md): one owner of one home of the
+first association is given a login and asks six questions in the portal,
+which the homeowner assistant reads with a stand-in for the model. What is
+owed, the last payment and the pets wait as proposals of the answer; the
+roof is approved, and the question on the road replied to, by the manager
+the world assigns; and the question on a key needs a person.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -507,6 +514,16 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # has done since, and an email a visitor took in is drafted by
     # nobody. It takes the folder alone and writes no report.
     DemoStep("seed_owner_reply_drafts"),
+    # Six questions of one owner of the first association, asked in the
+    # portal and read by the homeowner assistant with a stand-in, which
+    # calls nothing: three answers wait as proposals, one is approved and
+    # one question replied to by the manager the world assigns, and one
+    # needs a person. The owner is given a login where they have none, with
+    # a random password that is printed nowhere. A part whose row is there
+    # is not done again, whatever a visitor has done since, and where the
+    # login is shut or a call is refused the step says so and ends well. It
+    # takes the folder alone and writes no report.
+    DemoStep("seed_owner_questions"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

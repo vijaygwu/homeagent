@@ -79,6 +79,7 @@ const INBOX_RUN =
 // the inbox's since docs/specs/m4-3-homeowner-assistant.md, and the run of
 // the invoices vendors send, which stands between the two since
 // docs/specs/m3-6-a-vendor-sends-an-invoice.md.
+const QUESTIONS_SCRIPT = "scripts/check_owner_questions.sh";
 const QUESTIONS_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts";
 const SUBMISSIONS_RUN =
@@ -177,7 +178,7 @@ test("the browser file of the owners' emails stands outside the first run, and r
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-18)).toEqual([
+  expect(lines.slice(-19)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -192,6 +193,7 @@ test("the browser file of the owners' emails stands outside the first run, and r
     REPLIES_RUN,
     FOLLOW_SCRIPT,
     FOLLOW_RUN,
+    QUESTIONS_SCRIPT,
     QUESTIONS_RUN,
     SUBMISSIONS_RUN,
     INBOX_RUN,
@@ -222,9 +224,10 @@ test("the browser file of the owners' emails stands outside the first run, and r
   expect(lines[place + 4]).toBe(REPLIES_RUN);
   expect(lines[place + 5]).toBe(FOLLOW_SCRIPT);
   expect(lines[place + 6]).toBe(FOLLOW_RUN);
-  expect(lines[place + 7]).toBe(QUESTIONS_RUN);
-  expect(lines[place + 8]).toBe(SUBMISSIONS_RUN);
-  expect(lines[place + 9]).toBe(INBOX_RUN);
+  expect(lines[place + 7]).toBe(QUESTIONS_SCRIPT);
+  expect(lines[place + 8]).toBe(QUESTIONS_RUN);
+  expect(lines[place + 9]).toBe(SUBMISSIONS_RUN);
+  expect(lines[place + 10]).toBe(INBOX_RUN);
 
   // The check sees what it looks for, and does not take the side
   // navigation's link for it.

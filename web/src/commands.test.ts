@@ -110,9 +110,15 @@ const TABLE: [string, string, string][] = [
   ["adopt_budget", "Adopt a budget", "Adopted a budget"],
   ["approve_proposal", "Approve a proposal", "Approved a proposal"],
   ["approve_vendor_bill", "Approve a bill", "Approved a bill"],
-  // The three commands of the questions owners ask in the portal
-  // (docs/specs/m4-3-homeowner-assistant.md): this one, the one that closes a
-  // question and the one that replies to it.
+  // The six commands of the questions owners ask in the portal
+  // (docs/specs/m4-3-homeowner-assistant.md): these two, the one that closes
+  // a question, the one that records what the assistant read, the one that
+  // posts an answer and the one that replies to a question.
+  [
+    "ask_for_a_person",
+    "Ask for a person after an answer",
+    "Asked for a person after an answer",
+  ],
   [
     "ask_owner_question",
     "Ask the staff a question in the portal",
@@ -167,6 +173,11 @@ const TABLE: [string, string, string][] = [
     "invite_vendor",
     "Invite a vendor to the portal",
     "Invited a vendor to the portal",
+  ],
+  [
+    "log_assistant_reading",
+    "Record the reading of an owner's question",
+    "Recorded the reading of an owner's question",
   ],
   [
     "log_board_report_draft",
@@ -246,6 +257,11 @@ const TABLE: [string, string, string][] = [
     "Opened the next year's months",
   ],
   ["pay_vendor_bill", "Pay a bill", "Paid a bill"],
+  [
+    "post_assistant_answer",
+    "Post an answer to an owner's question",
+    "Posted an answer to an owner's question",
+  ],
   ["post_journal_entry", "Post a journal entry", "Posted a journal entry"],
   [
     "receive_invoice_email",
@@ -439,7 +455,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(77);
+  expect(registered).toHaveLength(80);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -478,7 +494,7 @@ test("the table holds every command of the product, and no other", () => {
 
   // The table: those 77 and those six, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(83);
+  expect(COMMAND_NAMES).toHaveLength(86);
 
   // No other file of the server writes an audit entry: the action layer's
   // own, the approval's second entry, and the three files above.
@@ -507,7 +523,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(83);
+  expect(TABLE).toHaveLength(86);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -538,9 +554,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(83);
-  expect(new Set(done).size).toBe(83);
-  expect(new Set([...proposed, ...done]).size).toBe(166);
+  expect(new Set(proposed).size).toBe(86);
+  expect(new Set(done).size).toBe(86);
+  expect(new Set([...proposed, ...done]).size).toBe(172);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");

@@ -113,6 +113,7 @@ check:
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-replies.config.ts
 	scripts/check_violation_follow.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.violations.config.ts
+	scripts/check_owner_questions.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.vendor-submissions.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
@@ -226,6 +227,23 @@ eval-inspection-agent: build
 .PHONY: eval-owner-reply-agent
 eval-owner-reply-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_owner_reply_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
+
+# Calls the model and spends money, as the target above does, from the same
+# key, the same spend ledger and under the same limit. It runs the
+# homeowner assistant on one set of its golden file (dev, test or
+# holdout-a), which `make homeowner-assistant-golden` writes beside the
+# world (docs/specs/m4-3-homeowner-assistant.md): for each case it sends
+# the question, the sections in force of its association's documents and,
+# where the case has them, the figures of a home's account, checks the
+# reply as the runner checks one, and grades it. It needs no database. The
+# questions and the documents are made up. It refuses every run while no
+# hash is pinned for the golden file. LIMIT=1, for SET=dev alone, takes the
+# first case of the set and no more: it is how the first live call is
+# tried. The target sets no default for SET or MAX_USD. Nothing in `make
+# check` runs it.
+.PHONY: eval-homeowner-assistant
+eval-homeowner-assistant: build
+	$(COMPOSE) run --rm server uv run manage.py eval_homeowner_assistant --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
 
 # Calls the model and spends money, as the five targets above do, from the
 # same key, the same spend ledger and under the same limit. It runs the
@@ -423,6 +441,17 @@ inspection-tune-2: build
 .PHONY: owner-reply-golden
 owner-reply-golden: build
 	$(COMPOSE) run --rm server uv run manage.py build_owner_reply_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes the golden file of the homeowner assistant beside world.json: 440
+# made-up questions in the sets test, dev and holdout-a, each with its
+# association, the figures of a home's account where it is sent with them,
+# and what is right for it (docs/specs/m4-3-homeowner-assistant.md). It
+# reads what the target above reads and changes none of it. For seed 1 at
+# full scale it also writes the page of the wordings and the cases of dev,
+# docs/evals/homeowner-assistant-wordings.md. Calls no model.
+.PHONY: homeowner-assistant-golden
+homeowner-assistant-golden: build
+	$(COMPOSE) run --rm server uv run manage.py build_homeowner_assistant_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE) $(if $(filter 1-full,$(SEED)-$(SCALE)),--page /repo/docs/evals/homeowner-assistant-wordings.md)
 
 # Writes the repair file of the agent that drafts replies to owners'
 # emails beside world.json: 299 made-up first replies to made-up emails in

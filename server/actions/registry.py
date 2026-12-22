@@ -50,6 +50,8 @@ CONTROL_COMMANDS = frozenset(
         "log_closing_proposal",
         "log_owner_reply_draft",
         "ask_owner_question",
+        "ask_for_a_person",
+        "log_assistant_reading",
         "submit_vendor_invoice",
     }
 )

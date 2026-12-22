@@ -833,6 +833,7 @@ def test_the_agent_has_files_of_its_own_and_the_guard_reads_its_record(
         files.inspection_runs_record,
         files.owner_reply_runs_record,
         files.owner_reply_repair_runs_record,
+        files.homeowner_assistant_runs_record,
     )
     # With no line in any record, the guard creates the ledger.
     held(files).unlock()

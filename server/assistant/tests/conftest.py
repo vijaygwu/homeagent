@@ -3,6 +3,7 @@
 import pytest
 
 from actions.tests.world import World, build_world
+from assistant import api as assistant_api
 from assistant.tests.support import Asker, new_asker
 from conftest import TwoCompanies
 
@@ -18,3 +19,22 @@ def world(two_companies: TwoCompanies) -> World:
 def asker(world: World) -> Asker:
     """An owner of one home of A, signed in to the portal."""
     return new_asker(world)
+
+
+@pytest.fixture(autouse=True)
+def nothing_reads_a_question(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A question asked through the endpoint stays as it was asked, `new`,
+    as one does whose reading failed: most tests here begin from a question
+    nothing has read, and say themselves what is read of it. The settings
+    are not touched. A test that is about the stand-in's answer asks for
+    `the_stand_in_reads`, and meets the endpoint as it is."""
+    if "the_stand_in_reads" not in request.fixturenames:
+        monkeypatch.setattr(assistant_api, "answer_at_once", lambda *asked: None)
+
+
+@pytest.fixture
+def the_stand_in_reads() -> None:
+    """The endpoint as it is, with the setting as it is where it is unset:
+    the stand-in reads a question in the request that stores it."""

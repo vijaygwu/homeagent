@@ -235,12 +235,11 @@ def test_a_person_with_no_name_signs_in_and_sets_another(world: World) -> None:
     fails_when=a row with no name cannot be updated under the new check,
     so that signing in fails; another name is refused; or a staff member
     can be given the runner's name, by the command or around it; or the
-    runner's name is not the last of the runners' names;
+    runner's name is not the sixth of the runners' names;
     no_claim=the person is one of the fixture's with no name, which is
     what the migration leaves; the taking away itself is the test above.
     """
-    assert RUNNER_AGENT_NAMES[-1] == owner_reply.AGENT_NAME == NAME
-    assert len(RUNNER_AGENT_NAMES) == 6
+    assert RUNNER_AGENT_NAMES[5] == owner_reply.AGENT_NAME == NAME
     manager = world.staff_ids["manager"]
     set_company(world.company.id)
     assert stored(manager) == (None, None)

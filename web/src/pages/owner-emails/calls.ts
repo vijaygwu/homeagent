@@ -102,16 +102,19 @@ export function approveDraft(
 
 /**
  * Rejects the proposal a draft waits as, with the reason a person's own
- * act gives it: one call of `reject_proposal`, under a key by the person,
- * the command and the email.
+ * act gives it, or with none where the rejection is the act: one call of
+ * `reject_proposal`, under a key by the person, the command and the email.
  */
 export function rejectDraft(
   user: StaffUser,
   emailId: string,
   proposalId: string,
-  reason: string,
+  reason?: string,
 ): Promise<Sent<unknown>> {
-  const payload: RejectPayload = { proposal_id: proposalId, reason };
+  const payload: RejectPayload = {
+    proposal_id: proposalId,
+    ...(reason === undefined ? {} : { reason }),
+  };
   const key = keyFor(
     { userId: user.id, command: "reject_proposal", rowId: emailId },
     payload,

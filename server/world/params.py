@@ -402,6 +402,15 @@ OWNER_REPLY_REPAIR_CASES_SEED_OFFSET = 15_000_003
 # stream's offset too.
 INSPECTION_TUNE_2_SEED_OFFSET = 19_000_003
 
+# The golden file of the homeowner assistant (world/question_cases.py,
+# docs/specs/m4-3-homeowner-assistant.md). Every draw there comes from a
+# stream of its own, random.Random(seed +
+# HOMEOWNER_ASSISTANT_CASES_SEED_OFFSET), so that no draw of another stream
+# moves, and every file before it stays what it was. The number is the
+# spec's, the first tried: it fills every kind for seed 1 at full scale. It
+# stands above the eighth stream's offset too.
+HOMEOWNER_ASSISTANT_CASES_SEED_OFFSET = 20_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw

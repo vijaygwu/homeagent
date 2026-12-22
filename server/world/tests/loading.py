@@ -235,6 +235,9 @@ def expected_counts(world: Json) -> dict[str, int]:
         # The loader asks no question in an owner's name.
         "owner_question": 0,
         "owner_question_handling": 0,
+        "assistant_answer": 0,
+        "assistant_reading": 0,
+        "person_asked": 0,
         # Nor sends an invoice in a vendor's.
         "vendor_submission": 0,
         "vendor_submission_return": 0,

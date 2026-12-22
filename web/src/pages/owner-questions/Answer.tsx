@@ -1,55 +1,48 @@
-// What a question that waits offers a person who may act
+// What a question nobody has finished offers a person who may act
 // (docs/specs/m4-3-homeowner-assistant.md, "What the staff see"): the text
-// box with "Reply", and "Close without a reply", which asks once more in
-// the page before it sends anything.
+// box with "Reply", and, where something of it is open, "Close without a
+// reply", which asks once more in the page before it sends anything. The
+// pane sends the calls.
 //
 // The typed text is the pane's, so that it outlives this form: no failure
 // loses it. It is text, sent as text, without a NUL character.
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { StaffUser } from "../../api/client";
-import type { Sent } from "../owner-emails/calls";
-import { Notice, useSaid } from "../owner-emails/notice";
+import { rejectDraft } from "../owner-emails/calls";
+import type { Said } from "../owner-emails/notice";
 import { clean } from "../owner-emails/words";
 import { sendClose, sendReply } from "./calls";
-import { type Handling, MAX_REPLY_LENGTH } from "./reading";
+import { type Act, type Detail, MAX_REPLY_LENGTH, mayClose } from "./reading";
 import {
   ASK_CLOSE,
-  finishedFirst,
   READ_IN_THE_PORTAL,
-  refusalWords,
+  REPLIED_BY_A_PERSON,
   TYPED_IS_NOT_SENT,
 } from "./words";
 
 type Props = {
-  questionId: string;
+  question: Detail;
   user: StaffUser;
   typed: string;
   onTyped: (typed: string) => void;
-  /** The call was carried out: the pane shows the question as it is. */
-  onFinished: () => Promise<unknown>;
-  /** Another person finished the question first. */
-  onFinishedFirst: () => Promise<unknown>;
-  /** Asks the question and the list again, after a call of this kind got
-   * no answer; resolves to whether they were answered. */
-  onRefresh: (tried: Handling["kind"]) => Promise<boolean>;
+  /** What the pane holds of its last call. */
+  said: Said;
+  /** Sends these calls in their order, and stops at the first that is not
+   * carried out. */
+  onAct: (acts: Act[]) => void;
 };
 
 export function Answer({
-  questionId,
+  question: { id: questionId, status, answer, draft },
   user,
   typed,
   onTyped,
-  onFinished,
-  onFinishedFirst,
-  onRefresh,
+  said,
+  onAct,
 }: Props) {
   const box = useRef<HTMLTextAreaElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const question = useRef<HTMLParagraphElement>(null);
-  // Which of the two calls was sent last: what a reading after a call with
-  // no answer is held against.
-  const tried = useRef<Handling["kind"]>("replied");
-  const said = useSaid(() => onRefresh(tried.current));
   const [asking, setAsking] = useState(false);
   // The keyboard's place goes to the question when it is asked, and not to
   // its button, so that one key held down does not answer it; and back to
@@ -64,29 +57,6 @@ export function Answer({
     wasAsking.current = asking;
   }, [asking]);
 
-  async function send(
-    kind: Handling["kind"],
-    call: () => Promise<Sent<unknown>>,
-  ) {
-    if (said.blocked) {
-      return;
-    }
-    tried.current = kind;
-    said.setBusy(true);
-    said.say(null);
-    const answer = await call();
-    if (answer.kind === "done") {
-      await onFinished();
-    } else if (answer.kind === "unknown") {
-      await said.afterNoAnswer();
-    } else if (finishedFirst(answer.refused)) {
-      await onFinishedFirst();
-    } else {
-      said.say(refusalWords(answer.refused));
-    }
-    said.setBusy(false);
-  }
-
   function reply(event: FormEvent) {
     event.preventDefault();
     const text = clean(typed);
@@ -94,7 +64,21 @@ export function Answer({
       box.current?.focus();
       return;
     }
-    void send("replied", () => sendReply(user, questionId, text));
+    const acts: Act[] = [
+      {
+        kind: "replied",
+        send: () => sendReply(user, questionId, text, answer),
+      },
+    ];
+    // A draft that waits is not needed any more once a person replied.
+    if (draft !== null) {
+      acts.push({
+        kind: "rejected",
+        send: () =>
+          rejectDraft(user, questionId, draft.proposal_id, REPLIED_BY_A_PERSON),
+      });
+    }
+    onAct(acts);
   }
 
   return (
@@ -118,7 +102,7 @@ export function Answer({
           onChange={(event) => onTyped(event.target.value)}
         />
       </label>
-      {asking ? (
+      {asking && mayClose(status) ? (
         <div className="owner-question-confirm">
           <p ref={question} tabIndex={-1}>
             {ASK_CLOSE}
@@ -129,7 +113,14 @@ export function Answer({
               type="button"
               className="primary"
               disabled={said.blocked}
-              onClick={() => send("closed", () => sendClose(user, questionId))}
+              onClick={() =>
+                onAct([
+                  {
+                    kind: "closed",
+                    send: () => sendClose(user, questionId, answer),
+                  },
+                ])
+              }
             >
               Close the question
             </button>
@@ -148,21 +139,22 @@ export function Answer({
           <button type="submit" disabled={said.blocked}>
             Reply
           </button>
-          <button
-            type="button"
-            className="quiet"
-            ref={closeButton}
-            disabled={said.blocked}
-            onClick={() => {
-              said.say(null);
-              setAsking(true);
-            }}
-          >
-            Close without a reply
-          </button>
+          {mayClose(status) && (
+            <button
+              type="button"
+              className="quiet"
+              ref={closeButton}
+              disabled={said.blocked}
+              onClick={() => {
+                said.say(null);
+                setAsking(true);
+              }}
+            >
+              Close without a reply
+            </button>
+          )}
         </div>
       )}
-      <Notice said={said} />
     </form>
   );
 }

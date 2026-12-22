@@ -383,7 +383,10 @@ def test_owner_role_cannot_truncate_invites() -> None:
     ):
         run_sql("TRUNCATE portal_invite", using="owner")
     for sql in (
-        "TRUNCATE portal_invite, portal_user, owner_question, owner_question_handling",
+        (
+            "TRUNCATE portal_invite, portal_user, owner_question, "
+            "owner_question_handling, assistant_answer, assistant_reading, person_asked"
+        ),
         "TRUNCATE portal_invite CASCADE",
         "TRUNCATE person CASCADE",
     ):

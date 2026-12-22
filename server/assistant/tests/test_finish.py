@@ -13,9 +13,11 @@ from actions.tests.world import World, post_command
 from assistant.models import MAX_REPLY_LENGTH, OwnerQuestion, OwnerQuestionHandling
 from assistant.status import (
     OWNER_QUESTION_STATUSES,
-    OWNER_STATES,
+    Standing,
     owner_question_status,
     owner_questions_with_status,
+    owner_state,
+    standings_of,
 )
 from assistant.tests.support import (
     CLOSE,
@@ -24,7 +26,11 @@ from assistant.tests.support import (
     Asker,
     asked,
     close,
+    decide,
+    drafted,
     ended,
+    log,
+    posted,
     reply,
 )
 from conftest import ApiClient, TwoCompanies, run_command
@@ -142,36 +148,93 @@ def test_a_reply_has_a_text(world: World, asker: Asker, text: str) -> None:
     assert not OwnerQuestionHandling.objects.exists()
 
 
-def test_the_status_is_one_rule(world: World, asker: Asker) -> None:
-    """protects=criterion 14's share: a company with a question in each
-    status lists each under its own name, `waiting` holds the new one
-    alone, and the owner's states follow the table;
+def test_the_status_is_one_rule(world: World, asker: Asker, settings: Any) -> None:
+    """protects=criterion 14: a company with a question in each status
+    lists each under its own name, `waiting` holds the three that are not
+    finished, and the owner's states follow the table;
     fails_when=the rule for a row and the rule for a statement differ, or
     a state is another;
-    no_claim=the three other statuses are part 1b's.
+    no_claim=the ways to one status are the next test's.
     """
     ids = {
         status: asked(world, asker, f"{status}?") for status in OWNER_QUESTION_STATUSES
     }
     manager = world.actors["manager"]
+    drafted(world, ids["to_approve"])
+    assert log(world, ids["needs_person"]).outcome == "executed"
+    posted(world, ids["answered"])
     reply(manager, ids["replied"])
     close(manager, ids["closed"])
     client = world.client("read_only")
     for status, question_id in ids.items():
+        set_company(world.company.id)
         found = OwnerQuestion.objects.filter(owner_questions_with_status(status))
         assert [question.id for question in found] == [question_id]
+        standing = standings_of([question_id])[question_id]
+        assert owner_question_status(standing) == status
         listed = client.get(STAFF, {"status": status}).json()["items"]
         assert [(row["id"], row["status"]) for row in listed] == [
             (str(question_id), status)
         ]
-        set_company(world.company.id)
     waiting = client.get(STAFF, {"status": "waiting"}).json()["items"]
-    assert [row["id"] for row in waiting] == [str(ids["new"])]
-    assert owner_question_status(None) == "new"
-    assert OWNER_STATES == {
-        "new": "with_staff",
+    assert [row["id"] for row in waiting] == [
+        str(ids[status]) for status in ("needs_person", "to_approve", "new")
+    ]
+    assert owner_question_status(Standing()) == "new"
+    settings.ASSISTANT_STAND_IN = False
+    states = {status: owner_state(status) for status in OWNER_QUESTION_STATUSES}
+    assert states == {
+        "new": "looking",
+        "to_approve": "with_staff",
+        "needs_person": "with_staff",
+        "answered": "answered",
         "replied": "answered",
         "closed": "closed",
     }
+    # Where the stand-in answers in the request, nothing comes for a new
+    # one later.
+    settings.ASSISTANT_STAND_IN = True
+    assert owner_state("new") == "with_staff"
+    set_company(world.company.id)
     with pytest.raises(ValueError, match="no status"):
         owner_questions_with_status("waiting")
+
+
+@pytest.mark.parametrize(
+    ("reading", "decision", "status"),
+    [
+        ({}, None, "to_approve"),
+        ({}, "approve_proposal", "answered"),
+        ({}, "reject_proposal", "needs_person"),
+        ({"codes": ["report"]}, None, "to_approve"),
+        ({"codes": ["report"]}, "approve_proposal", "needs_person"),
+        (
+            {"left_out": [{"pick": 2, "rule": "repeated"}]},
+            "approve_proposal",
+            "needs_person",
+        ),
+    ],
+)
+def test_a_draft_leads_to_a_status(
+    world: World,
+    asker: Asker,
+    reading: dict[str, Any],
+    decision: str | None,
+    status: str,
+) -> None:
+    """protects=criteria 5 and 14: what was left open keeps the question
+    with a person after its answer is posted, and a rejected draft goes to
+    one;
+    fails_when=the row's rule or the statement's gives another;
+    no_claim=nothing more.
+    """
+    question_id = asked(world, asker)
+    proposal_id = drafted(world, question_id, **reading)
+    if decision is not None:
+        assert ended(decide(world, decision, proposal_id)) == ("executed", None)
+    assert owner_question_status(standings_of([question_id])[question_id]) == status
+    held = {
+        each: OwnerQuestion.objects.filter(owner_questions_with_status(each)).exists()
+        for each in OWNER_QUESTION_STATUSES
+    }
+    assert held == {each: each == status for each in OWNER_QUESTION_STATUSES}

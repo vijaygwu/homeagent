@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
   <title id="t">What Temporal runs</title>
-  <desc id="d">Two halves. The pass: a schedule starts the AgentsPass workflow every 15 seconds, and the workflow calls six agents in order, close, invoice, lender, report, inspection and owner_reply, each as one activity that is tried once. A violation's course: a workflow looks at one violation, proposes the next notice when one is due, waits on a durable timer for up to seven days and looks again, until a look finds the violation closed, gone or without a notice. Temporal's history holds only names and codes; the facts stay in Postgres.</desc>
+  <desc id="d">Two halves. The pass: a schedule starts the AgentsPass workflow every 15 seconds, and the workflow calls seven agents in order, homeowner_assistant, close, invoice, lender, report, inspection and owner_reply, each as one activity that is tried once. A violation's course: a workflow looks at one violation, proposes the next notice when one is due, waits on a durable timer for up to seven days and looks again, until a look finds the violation closed, gone or without a notice. Temporal's history holds only names and codes; the facts stay in Postgres.</desc>
   <!-- Traced to: server/agents/work_pass.py (AgentsPass, call_agent, maximum_attempts=1, ACTIVITY_TIMEOUT),
        server/agents/work_temporal.py (schedule: interval, overlap SKIP), server/agents/management/commands/work.py
        (DEFAULT_INTERVAL), server/agents/work.py (AGENTS), server/agents/violation_course.py (ViolationCourse,
@@ -54,24 +54,28 @@
   <text class="note" x="1170" y="212">Each step is one activity, tried once,</text>
   <text class="note" x="1170" y="238">with two hours at most.</text>
 
-  <path class="main" d="M640 260 V290 H190 V316"/>
-  <path class="agent" d="M106 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
-  <text class="label" x="190" y="368">close</text>
-  <path class="agent" d="M350 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
-  <text class="label" x="434" y="368">invoice</text>
-  <path class="main" d="M290 360 H330"/>
-  <path class="agent" d="M594 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
-  <text class="label" x="678" y="368">lender</text>
-  <path class="main" d="M534 360 H574"/>
-  <path class="agent" d="M838 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
-  <text class="label" x="922" y="368">report</text>
-  <path class="main" d="M778 360 H818"/>
-  <path class="agent" d="M1082 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
-  <text class="label" x="1166" y="368">inspection</text>
-  <path class="main" d="M1022 360 H1062"/>
-  <path class="agent" d="M1326 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
-  <text class="label" x="1410" y="368">owner_reply</text>
-  <path class="main" d="M1266 360 H1306"/>
+  <path class="main" d="M640 260 V290 H175 V316"/>
+  <path class="agent" d="M106 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
+  <text class="label" x="175" y="356">homeowner_</text>
+  <text class="label" x="175" y="382">assistant</text>
+  <path class="agent" d="M314 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
+  <text class="label" x="383" y="368">close</text>
+  <path class="main" d="M260 360 H294"/>
+  <path class="agent" d="M522 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
+  <text class="label" x="591" y="368">invoice</text>
+  <path class="main" d="M468 360 H502"/>
+  <path class="agent" d="M730 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
+  <text class="label" x="799" y="368">lender</text>
+  <path class="main" d="M676 360 H710"/>
+  <path class="agent" d="M938 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
+  <text class="label" x="1007" y="368">report</text>
+  <path class="main" d="M884 360 H918"/>
+  <path class="agent" d="M1146 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
+  <text class="label" x="1215" y="368">inspection</text>
+  <path class="main" d="M1092 360 H1126"/>
+  <path class="agent" d="M1354 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
+  <text class="label" x="1423" y="368">owner_reply</text>
+  <path class="main" d="M1300 360 H1334"/>
 
   <!-- A violation's course -->
   <rect class="group" x="60" y="470" width="1160" height="350" rx="16"/>

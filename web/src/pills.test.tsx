@@ -1360,6 +1360,8 @@ test("a role, the words for no name and a count of an agent's card are plain wor
     closings_waiting: null,
     closings_as_proposed: null,
     closings_rejected: null,
+    posted_alone: null,
+    person_asked: null,
     ...more,
   });
   const run: RunItem = {

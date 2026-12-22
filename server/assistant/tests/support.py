@@ -11,7 +11,8 @@ from uuid import UUID, uuid4
 from actions.actor import Actor
 from actions.execute import CommandOutcome
 from actions.tests.world import World
-from conftest import ApiClient, run_command
+from assistant.models import OwnerQuestion
+from conftest import ApiClient, executed, run_command
 from portal.models import PortalUser
 from portal.tests.support import Owner, new_owner, signed_up
 from tenancy.context import set_company
@@ -99,3 +100,109 @@ def staff_id(world: World, role: str) -> UUID:
 
 def ended(outcome: CommandOutcome) -> tuple[str, str | None]:
     return outcome.outcome, outcome.error_code
+
+
+# --- The assistant's part ------------------------------------------------------------
+
+POST = "post_assistant_answer"
+PERSON = "ask_for_a_person"
+READ = "log_assistant_reading"
+
+# The sentence of the fixture's amendment, which stands in the place of the
+# second section of the declaration, and that section's own.
+QUOTATION = "A home may keep a cat, a dog or a caged bird."
+REPLACED_QUOTATION = "A home may keep a cat or a dog, on a leash outdoors."
+
+
+def section_pick(world: World, **changed: Any) -> dict[str, Any]:
+    """The fixture's rule on pets, as it stands."""
+    return {
+        "kind": "section",
+        "document_id": str(world.company.amendment_id),
+        "section_number": "2",
+        "quotation": QUOTATION,
+        **changed,
+    }
+
+
+def balance_pick(owed: str = "$0.00", ahead: str = "$0.00") -> dict[str, Any]:
+    """The balance of a home nothing was billed to, unless told otherwise."""
+    return {"kind": "figures", "group": "balance", "values": [owed, ahead]}
+
+
+def answer_payload(question_id: UUID, *picks: dict[str, Any]) -> dict[str, Any]:
+    question = OwnerQuestion.objects.get(pk=question_id)
+    return {
+        "question_id": str(question_id),
+        "unit_id": str(question.unit_id),
+        "association_id": str(question.association_id),
+        "picks": list(picks),
+    }
+
+
+def reading_payload(world: World, question_id: UUID, **changed: Any) -> dict[str, Any]:
+    """A reading that found nothing, unless told otherwise."""
+    return {
+        "question_id": str(question_id),
+        "agent_id": str(world.company.agent_id),
+        "outcome": "needs_person",
+        "disposition": "nothing_picked",
+        "codes": ["not_answered"],
+        "left_out": [],
+        "sections_sent": 1,
+        "model": "stand-in",
+        "prompt_version": "v1",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        **changed,
+    }
+
+
+def log(world: World, question_id: UUID, **changed: Any) -> CommandOutcome:
+    return run_command(
+        READ,
+        reading_payload(world, question_id, **changed),
+        Actor.system(world.company.id),
+    )
+
+
+def posted(world: World, question_id: UUID, *picks: dict[str, Any]) -> UUID:
+    """An answer the manager posted, which must be carried out: its id."""
+    result = executed(
+        POST,
+        answer_payload(question_id, *(picks or (section_pick(world),))),
+        world.actors["manager"],
+    )
+    return UUID(result["answer_id"])
+
+
+def drafted(
+    world: World, question_id: UUID, *picks: dict[str, Any], **changed: Any
+) -> UUID:
+    """An answer the agent proposed, with the reading that names it: the
+    proposal's id."""
+    proposal_id = world.propose(
+        POST, answer_payload(question_id, *(picks or (section_pick(world),)))
+    )
+    outcome = log(
+        world,
+        question_id,
+        **{
+            "outcome": "proposed",
+            "disposition": "usable",
+            "codes": [],
+            "proposal_id": str(proposal_id),
+            **changed,
+        },
+    )
+    assert ended(outcome) == ("executed", None), outcome
+    return proposal_id
+
+
+def decide(world: World, command: str, proposal_id: UUID) -> CommandOutcome:
+    """The manager approves or rejects a proposal."""
+    return run_command(
+        command, {"proposal_id": str(proposal_id)}, world.actors["manager"]
+    )

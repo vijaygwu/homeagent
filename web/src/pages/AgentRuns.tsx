@@ -17,7 +17,7 @@
 // (docs/specs/u3-one-set-of-words.md).
 //
 // Above the runs, on the list and not on a run's page, a card for each of
-// the six agents says what became of its proposals in this company
+// the seven agents says what became of its proposals in this company
 // (docs/specs/n1-names-and-records.md): counts of what people decided, as
 // `GET /api/agent-records` sends them, under the words `web/src/states.ts`
 // has for them. A card holds no rate, no percentage and no score, and says
@@ -38,8 +38,16 @@
 // email, as a link to the email on its own page, and its steps say what
 // the draft's row and its proposal show: the sections and the figures that
 // were sent, the answers that were drafted, what became of the proposal
-// and what a person then did. Its card stands last and counts by the seven
+// and what a person then did. Its card stands sixth and counts by the seven
 // names every card has, one of them under a word of its own.
+//
+// The seventh agent reads the questions owners ask in the portal
+// (docs/specs/m4-3-homeowner-assistant.md). A run of it is one question's
+// reading: what it has come to is its question's status, its trigger is the
+// question, named by its home and its day and never by its text, as a link
+// to the question on its own page, and its steps say what the reading's row
+// shows: how it ended, what was left to a person, and what became of the
+// answer. Its card stands last and has six rows, two of them its own.
 import {
   type InfiniteData,
   type UseInfiniteQueryResult,
@@ -56,6 +64,8 @@ import { formatCents } from "../money";
 import {
   AGENT_RECORD,
   ANSWER_LABEL,
+  ASSISTANT_RECORD,
+  ASSISTANT_TASK,
   EMAIL,
   INSPECTION_RECORD,
   NUMBER_READ,
@@ -75,6 +85,8 @@ import { KIND_TEXT } from "./BoardReports";
 import { accountLine } from "./InvoiceInbox";
 import { roundAddress } from "./inspections/reading";
 import { DISPOSITION } from "./owner-emails/words";
+import { ownerQuestionAddress } from "./owner-questions/reading";
+import { whyWords } from "./owner-questions/words";
 
 type RunPage = components["schemas"]["AgentRunPage"];
 type RunItem = components["schemas"]["AgentRunOut"];
@@ -132,6 +144,14 @@ export const TASKS: Record<Task, { text: string; proposes: boolean }> = {
   draft_reply: { text: REPLY_TASK.draft_reply, proposes: false },
   propose_reply: { text: REPLY_TASK.propose_reply, proposes: true },
   finalize_reply: { text: REPLY_TASK.finalize_reply, proposes: false },
+  // A question the Homeowner assistant read
+  // (docs/specs/m4-3-homeowner-assistant.md), after its own
+  // `read_documents`: what it found, what it left, its proposal and the
+  // answer that was posted.
+  find_answer: { text: ASSISTANT_TASK.find_answer, proposes: false },
+  leave_to_person: { text: ASSISTANT_TASK.leave_to_person, proposes: false },
+  propose_answer: { text: ASSISTANT_TASK.propose_answer, proposes: true },
+  post_answer: { text: ASSISTANT_TASK.post_answer, proposes: false },
 };
 
 /** The state a step reads and looks as: the one the server sent, but for a
@@ -145,9 +165,10 @@ function stateOf(step: Step): RunStepState {
 /** What a run worked on, as the list shows it: an email's subject, or a
  * questionnaire's lender and association, or a report's association and
  * month, or a photograph's association, home and round's day, or an
- * owner's email's subject and the day it was received. The month is
- * written in words, for a report's run, and the day for a photograph's
- * reading and for a drafted reply, and for no other: a lender may be named
+ * owner's email's subject and the day it was received, or the association,
+ * the home and the day of an owner's question. The month is written in
+ * words, for a report's run, and the day for a photograph's reading, for a
+ * drafted reply and for a question, and for no other: a lender may be named
  * as a month is written. An owner's email with no subject is sent with an
  * empty one, and reads as every email with none. */
 function subjectText(kind: Kind, subject: RunItem["subject"]): string {
@@ -160,7 +181,9 @@ function subjectText(kind: Kind, subject: RunItem["subject"]): string {
   const inWords =
     kind === "board_report_draft"
       ? monthInWords
-      : kind === "photograph_reading" || kind === "owner_reply_draft"
+      : kind === "photograph_reading" ||
+          kind === "owner_reply_draft" ||
+          kind === "assistant_reading"
         ? dayInWords
         : null;
   const values =
@@ -261,7 +284,8 @@ function resultText(step: Step): string {
     case "propose_bill":
     case "propose_answers":
     case "propose_packet":
-    case "propose_reply": {
+    case "propose_reply":
+    case "propose_answer": {
       // Who decided, and the day.
       const [label, day] = values;
       return decisionText(step, label, day);
@@ -271,6 +295,28 @@ function resultText(step: Step): string {
       // association they are of.
       const [sections, association] = values;
       return `${counted(sections, "section", "sections")} · ${association}`;
+    }
+    case "find_answer": {
+      // How the reading ended, by a name; how many sources were picked; and
+      // how many picks code left out. A reading that led to no answer says
+      // why, in the words the question's own page has for it.
+      const [disposition, picked, leftOut] = values;
+      const notUsable = counted(leftOut, "not usable", "not usable");
+      if (disposition === "usable") {
+        return [
+          counted(picked, "source picked", "sources picked"),
+          notUsable,
+        ].join(" · ");
+      }
+      return whyWords(String(disposition));
+    }
+    case "leave_to_person":
+      // Why a person has the rest, in the same words, one after another.
+      return values.map((code) => whyWords(String(code))).join(" ");
+    case "post_answer": {
+      // Who posted the answer the owner reads, and the UTC day.
+      const [by, day] = values;
+      return `Posted by ${by} on ${dayInWords(String(day))}`;
     }
     case "read_account":
       // The label of the home whose six figures were sent, or nothing
@@ -473,6 +519,25 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
           </p>
         </div>
       );
+    case "owner_question":
+      // The question is the link, named by its home and its day, and opens
+      // on its own page. Its text is not sent for a run.
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">
+            An owner asked a question in the portal
+          </p>
+          <p className="run-trigger-subject">
+            {trigger.association.name}
+            {" · "}
+            <Link to={ownerQuestionAddress(trigger.question_id)}>
+              {trigger.unit.label}
+              {" · "}
+              {dayInWords(trigger.asked_on)}
+            </Link>
+          </p>
+        </div>
+      );
   }
 }
 
@@ -627,7 +692,7 @@ const PART_OF_STOPPED: readonly CountName[] = [
 
 /**
  * What each agent's card says under its name: one line on what the agent
- * does and that a person decides, and for three of them one line more,
+ * does and that a person decides, and for four of them one line more,
  * under the counts, on what a count of theirs holds. The record is keyed by the
  * schema's kinds, so that a kind with nothing said of it does not compile.
  * A count's own word is taken from the table, so that it is written once.
@@ -654,6 +719,10 @@ export const RECORD_WORDS: Record<RecordKind, { line: string; note?: string }> =
     owner_reply_draft: {
       line: "Drafts a reply to an owner's email from the association's documents and the home's account, and proposes it. A person finalizes it, as drafted or with changes.",
       note: `A draft that cites a figure of an account can be finalized as drafted only on the day it was drafted. Later the figures are read again, and the draft is counted under ${AGENT_RECORD.changed}. So is a reply a person wrote after the draft was rejected: the record does not compare a reply with its draft.`,
+    },
+    assistant_reading: {
+      line: "Reads a question an owner asked in the portal, picks what answers it from the association's documents and the home's account, and proposes the answer. A person approves it, rejects it or replies.",
+      note: `An answer that a person posted with the figures of now, or replied past, is counted under ${AGENT_RECORD.rejected}. The last row counts answers that are counted above as well.`,
     },
   };
 
@@ -784,13 +853,47 @@ function inspectionRows(record: AgentRecord): CountRow[] {
   ];
 }
 
+/** The rows of the Homeowner assistant's card
+ * (docs/specs/m4-3-homeowner-assistant.md): what waits, what it posted
+ * alone, what a person approved and rejected, the questions that needed a
+ * person, and the answers after which the owner asked for one. */
+function assistantRows(record: AgentRecord): CountRow[] {
+  return [
+    { key: "waiting", label: AGENT_RECORD.waiting, count: record.waiting },
+    {
+      key: "posted_alone",
+      label: ASSISTANT_RECORD.posted_alone,
+      count: record.posted_alone,
+    },
+    {
+      key: "as_proposed",
+      label: AGENT_RECORD.as_proposed,
+      count: record.as_proposed,
+    },
+    { key: "rejected", label: AGENT_RECORD.rejected, count: record.rejected },
+    {
+      key: "needs_person",
+      label: AGENT_RECORD.needs_person,
+      count: record.needs_person,
+    },
+    {
+      key: "person_asked",
+      label: ASSISTANT_RECORD.person_asked,
+      count: record.person_asked,
+    },
+  ].map((row) => ({ ...row, part: false }));
+}
+
 /** The rows of a card, in the order the card shows them: the Inspection
- * agent's own, and for every other agent the seven counts of a card, each
- * under the label every card has for it, or under the card's own where it
- * has one. */
+ * agent's own, the Homeowner assistant's own, and for every other agent the
+ * seven counts of a card, each under the label every card has for it, or
+ * under the card's own where it has one. */
 function rowsOf(record: AgentRecord): CountRow[] {
   if (record.kind === "photograph_reading") {
     return inspectionRows(record);
+  }
+  if (record.kind === "assistant_reading") {
+    return assistantRows(record);
   }
   const own = OWN_LABELS[record.kind] ?? {};
   return COUNTS.map((name) => ({

@@ -67,6 +67,9 @@ def test_an_owner_asks_and_reads_the_question(world: World, asker: Asker) -> Non
         "asked_on": question.asked_on.isoformat(),
         "text": TEXT,
         "state": "with_staff",
+        "answer": None,
+        "person_asked": False,
+        "may_ask_for_a_person": False,
         "reply": None,
     }
     entry = AuditEntry.objects.get(command_name=ASK)

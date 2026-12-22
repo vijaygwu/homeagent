@@ -57,6 +57,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     done: "Approved a proposal",
   },
   approve_vendor_bill: { proposed: "Approve a bill", done: "Approved a bill" },
+  ask_for_a_person: {
+    proposed: "Ask for a person after an answer",
+    done: "Asked for a person after an answer",
+  },
   ask_owner_question: {
     proposed: "Ask the staff a question in the portal",
     done: "Asked the staff a question in the portal",
@@ -109,6 +113,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   invite_vendor: {
     proposed: "Invite a vendor to the portal",
     done: "Invited a vendor to the portal",
+  },
+  log_assistant_reading: {
+    proposed: "Record the reading of an owner's question",
+    done: "Recorded the reading of an owner's question",
   },
   log_board_report_draft: {
     proposed: "Record a drafted board report",
@@ -175,6 +183,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     done: "Opened the next year's months",
   },
   pay_vendor_bill: { proposed: "Pay a bill", done: "Paid a bill" },
+  post_assistant_answer: {
+    proposed: "Post an answer to an owner's question",
+    done: "Posted an answer to an owner's question",
+  },
   post_journal_entry: {
     proposed: "Post a journal entry",
     done: "Posted a journal entry",

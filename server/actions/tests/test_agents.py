@@ -10,8 +10,9 @@ from actions.execute import autonomy_level, spend_cap_cents
 from actions.models import Agent, AutonomySetting, Proposal, SpendCap
 from actions.registry import CONTROL_COMMANDS
 from actions.tests.world import World, audit_entry_of, table_counts
-from assistant.tests.raw_rows import a_login
+from assistant.tests.raw_rows import a_login, question_row
 from conftest import TwoCompanies, agent_actor, executed, run_command, staff_actor
+from correspondence.tests.raw_rows import insert
 from tenancy.context import set_company
 from tenancy.models import Unit, Vendor
 
@@ -276,6 +277,8 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "log_owner_reply_draft",
         "ask_owner_question",
         "submit_vendor_invoice",
+        "ask_for_a_person",
+        "log_assistant_reading",
     }
     # The payload validator refuses an autonomy row for a control command,
     # so the rows that try to open the door are inserted through the ORM.
@@ -287,10 +290,38 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
     }
     # A question of an owner's login of this company, about a home of it: the
     # agent is refused although every row the payload names is there.
-    question = {
-        "portal_user_id": str(a_login(world.company.id)),
-        "unit_id": str(world.company.unit_ids[0]),
-        "text": "May I keep a second cat?",
+    login_id, unit_id = a_login(world.company.id), world.company.unit_ids[0]
+    asked = insert(
+        "owner_question",
+        question_row(
+            world.company.id, login_id, world.company.association_ids[0], unit_id
+        ),
+    )
+    about_a_question = {
+        "ask_owner_question": {
+            "portal_user_id": str(login_id),
+            "unit_id": str(unit_id),
+            "text": "May I keep a second cat?",
+        },
+        "ask_for_a_person": {
+            "portal_user_id": str(login_id),
+            "question_id": str(asked),
+        },
+        "log_assistant_reading": {
+            "question_id": str(asked),
+            "agent_id": str(world.company.agent_id),
+            "outcome": "needs_person",
+            "disposition": "nothing_picked",
+            "codes": ["not_answered"],
+            "left_out": [],
+            "sections_sent": 0,
+            "model": "stand-in",
+            "prompt_version": "v1",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
     }
 
     for level in ("off", "suggest", "auto"):
@@ -300,9 +331,7 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
             setting.save(update_fields=["level"])
             # Valid references: for approval and rejection, a proposal that
             # really is pending.
-            payload = (
-                question if name == "ask_owner_question" else world.valid_payload(name)
-            )
+            payload = about_a_question.get(name) or world.valid_payload(name)
             before = table_counts()
             outcome = run_command(name, payload, agent)
             assert (outcome.outcome, outcome.error_code, outcome.detail) == (

@@ -40,6 +40,7 @@ from agents.questionnaire_model import StandInQuestionnaireModel
 from agents.report import draft_reports
 from agents.report_model import StandInReportModel
 from agents.tests import lender_support, report_support
+from agents.tests.assistant_runs_support import build_assistant_desk
 from agents.tests.lender_support import (
     LENDER,
     Desk,
@@ -380,16 +381,20 @@ def test_the_three_kinds_and_what_is_no_run(
     # a run holds is `test_inspection_runs.py`'s. The fifth is a drafted
     # reply to an owner's email (docs/specs/m4-2-2-owner-reply-agent.md):
     # the fixture holds none either, the same two tests give their worlds
-    # one, and what such a run holds is `test_owner_reply_runs.py`'s.
+    # one, and what such a run holds is `test_owner_reply_runs.py`'s. The
+    # sixth is a question the Homeowner assistant read
+    # (docs/specs/m4-3-homeowner-assistant.md): the same again, in
+    # `test_assistant_runs.py`.
     assert RUN_KINDS == (
         "invoice_coding",
         "questionnaire_draft",
         "board_report_draft",
         "photograph_reading",
         "owner_reply_draft",
+        "assistant_reading",
     )
     assert set(get_args(RunKind)) == set(RUN_KINDS)
-    assert len(get_args(RunKind)) == 5
+    assert len(get_args(RunKind)) == 6
     coding_id = InvoiceCoding.objects.values_list("id", flat=True).get(
         email_id=a.email_id
     )
@@ -465,17 +470,18 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     first whichever agent it was, each run with its agent, what it worked
     on and what came of it;
     fails_when=a kind is left out of the list, the runs are in order
-    inside each kind and not across the five, an agent, a subject or an
+    inside each kind and not across the six, an agent, a subject or an
     outcome is not the one this kind has, a drafted report with a proposal
     names another agent than its proposal's, or one with no proposal names
     an agent where the company has none of the runner's name, or none
     where it has one;
-    no_claim=nine runs: four made by the runners in turn, a drafted reply
-    to an owner's email and a photograph's reading logged before them as
-    their runners log them, and the fixture's three; no two rows are
+    no_claim=ten runs: four made by the runners in turn, a question the
+    Homeowner assistant read, a drafted reply to an owner's email and a
+    photograph's reading logged before them as their runners log them, and the fixture's three; no two rows are
     written at one time. What a reading's run holds is
     test_inspection_runs.py's, and what a drafted reply's holds
-    test_owner_reply_runs.py's.
+    test_owner_reply_runs.py's, and what a question's holds
+    test_assistant_runs.py's.
     """
     world = inbox.world
     company = world.company
@@ -521,7 +527,10 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     assert _run(client, fixture_report)["agent"] is None
     assert not Agent.objects.filter(name=REPORT_AGENT).exists()
 
-    # The fifth kind first: a drafted reply to an owner's email that needs
+    # The sixth kind first: a question that needs a person, logged as its
+    # runner logs one (docs/specs/m4-3-homeowner-assistant.md).
+    stopped_question = build_assistant_desk(world).stopped()
+    # Then the fifth kind: a drafted reply to an owner's email that needs
     # a person, logged as its runner logs one
     # (docs/specs/m4-2-2-owner-reply-agent.md).
     stopped_reply = build_reply_desk(world).stopped()
@@ -560,7 +569,7 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     report_agent = _agent(REPORT_AGENT)
     items = _listed(client)["items"]
 
-    # Newest first across the five tables: the kinds stand in the order
+    # Newest first across the six tables: the kinds stand in the order
     # the runs were made in, and not one kind after another.
     assert [item["id"] for item in items] == [
         f"board-report-draft:{february.id}",
@@ -569,14 +578,15 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         f"questionnaire-draft:{answers.id}",
         f"photograph-reading:{reading_id}",
         stopped_reply.run_id,
+        stopped_question.run_id,
         fixture_report,
         f"questionnaire-draft:{company.questionnaire_draft_id}",
         before[2]["id"],
     ]
     started = [item["started_at"] for item in items]
     assert started == sorted(started, reverse=True)
-    assert len(set(started)) == 9
-    # This world holds a run of each of the five kinds.
+    assert len(set(started)) == 10
+    # This world holds a run of each of the six kinds.
     assert {item["kind"] for item in items} == set(RUN_KINDS)
     assert (items[4]["kind"], items[4]["outcome"]) == (
         "photograph_reading",
@@ -584,6 +594,10 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     )
     assert (items[5]["kind"], items[5]["outcome"]) == (
         "owner_reply_draft",
+        "needs_person",
+    )
+    assert (items[6]["kind"], items[6]["outcome"]) == (
+        "assistant_reading",
         "needs_person",
     )
 
@@ -632,9 +646,9 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     assert str(answers.agent_id) == items[3]["agent"]["id"]
     # The fixture's report still has no proposal, and the company now has
     # an agent of the runner's name: the list and the run both name it.
-    assert items[6] == {**before[0], "agent": report_agent}
+    assert items[7] == {**before[0], "agent": report_agent}
     assert _run(client, fixture_report)["agent"] == report_agent
-    assert items[7:] == before[1:]
+    assert items[8:] == before[1:]
     assert _run(client, f"board-report-draft:{february.id}")["agent"] == report_agent
     assert _run(client, f"board-report-draft:{january.id}")["agent"] == report_agent
     # A page that holds that month alone names the agent as well: the agent
@@ -727,9 +741,9 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
     is null before the last page or set on it, or the list asks the
     database more often for a page of six runs of each kind than for one
     of two of each;
-    no_claim=thirty-three runs: thirty made in turn by the three runners
-    and as the fourth logs a reading and the fifth a drafted reply, so
-    that the kinds alternate, and the fixture's three; the number of
+    no_claim=thirty-nine runs: thirty-six made in turn by the three
+    runners and as the fourth logs a reading, the fifth a drafted reply
+    and the sixth a question it read, so that the kinds alternate, and the fixture's three; the number of
     queries is compared for two pages and is not held to a figure.
     """
     company_id = inbox.company_id
@@ -746,6 +760,8 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
     # The fifth kind's: the company's agent of the runner's name, at a
     # desk where an owner's email is taken in and its draft logged.
     reply_desk = build_reply_desk(world)
+    # The sixth kind's: an owner signed in to the portal, who asks.
+    question_desk = build_assistant_desk(world)
     made: list[str] = []
     for round_, month in enumerate(months):
         email_id = inbox.take_in(number=f"GW-P{round_}")
@@ -766,22 +782,26 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
         # A drafted reply to an owner's email that needs a person, logged
         # as its runner logs one.
         stopped_reply = reply_desk.stopped()
+        # A question that needs a person, logged as its runner logs one.
+        stopped_question = question_desk.stopped()
         made += [
             f"invoice-coding:{InvoiceCoding.objects.get(email_id=email_id).id}",
             _answers_run(questionnaire_id),
             _report_run(office, month),
             f"photograph-reading:{reading_id}",
             stopped_reply.run_id,
+            stopped_question.run_id,
         ]
 
     whole = _listed(client, limit=200)
     assert whole["next_cursor"] is None
     everything = [item["id"] for item in whole["items"]]
-    # The thirty in the opposite of the order they were made in, then the
+    # The thirty-six in the opposite of the order they were made in, then the
     # fixture's three.
-    assert everything[:30] == made[::-1]
-    assert len(everything) == len(set(everything)) == 33
-    assert [item["kind"] for item in whole["items"][:10]] == [
+    assert everything[:36] == made[::-1]
+    assert len(everything) == len(set(everything)) == 39
+    assert [item["kind"] for item in whole["items"][:12]] == [
+        "assistant_reading",
         "owner_reply_draft",
         "photograph_reading",
         "board_report_draft",
@@ -793,7 +813,7 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
     seen: list[str] = []
     cursors: list[str | None] = []
     cursor = None
-    while len(cursors) < 18:
+    while len(cursors) < 21:
         query: dict[str, Any] = {"limit": 2}
         if cursor is not None:
             query["cursor"] = cursor
@@ -804,18 +824,18 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
         if cursor is None:
             break
     assert seen == everything
-    # Seventeen pages, the last of one run; null on the last and on no
+    # Twenty pages, the last of one run; null on the last and on no
     # other.
-    assert len(cursors) == 17
+    assert len(cursors) == 20
     assert cursors[-1] is None and None not in cursors[:-1]
     # A page that ends with the list's last run has no cursor either, and
     # one that ends a run before it has.
-    assert _listed(client, limit=33)["next_cursor"] is None
-    assert _listed(client, limit=32)["next_cursor"] is not None
+    assert _listed(client, limit=39)["next_cursor"] is None
+    assert _listed(client, limit=38)["next_cursor"] is not None
     for size in (1, 3, 5, 7, 20):
         paged: list[str] = []
         cursor = None
-        for _ in range(34):
+        for _ in range(40):
             query = {"limit": size}
             if cursor is not None:
                 query["cursor"] = cursor
@@ -838,9 +858,9 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
             len(captured.captured_queries),
         )
 
-    two_of_each, few = asked(10)
-    six_of_each, many = asked(30)
-    # Of every kind: this world holds six runs of each of the five.
+    two_of_each, few = asked(12)
+    six_of_each, many = asked(36)
+    # Of every kind: this world holds six runs of each of the six.
     assert two_of_each == dict.fromkeys(RUN_KINDS, 2)
     assert six_of_each == dict.fromkeys(RUN_KINDS, 6)
     assert few == many

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
   <title id="t">System overview</title>
-  <desc id="d">Three browser apps talk to a Django server. Every write, from a screen or from an agent, goes through one action layer into Postgres. On the laptop only, Temporal starts a worker whose six agents call the model API through a spend guard.</desc>
+  <desc id="d">Three browser apps talk to a Django server. Every write, from a screen or from an agent, goes through one action layer into Postgres. On the laptop only, Temporal starts a worker whose seven agents call the model API through a spend guard.</desc>
   <!-- Traced to: docker-compose.yml (db, server, web, temporal, worker), server/actions/execute.py,
        server/actions/api.py, server/agents/work.py (AGENTS), server/agents/spend.py,
        server/agents/work_temporal.py, server/tenancy/rls.py, server/homeagent/settings.py. -->
@@ -106,7 +106,7 @@
   <text class="tag" x="470" y="790">Worker</text>
 
   <path class="agent" d="M496 640 h258 l16 16 v48 l-16 16 h-258 l-16 -16 v-48 z"/>
-  <text class="label" x="625" y="688">Six agents</text>
+  <text class="label" x="625" y="688">Seven agents</text>
 
   <path class="flow" d="M770 680 H876"/>
   <rect class="box" x="880" y="640" width="320" height="80" rx="10"/>

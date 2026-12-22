@@ -101,6 +101,9 @@ test("the two choices are kept in the address and asked with", async () => {
   ).toEqual([
     ["", NOT_FINISHED],
     ["new", OWNER_QUESTION.new.text],
+    ["to_approve", "To decide"],
+    ["needs_person", "Needs a person"],
+    ["answered", "Answered"],
     ["replied", "Replied"],
     ["closed", "Closed"],
     ["all", "All"],
@@ -117,7 +120,15 @@ test("the two choices are kept in the address and asked with", async () => {
   expect(address()).toBe(
     `/owner-questions/${NEW.id}?status=finished&association_id=${BIRCH.id}`,
   );
-  for (const choice of ["new", "replied", "closed", "all"]) {
+  for (const choice of [
+    "new",
+    "to_approve",
+    "needs_person",
+    "answered",
+    "replied",
+    "closed",
+    "all",
+  ]) {
     await userEvent.selectOptions(status, choice);
     expect(address()).toBe(
       `/owner-questions/${NEW.id}?status=${choice}&association_id=${BIRCH.id}`,
@@ -129,9 +140,12 @@ test("the two choices are kept in the address and asked with", async () => {
   expect(address()).toBe(`/owner-questions/${NEW.id}`);
   const of = `association_id=${BIRCH.id}&limit=50`;
   await waitFor(() =>
-    expect(listRequests(seen).slice(1, 7)).toEqual([
+    expect(listRequests(seen).slice(1, 10)).toEqual([
       `${LIST}?status=waiting&${of}`,
       `${LIST}?status=new&${of}`,
+      `${LIST}?status=to_approve&${of}`,
+      `${LIST}?status=needs_person&${of}`,
+      `${LIST}?status=answered&${of}`,
       `${LIST}?status=replied&${of}`,
       `${LIST}?status=closed&${of}`,
       `${LIST}?${of}`,

@@ -732,6 +732,18 @@ const LISTED_AS: Record<
     subject: ["Who repairs my roof", "2025-03-05"],
     words: "Who repairs my roof · Mar 5, 2025",
   },
+  // A reading of an owner's question
+  // (docs/specs/m4-3-homeowner-assistant.md): the association, the home and
+  // the day it was asked, and never its text. No pair of the list above is of this kind:
+  // its runs are held by `AgentRunsAssistant.test.tsx`.
+  assistant_reading: {
+    agent: {
+      id: "01960000-0000-7000-8000-0000000000e7",
+      name: "Homeowner assistant",
+    },
+    subject: ["Taylor Homeowners Association", "0042", "2025-03-05"],
+    words: "Taylor Homeowners Association · 0042 · Mar 5, 2025",
+  },
 };
 
 // protects=C1-9: the Agents page lists what every agent did: each run with its agent's name, what it worked on as the link to the run, and what came of it in the words and the pill its agent's own page gives that state;
@@ -2264,6 +2276,8 @@ const NO_READINGS = {
   closings_waiting: null,
   closings_as_proposed: null,
   closings_rejected: null,
+  posted_alone: null,
+  person_asked: null,
 };
 
 // The five records, in the reading's order, with counts of every kind: a
@@ -2335,6 +2349,8 @@ const RECORDS: AgentRecord[] = [
     closings_waiting: 5,
     closings_as_proposed: 6,
     closings_rejected: 9,
+    posted_alone: null,
+    person_asked: null,
   },
 ];
 
@@ -3747,6 +3763,8 @@ test("a card with nothing counted shows zeros, and a count that is null has no r
     closings_waiting: 0,
     closings_as_proposed: 0,
     closings_rejected: 0,
+    posted_alone: null,
+    person_asked: null,
   };
   let [card] = await cardsFor([nothing]);
   const zeros = {
@@ -3789,6 +3807,8 @@ test("a card with nothing counted shows zeros, and a count that is null has no r
       closings_waiting: null,
       closings_as_proposed: null,
       closings_rejected: null,
+      posted_alone: null,
+      person_asked: null,
     },
   ]);
   const told = {
@@ -3812,6 +3832,8 @@ test("a card with nothing counted shows zeros, and a count that is null has no r
       closings_waiting: null,
       closings_as_proposed: 6,
       closings_rejected: null,
+      posted_alone: null,
+      person_asked: null,
     },
   ]);
   expect(cardOf(card as Element).rows.slice(7)).toEqual([

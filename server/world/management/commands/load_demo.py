@@ -59,9 +59,10 @@ held before it gained its records of who checked and what was sent,
 `--steps 68` what it held before the Inspection agent read a round of
 them, `--steps 69` what it held before it gained its owners' emails,
 `--steps 71` what it held before it gained its second budget,
-`--steps 72` what it held before it gained its three more kinds, and
+`--steps 72` what it held before it gained its three more kinds,
 `--steps 76` what it held before the Owner reply agent drafted replies to
-its owners' emails.
+its owners' emails, and `--steps 77` what it held before an owner asked
+questions in the portal.
 """
 
 from argparse import ArgumentParser
@@ -178,8 +179,9 @@ class Command(BaseCommand):
         "of them, --steps 69 what it held before it gained its owners' "
         "emails, --steps 71 what it held before it gained its second "
         "budget, --steps 72 what it held before it gained its three "
-        "more kinds, and --steps 76 what it held before the Owner reply "
-        "agent drafted replies to its owners' emails. "
+        "more kinds, --steps 76 what it held before the Owner reply "
+        "agent drafted replies to its owners' emails, and --steps 77 what "
+        "it held before an owner asked questions in the portal. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets for "
         "2025, the documents, the vendors' records, the staff's names, the "

@@ -1,6 +1,6 @@
 // The card of this file, test_ask_a_question, which covers every test in it:
 // protects=M4-3 part 1a, the owner's page: an owner asks the staff a question about a home they own today and reads what became of it, in the page's own words; chooses the home where they own more than one; is told what is missing before anything is sent; keeps their words on every failure and is never told that a question was not received where the page cannot know; sends one press once, also when it is tried again; and leaves the page as they leave their home;
-// fails_when=a line of the page is reworded or names an assistant; a home is chosen for an owner of two; white space or no home is sent; a second press sends again while one is away; a question tried again unchanged has a new `press_id`, or a changed one, or one after a success, has an old one; a failure clears the text; no answer or a 500 reads as a refusal; the list is not read again after a success, is put in another order or loses a page; a state has another state's words; a reply or a question is set as HTML; a 401 or a visitor with no session ends anywhere but at the portal's sign-in; or the home links to the page more than once, or where there is no home;
+// fails_when=a line of the page is reworded or does not say that an automated assistant answers; a home is chosen for an owner of two; white space or no home is sent; a second press sends again while one is away; a question tried again unchanged has a new `press_id`, or a changed one, or one after a success, has an old one; a failure clears the text; no answer or a 500 reads as a refusal; the list is not read again after a success, is put in another order or loses a page; a state has another state's words; a reply or a question is set as HTML; a 401 or a visitor with no session ends anywhere but at the portal's sign-in; or the home links to the page more than once, or where there is no home;
 // no_claim=requests are stubbed, with made-up values typed by the generated schema: that the server stores a press once and refuses the eleventh question is held by the server's tests. Nothing is seen of how the page looks or of its width: a browser file holds that.
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -59,8 +59,8 @@ const FIRST_PAGE = `${LIST}?limit=50`;
 
 // The page's words.
 const TITLE = "Ask a question";
-const WHO_REPLIES =
-  "Ask the staff of Alder Management. Their reply will be shown on this page.";
+const WHO_ANSWERS =
+  "An automated assistant answers from your association's documents and your account. It quotes them and adds nothing. What it cannot answer goes to the staff of Alder Management.";
 const URGENT =
   "For anything urgent, contact Alder Management directly. Questions here may not be read right away.";
 const WITH_STAFF =
@@ -77,6 +77,7 @@ const NO_HOME = "No home is linked to this login.";
 const NONE_YET = "You have not asked a question yet.";
 
 const WORDS = "When is the pool open?";
+const SUGGESTED = ["How much do I owe?", "How many pets may I keep?"];
 
 function unitId(number: number): string {
   return `01960000-0000-7000-8000-00000000010${number}`;
@@ -118,6 +119,9 @@ function question(
     asked_on: "2025-02-26",
     text: `Question ${number}`,
     state: "with_staff",
+    answer: null,
+    person_asked: false,
+    may_ask_for_a_person: false,
     reply: null,
     ...given,
   };
@@ -127,7 +131,7 @@ function page(
   items: PortalQuestion[],
   nextCursor: string | null = null,
 ): PortalQuestionPage {
-  return { items, next_cursor: nextCursor };
+  return { items, next_cursor: nextCursor, suggested: SUGGESTED };
 }
 
 /** Shows the address the router is at, so that a test can read it. */
@@ -196,21 +200,20 @@ function settled(): Promise<void> {
 
 // --- The page and its form ----------------------------------------------------
 
-test("the page says who replies and what to do when it is urgent, names the one home, and names no assistant", async () => {
+test("the page says who answers and what to do when it is urgent, and names the one home", async () => {
   const { seen, assign } = openPage();
   const text = await field();
   const main = screen.getByRole("main");
   expect(
     within(main).getByRole("heading", { name: TITLE, level: 1 }),
   ).toBeTruthy();
-  expect(within(main).getByText(WHO_REPLIES)).toBeTruthy();
+  expect(within(main).getByText(WHO_ANSWERS)).toBeTruthy();
   expect(within(main).getByText(URGENT)).toBeTruthy();
   expect(
     within(main).getByText("Your question is about 101, 101 Alder Way."),
   ).toBeTruthy();
   expect(within(main).queryByRole("combobox")).toBeNull();
   expect(await within(main).findByText(NONE_YET)).toBeTruthy();
-  expect(main.textContent).not.toMatch(/assistant|automated|\bAI\b/i);
   expect(text.maxLength).toBe(1000);
   expect(
     within(main)
@@ -600,7 +603,7 @@ test("the owner's home links to the page once, however many homes there are, and
   const link = await screen.findByRole("link", { name: TITLE });
   expect(link.closest("section")).toBeNull();
   await userEvent.click(link);
-  expect(await screen.findByText(WHO_REPLIES)).toBeTruthy();
+  expect(await screen.findByText(WHO_ANSWERS)).toBeTruthy();
   expect(where()).toBe(PAGE);
   view.unmount();
   queryClient.clear();
@@ -608,4 +611,307 @@ test("the owner's home links to the page once, however many homes there are, and
   openPage({ [UNITS]: () => json(200, units()) }, HOMES);
   expect(await screen.findByText(NO_HOME)).toBeTruthy();
   expect(screen.queryByRole("link", { name: TITLE })).toBeNull();
+});
+
+// --- The assistant's answer ---------------------------------------------------
+
+// The card of the tests below:
+// protects=M4-3, "What the owner sees": the six states of a question read in the spec's words; a suggested question fills the text box and sends nothing; an answer shows each quotation with its title, number, heading and whole section, the mark of a section replaced since, and the figures with their day, all as text; a question that is looked at is asked again by itself, for two minutes at most; and "Ask a person" sends the question to the staff once, and each way it can fail has its line;
+// fails_when=a line is reworded or stands in another state, a suggested question is sent by its button, a part of an answer is missing or becomes markup, the page never asks again, asks without an end or asks where nothing is looked at, the button stands where the server does not offer it, a second press sends again, or a press whose fate is not known reads as refused;
+// no_claim=requests are stubbed: what answers a question, and whether a person may be asked for, are the server's.
+const PERSON = `POST /api/portal/questions/${question(1).id}/person`;
+const ANSWER: NonNullable<PortalQuestion["answer"]> = {
+  as_of: "2025-02-26",
+  parts: [
+    {
+      kind: "section",
+      title: "Rules of Alder",
+      section_number: "7.1",
+      heading: "Pets",
+      quotation: "Two <b>pets</b>.\nNo more.",
+      section_text: "Two <b>pets</b>.\nNo more. Fish are no pets.",
+      replaced: false,
+    },
+    {
+      kind: "figures",
+      figures: [
+        { name: "owed", text: "Amount owed", value: "$10.00" },
+        { name: "paid_ahead", text: "Paid ahead", value: "$0.00" },
+      ],
+    },
+  ],
+};
+
+/** The lines of the one question shown, but for its home and its words. */
+async function linesOfOne(): Promise<(string | null)[]> {
+  const item = await screen.findByRole("listitem");
+  return Array.from(item.querySelectorAll("p"))
+    .slice(2)
+    .map((line) => line.textContent);
+}
+
+test("a suggested question fills the text box, and only Send question sends it", async () => {
+  const { asked } = openPage({
+    [ASK]: () => json(200, question(1, { state: "looking" })),
+  });
+  const box = await field();
+  const group = await screen.findByRole("group", {
+    name: "Suggested questions",
+  });
+  expect(
+    within(group)
+      .getAllByRole("button")
+      .map((one) => one.textContent),
+  ).toEqual(SUGGESTED);
+  await userEvent.click(
+    within(group).getByRole("button", { name: SUGGESTED[1] }),
+  );
+  expect(box.value).toBe(SUGGESTED[1]);
+  expect(document.activeElement).toBe(box);
+  await settled();
+  expect(await asked()).toEqual([]);
+  await userEvent.click(button());
+  expect(await screen.findByText("Your question was sent.")).toBeTruthy();
+  expect((await asked()).map((one) => one.text)).toEqual([SUGGESTED[1]]);
+});
+
+test("an answer shows its quotations, its sections and its figures with their day, as text", async () => {
+  const [section, figures] = ANSWER.parts;
+  openPage({
+    [LIST]: () =>
+      json(
+        200,
+        page([
+          question(1, {
+            state: "answered",
+            answer: {
+              ...ANSWER,
+              parts: [
+                section as (typeof ANSWER.parts)[number],
+                {
+                  ...section,
+                  section_number: "7.2",
+                  replaced: true,
+                } as (typeof ANSWER.parts)[number],
+                figures as (typeof ANSWER.parts)[number],
+              ],
+            },
+          }),
+        ]),
+      ),
+  });
+  const item = await screen.findByRole("listitem");
+  const replaced = "An amendment has replaced this section since.";
+  expect(await linesOfOne()).toEqual([
+    "Rules of Alder, section 7.1, Pets, says:",
+    "Rules of Alder, section 7.2, Pets, says:",
+    replaced,
+    "Amount owed: $10.00",
+    "Paid ahead: $0.00",
+    "as of Feb 26, 2025",
+  ]);
+  expect(item.querySelector("blockquote")?.textContent).toBe(
+    "Two <b>pets</b>.\nNo more.",
+  );
+  const whole = item.querySelector("details") as HTMLDetailsElement;
+  expect(whole.open).toBe(false);
+  expect(whole.querySelector("summary")?.textContent).toBe(
+    "Read the whole section",
+  );
+  expect(whole.querySelector("div")?.textContent).toBe(
+    "Two <b>pets</b>.\nNo more. Fish are no pets.",
+  );
+  expect(item.querySelector("b")).toBeNull();
+  // The server offers no person here, and the page offers none.
+  expect(within(item).queryByRole("button")).toBeNull();
+});
+
+test("what follows an answer says what is left of the question", async () => {
+  const reply = { text: "See the gate.", day: "2025-03-03" };
+  const cases: [Partial<PortalQuestion>, string[]][] = [
+    [
+      { state: "looking" },
+      ["Looking for an answer. You can leave this page and come back."],
+    ],
+    [
+      { state: "with_staff", answer: ANSWER },
+      ["The rest of your question was sent to the staff of Alder Management."],
+    ],
+    [{ state: "with_staff", answer: ANSWER, person_asked: true }, [WITH_STAFF]],
+    [{ state: "answered", answer: ANSWER }, []],
+    [
+      { state: "answered", answer: ANSWER, reply },
+      [REPLY_FROM, "See the gate.", MORE_HELP],
+    ],
+    [{ state: "closed", answer: ANSWER }, [CLOSED, MORE_HELP]],
+  ];
+  for (const [given, words] of cases) {
+    const { view } = openPage({
+      [LIST]: () => json(200, page([question(1, given)])),
+    });
+    const lines = await linesOfOne();
+    // The answer's own four lines stand first.
+    expect(lines.slice(given.answer ? 4 : 0)).toEqual(words);
+    view.unmount();
+    queryClient.clear();
+  }
+});
+
+test("Ask a person sends the question to the staff once, and the page shows it with them", async () => {
+  let current = question(1, {
+    state: "answered",
+    answer: ANSWER,
+    may_ask_for_a_person: true,
+  });
+  let release: (response: Response) => void = () => {};
+  const { calls } = openPage({
+    [LIST]: () => json(200, page([current])),
+    [PERSON]: () => new Promise<Response>((resolve) => (release = resolve)),
+  });
+  const press = await screen.findByRole("button", { name: "Ask a person" });
+  expect(press.previousElementSibling?.textContent).toBe(
+    "Did this not answer your question?",
+  );
+  fireEvent.click(press);
+  fireEvent.click(press);
+  await settled();
+  current = question(1, { answer: ANSWER, person_asked: true });
+  release(json(200, current));
+  expect(await screen.findByText(WITH_STAFF)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Ask a person" })).toBeNull();
+  // The button is gone: the keyboard's place is the question.
+  expect(document.activeElement).toBe(
+    screen.getByText(WITH_STAFF).closest("li"),
+  );
+  expect(
+    calls.filter(
+      (one) => `${one.method} ${new URL(one.url).pathname}` === PERSON,
+    ),
+  ).toHaveLength(1);
+});
+
+test("a press of Ask a person that was not carried out says so, and a 401 leads to sign in", async () => {
+  const unknown =
+    "We could not confirm that a person was asked. Try again: it will not be sent twice.";
+  const changed =
+    "This question has changed since you opened the page. It is shown here as it is now.";
+  let answer: Answer = () => json(500, {});
+  window.localStorage.setItem(REMEMBERED, OWNER.company.id);
+  const { seen } = openPage({
+    [LIST]: () =>
+      json(
+        200,
+        page([
+          question(1, {
+            state: "answered",
+            answer: ANSWER,
+            may_ask_for_a_person: true,
+          }),
+        ]),
+      ),
+    [PERSON]: (request) => answer(request),
+  });
+  const cases: [Answer, string, number][] = [
+    [() => json(500, {}), unknown, 0],
+    [() => Promise.reject(new TypeError("no network")), unknown, 0],
+    [() => json(403, {}), unknown, 0],
+    [() => json(409, { error: "already_asked" }), changed, 1],
+    [() => json(404, {}), changed, 1],
+  ];
+  for (const [given, words, readings] of cases) {
+    answer = given;
+    const press = (await screen.findByRole("button", {
+      name: "Ask a person",
+    })) as HTMLButtonElement;
+    const before = seen().filter((one) => one === FIRST_PAGE).length;
+    await userEvent.click(press);
+    await vi.waitFor(() => expect(press.disabled).toBe(false));
+    expect(screen.getByRole("alert").textContent).toBe(words);
+    expect(seen().filter((one) => one === FIRST_PAGE).length - before).toBe(
+      readings,
+    );
+  }
+  answer = () => json(401, {});
+  await userEvent.click(screen.getByRole("button", { name: "Ask a person" }));
+  await vi.waitFor(() => expect(where()).toBe(SIGN_IN));
+});
+
+test.each([
+  [
+    "was replied to",
+    409,
+    [
+      question(1, {
+        state: "answered",
+        answer: ANSWER,
+        reply: { text: "Ask at the desk.", day: "2025-03-03" },
+      }),
+    ],
+    "This question has changed since you opened the page. It is shown here as it is now.",
+  ],
+  ["is gone", 404, [], "The question you opened is no longer shown to you."],
+] as [string, number, PortalQuestion[], string][])(
+  "a press on a question that %s says so once the page shows it so",
+  async (_, status, after, words) => {
+    let items = [
+      question(1, {
+        state: "answered",
+        answer: ANSWER,
+        may_ask_for_a_person: true,
+      }),
+    ];
+    openPage({
+      [LIST]: () => json(200, page(items)),
+      [PERSON]: () => {
+        items = after;
+        return json(status, { error: "already_finished" });
+      },
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Ask a person" }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Ask a person" })).toBeNull(),
+    );
+    expect(screen.getByRole("alert").textContent).toBe(words);
+  },
+);
+
+test("a question that is looked at is asked again by itself, for two minutes and no longer, and one that is not is left", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    let current = question(1, { state: "looking" });
+    let fails = false;
+    const first = openPage({
+      [LIST]: () => (fails ? json(500, {}) : json(200, page([current]))),
+    });
+    const readings = (of: typeof first) =>
+      of.seen().filter((one) => one === FIRST_PAGE).length;
+    await screen.findByText(/^Looking for an answer/);
+    expect(readings(first)).toBe(1);
+    await vi.advanceTimersByTimeAsync(5_100);
+    expect(readings(first)).toBe(2);
+    // A reading that fails is said, and the next is still asked.
+    fails = true;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect((await screen.findByRole("alert")).textContent).toBe(NOT_LOADED);
+    expect(screen.getByText(/^Looking for an answer/)).toBeTruthy();
+    fails = false;
+    current = question(1, { state: "answered", answer: ANSWER });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await screen.findByText("Amount owed: $10.00")).toBeTruthy();
+    const settledAt = readings(first);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(readings(first)).toBe(settledAt);
+    first.view.unmount();
+    queryClient.clear();
+
+    current = question(1, { state: "looking" });
+    const second = openPage({ [LIST]: () => json(200, page([current])) });
+    await screen.findByText(/^Looking for an answer/);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(readings(second)).toBe(25);
+  } finally {
+    vi.useRealTimers();
+  }
 });

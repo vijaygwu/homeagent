@@ -2,6 +2,7 @@
 // read as text (look rules 1, 6, 7 and 13).
 import { expect, test } from "vitest";
 import answerSource from "./Answer.tsx?raw";
+import draftSource from "./Draft.tsx?raw";
 import pageSource from "./OwnerQuestions.tsx?raw";
 import paneSource from "./QuestionPane.tsx?raw";
 
@@ -16,7 +17,7 @@ const SHEET = node.process
   .readFileSync(`${node.process.cwd()}/src/styles.css`, "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "");
 
-const SOURCES = [answerSource, pageSource, paneSource];
+const SOURCES = [answerSource, draftSource, pageSource, paneSource];
 
 /** Each rule that names a class of the page: its selectors and its body. */
 const RULES = [...SHEET.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -78,13 +79,14 @@ test("the page's rules are its own, keep a text's lines and hold to a small wind
     ".owner-questions > .filters",
     ".owner-questions .owner-question-pane .owner-question-back",
     ".owner-questions .owner-question-answer",
+    ".owner-questions .owner-question-draft > .form-buttons",
   ]) {
     expect(bodies(hidden).at(-1), hidden).toContain("display: none");
   }
 });
 
 // protects=M4-3, "What the staff see": no file of the page sets HTML;
-// fails_when=one of the three files that draw writes a way to parse a text as markup;
+// fails_when=one of the four files that draw writes a way to parse a text as markup;
 // no_claim=the sources are read as text; the pane's test draws a text with a tag.
 test("no file of the page sets HTML", () => {
   for (const source of SOURCES) {

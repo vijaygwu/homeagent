@@ -119,6 +119,30 @@ export const OWNER_REPLY_RECORD: Record<"then_by_hand", string> = {
   then_by_hand: "Then replied to by hand",
 };
 
+/**
+ * The Homeowner assistant's card of the Agents page
+ * (docs/specs/m4-3-homeowner-assistant.md): the two labels of its own. Its
+ * four other counts read by the words every card has, `AGENT_RECORD`'s. They
+ * are the words of a count and no state of one thing: none has a pill.
+ */
+export const ASSISTANT_RECORD: Record<"posted_alone" | "person_asked", string> =
+  {
+    posted_alone: "Posted with no person between",
+    person_asked: "Its owner then asked for a person",
+  };
+
+/** What each step of a question the Homeowner assistant read is called, in
+ * a run of the Agents page: plain words with no pill. */
+export const ASSISTANT_TASK: Record<
+  "find_answer" | "leave_to_person" | "propose_answer" | "post_answer",
+  string
+> = {
+  find_answer: "Find what answers it",
+  leave_to_person: "Leave the rest to a person",
+  propose_answer: "Propose the answer",
+  post_answer: "Post the answer",
+};
+
 /** A staff member's role in words, on the Staff page, by the role as
  * stored. Plain words with no pill. */
 export const STAFF_ROLE: Record<Schemas["StaffMemberOut"]["role"], string> = {
@@ -167,8 +191,9 @@ export const OWNER_EMAIL: Record<Schemas["OwnerEmailOut"]["status"], State> = {
 
 /**
  * A question an owner asked in the portal, on the staff's page
- * (docs/specs/m4-3-homeowner-assistant.md). One that is new waits for a
- * person, who replies to it or closes it; one a person replied to is done;
+ * (docs/specs/m4-3-homeowner-assistant.md). One that is new, one whose
+ * drafted answer waits and one that needs a person each wait for a person;
+ * one the assistant's answer settled and one a person replied to are done;
  * one closed without a reply is decided, and nothing went wrong.
  */
 export const OWNER_QUESTION: Record<
@@ -176,6 +201,9 @@ export const OWNER_QUESTION: Record<
   State
 > = {
   new: { text: "To answer", colour: "amber" },
+  to_approve: TO_DECIDE,
+  needs_person: NEEDS_A_PERSON,
+  answered: { text: "Answered", colour: "green" },
   replied: { text: "Replied", colour: "green" },
   closed: { text: "Closed", colour: "grey" },
 };
@@ -735,6 +763,7 @@ const RUN: Record<RunKind, Record<string, State>> = {
   board_report_draft: REPORT,
   photograph_reading: PHOTOGRAPH,
   owner_reply_draft: OWNER_EMAIL,
+  assistant_reading: OWNER_QUESTION,
 };
 
 /**

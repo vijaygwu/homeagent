@@ -1983,10 +1983,10 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     )
 
     # --- The owners' questions --------------------------------------------------------
-    # Two questions Tess Thing asked in the portal about T-7, with the login
+    # Three questions Tess Thing asked in the portal about T-7, with the login
     # turned on again for them: the home and the day it was asked, which is
     # the database's, and nothing of a text. One is replied to and one is
-    # closed; the second is asked through `_call`, since `did` takes a
+    # closed; each after the first is asked through `_call`, since `did` takes a
     # command's name once.
     _call("set_portal_access", {"person_id": person_id, "active": True}, admin)
     about = {
@@ -2011,12 +2011,69 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     )
     assert second_asked.result is not None
     closed_question = second_asked.result["question_id"]
+    # The assistant found nothing for that one, which its reading says.
+    did(
+        "log_assistant_reading",
+        {
+            "question_id": closed_question,
+            "agent_id": str(company.agent_id),
+            "outcome": "needs_person",
+            "disposition": "nothing_picked",
+            "codes": ["not_answered"],
+            "left_out": [],
+            "sections_sent": 1,
+            "model": "stand-in",
+            "prompt_version": "v1",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        system,
+    )
     did("close_owner_question", {"question_id": closed_question})
-    expected["close_owner_question"] = thing(
+    expected["close_owner_question"] = expected["log_assistant_reading"] = thing(
         "owner_question",
         home="T-7",
         day=str(database_date()),
         target=thing_target("owner_question", question_id=closed_question),
+    )
+    # A third is answered with a sentence of the declaration, and its owner
+    # then asks for a person.
+    third_asked = _call(
+        "ask_owner_question", {**about, "text": "What is our name?"}, system
+    )
+    assert third_asked.result is not None
+    answered_question = third_asked.result["question_id"]
+    did(
+        "post_assistant_answer",
+        {
+            "question_id": answered_question,
+            "unit_id": unit_id,
+            "association_id": court,
+            "picks": [
+                {
+                    "kind": "section",
+                    "document_id": document_id,
+                    "section_number": "1",
+                    "quotation": "The community is known as Things Court.",
+                }
+            ],
+        },
+    )
+    did(
+        "ask_for_a_person",
+        {
+            "portal_user_id": about["portal_user_id"],
+            "question_id": answered_question,
+        },
+        system,
+    )
+    expected["post_assistant_answer"] = expected["ask_for_a_person"] = thing(
+        "owner_question",
+        home="T-7",
+        day=str(database_date()),
+        target=thing_target("owner_question", question_id=answered_question),
     )
 
     # --- The invoices vendors send -----------------------------------------------------

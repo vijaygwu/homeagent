@@ -606,38 +606,40 @@ def test_the_guard_asks_the_tuning_record_whether_money_was_spent(
 ) -> None:
     """protects=a ledger that is missing is not started empty where a
     tuning run has spent money: the guard asks the harness's tracked
-    record with the five agents' and the repair eval's, and a place that
+    record with the agents' and the repair eval's, and a place that
     builds the agents' files without the harness's three is as it was
     (T2-13);
     fails_when=with the tuning record set and holding a line a guard
     whose ledger is missing starts one, or raises another error than
     `LedgerMissing` that names the record; where the record is not set
-    `AgentFiles.spend` gives another list than the six it gave, the five
-    agents' and then the repair eval's; the three fields have another
+    `AgentFiles.spend` gives another list than the seven it gives, the
+    first five agents', the repair eval's and then the homeowner
+    assistant's; the three fields have another
     default than none or do not stand last; or the checkout's own files
     name another record, page or folder;
     no_claim=the records are a test's own files, and no line of the
     checkout's tracked record is read or written here.
     """
-    six = (
+    seven = (
         files.runs_record,
         files.lender_runs_record,
         files.report_runs_record,
         files.inspection_runs_record,
         files.owner_reply_runs_record,
         files.owner_reply_repair_runs_record,
+        files.homeowner_assistant_runs_record,
     )
     # The agents' tests hand in files that name none of the three.
     assert files.tuning_runs_record is None and files.tuning_runs_document is None
     assert files.tuning_runs is None
-    assert files.spend.runs_records == six
+    assert files.spend.runs_records == seven
     names = [one.name for one in dataclasses.fields(AgentFiles)]
     assert names[-3:] == ["tuning_runs_record", "tuning_runs_document", "tuning_runs"]
     assert [one.default for one in dataclasses.fields(AgentFiles)[-3:]] == [None] * 3
 
     record = tmp_path / "docs" / "tuning-runs.jsonl"
     with_tuning = dataclasses.replace(files, tuning_runs_record=record)
-    assert with_tuning.spend.runs_records == (*six, record)
+    assert with_tuning.spend.runs_records == (*seven, record)
     assert with_tuning.spend.ledger == files.spend.ledger
     assert with_tuning.spend.lock == files.spend.lock
 
@@ -670,4 +672,5 @@ def test_the_guard_asks_the_tuning_record_whether_money_was_spent(
         tracked.inspection_runs_record,
         tracked.owner_reply_runs_record,
         tracked.owner_reply_repair_runs_record,
+        tracked.homeowner_assistant_runs_record,
     )

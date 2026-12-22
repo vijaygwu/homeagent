@@ -42,9 +42,10 @@ from tenancy.context import set_company
 
 RECORDS = "/api/agent-records"
 KIND = "owner_reply_draft"
-# The twelve counts of an item, written out here, in the order of the
+# The fourteen counts of an item, written out here, in the order of the
 # card's rows: the seven this card holds, and the five of the Inspection
-# agent's card, which are null for it.
+# agent's card and the two of the Homeowner assistant's, which are null for
+# it.
 ITS_OWN = (
     "waiting",
     "as_proposed",
@@ -60,11 +61,13 @@ NOT_ITS = (
     "closings_waiting",
     "closings_as_proposed",
     "closings_rejected",
+    "posted_alone",
+    "person_asked",
 )
 COUNTS = (*ITS_OWN, *NOT_ITS)
 ITEM_NAMES = ["kind", "name", *COUNTS]
 # The card with no row: seven noughts, and null for the five counts of
-# the Inspection agent's card.
+# the Inspection agent's card and the two of the Homeowner assistant's.
 NOTHING: dict[str, int | None] = {
     **dict.fromkeys(ITS_OWN, 0),
     **dict.fromkeys(NOT_ITS),
@@ -95,7 +98,7 @@ MADE: dict[str, int | None] = {
 
 def records(client: ApiClient) -> list[dict[str, Any]]:
     """The reading, which must answer 200 with one item for each of the
-    six kinds, each with its fourteen names in their order."""
+    seven kinds, each with its sixteen names in their order."""
     response = client.get(RECORDS)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -108,6 +111,7 @@ def records(client: ApiClient) -> list[dict[str, Any]]:
         "close_preparation",
         "photograph_reading",
         "owner_reply_draft",
+        "assistant_reading",
     ]
     for item in items:
         assert list(item) == ITEM_NAMES, item
@@ -115,8 +119,7 @@ def records(client: ApiClient) -> list[dict[str, Any]]:
 
 
 def card(client: ApiClient) -> dict[str, Any]:
-    """The Owner reply agent's item, the sixth and the last, which must be
-    named by the runner's own name for its agent."""
+    """The Owner reply agent's item, the sixth, which must be named by the runner's own name for its agent."""
     item = records(client)[5]
     assert (item["kind"], item["name"]) == (KIND, "Owner reply agent")
     return {count: item[count] for count in COUNTS}
@@ -250,7 +253,8 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     one that was replied to, or either counts the email of a draft that
     was proposed; a proposal another agent made that no draft names, or
     an email a person finished with no draft, is in a count; one of the
-    five counts of the Inspection agent's card is a number for this one,
+    five counts of the Inspection agent's card or of the two of the
+    Homeowner assistant's is a number for this one,
     or one of this card's seven is null; another agent's card moves with
     these rows; or the card does not follow when a person decides a draft
     that waited;
@@ -259,13 +263,13 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     compare a reply with its draft: a reply a person wrote after the
     draft was rejected is counted as a change. The card holds no rate, no
     percentage and no figure of an eval, and none is looked for beyond
-    its fourteen names.
+    its sixteen names.
     """
     company = world.company
     desk = build_reply_desk(world)
     client = world.client("read_only")
     before = records(client)
-    # The fixture holds no draft: seven noughts, and the five nulls.
+    # The fixture holds no draft: seven noughts, and the seven nulls.
     assert card(client) == NOTHING == counted_row_by_row()
     assert list(AgentRecordOut.model_fields) == ITEM_NAMES
     set_company(company.id)
@@ -276,9 +280,10 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     assert card(client) == MADE
     after = records(client)
     assert after[5] == {"kind": KIND, "name": "Owner reply agent", **MADE}
-    assert len(after) == 6
-    # The five other agents' cards are as they were.
+    assert len(after) == 7
+    # The six other agents' cards are as they were.
     assert after[:5] == before[:5]
+    assert after[6] == before[6]
     # The function is the endpoint's, with nothing between them.
     set_company(company.id)
     assert agent_records() == after
@@ -341,16 +346,16 @@ def test_the_card_is_the_sixth_named_fenced_and_asks_once(
     world: World, two_companies: TwoCompanies, api_client: ApiClient
 ) -> None:
     """protects=acceptance criterion 17 and work rules 1, 3, 6 and 7: the
-    card stands in its place among the six, the last, named by the
+    card stands in its place among the seven, the sixth, named by the
     runner's own name before the agent has run in a company; a company
     reads its own rows alone; every staff member reads the card and the
     reading writes nothing; and it asks the database a fixed number of
     times for this card, three at most;
-    fails_when=the card's kind is not the sixth and last of
+    fails_when=the card's kind is not the sixth of
     `RECORD_KINDS`; its name is not the runner's own, in a company with
     drafts, in one whose drafts were logged for an agent of another name,
     or in one with no row; a company with no row reads anything but seven
-    noughts and the five nulls; a draft of one company is in a count of
+    noughts and the seven nulls; a draft of one company is in a count of
     the other; the reading sends another number than one statement that
     names the table of this agent, which the spec holds to three at most,
     or another number for three times the rows; that statement reads an
@@ -360,7 +365,7 @@ def test_the_card_is_the_sixth_named_fenced_and_asks_once(
     session's, takes a lock, or leaves another row or another audit entry
     behind;
     no_claim=how long a statement takes on more rows than these. That the
-    whole reading sends at most ten statements that name a table of an
+    whole reading sends at most eleven statements that name a table of an
     agent or `proposal` is held by `test_records_api.py`, with the other
     agents' rows.
     """
@@ -373,12 +378,11 @@ def test_the_card_is_the_sixth_named_fenced_and_asks_once(
     client, theirs = world.client("manager"), other.client("admin")
 
     # The names and the place.
-    assert RECORD_KINDS[-1] == KIND
     assert RECORD_KINDS.index(KIND) == 5
-    assert len(RECORD_KINDS) == 6
+    assert len(RECORD_KINDS) == 7
     assert RECORD_AGENT_NAMES[KIND] == AGENT_NAME == "Owner reply agent"
     # A company made by `create_company` alone: the card is there, named,
-    # with seven noughts and the five nulls.
+    # with seven noughts and the seven nulls.
     email = f"bare-{uuid4().hex[:12]}@example.com"
     create_company("Bare Company", email, PASSWORD)
     bare = ApiClient()

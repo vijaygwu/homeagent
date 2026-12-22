@@ -3,8 +3,8 @@ with real commands, on the world of seed 1 at the small scale (criterion
 19 and "What `make check` and the demo run" of
 docs/specs/m4-2-2-owner-reply-agent.md; hosting rule 4 of CLAUDE.md).
 
-A hosted copy holds what the first 76 steps loaded. Its next release runs
-the whole list on that database: the 76 are found there, and the one step
+A copy that held what the first 76 steps loaded ran the list through this
+piece's step, the 77th, on that database: the 76 are found there, and the one step
 of this piece executes: the Owner reply agent drafts a reply to the
 world's own owners' emails that are not finished, with a stand-in for the
 model. Every release after that runs the step again, on a database that
@@ -13,9 +13,9 @@ release that fails is a deploy that fails.
 
 The last test here is the one the piece before asks of this one
 (docs/specs/m4-7-3-three-more-kinds.md, "Settled at the merge", point 5):
-the whole list, twice, on a copy a visitor used across the earlier steps.
+the list, twice, on a copy a visitor used across the earlier steps.
 The tests of the pieces before stop at the step they were written for;
-this one runs all 77 on a copy where a visitor decided proposals of the
+this one runs the 77 through this piece's, on a copy where a visitor decided proposals of the
 69th step and of the 76th, marked a photograph as looked at, started a
 round, replied to one of the world's emails and set another aside.
 
@@ -70,10 +70,13 @@ from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, the last of them the
 # Inspection agent's reading of the round of May
-# (docs/specs/m4-7-3-three-more-kinds.md), and the list's length with this
-# piece's one. Written out here, not taken from the code.
+# (docs/specs/m4-7-3-three-more-kinds.md), this piece's own, and
+# the list's length. Written out here, not taken from the code.
 BEFORE = 76
-ALL = 77
+THIS = 77
+ALL = 78
+# This piece's step and no later one: `--steps 77`.
+THROUGH = ("--steps", str(THIS))
 SEED = "seed_owner_reply_drafts"
 AGENT = "Owner reply agent"
 FINALIZE = "finalize_owner_reply"
@@ -129,7 +132,7 @@ READING_TABLES = (
 )
 
 GAINED = re.compile(
-    r"^load_demo: all 77 steps ran; the company gained (\d+) audit entries$"
+    r"^load_demo: the first 77 of 78 steps ran; the company gained (\d+) audit entries$"
 )
 
 
@@ -227,7 +230,7 @@ def test_the_step_is_the_demos_77th() -> None:
     what the first 76 steps loaded gains the drafted replies at its next
     load, after its owners' emails are loaded and its documents recorded,
     and no step that exists loads anything it did not load;
-    fails_when=the list holds another number of steps than 77; the step is
+    fails_when=the list holds another number of steps than 78; the step is
     missing, stands twice or anywhere but as the 77th; it is given
     anything but the folder, writes a report, is handed `--expect-replay`
     or is said to pass lines over; one of the 76 before it is changed,
@@ -298,7 +301,7 @@ def test_the_next_release_gains_the_drafts_and_a_later_one_gains_nothing(
     matchings and the 17 of the step: 1 `create_agent`, 7
     `finalize_owner_reply` that end `proposed` and 9
     `log_owner_reply_draft`; the last lines do not name the step as the
-    77th of 77 and that count; `--expect-replay` fails that load, which
+    77th of 78 and that count; `--expect-replay` fails that load, which
     holds no step with a report that executed a command; the drafts are
     not 9, 7 proposed and 2 that need a person, or the emails not 2 new,
     7 drafted, 2 that need a person, 4 replied and 1 set aside by the
@@ -325,16 +328,19 @@ def test_the_next_release_gains_the_drafts_and_a_later_one_gains_nothing(
         "set_aside": 1,
     }
 
-    # 2. The next release: the whole list on that database. The 76 are
+    # 2. The next release: the list through the step on that database. The 76 are
     # found there, but for the matchings, and the step leaves its 17
     # entries: 45 in all. The step writes no report, so `--expect-replay`
     # holds it by nothing: the load passes under the flag.
-    ran = load_demo(folder, "--expect-replay")
+    ran = load_demo(folder, *THROUGH, "--expect-replay")
     assert sum(BY_COMMAND.values()) == SEEDED == 17
     assert MATCHINGS + SEEDED == 45
     assert ran.output.splitlines()[-2:] == [
         f"load_demo: step 77 ({SEED}) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained 45 audit entries",
+        (
+            f"load_demo: the first {THIS} of {ALL} steps ran; the company gained "
+            "45 audit entries"
+        ),
     ]
     assert gained(ran) == 45
     assert entries_by_command(company_id) - before == Counter(
@@ -367,7 +373,7 @@ def test_the_next_release_gains_the_drafts_and_a_later_one_gains_nothing(
     )
 
     # 3. The release after that executes nothing at all.
-    again = load_demo(folder, "--expect-replay", "--expect-entries", "0")
+    again = load_demo(folder, *THROUGH, "--expect-replay", "--expect-entries", "0")
     assert gained(again) == 0
     set_company(company_id)
     assert rows_of(("owner_reply_draft",)) == as_drafted
@@ -391,7 +397,7 @@ def test_the_next_release_gains_the_drafts_and_a_later_one_gains_nothing(
 
 
 @pytest.mark.django_db
-def test_the_whole_list_twice_on_a_copy_a_visitor_used_across_the_earlier_steps(
+def test_the_list_through_the_step_twice_on_a_copy_a_visitor_used_across_the_earlier_steps(
     tmp_path: Path, small_demo: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """protects=hosting rule 4, and what the piece before asked of this
@@ -540,11 +546,11 @@ def test_the_whole_list_twice_on_a_copy_a_visitor_used_across_the_earlier_steps(
     # No step of the first 76 prints such a line.
     assert seed_said() == []
 
-    # 1. The whole list, with no `--steps`. It ends well, and the company
+    # 1. The list through this piece's step. It ends well, and the company
     # gains the entries of this piece's step alone: the agent, six
     # replies proposed and seven drafts recorded. No step before it
     # executes or proposes anything.
-    first = load_demo(folder)
+    first = load_demo(folder, *THROUGH)
     assert sum(AFTER_A_VISIT.values()) == 14
     assert gained(first) == 14
     assert first.output.splitlines()[-2] == (
@@ -588,9 +594,9 @@ def test_the_whole_list_twice_on_a_copy_a_visitor_used_across_the_earlier_steps(
     )
     assert [status for _, status, _ in waiting] == ["pending"] * 6
 
-    # 2. The whole list a second time, under both flags: it ends well and
+    # 2. The same a second time, under both flags: it ends well and
     # gains nothing, and every row is as the first left it.
-    second = load_demo(folder, "--expect-replay", "--expect-entries", "0")
+    second = load_demo(folder, *THROUGH, "--expect-replay", "--expect-entries", "0")
     assert gained(second) == 0
     # The step takes no email up again.
     assert seed_said() == [SAID_AT_A_LATER_LOAD]

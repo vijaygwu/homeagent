@@ -917,6 +917,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/ask_for_a_person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Ask For A Person
+         * @description Run the ask_for_a_person command as the signed-in staff user.
+         */
+        post: operations["command_ask_for_a_person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/ask_owner_question": {
         parameters: {
             query?: never;
@@ -1257,6 +1277,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/log_assistant_reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Assistant Reading
+         * @description Run the log_assistant_reading command as the signed-in staff user.
+         */
+        post: operations["command_log_assistant_reading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/log_board_report_draft": {
         parameters: {
             query?: never;
@@ -1591,6 +1631,26 @@ export interface paths {
          * @description Run the pay_vendor_bill command as the signed-in staff user.
          */
         post: operations["command_pay_vendor_bill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/post_assistant_answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Post Assistant Answer
+         * @description Run the post_assistant_answer command as the signed-in staff user.
+         */
+        post: operations["command_post_assistant_answer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2719,8 +2779,8 @@ export interface paths {
          * List Owner Questions
          * @description The company's owners' questions, newest first, one page at a time:
          *     all of them, those of one status, or with `waiting` those that are not
-         *     finished, and of one association where one is given. Two statements for
-         *     a page of any size: the page, and what a person did with each.
+         *     finished, and of one association where one is given. Five statements
+         *     for a page of any size: the page, and what stands beside its questions.
          */
         get: operations["assistant_api_list_owner_questions"];
         put?: never;
@@ -2740,8 +2800,8 @@ export interface paths {
         };
         /**
          * Owner Question
-         * @description One question: its text, who asked it, of which home, and what a
-         *     person did with it.
+         * @description One question: its text, who asked it, of which home, what the
+         *     assistant made of it, its answer, and what a person did with it.
          */
         get: operations["assistant_api_owner_question"];
         put?: never;
@@ -2916,8 +2976,10 @@ export interface paths {
         put?: never;
         /**
          * Ask A Question
-         * @description Ask the staff a question about a home the owner owns today. A home
-         *     that is not theirs answers 404, whether or not it exists.
+         * @description Ask a question about a home the owner owns today. A home that is not
+         *     theirs answers 404, whether or not it exists. With the stand-in the
+         *     question is read before this answers, and is stored also where that
+         *     fails.
          */
         post: operations["assistant_api_ask_a_question"];
         delete?: never;
@@ -2940,6 +3002,27 @@ export interface paths {
         get: operations["assistant_api_own_question"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/questions/{question_id}/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask For A Person After An Answer
+         * @description Send one of the owner's own answered questions to the staff. The
+         *     answer stays on the page. Pressed twice, it is sent once.
+         */
+        post: operations["assistant_api_ask_for_a_person_after_an_answer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3721,13 +3804,17 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading" | "owner_reply_draft";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading" | "owner_reply_draft" | "assistant_reading";
             /** Name */
             name: string;
             /** Needs Person */
             needs_person: number;
             /** Nothing Found */
             nothing_found: number | null;
+            /** Person Asked */
+            person_asked: number | null;
+            /** Posted Alone */
+            posted_alone: number | null;
             /** Read */
             read: number | null;
             /** Rejected */
@@ -3753,14 +3840,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading";
             /** Model */
             model: string;
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied" | "to_approve" | "answered" | "closed";
             /** Prompt Version */
             prompt_version: string;
             /** Started At */
@@ -3770,7 +3857,7 @@ export interface components {
             /** Trail */
             trail: components["schemas"]["RunTrailEntryOut"][];
             /** Trigger */
-            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"] | components["schemas"]["RunOwnerEmailTriggerOut"];
+            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"] | components["schemas"]["RunOwnerEmailTriggerOut"] | components["schemas"]["RunOwnerQuestionTriggerOut"];
         };
         /** AgentRunListParams */
         AgentRunListParams: {
@@ -3792,12 +3879,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading";
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read" | "replied" | "to_approve" | "answered" | "closed";
             /** Started At */
             started_at: string;
             /** Subject */
@@ -3809,6 +3896,80 @@ export interface components {
             items: components["schemas"]["AgentRunOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** AnswerFigureOut */
+        AnswerFigureOut: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /** AnswerFiguresPartOut */
+        AnswerFiguresPartOut: {
+            /** Figures */
+            figures: components["schemas"]["AnswerFigureOut"][];
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "figures";
+        };
+        /** AnswerFiguresPickPayload */
+        AnswerFiguresPickPayload: {
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "balance" | "latest_payment" | "latest_charge";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "figures";
+            /** Values */
+            values: string[];
+        };
+        /**
+         * AnswerSectionPartOut
+         * @description A section quoted. Everything but the last two is as it was posted.
+         */
+        AnswerSectionPartOut: {
+            /** Heading */
+            heading: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "section";
+            /** Quotation */
+            quotation: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Section Number */
+            section_number: string;
+            /** Section Text */
+            section_text: string;
+            /** Title */
+            title: string;
+        };
+        /** AnswerSectionPickPayload */
+        AnswerSectionPickPayload: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /** Quotation */
+            quotation: string;
+            /** Section Number */
+            section_number: string;
         };
         /** AnswerSheetDeliveryOut */
         AnswerSheetDeliveryOut: {
@@ -3880,6 +4041,27 @@ export interface components {
              * Format: date
              */
             approved_on: string;
+        };
+        /** AskForAPersonPayload */
+        AskForAPersonPayload: {
+            /**
+             * Portal User Id
+             * Format: uuid
+             */
+            portal_user_id: string;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+        };
+        /** AskForAPersonResult */
+        AskForAPersonResult: {
+            /**
+             * Person Asked Id
+             * Format: uuid
+             */
+            person_asked_id: string;
         };
         /** AskIn */
         AskIn: {
@@ -4835,8 +5017,13 @@ export interface components {
              */
             readiness: "not_ended" | "no_statement" | "prior_year_open" | "not_tied" | "unplaced_line" | "out_of_balance" | "ready";
         };
-        /** CloseOwnerQuestionPayload */
+        /**
+         * CloseOwnerQuestionPayload
+         * @description The question alone, and the answer the page showed.
+         */
         CloseOwnerQuestionPayload: {
+            /** Answer Seen */
+            answer_seen?: string | null;
             /**
              * Question Id
              * Format: uuid
@@ -5103,6 +5290,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["ApproveVendorBillResult"];
+        };
+        /** Command_ask_for_a_person_Body */
+        Command_ask_for_a_person_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["AskForAPersonPayload"];
+        };
+        /** Command_ask_for_a_person_Response */
+        Command_ask_for_a_person_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["AskForAPersonResult"];
         };
         /** Command_ask_owner_question_Body */
         Command_ask_owner_question_Body: {
@@ -5444,6 +5651,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["InviteVendorResult"];
         };
+        /** Command_log_assistant_reading_Body */
+        Command_log_assistant_reading_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogAssistantReadingPayload"];
+        };
+        /** Command_log_assistant_reading_Response */
+        Command_log_assistant_reading_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogAssistantReadingResult"];
+        };
         /** Command_log_board_report_draft_Body */
         Command_log_board_report_draft_Body: {
             /** Idempotency Key */
@@ -5783,6 +6010,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["PayVendorBillResult"];
+        };
+        /** Command_post_assistant_answer_Body */
+        Command_post_assistant_answer_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["PostAssistantAnswerPayload"];
+        };
+        /** Command_post_assistant_answer_Response */
+        Command_post_assistant_answer_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["PostAssistantAnswerResult"];
         };
         /** Command_post_journal_entry_Body */
         Command_post_journal_entry_Body: {
@@ -7698,6 +7945,59 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** LogAssistantReadingPayload */
+        LogAssistantReadingPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Answer Id */
+            answer_id?: string | null;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Codes */
+            codes: ("not_answered" | "report" | "complaint" | "request" | "other")[];
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "usable" | "level_off" | "nothing_to_send" | "tag_in_text" | "too_large" | "not_the_askers_home" | "not_cleared" | "call_failed" | "refused" | "truncated" | "unparsed" | "invalid_answer" | "nothing_usable" | "nothing_picked" | "blocked";
+            /** Input Tokens */
+            input_tokens: number;
+            /** Left Out */
+            left_out: components["schemas"]["PickLeftOutPayload"][];
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "answered" | "proposed" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposal Id */
+            proposal_id?: string | null;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /** Sections Sent */
+            sections_sent: number;
+        };
+        /** LogAssistantReadingResult */
+        LogAssistantReadingResult: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+        };
         /** LogBoardReportDraftPayload */
         LogBoardReportDraftPayload: {
             /**
@@ -8468,8 +8768,28 @@ export interface components {
              */
             id: string;
         };
+        /** OwnerQuestionAnswerOut */
+        OwnerQuestionAnswerOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parts */
+            parts: (components["schemas"]["AnswerSectionPartOut"] | components["schemas"]["AnswerFiguresPartOut"])[];
+        };
         /** OwnerQuestionDetailOut */
         OwnerQuestionDetailOut: {
+            answer: components["schemas"]["OwnerQuestionAnswerOut"] | null;
             /** Asked At */
             asked_at: string;
             /** Asked By */
@@ -8488,6 +8808,7 @@ export interface components {
             association_id: string;
             /** Association Name */
             association_name: string;
+            draft: components["schemas"]["OwnerQuestionDraftOut"] | null;
             handling: components["schemas"]["OwnerQuestionHandlingOut"] | null;
             /**
              * Id
@@ -8498,7 +8819,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "new" | "replied" | "closed";
+            status: "new" | "to_approve" | "needs_person" | "answered" | "replied" | "closed";
             /** Text */
             text: string;
             /**
@@ -8508,6 +8829,34 @@ export interface components {
             unit_id: string;
             /** Unit Label */
             unit_label: string;
+            /** Why */
+            why: string[];
+        };
+        /**
+         * OwnerQuestionDraftOut
+         * @description An answer the assistant proposed, which waits for a person.
+         */
+        OwnerQuestionDraftOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Figures Changed */
+            figures_changed: boolean;
+            /** Parts */
+            parts: (components["schemas"]["AnswerSectionPartOut"] | components["schemas"]["AnswerFiguresPartOut"])[];
+            /** Parts Now */
+            parts_now: (components["schemas"]["AnswerSectionPartOut"] | components["schemas"]["AnswerFiguresPartOut"])[];
+            /** Picks Now */
+            picks_now: (components["schemas"]["AnswerSectionPickPayload"] | components["schemas"]["AnswerFiguresPickPayload"])[];
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Stopped By */
+            stopped_by: ("answered" | "replied" | "closed" | "not_the_askers_home" | "replaced_source") | null;
         };
         /** OwnerQuestionHandlingOut */
         OwnerQuestionHandlingOut: {
@@ -8535,7 +8884,7 @@ export interface components {
              */
             limit: number;
             /** Status */
-            status?: ("new" | "replied" | "closed" | "waiting") | null;
+            status?: ("new" | "to_approve" | "needs_person" | "answered" | "replied" | "closed" | "waiting") | null;
         };
         /** OwnerQuestionOut */
         OwnerQuestionOut: {
@@ -8562,7 +8911,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "new" | "replied" | "closed";
+            status: "new" | "to_approve" | "needs_person" | "answered" | "replied" | "closed";
             /** Text */
             text: string;
             /**
@@ -9127,6 +9476,30 @@ export interface components {
             /** Rules */
             rules: components["schemas"]["ReadingRuleOut"][];
         };
+        /**
+         * PickLeftOutPayload
+         * @description A pick code left out: its place among the reply's, from 1, and the
+         *     first rule it broke.
+         */
+        PickLeftOutPayload: {
+            /** Pick */
+            pick: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "malformed" | "unknown_source" | "false_quotation" | "repeated";
+        };
+        /** PortalAnswerOut */
+        PortalAnswerOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Parts */
+            parts: (components["schemas"]["AnswerSectionPartOut"] | components["schemas"]["AnswerFiguresPartOut"])[];
+        };
         /** PortalAssociationRef */
         PortalAssociationRef: {
             /**
@@ -9287,6 +9660,7 @@ export interface components {
          * @description One of the owner's own questions, as their page shows it.
          */
         PortalQuestionOut: {
+            answer: components["schemas"]["PortalAnswerOut"] | null;
             /**
              * Asked On
              * Format: date
@@ -9297,12 +9671,16 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** May Ask For A Person */
+            may_ask_for_a_person: boolean;
+            /** Person Asked */
+            person_asked: boolean;
             reply: components["schemas"]["PortalQuestionReplyOut"] | null;
             /**
              * State
              * @enum {string}
              */
-            state: "with_staff" | "answered" | "closed";
+            state: "looking" | "with_staff" | "answered" | "closed";
             /** Text */
             text: string;
             unit: components["schemas"]["PortalQuestionUnitOut"];
@@ -9313,6 +9691,8 @@ export interface components {
             items: components["schemas"]["PortalQuestionOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+            /** Suggested */
+            suggested: string[];
         };
         /** PortalQuestionRefusedOut */
         PortalQuestionRefusedOut: {
@@ -9406,6 +9786,34 @@ export interface components {
             status: "new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside";
             /** Subject */
             subject: string;
+        };
+        /** PostAssistantAnswerPayload */
+        PostAssistantAnswerPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Picks */
+            picks: (components["schemas"]["AnswerSectionPickPayload"] | components["schemas"]["AnswerFiguresPickPayload"])[];
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** PostAssistantAnswerResult */
+        PostAssistantAnswerResult: {
+            /**
+             * Answer Id
+             * Format: uuid
+             */
+            answer_id: string;
         };
         /**
          * PostJournalEntryLinePayload
@@ -10589,6 +10997,8 @@ export interface components {
         };
         /** ReplyToOwnerQuestionPayload */
         ReplyToOwnerQuestionPayload: {
+            /** Answer Seen */
+            answer_seen?: string | null;
             /**
              * Question Id
              * Format: uuid
@@ -10915,6 +11325,32 @@ export interface components {
             subject: string | null;
         };
         /**
+         * RunOwnerQuestionTriggerOut
+         * @description What set the Homeowner assistant off: a question an owner asked in
+         *     the portal about one home. It holds what the question's own address
+         *     needs, the question, and names it by its home and its day. It holds
+         *     nothing of the question's text and not who asked.
+         */
+        RunOwnerQuestionTriggerOut: {
+            /**
+             * Asked On
+             * Format: date
+             */
+            asked_on: string;
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "owner_question";
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            unit: components["schemas"]["QuestionnaireUnitOut"];
+        };
+        /**
          * RunPhotographTriggerOut
          * @description What set a photograph's reading off: a photograph of one home,
          *     taken in one round. It holds what the photograph's own address needs:
@@ -10978,7 +11414,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding" | "read_documents" | "read_account" | "draft_reply" | "propose_reply" | "finalize_reply";
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding" | "read_documents" | "read_account" | "draft_reply" | "propose_reply" | "finalize_reply" | "find_answer" | "leave_to_person" | "propose_answer" | "post_answer";
         };
         /** RunTrailEntryOut */
         RunTrailEntryOut: {
@@ -14202,6 +14638,75 @@ export interface operations {
             };
         };
     };
+    command_ask_for_a_person: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_ask_for_a_person_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_ask_for_a_person_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_ask_owner_question: {
         parameters: {
             query?: never;
@@ -15375,6 +15880,75 @@ export interface operations {
             };
         };
     };
+    command_log_assistant_reading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_assistant_reading_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_assistant_reading_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_log_board_report_draft: {
         parameters: {
             query?: never;
@@ -16499,6 +17073,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_pay_vendor_bill_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_post_assistant_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_post_assistant_answer_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_post_assistant_answer_Response"];
                 };
             };
             /** @description Forbidden */
@@ -19701,7 +20344,7 @@ export interface operations {
     assistant_api_list_owner_questions: {
         parameters: {
             query?: {
-                status?: ("new" | "replied" | "closed" | "waiting") | null;
+                status?: ("new" | "to_approve" | "needs_person" | "answered" | "replied" | "closed" | "waiting") | null;
                 association_id?: string | null;
                 cursor?: string | null;
                 limit?: number;
@@ -20096,6 +20739,55 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    assistant_api_ask_for_a_person_after_an_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalQuestionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalQuestionRefusedOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

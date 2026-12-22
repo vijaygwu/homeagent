@@ -49,6 +49,7 @@ from agents.work import (
     MICRO_IN_A_CENT,
     Work,
     row_of,
+    why_not_with_a_real_model,
     why_not_with_the_stand_in,
 )
 from tenancy.context import set_company
@@ -105,7 +106,7 @@ class Asked:
     interval: int | None
     # The agents the worker runs, in the table's order.
     agents: tuple[str, ...]
-    # One line for each agent that is left out with the stand-in.
+    # One line for each agent that is left out.
     left_out: tuple[str, ...]
     batch: int
     stand_in: bool
@@ -231,7 +232,6 @@ def asked_for(options: dict[str, Any]) -> Asked:
         )
     stand_in = model == STAND_IN_MODEL
 
-    left_out: list[str] = []
     limit: int | None = None
     if options["max_usd_a_day"] is not None:
         limit = day_limit(options["max_usd_a_day"])
@@ -241,16 +241,18 @@ def asked_for(options: dict[str, Any]) -> Asked:
                 "--max-usd-a-day",
                 f"it is not taken with --model {STAND_IN_MODEL}, which calls no model",
             )
-        # An agent whose row says it is not run with the stand-in is left
-        # out, and the worker says so as it starts.
         reasons = {
             name: why_not_with_the_stand_in(row_of(name), folder) for name in agents
         }
-        left_out = [reason for reason in reasons.values() if reason is not None]
-        agents = tuple(name for name in agents if reasons[name] is None)
-        if not agents:
-            raise CommandError(NO_AGENT_LEFT)
     else:
+        reasons = {name: why_not_with_a_real_model(row_of(name)) for name in agents}
+    # An agent that is not run so is left out, and the worker says so once,
+    # as it starts.
+    left_out = [reason for reason in reasons.values() if reason is not None]
+    agents = tuple(name for name in agents if reasons[name] is None)
+    if not agents:
+        raise CommandError(NO_AGENT_LEFT)
+    if not stand_in:
         calling = [row_of(name) for name in agents if row_of(name).calls_model]
         if calling and limit is None:
             raise refused(
@@ -398,10 +400,10 @@ class Command(BaseCommand):
         "Run the worker of the work that starts by itself for one company: "
         "a Temporal schedule starts a pass every --interval seconds, 15 "
         "unless given, and the worker carries each pass out by calling the "
-        "own command of each agent it runs, in the order close, invoice, "
-        "lender, report, inspection, owner_reply, which asks its own rule "
-        "for what waits and works on it. Nothing is carried out for an "
-        "agent: every run proposes. --company names the company, or --dir "
+        "own command of each agent it runs, in the order "
+        "homeowner_assistant, close, invoice, lender, report, inspection, "
+        "owner_reply, which asks its own rule for what waits and works on "
+        "it. Nothing is carried out for an agent: every run proposes. --company names the company, or --dir "
         "the folder of a loaded world, whose id-map.json names it; exactly "
         "one. --once makes one pass and no schedule, and exits 1 where an "
         "agent met trouble. --agents names the agents to run, with commas; "
@@ -409,9 +411,11 @@ class Command(BaseCommand):
         "--limit of the commands that take one. --model stand-in runs "
         "every agent that calls a model with the stand-in, which calls "
         "nothing: the Inspection agent is then run only with --dir, whose "
-        "pictures the stand-in knows, and the Owner reply agent not at "
-        "all. Without it each command uses its own setting, calls its "
-        "model and spends money: --max-usd-a-day is then needed, the most "
+        "pictures the stand-in knows, and the Owner reply agent and the "
+        "homeowner assistant not at all. The homeowner assistant is left "
+        "out with a real model too while HA_ASSISTANT_STAND_IN is on, when "
+        "the stand-in reads each question as it is asked. Without "
+        "--model each command uses its own setting, calls its model and spends money: --max-usd-a-day is then needed, the most "
         "the calls made from this checkout may reserve in a day of UTC, "
         "by the spend ledger, and what is left of it is each command's own "
         "--max-usd. An agent whose command met trouble rests, a minute and "
