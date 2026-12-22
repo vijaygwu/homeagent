@@ -1,6 +1,5 @@
-"""The two tables of owners' questions in the database itself (criterion 1
-of docs/specs/m4-3-homeowner-assistant.md, part 1a's share), with rows
-written by raw SQL, around the commands. Every test is rolled back.
+"""The five tables of owners' questions in the database itself (criterion 1
+of docs/specs/m4-3-homeowner-assistant.md), with rows written by raw SQL, around the commands. Every test is rolled back.
 """
 
 from typing import Any
@@ -38,6 +37,9 @@ pytestmark = pytest.mark.django_db
 CHANGES = {
     "owner_question": "text = 'Other words.'",
     "owner_question_handling": "reply = 'Another reply.'",
+    "assistant_answer": "as_of = '2025-03-12'",
+    "assistant_reading": "disposition = 'refused'",
+    "person_asked": "created_at = now()",
 }
 
 
@@ -52,9 +54,9 @@ def _refused(table: str, row: dict[str, Any], constraint: str) -> None:
     assert constraint in str(caught.value)
 
 
-def test_both_tables_are_fenced_with_force(two_companies: TwoCompanies) -> None:
+def test_the_five_tables_are_fenced_with_force(two_companies: TwoCompanies) -> None:
     """protects=criterion 1: a company reads and writes only its own
-    questions and handlings;
+    questions and what stands beside them;
     fails_when=a table is not fenced with FORCE, or one company reads,
     or writes a row for, the other;
     no_claim=the shared test of the fence covers every policy's text.
@@ -85,7 +87,7 @@ def test_the_app_role_changes_and_deletes_nothing(
     two_companies: TwoCompanies, table: str
 ) -> None:
     """protects=criterion 1: the app role adds rows and no more;
-    fails_when=an UPDATE, a DELETE or a TRUNCATE of either table is
+    fails_when=an UPDATE, a DELETE or a TRUNCATE of a table is
     carried out;
     no_claim=the owner role is the next test's.
     """
@@ -101,9 +103,9 @@ def test_the_app_role_changes_and_deletes_nothing(
 
 
 def test_the_triggers_stand_for_every_role() -> None:
-    """protects=criterion 1: both tables refuse an UPDATE, a DELETE and a
+    """protects=criterion 1: each table refuses an UPDATE, a DELETE and a
     TRUNCATE for every role, the owner role among them;
-    fails_when=either trigger of either table is gone, is off, or runs on
+    fails_when=either trigger of a table is gone, is off, or runs on
     fewer of the three;
     no_claim=that the function raises is shown by the owner role's test.
     """

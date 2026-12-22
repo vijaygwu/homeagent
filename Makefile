@@ -424,6 +424,17 @@ inspection-tune-2: build
 owner-reply-golden: build
 	$(COMPOSE) run --rm server uv run manage.py build_owner_reply_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
+# Writes the golden file of the homeowner assistant beside world.json: 440
+# made-up questions in the sets test, dev and holdout-a, each with its
+# association, the figures of a home's account where it is sent with them,
+# and what is right for it (docs/specs/m4-3-homeowner-assistant.md). It
+# reads what the target above reads and changes none of it. For seed 1 at
+# full scale it also writes the page of the wordings and the cases of dev,
+# docs/evals/homeowner-assistant-wordings.md. Calls no model.
+.PHONY: homeowner-assistant-golden
+homeowner-assistant-golden: build
+	$(COMPOSE) run --rm server uv run manage.py build_homeowner_assistant_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE) $(if $(filter 1-full,$(SEED)-$(SCALE)),--page /repo/docs/evals/homeowner-assistant-wordings.md)
+
 # Writes the repair file of the agent that drafts replies to owners'
 # emails beside world.json: 299 made-up first replies to made-up emails in
 # the sets repair-test, repair-dev and repair-holdout, each the right

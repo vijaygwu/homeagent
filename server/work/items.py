@@ -50,7 +50,7 @@ reconciliation is current by the same module, an email's by
 `agents/api.py`, a violation's and a photograph's state by
 `inspections/status.py`, and an owner's email's by
 `correspondence/status.py`. An owner's question asked in the portal is new
-by the one rule of `assistant/status.py`, and an invoice a vendor sent
+or needs a person by the one rule of `assistant/status.py`, and an invoice a vendor sent
 waits by the one rule of `vendorportal/submissions.py`.
 `month_to_close` says a month looks ready; `close_period` still decides.
 
@@ -83,7 +83,7 @@ from agents.models import (
     QuestionnaireDraft,
 )
 from assistant.models import OwnerQuestion
-from assistant.status import owner_questions_not_finished
+from assistant.status import owner_questions_to_answer
 from audit.things import Call, Thing, things_of
 from correspondence.models import OwnerEmail, OwnerReplyDraft
 from correspondence.status import owner_emails_to_answer
@@ -405,6 +405,10 @@ def _first_proposals(scope: Scope) -> list[Item]:
             return "close"
         if proposal.id in owner_emails:
             return "owner_email"
+        # An answer the assistant proposed is decided on its question's page,
+        # and is known by its command too.
+        if proposal.command_name == "post_assistant_answer":
+            return "owner_question"
         # A proposed finding, a proposed closing and a proposed notice are
         # known by their command, whoever made them: no agent's row is asked.
         if proposal.command_name in _INSPECTION_COMMANDS:
@@ -413,9 +417,14 @@ def _first_proposals(scope: Scope) -> list[Item]:
 
     def of_thing(page: str, thing: Thing | None, name: str) -> UUID | None:
         """An id of the thing's own target, for a proposal that is decided
-        on the Inspections page: the item's work target is its thing's,
-        the photograph in its round or the violation."""
-        if page != "inspections" or thing is None or thing.target is None:
+        on the Inspections page or on an owner's question's: the item's
+        work target is its thing's, the photograph in its round, the
+        violation or the question."""
+        if (
+            page not in ("inspections", "owner_question")
+            or thing is None
+            or thing.target is None
+        ):
             return None
         value: UUID | None = getattr(thing.target, name)
         return value
@@ -445,6 +454,7 @@ def _first_proposals(scope: Scope) -> list[Item]:
             round_id=of_thing(page, thing, "round_id"),
             photograph_id=of_thing(page, thing, "photograph_id"),
             violation_id=of_thing(page, thing, "violation_id"),
+            question_id=of_thing(page, thing, "question_id"),
         )
         for proposal, thing in zip(proposals, things, strict=True)
         for page in [page_of(proposal)]
@@ -521,12 +531,10 @@ def _first_owner_emails() -> list[Item]:
 
 
 def _waiting_owner_questions(scope: Scope) -> QuerySet[OwnerQuestion]:
-    """The questions of the scope's associations that no person has
-    finished, by the one rule of `assistant/status.py`. A question belongs
+    """The questions of the scope's associations that a person has
+    to answer, by the one rule of `assistant/status.py`. A question belongs
     to the association of the home it is about."""
-    return _of_scope(
-        OwnerQuestion.objects.filter(owner_questions_not_finished()), scope
-    )
+    return _of_scope(OwnerQuestion.objects.filter(owner_questions_to_answer()), scope)
 
 
 def _owner_question_counts(scope: Scope) -> Counter[UUID]:

@@ -15,15 +15,22 @@ from actions.actor import CommandContext
 from actions.registry import (
     ADMIN_MANAGER_ACCOUNTANT,
     Command,
-    CommandPayload,
+    CommandError,
     register,
 )
-from assistant.commands import lock_login, person, refuse_if_finished
+from assistant.commands import (
+    FinishingPayload,
+    lock_login,
+    person,
+    refuse_if_answered_meanwhile,
+    refuse_if_finished,
+)
 from assistant.models import OwnerQuestion, OwnerQuestionHandling
+from assistant.status import owner_question_status, standings_of
 
 
-class CloseOwnerQuestionPayload(CommandPayload):
-    question_id: UUID
+class CloseOwnerQuestionPayload(FinishingPayload):
+    """The question alone, and the answer the page showed."""
 
 
 class CloseOwnerQuestionResult(BaseModel):
@@ -58,6 +65,11 @@ class CloseOwnerQuestion(Command):
         question = OwnerQuestion.objects.get(pk=payload.question_id)
         lock_login(question.portal_user_id)
         refuse_if_finished(question.id)
+        refuse_if_answered_meanwhile(question.id, payload.answer_seen)
+        # The assistant answered it and nothing is left: nothing to close.
+        standing = standings_of([question.id])[question.id]
+        if owner_question_status(standing) == "answered":
+            raise CommandError("nothing_open")
         row = OwnerQuestionHandling.objects.create(
             company_id=ctx.company_id,
             question_id=question.id,

@@ -1,6 +1,6 @@
 # Plan: part 1b of the homeowner assistant
 
-Spec: `docs/specs/m4-3-homeowner-assistant.md`. The founder approved its shared-folder changes for part 1b on 2026-12-22: the assistant app's second migration, two names in `CONTROL_COMMANDS`, the agent's name in `server/accounts/names.py` with one migration, and the shared tests those three touch. Any other shared change stops the work and is asked for. No model is called, `ANTHROPIC_API_KEY` stays empty, and `agent_may_execute` of `post_assistant_answer` stays False.
+Spec: `docs/specs/m4-3-homeowner-assistant.md`. The founder approved its shared-folder changes for part 1b on 2026-12-22: the assistant app's second migration, two names in `CONTROL_COMMANDS`, the agent's name in `server/accounts/names.py` with one migration. Any other shared change stops the work and is asked for: `server/tenancy/tests/test_fence.py`, which lists every fenced table, is one, and was not among those approved. No model is called, `ANTHROPIC_API_KEY` stays empty, and `agent_may_execute` of `post_assistant_answer` stays False.
 
 ## The parts
 

@@ -28,6 +28,24 @@ TESTING = os.environ.get("HA_TESTING") == "1"
 # copy never has it on: HA_HTTPS=1 refuses it, below.
 PHOTOGRAPH_UPLOADS = os.environ.get("HA_PHOTOGRAPH_UPLOADS") == "1"
 
+
+def _assistant_stand_in() -> bool:
+    """Whether an owner's question is answered inside its own request by the
+    homeowner assistant's stand-in, which calls no model: on where
+    HA_ASSISTANT_STAND_IN is unset, empty or 1, and off where it is 0, when
+    the assistant's runner answers. Nothing else is a value of it."""
+    value = os.environ.get("HA_ASSISTANT_STAND_IN", "")
+    if value not in ("", "0", "1"):
+        raise ImproperlyConfigured(
+            "HA_ASSISTANT_STAND_IN is not empty, not the digit zero and not "
+            "the digit one"
+        )
+    return value != "0"
+
+
+# A hosted copy never has it off: HA_HTTPS=1 refuses it, below.
+ASSISTANT_STAND_IN = _assistant_stand_in()
+
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "server", "web"]
 CSRF_TRUSTED_ORIGINS = [
     f"http://localhost:{os.environ.get('HA_WEB_PORT', '5173')}",
@@ -75,8 +93,9 @@ def _https() -> bool:
 def _refuse_on_a_host() -> None:
     """What a copy on the internet must not run on: a secret that is in git,
     a key that can spend, a key that sends an eval's calls to be read
-    elsewhere, the switch that is for tests alone, and the switch that
-    lets a person add a photograph."""
+    elsewhere, the switch that is for tests alone, the switch that
+    lets a person add a photograph, and a homeowner assistant that waits
+    for a runner."""
     for name in _secrets:
         if os.environ.get(name, "").startswith(_development_secret):
             raise ImproperlyConfigured(
@@ -103,6 +122,11 @@ def _refuse_on_a_host() -> None:
             "HA_PHOTOGRAPH_UPLOADS is 1; HA_HTTPS=1 refuses it, since a "
             "hosted copy takes in no photograph from a person"
         )
+    if not ASSISTANT_STAND_IN:
+        raise ImproperlyConfigured(
+            "HA_ASSISTANT_STAND_IN is 0; HA_HTTPS=1 refuses it, since a "
+            "hosted copy runs no worker to answer an owner's question"
+        )
 
 
 def _screens_dir() -> Path | None:
@@ -117,8 +141,8 @@ def _screens_dir() -> Path | None:
 
 # HA_HTTPS=1 is a copy behind a host's edge, which serves HTTPS: the cookies
 # are marked Secure, the local names are left out, and the development
-# secrets, a model key, a Braintrust key, the testing switch and the switch
-# for photographs are refused.
+# secrets, a model key, a Braintrust key, the testing switch, the switch
+# for photographs and the assistant without its stand-in are refused.
 # Nothing here redirects to HTTPS or trusts a header of a proxy: the server
 # itself sees plain HTTP, and a redirect would turn the host's health check
 # away.
@@ -279,6 +303,12 @@ INSPECTION_AGENT_MODEL = (
 # other agents' are.
 OWNER_REPLY_AGENT_MODEL = (
     os.environ.get("HA_OWNER_REPLY_AGENT_MODEL") or "claude-opus-5-5"
+)
+# The model the homeowner assistant calls to pick what answers an owner's
+# question, with the same default, read and passed to the containers as the
+# other agents' are.
+HOMEOWNER_ASSISTANT_MODEL = (
+    os.environ.get("HA_HOMEOWNER_ASSISTANT_MODEL") or "claude-opus-5-5"
 )
 # Where the worker of the work that starts by itself finds Temporal's
 # server (docs/specs/s2-work-on-temporal.md): the development stack's own

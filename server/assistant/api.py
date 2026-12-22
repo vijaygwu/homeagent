@@ -1,14 +1,15 @@
 """The endpoints of owners' questions
 (docs/specs/m4-3-homeowner-assistant.md, "Endpoints").
 
-Three are the owner's, behind an owner's session: their questions, one of
-them, and asking one. An owner reads only what their own login asked, and
+Four are the owner's, behind an owner's session: their questions, one of
+them, asking one, and asking for a person after an answer. An owner reads only what their own login asked, and
 only of homes they own today, by the database's date. A question of another
 login, a co-owner's among them, of a home no longer owned, of another
 company and one that does not exist each answer the same 404. Whose
 question it is comes from the session, and which home it is about from the
 owner's own choice: the question's text says neither. An owner's answer
-holds no staff member's name. Every answer is marked not to be stored.
+holds no staff member's name, no model's name and nothing of what the
+assistant left out or why. Every answer is marked not to be stored.
 
 Two are the staff's, behind a staff session: the list and one question.
 They read, and write no row and no audit entry. A person finishes a
@@ -18,6 +19,7 @@ A question's and a reply's text are data: sent as they are stored, for a
 page to show as text.
 """
 
+import dataclasses
 import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -31,16 +33,21 @@ from pydantic import AfterValidator, ConfigDict, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
-from assistant.asking import ask
-from assistant.models import MAX_QUESTION_LENGTH, OwnerQuestion, OwnerQuestionHandling
+from assistant import shown
+from assistant.asking import ask, ask_for_a_person
+from assistant.commands.post_assistant_answer import AnswerPickPayload
+from assistant.models import MAX_QUESTION_LENGTH, AssistantAnswer, OwnerQuestion
 from assistant.status import (
     OwnerQuestionStatus,
     OwnerState,
+    Standing,
     owner_question_status,
     owner_questions_not_finished,
     owner_questions_with_status,
     owner_state,
+    standings_of,
 )
+from assistant.suggested import SUGGESTED_TEXTS
 
 # A staff member's label is read through this module at the time a reading
 # is asked (name rule 2).
@@ -95,6 +102,39 @@ class PortalQuestionReplyOut(Schema):
     day: datetime.date
 
 
+class AnswerFigureOut(Schema):
+    name: str
+    text: str
+    value: str
+
+
+class AnswerSectionPartOut(Schema):
+    """A section quoted. Everything but the last two is as it was posted."""
+
+    kind: Literal["section"]
+    title: str
+    section_number: str
+    heading: str
+    quotation: str
+    # The section's whole text, and whether an amendment has replaced it.
+    section_text: str
+    replaced: bool
+
+
+class AnswerFiguresPartOut(Schema):
+    kind: Literal["figures"]
+    figures: list[AnswerFigureOut]
+
+
+AnswerPartOut = AnswerSectionPartOut | AnswerFiguresPartOut
+
+
+class PortalAnswerOut(Schema):
+    parts: list[AnswerPartOut]
+    # The day the figures are of.
+    as_of: datetime.date
+
+
 class PortalQuestionOut(Schema):
     """One of the owner's own questions, as their page shows it."""
 
@@ -103,13 +143,21 @@ class PortalQuestionOut(Schema):
     asked_on: datetime.date
     text: str
     state: OwnerState
-    # The staff's reply, for the state `answered`.
+    # The assistant's answer, shown whatever the state.
+    answer: PortalAnswerOut | None
+    # Whether the owner has asked for a person after that answer, and
+    # whether they may.
+    person_asked: bool
+    may_ask_for_a_person: bool
+    # The staff's reply, where a person wrote one.
     reply: PortalQuestionReplyOut | None
 
 
 class PortalQuestionPage(Schema):
     items: list[PortalQuestionOut]
     next_cursor: str | None
+    # The questions the page offers as buttons.
+    suggested: list[str]
 
 
 class PortalQuestionRefusedOut(Schema):
@@ -127,31 +175,30 @@ def _own_questions(login: PortalUser) -> QuerySet[OwnerQuestion]:
     ).select_related("unit")
 
 
-def _handlings(
-    questions: list[OwnerQuestion],
-) -> dict[UUID, OwnerQuestionHandling]:
-    """What a person did with each of these questions, with one statement."""
-    return {
-        handling.question_id: handling
-        for handling in OwnerQuestionHandling.objects.filter(
-            question_id__in=[question.id for question in questions]
-        )
-    }
-
-
 def _portal_out(questions: list[OwnerQuestion]) -> list[dict[str, Any]]:
-    handlings = _handlings(questions)
+    standings = standings_of(question.id for question in questions)
+    read = shown.Papers()
     items = []
     for question in questions:
-        handling = handlings.get(question.id)
-        status = owner_question_status(None if handling is None else handling.kind)
+        standing = standings[question.id]
+        answer, handling = standing.answer, standing.handling
         items.append(
             {
                 "id": question.id,
                 "unit": {"id": question.unit_id, "label": question.unit.label},
                 "asked_on": question.asked_on,
                 "text": question.text,
-                "state": owner_state(status),
+                "state": owner_state(owner_question_status(standing)),
+                "answer": None
+                if answer is None
+                else {
+                    "parts": shown.posted_parts(answer.parts, read),
+                    "as_of": answer.as_of,
+                },
+                "person_asked": standing.person_asked,
+                "may_ask_for_a_person": answer is not None
+                and handling is None
+                and not standing.person_asked,
                 "reply": None
                 if handling is None or handling.reply is None
                 else {
@@ -173,7 +220,11 @@ def list_own_questions(
     page, next_cursor = page_newest_first(
         _own_questions(request.auth), "created_at", params.cursor, params.limit
     )
-    return {"items": _portal_out(page), "next_cursor": next_cursor}
+    return {
+        "items": _portal_out(page),
+        "next_cursor": next_cursor,
+        "suggested": list(SUGGESTED_TEXTS),
+    }
 
 
 @router.post(
@@ -220,12 +271,50 @@ def own_question(request: PortalRequest, question_id: UUID) -> Status[dict[str, 
     return Status(200, _portal_out(found)[0])
 
 
+@router.post(
+    "/portal/questions/{question_id}/person",
+    auth=PortalSessionAuth(),
+    response={
+        200: PortalQuestionOut,
+        404: DetailOut,
+        409: PortalQuestionRefusedOut,
+        500: DetailOut,
+    },
+)
+@decorate_view(csrf_protect, never_cache)
+def ask_for_a_person_after_an_answer(
+    request: PortalRequest, question_id: UUID
+) -> Status[dict[str, Any]]:
+    """Send one of the owner's own answered questions to the staff. The
+    answer stays on the page. Pressed twice, it is sent once."""
+    own = _own_questions(request.auth).filter(pk=question_id)
+    if not own.exists():
+        return Status(404, _NOT_FOUND)
+    outcome = ask_for_a_person(request.auth, question_id)
+    if outcome.outcome == "rejected_invalid":
+        return Status(409, {"error": str(outcome.error_code)})
+    if outcome.outcome != "executed":
+        return Status(500, {"detail": "internal error"})
+    return Status(200, _portal_out(list(own))[0])
+
+
 # --- For staff ----------------------------------------------------------------------
 
 
 class OwnerQuestionListParams(Schema):
     # `waiting` is the questions that are not finished, and no status.
-    status: Literal["new", "replied", "closed", "waiting"] | None = None
+    status: (
+        Literal[
+            "new",
+            "to_approve",
+            "needs_person",
+            "answered",
+            "replied",
+            "closed",
+            "waiting",
+        ]
+        | None
+    ) = None
     association_id: UUID | None = None
     cursor: str | None = None
     limit: int = Field(50, ge=1, le=200)
@@ -259,12 +348,49 @@ class OwnerQuestionHandlingOut(Schema):
     at: str
 
 
+class OwnerQuestionAnswerOut(Schema):
+    # What a reply or a closing names as `answer_seen`.
+    id: UUID
+    parts: list[AnswerPartOut]
+    as_of: datetime.date
+    # The label of the person who posted it, or the agent's name.
+    by: str
+    at: str
+
+
+class OwnerQuestionDraftOut(Schema):
+    """An answer the assistant proposed, which waits for a person."""
+
+    proposal_id: UUID
+    parts: list[AnswerPartOut]
+    # The same with the figures of now, for a page to show and to post.
+    parts_now: list[AnswerPartOut]
+    picks_now: list[AnswerPickPayload]
+    figures_changed: bool
+    as_of: datetime.date
+    # Why it can no longer be approved, or null.
+    stopped_by: (
+        Literal[
+            "answered",
+            "replied",
+            "closed",
+            "not_the_askers_home",
+            "replaced_source",
+        ]
+        | None
+    )
+
+
 class OwnerQuestionDetailOut(OwnerQuestionOut):
     # ISO 8601 in UTC with six microsecond digits.
     asked_at: str
     # Whether the asker owns the home today. An owner who no longer does
     # reads neither the question nor its reply.
     asker_owns_home: bool
+    # Why a person is needed, as names the page puts in words.
+    why: list[str]
+    draft: OwnerQuestionDraftOut | None
+    answer: OwnerQuestionAnswerOut | None
     handling: OwnerQuestionHandlingOut | None
 
 
@@ -276,13 +402,11 @@ def _with_names() -> QuerySet[OwnerQuestion]:
     )
 
 
-def _row(
-    question: OwnerQuestion, handling: OwnerQuestionHandling | None
-) -> dict[str, Any]:
+def _row(question: OwnerQuestion, standing: Standing) -> dict[str, Any]:
     return {
         "id": question.id,
         "asked_on": question.asked_on,
-        "status": owner_question_status(None if handling is None else handling.kind),
+        "status": owner_question_status(standing),
         "association_id": question.association_id,
         "association_name": question.association.name,
         "unit_id": question.unit_id,
@@ -292,14 +416,23 @@ def _row(
     }
 
 
+def _posted_by(answer: AssistantAnswer, labels: dict[UUID, str]) -> str:
+    """The person who approved or posted an answer, or the agent where it
+    posted alone: the database holds exactly one of the two."""
+    if answer.staff_user_id is not None:
+        return labels[answer.staff_user_id]
+    assert answer.agent is not None
+    return answer.agent.name
+
+
 @router.get("/owner-questions", auth=StaffSessionAuth(), response=OwnerQuestionPage)
 def list_owner_questions(
     request: StaffRequest, params: Query[OwnerQuestionListParams]
 ) -> dict[str, Any]:
     """The company's owners' questions, newest first, one page at a time:
     all of them, those of one status, or with `waiting` those that are not
-    finished, and of one association where one is given. Two statements for
-    a page of any size: the page, and what a person did with each."""
+    finished, and of one association where one is given. Five statements
+    for a page of any size: the page, and what stands beside its questions."""
     questions = _with_names()
     if params.status == "waiting":
         questions = questions.filter(owner_questions_not_finished())
@@ -310,9 +443,9 @@ def list_owner_questions(
     page, next_cursor = page_newest_first(
         questions, "created_at", params.cursor, params.limit
     )
-    handlings = _handlings(page)
+    standings = standings_of(question.id for question in page)
     return {
-        "items": [_row(question, handlings.get(question.id)) for question in page],
+        "items": [_row(question, standings[question.id]) for question in page],
         "next_cursor": next_cursor,
     }
 
@@ -323,22 +456,38 @@ def list_owner_questions(
     response={200: OwnerQuestionDetailOut, 404: DetailOut},
 )
 def owner_question(request: StaffRequest, question_id: UUID) -> Status[dict[str, Any]]:
-    """One question: its text, who asked it, of which home, and what a
-    person did with it."""
+    """One question: its text, who asked it, of which home, what the
+    assistant made of it, its answer, and what a person did with it."""
     question = _with_names().filter(pk=question_id).first()
     if question is None:
         return Status(404, _NOT_FOUND)
-    handling = _handlings([question]).get(question.id)
+    standing = standings_of([question.id])[question.id]
+    handling, answer = standing.handling, standing.answer
     labels = audit_api.staff_labels(
-        [] if handling is None else [handling.staff_user_id]
+        row.staff_user_id
+        for row in (handling, answer)
+        if row is not None and row.staff_user_id is not None
     )
+    read = shown.Papers()
+    draft = shown.draft_of(question, standing, read)
     owned = ownership.units_owned_today(question.portal_user.person_id)
     return Status(
         200,
         {
-            **_row(question, handling),
+            **_row(question, standing),
             "asked_at": iso_utc(question.created_at),
             "asker_owns_home": question.unit_id in owned,
+            "why": shown.why_a_person(standing),
+            "draft": None if draft is None else dataclasses.asdict(draft),
+            "answer": None
+            if answer is None
+            else {
+                "id": answer.id,
+                "parts": shown.posted_parts(answer.parts, read),
+                "as_of": answer.as_of,
+                "by": _posted_by(answer, labels),
+                "at": iso_utc(answer.created_at),
+            },
             "handling": None
             if handling is None
             else {
