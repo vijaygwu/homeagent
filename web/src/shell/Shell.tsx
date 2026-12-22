@@ -4,7 +4,7 @@
 // the address alone, and asks the server two things and no other. On a
 // page of an association it draws the header of
 // docs/specs/u1-the-association-in-view.md above the tabs, which asks one
-// reading to say which association a person is in. And beside four of
+// reading to say which association a person is in. And beside six of
 // its links it shows how many things wait there, from the one reading
 // `./waiting.ts` holds, which says when it is asked
 // (docs/specs/u5-rows-that-name-the-thing.md). Below 900px the links
@@ -17,6 +17,7 @@ import { NOT_FINISHED } from "../states";
 import { AssociationHeader } from "./AssociationHeader";
 import {
   AgentsIcon,
+  ArchitecturalRequestsIcon,
   AssociationsIcon,
   AuditIcon,
   InboxIcon,
@@ -32,20 +33,22 @@ import {
 import { useWaiting, type Waiting } from "./waiting";
 
 /**
- * The eleven places of the side navigation, in its order. A place is marked
+ * The twelve places of the side navigation, in its order. A place is marked
  * on its own address and on every address under it: the run of an agent is
  * under `/agents`, as the pages of an association are under
  * `/associations`. A vendor belongs to the company and to no association,
  * so a vendor's page is under `/vendors` and has no tabs.
  *
- * Five places show how many things wait there: `counts` names the figures
+ * Six places show how many things wait there: `counts` names the figures
  * of the shell's reading that are the place's own, the numbers its page
  * counts, and the shell adds them. The invoice inbox has two, one for each
  * of its tabs (docs/specs/m3-6-a-vendor-sends-an-invoice.md), and every
  * other place one. The seventh, the owners' emails, counts those that are not
  * finished (docs/specs/m4-2-1-owner-emails.md), and so does the eighth, the
  * questions owners asked in the portal
- * (docs/specs/m4-3-homeowner-assistant.md). The eleventh, the staff, counts
+ * (docs/specs/m4-3-homeowner-assistant.md), and the ninth, what they asked
+ * to change about their homes
+ * (docs/specs/m2-3-architectural-requests.md). The twelfth, the staff, counts
  * nothing (docs/specs/n1-names-and-records.md).
  */
 const PLACES: {
@@ -82,6 +85,12 @@ const PLACES: {
     Icon: OwnerQuestionsIcon,
     counts: ["owner_questions"],
   },
+  {
+    to: "/architectural-requests",
+    label: "Architectural requests",
+    Icon: ArchitecturalRequestsIcon,
+    counts: ["architectural_requests"],
+  },
   { to: "/agents", label: "Agents", Icon: AgentsIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
   { to: "/staff", label: "Staff", Icon: StaffIcon },
@@ -90,7 +99,7 @@ const PLACES: {
 /**
  * What a count counts, in words that follow the number for assistive
  * technology and are not drawn. Work counts its items, as Today writes a
- * square. The four lists count what is not finished, the word their
+ * square. The five lists count what is not finished, the word their
  * filters open on, which is the one table's.
  */
 function countedAs(counts: readonly (keyof Waiting)[], count: number): string {

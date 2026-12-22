@@ -11,6 +11,7 @@ import { commandPhrase } from "./commands";
 
 import { dayInWords, monthInWords } from "./dates";
 import { formatCents } from "./money";
+import { architecturalRequestAddress } from "./pages/architectural-requests/reading";
 import {
   roundAddress,
   rulesAddress,
@@ -197,5 +198,9 @@ export function thingAddress(target: ThingTarget): string {
       // The own address of an invoice a vendor sent, which the page's own
       // file writes (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
       return submissionAddress(target.submission_id);
+    case "architectural_request":
+      // An architectural request's own address, which the page's own file
+      // writes (docs/specs/m2-3-architectural-requests.md).
+      return architecturalRequestAddress(target.architectural_request_id);
   }
 }

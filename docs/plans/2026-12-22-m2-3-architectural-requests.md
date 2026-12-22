@@ -46,7 +46,7 @@ Days are `YYYY-MM-DD`, times ISO 8601 in UTC with six digits, as elsewhere. `Kin
 - `may_correct`: something stands and no later request follows
 - `company_name`
 
-The commands, by `POST /api/actions/<name>` as every page sends one:
+The commands, by `POST /commands/<name>` as every page sends one:
 
 - `record_architectural_decide_by_day` {`request_id`, `day`}
 - `decide_architectural_request` {`request_id`, `replaces_id`, `outcome`, `decided_by`, `decided_on`, `document_id`, `section_number`, `text`}, a field that does not go with the outcome null

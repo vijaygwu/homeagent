@@ -15,11 +15,17 @@ is an empty one.
 """
 
 import datetime
+from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
 from accounts.auth import StaffRequest
-from documents.api import list_documents, read_document
+from documents.api import (
+    CitedSection,
+    list_documents,
+    read_document,
+    read_sections,
+)
 
 
 @dataclass(frozen=True)
@@ -104,3 +110,12 @@ def documents_of(association_id: UUID) -> list[DocumentRead]:
         if document is not None:
             documents.append(document)
     return documents
+
+
+def sections(
+    cited: Iterable[tuple[UUID, str]],
+) -> dict[tuple[UUID, str], CitedSection]:
+    """The sections named by these pairs of a document and a number, of any
+    number of documents, with the same few statements: `read_sections` of
+    the documents piece, called as it is."""
+    return read_sections(cited)

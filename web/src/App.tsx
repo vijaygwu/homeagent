@@ -5,6 +5,7 @@ import { api, type StaffUser } from "./api/client";
 import { AgentRuns } from "./pages/AgentRuns";
 import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
+import { ArchitecturalRequests } from "./pages/architectural-requests/ArchitecturalRequests";
 import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
 import { BoardPacket } from "./pages/BoardPacket";
@@ -192,6 +193,16 @@ export function App() {
       <Route
         path="/owner-questions/:questionId"
         element={signedInPage(<OwnerQuestions />)}
+      />
+      {/* What owners asked to change about their homes, and one of them open
+          beside the list (docs/specs/m2-3-architectural-requests.md). */}
+      <Route
+        path="/architectural-requests"
+        element={signedInPage(<ArchitecturalRequests />)}
+      />
+      <Route
+        path="/architectural-requests/:requestId"
+        element={signedInPage(<ArchitecturalRequests />)}
       />
       <Route path="/vendors" element={signedInPage(<Vendors />)} />
       <Route path="/vendors/:vendorId" element={signedInPage(<Vendor />)} />

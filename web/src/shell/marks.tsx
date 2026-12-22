@@ -1,4 +1,4 @@
-// The mark of homeagent, the ten icons of the side navigation and the
+// The mark of homeagent, the twelve icons of the side navigation and the
 // arrow of a sorted column, drawn here as SVG for this product: no font,
 // image or icon file is used. Each is decoration: it is hidden from
 // assistive technology and holds no text, so a link's or a heading's name
@@ -127,6 +127,18 @@ export function OwnerQuestionsIcon() {
       <path d="M5.5 9.6v8.9h7" />
       <path d="M15.4 12.4a2.3 2.3 0 1 1 3.4 2c-.7.4-1.2.9-1.2 1.7" />
       <path d="M17.6 18.9v.01" />
+    </Icon>
+  );
+}
+
+/** A house with a pencil beside it: the requests to change the outside of a
+ * home. */
+export function ArchitecturalRequestsIcon() {
+  return (
+    <Icon>
+      <path d="M3.5 11 10 5.5l4 3.4" />
+      <path d="M5.5 9.6v8.9h5" />
+      <path d="M13.6 19.6l.6-2.7 5-5a1.45 1.45 0 0 1 2.1 2.1l-5 5z" />
     </Icon>
   );
 }

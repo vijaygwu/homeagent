@@ -13,6 +13,9 @@ import pytest
 
 from actions.registry import CONTROL_COMMANDS, registered_commands
 from actions.tests.world import World, post_command, table_counts, table_rows
+from architectural.tests.raw_rows import (
+    one_of_each as one_of_each_of_architectural_requests,
+)
 from assistant.tests.raw_rows import one_of_each as one_of_each_of_questions
 from audit.models import AuditEntry
 from conftest import CompanyData, TwoCompanies, executed, staff_actor
@@ -136,7 +139,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
         assert name not in CONTROL_COMMANDS
     assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
     assert ADMIN_ACCOUNTANT == {"admin", "accountant"}
-    # Nothing outside the thirteen command packages is registered.
+    # Nothing outside the fourteen command packages is registered.
     assert all(
         command.__module__.startswith(
             (
@@ -153,6 +156,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
                 "correspondence.commands.",
                 "assistant.commands.",
                 "vendorportal.commands.",
+                "architectural.commands.",
             )
         )
         for command in registered_commands().values()
@@ -520,6 +524,10 @@ def test_cross_company_ledger_commands(
     # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): B is given one of
     # each, for its own vendor.
     one_of_each_of_vendor_portal(b.id)
+    # Nor of the three tables of architectural requests
+    # (docs/specs/m2-3-architectural-requests.md): B is given one of
+    # each.
+    one_of_each_of_architectural_requests(b.id, b.association_ids[0], b.unit_ids[0])
     b_before = table_rows()
     assert all(b_before.values())
 

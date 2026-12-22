@@ -37,6 +37,7 @@ const FOLDER = "e2e-owner-questions";
 // photographs are numbered after this one's
 // (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
 const NEXT = "e2e-vendor-submissions";
+const LAST = "e2e-architectural-requests";
 const OWN = `${FOLDER}/owner-questions.spec.ts`;
 const RUN_WITH =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config";
@@ -52,11 +53,11 @@ function others(): string[] {
 // page, the button that sends, and the classes of the staff's pane.
 const ASKS = /\/portal\/ask|Send question|owner-question-/;
 
-// protects=every other browser file meets a company in which no owner has asked a question: none names the owner's page, the button that sends a question or a class of the staff's pane; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after its own script, which stands directly after the violations' run, and directly before the run of the vendors' invoices, which stands directly before the inbox's;
+// protects=every other browser file meets a company in which no owner has asked a question: none names the owner's page, the button that sends a question or a class of the staff's pane; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after its own script, which stands directly after the violations' run, and directly before the run of the vendors' invoices, which stands directly before the architectural requests', which stands directly before the inbox's;
 // fails_when=a browser file of another folder names one of the three; the folder holds another file or none; the config sets anything but `testDir`; or `make check` runs the file twice, never, or in another place;
 // no_claim=the files are read as text: a file that came to the owner's page by the words of its link alone would not be seen. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of the owners' questions runs alone, after the violations' and before the vendors' invoices' and the inbox's", () => {
-  expect(others()).toHaveLength(9);
+  expect(others()).toHaveLength(10);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       expect(ASKS.test(read(`${folder}/${name}`)), `${folder}/${name}`).toBe(
@@ -89,11 +90,14 @@ test("the browser file of the owners' questions runs alone, after the violations
   expect(lines[place + 1]).toBe(
     `${RUN_WITH} playwright.vendor-submissions.config.ts`,
   );
-  expect(lines[place + 2]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
+  expect(lines[place + 2]).toBe(
+    `${RUN_WITH} playwright.architectural-requests.config.ts`,
+  );
+  expect(lines[place + 3]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
 });
 
 // protects=the four photographs of this piece are numbered after the last of the browser files before it, `119`, around the two of the vendors' invoices, whose file took `122` and `123` first, and the file holds a run to its list;
-// fails_when=the file names another photograph than the four or one twice, no longer holds what a run took to its list, or another browser file but the vendors' invoices' names a photograph numbered 120 or above, or that one names another than 122 and 123;
+// fails_when=the file names another photograph than the four or one twice, no longer holds what a run took to its list, or another browser file but the two after it names a photograph numbered 120 or above, or those name others than 122 and 123, and 126 and 127;
 // no_claim=what a photograph shows is judged by eye.
 test("the browser file of the owners' questions names its four photographs", () => {
   const own = read(OWN);
@@ -114,8 +118,11 @@ test("the browser file of the owners' questions names its four photographs", () 
         ...read(`${folder}/${name}`).matchAll(/"(\d{2,3})-[a-z][a-z0-9-]*"/g),
       ])
       .map((found) => Number(found[1]));
-  const before = others().filter((folder) => folder !== NEXT);
+  const before = others().filter(
+    (folder) => folder !== NEXT && folder !== LAST,
+  );
   expect(before).toHaveLength(8);
   expect(Math.max(...before.flatMap(numbersIn))).toBe(119);
   expect(numbersIn(NEXT)).toEqual([122, 123]);
+  expect(numbersIn(LAST)).toEqual([126, 127]);
 });

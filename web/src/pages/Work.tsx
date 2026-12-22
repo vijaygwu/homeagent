@@ -23,6 +23,7 @@ import { dueState, EMAIL, pillClass, RECONCILIATION } from "../states";
 import { amountInWords, BETWEEN, ThingWords } from "../things";
 import { today } from "../today";
 import { KIND_WORDS, type Kind, kindCount, kindOf } from "../work";
+import { architecturalRequestAddress } from "./architectural-requests/reading";
 import {
   roundAddress,
   violationAddress,
@@ -116,6 +117,10 @@ export function addressOf(target: Target): string | null {
       // its bill or returns it
       // (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
       return submissionAddress(target.submission_id);
+    case "architectural_request":
+      // An architectural request's own address, where a person records what
+      // was decided (docs/specs/m2-3-architectural-requests.md).
+      return architecturalRequestAddress(target.architectural_request_id);
   }
 }
 
@@ -157,9 +162,9 @@ function what(kind: Kind, item: Item): string {
     // by the words the pages have for an email with none.
     return item.title ?? "(no subject)";
   }
-  if (kind === "owner_question") {
-    // A question is named by the home it is about: nothing of its text is
-    // sent here.
+  if (kind === "owner_question" || kind === "architectural_request") {
+    // A question and a request are named by the home they are about: nothing
+    // of their text is sent here.
     return `Home ${item.title ?? ""}`;
   }
   if (kind === "proposal") {
@@ -248,6 +253,23 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
     case "owner_question":
       // A question holds its home, which names it, and the day it was asked.
       return null;
+    case "architectural_request":
+      // A request holds its home, which names it, the day it was sent and
+      // the day to decide it by.
+      return null;
+  }
+}
+
+/** What stands before the day an item is due by. */
+function dueWords(kind: Kind): string {
+  switch (kind) {
+    case "bill_to_approve":
+    case "bill_to_pay":
+      return "First due";
+    case "architectural_request":
+      return "Decide by";
+    default:
+      return "Return by";
   }
 }
 
@@ -259,7 +281,8 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
  * under that, each part a block of its own: a line of bills "First due"
  * and the day its first bill is due; the proposal of a questionnaire's
  * draft the day it was proposed and, under it, "Return by" and the
- * questionnaire's day; and under either the amber pill
+ * questionnaire's day; an architectural request the day it was sent and, under it,
+ * "Decide by" and that day; and under each the amber pill
  * `web/src/states.ts` gives, where the reader's own day `on` is after
  * that day. An item on Work waits, so the state is asked with `waits`
  * true. On a line of bills the pill says that the bill due first is
@@ -276,7 +299,6 @@ function DayCell({ kind, item, on }: { kind: Kind; item: Item; on: string }) {
   if (item.due === null || item.due === undefined) {
     return <>{day}</>;
   }
-  const line = kind === "bill_to_approve" || kind === "bill_to_pay";
   const mark = dueState(item.due, on, true);
   return (
     <>
@@ -288,7 +310,7 @@ function DayCell({ kind, item, on }: { kind: Kind; item: Item; on: string }) {
       {/* The words and the day each stay whole, and the line may break
           between the two: the cell keeps its width. */}
       <span className="day-line">
-        <span className="nowrap">{line ? "First due" : "Return by"}</span>{" "}
+        <span className="nowrap">{dueWords(kind)}</span>{" "}
         <span className="nowrap">{dayInWords(item.due)}</span>
       </span>
       {mark !== null && <span className={pillClass(mark)}>{mark.text}</span>}

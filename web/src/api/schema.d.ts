@@ -70,6 +70,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/architectural-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Architectural Requests
+         * @description The company's architectural requests, one page at a time: those that
+         *     wait by the day to decide by, those of another status or all of them
+         *     newest first, and of one association where one is given. Two statements
+         *     for a page of any size: the page, and what was recorded of its
+         *     requests.
+         */
+        get: operations["architectural_api_list_architectural_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/architectural-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Architectural Request
+         * @description One request: what the owner wrote, the requests linked to it, the
+         *     others of its home, the day to decide by, and everything recorded of
+         *     it.
+         */
+        get: operations["architectural_api_architectural_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations": {
         parameters: {
             query?: never;
@@ -1177,6 +1223,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/decide_architectural_request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Decide Architectural Request
+         * @description Run the decide_architectural_request command as the signed-in staff user.
+         */
+        post: operations["command_decide_architectural_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/finalize_lender_questionnaire": {
         parameters: {
             query?: never;
@@ -1777,6 +1843,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_architectural_decide_by_day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Architectural Decide By Day
+         * @description Run the record_architectural_decide_by_day command as the signed-in staff user.
+         */
+        post: operations["command_record_architectural_decide_by_day"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_bank_item": {
         parameters: {
             query?: never;
@@ -2357,6 +2443,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/submit_architectural_request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Submit Architectural Request
+         * @description Run the submit_architectural_request command as the signed-in staff user.
+         */
+        post: operations["command_submit_architectural_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/submit_vendor_invoice": {
         parameters: {
             query?: never;
@@ -2849,6 +2955,33 @@ export interface paths {
          *     browser was signed in as before.
          */
         post: operations["portal_api_activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/architectural-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Own Architectural Requests
+         * @description The signed-in owner's own requests, newest first, a page at a
+         *     time.
+         */
+        get: operations["architectural_api_list_own_architectural_requests"];
+        put?: never;
+        /**
+         * Send Architectural Request
+         * @description Send a request about a home the owner owns today. A home that is not
+         *     theirs answers 404, whether or not it exists, and an earlier request
+         *     that is not theirs cannot be followed, whether or not it exists.
+         */
+        post: operations["architectural_api_send_architectural_request"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3591,10 +3724,10 @@ export interface paths {
         };
         /**
          * Waiting
-         * @description The six counts of the shell. `work` is a whole count of the
+         * @description The seven counts of the shell. `work` is a whole count of the
          *     board, by `tally`: the sum of the queue's counts under no scope, and
-         *     the sum of the board's `totals`. The five lists are counted by the
-         *     condition each gives `status=waiting`. The six rules are read by
+         *     the sum of the board's `totals`. The six lists are counted by the
+         *     condition each gives `status=waiting`. The seven rules are read by
          *     their names when this is asked. It reads, and it reads no name.
          */
         get: operations["work_api_waiting"];
@@ -4041,6 +4174,231 @@ export interface components {
              * Format: date
              */
             approved_on: string;
+        };
+        /** ArchitecturalDecideByOut */
+        ArchitecturalDecideByOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /** ArchitecturalDetailOut */
+        ArchitecturalDetailOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Company Name */
+            company_name: string;
+            /** Decide By */
+            decide_by: string | null;
+            decide_by_record: components["schemas"]["ArchitecturalDecideByOut"] | null;
+            followed_by: components["schemas"]["ArchitecturalLinkOut"] | null;
+            follows: components["schemas"]["ArchitecturalLinkOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paint" | "fence" | "roof" | "solar" | "landscaping" | "addition" | "other";
+            /** May Correct */
+            may_correct: boolean;
+            /** Others */
+            others: components["schemas"]["ArchitecturalOtherOut"][];
+            /** Owner Still Owns */
+            owner_still_owns: boolean;
+            person: components["schemas"]["ArchitecturalPersonOut"];
+            /** Records */
+            records: components["schemas"]["ArchitecturalRecordOut"][];
+            /** Sent At */
+            sent_at: string;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /** Standing Id */
+            standing_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed";
+            /** Text */
+            text: string;
+            /** Text Start */
+            text_start: string;
+            unit: components["schemas"]["ArchitecturalUnitOut"];
+        };
+        /**
+         * ArchitecturalLinkOut
+         * @description An earlier or a later request, as a line that links to it says it.
+         */
+        ArchitecturalLinkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed";
+        };
+        /** ArchitecturalListParams */
+        ArchitecturalListParams: {
+            /** Association Id */
+            association_id?: string | null;
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("waiting" | "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed") | null;
+        };
+        /** ArchitecturalOtherOut */
+        ArchitecturalOtherOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paint" | "fence" | "roof" | "solar" | "landscaping" | "addition" | "other";
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed";
+        };
+        /** ArchitecturalOut */
+        ArchitecturalOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Decide By */
+            decide_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paint" | "fence" | "roof" | "solar" | "landscaping" | "addition" | "other";
+            person: components["schemas"]["ArchitecturalPersonOut"];
+            /** Sent At */
+            sent_at: string;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed";
+            /** Text Start */
+            text_start: string;
+            unit: components["schemas"]["ArchitecturalUnitOut"];
+        };
+        /** ArchitecturalPage */
+        ArchitecturalPage: {
+            /** Items */
+            items: components["schemas"]["ArchitecturalOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ArchitecturalPersonOut */
+        ArchitecturalPersonOut: {
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * ArchitecturalRecordOut
+         * @description One record of a request: the one that stands, or an earlier one.
+         */
+        ArchitecturalRecordOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /** Decided By */
+            decided_by: ("committee" | "board") | null;
+            /** Decided On */
+            decided_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed" | "not_decided";
+            /** Replaces Id */
+            replaces_id: string | null;
+            section: components["schemas"]["ArchitecturalSectionOut"] | null;
+            /** Text */
+            text: string | null;
+        };
+        /**
+         * ArchitecturalSectionOut
+         * @description The section a decision rests on, as the documents hold it now.
+         */
+        ArchitecturalSectionOut: {
+            /** Heading */
+            heading: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Section Number */
+            section_number: string;
+            /** Section Text */
+            section_text: string;
+            /** Title */
+            title: string;
+        };
+        /** ArchitecturalUnitOut */
+        ArchitecturalUnitOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Street */
+            street: string;
         };
         /** AskForAPersonPayload */
         AskForAPersonPayload: {
@@ -5551,6 +5909,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["CreateVendorResult"];
         };
+        /** Command_decide_architectural_request_Body */
+        Command_decide_architectural_request_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["DecideArchitecturalRequestPayload"];
+        };
+        /** Command_decide_architectural_request_Response */
+        Command_decide_architectural_request_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["DecideArchitecturalRequestResult"];
+        };
         /** Command_finalize_lender_questionnaire_Body */
         Command_finalize_lender_questionnaire_Body: {
             /** Idempotency Key */
@@ -6151,6 +6529,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["RecordAnswerSheetSentResult"];
         };
+        /** Command_record_architectural_decide_by_day_Body */
+        Command_record_architectural_decide_by_day_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordArchitecturalDecideByDayPayload"];
+        };
+        /** Command_record_architectural_decide_by_day_Response */
+        Command_record_architectural_decide_by_day_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordArchitecturalDecideByDayResult"];
+        };
         /** Command_record_bank_item_Body */
         Command_record_bank_item_Body: {
             /** Idempotency Key */
@@ -6731,6 +7129,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["StartInspectionRoundResult"];
         };
+        /** Command_submit_architectural_request_Body */
+        Command_submit_architectural_request_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SubmitArchitecturalRequestPayload"];
+        };
+        /** Command_submit_architectural_request_Response */
+        Command_submit_architectural_request_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SubmitArchitecturalRequestResult"];
+        };
         /** Command_submit_vendor_invoice_Body */
         Command_submit_vendor_invoice_Body: {
             /** Idempotency Key */
@@ -6921,6 +7339,39 @@ export interface components {
              * Format: uuid
              */
             vendor_id: string;
+        };
+        /** DecideArchitecturalRequestPayload */
+        DecideArchitecturalRequestPayload: {
+            /** Decided By */
+            decided_by?: ("committee" | "board") | null;
+            /** Decided On */
+            decided_on?: string | null;
+            /** Document Id */
+            document_id?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed" | "not_decided";
+            /** Replaces Id */
+            replaces_id: string | null;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Section Number */
+            section_number?: string | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** DecideArchitecturalRequestResult */
+        DecideArchitecturalRequestResult: {
+            /**
+             * Decision Id
+             * Format: uuid
+             */
+            decision_id: string;
         };
         /** DetailOut */
         DetailOut: {
@@ -9500,6 +9951,75 @@ export interface components {
             /** Parts */
             parts: (components["schemas"]["AnswerSectionPartOut"] | components["schemas"]["AnswerFiguresPartOut"])[];
         };
+        /**
+         * PortalArchitecturalDecisionOut
+         * @description The record that stands, as the owner reads it.
+         */
+        PortalArchitecturalDecisionOut: {
+            /** Decided By */
+            decided_by: ("committee" | "board") | null;
+            /** Decided On */
+            decided_on: string | null;
+            /**
+             * Recorded On
+             * Format: date
+             */
+            recorded_on: string;
+            section: components["schemas"]["ArchitecturalSectionOut"] | null;
+            /** Text */
+            text: string | null;
+        };
+        /**
+         * PortalArchitecturalOut
+         * @description One of the owner's own requests, as their page shows it.
+         */
+        PortalArchitecturalOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Corrects Shown On */
+            corrects_shown_on: string | null;
+            decision: components["schemas"]["PortalArchitecturalDecisionOut"] | null;
+            /** Follows Sent On */
+            follows_sent_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paint" | "fence" | "roof" | "solar" | "landscaping" | "addition" | "other";
+            /** May Send Again */
+            may_send_again: boolean;
+            /** Sent Again On */
+            sent_again_on: string | null;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed";
+            /** Text */
+            text: string;
+            unit: components["schemas"]["ArchitecturalUnitOut"];
+        };
+        /** PortalArchitecturalPage */
+        PortalArchitecturalPage: {
+            /** Items */
+            items: components["schemas"]["PortalArchitecturalOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** PortalArchitecturalRefusedOut */
+        PortalArchitecturalRefusedOut: {
+            /** Error */
+            error: string;
+        };
         /** PortalAssociationRef */
         PortalAssociationRef: {
             /**
@@ -10478,6 +10998,27 @@ export interface components {
              * Format: uuid
              */
             delivery_id: string;
+        };
+        /** RecordArchitecturalDecideByDayPayload */
+        RecordArchitecturalDecideByDayPayload: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
+        /** RecordArchitecturalDecideByDayResult */
+        RecordArchitecturalDecideByDayResult: {
+            /**
+             * Decide By Id
+             * Format: uuid
+             */
+            decide_by_id: string;
         };
         /** RecordBankItemPayload */
         RecordBankItemPayload: {
@@ -11848,6 +12389,58 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SubmitArchitecturalIn */
+        SubmitArchitecturalIn: {
+            /** Follows Id */
+            follows_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paint" | "fence" | "roof" | "solar" | "landscaping" | "addition" | "other";
+            /**
+             * Press Id
+             * Format: uuid
+             */
+            press_id: string;
+            /** Text */
+            text: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** SubmitArchitecturalRequestPayload */
+        SubmitArchitecturalRequestPayload: {
+            /** Follows Id */
+            follows_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paint" | "fence" | "roof" | "solar" | "landscaping" | "addition" | "other";
+            /**
+             * Portal User Id
+             * Format: uuid
+             */
+            portal_user_id: string;
+            /** Text */
+            text: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** SubmitArchitecturalRequestResult */
+        SubmitArchitecturalRequestResult: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
         /** SubmitVendorInvoicePayload */
         SubmitVendorInvoicePayload: {
             /** Amount Cents */
@@ -11885,6 +12478,8 @@ export interface components {
          *     for what it has not.
          */
         TargetOut: {
+            /** Architectural Request Id */
+            architectural_request_id: string | null;
             /** Association Id */
             association_id: string | null;
             /** Bank Account Id */
@@ -11895,7 +12490,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email" | "owner_question" | "vendor_submission";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -11933,7 +12528,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email" | "owner_question" | "vendor_submission";
+            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
             /** Name */
             name: string | null;
             /** Name Set */
@@ -11952,6 +12547,8 @@ export interface components {
          *     for what it has not.
          */
         ThingTargetOut: {
+            /** Architectural Request Id */
+            architectural_request_id: string | null;
             /** Association Id */
             association_id: string | null;
             /** Bank Account Id */
@@ -11966,7 +12563,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email" | "owner_question" | "vendor_submission";
+            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -13029,10 +13626,12 @@ export interface components {
         };
         /**
          * WaitingOut
-         * @description How many things wait beside five links of the side navigation.
+         * @description How many things wait beside six links of the side navigation.
          *     Each is the number its own page counts, and has no rule of its own.
          */
         WaitingOut: {
+            /** Architectural Requests */
+            architectural_requests: number;
             /** Invoice Emails */
             invoice_emails: number;
             /** Owner Emails */
@@ -13122,7 +13721,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email" | "owner_question" | "vendor_submission";
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
         };
     };
     responses: never;
@@ -13194,6 +13793,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentRunDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    architectural_api_list_architectural_requests: {
+        parameters: {
+            query?: {
+                status?: ("waiting" | "approved" | "approved_with_conditions" | "denied" | "more_information" | "closed") | null;
+                association_id?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchitecturalPage"];
+                };
+            };
+        };
+    };
+    architectural_api_architectural_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchitecturalDetailOut"];
                 };
             };
             /** @description Not Found */
@@ -15535,6 +16190,75 @@ export interface operations {
             };
         };
     };
+    command_decide_architectural_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_decide_architectural_request_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_decide_architectural_request_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_finalize_lender_questionnaire: {
         parameters: {
             query?: never;
@@ -17605,6 +18329,75 @@ export interface operations {
             };
         };
     };
+    command_record_architectural_decide_by_day: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_architectural_decide_by_day_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_architectural_decide_by_day_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_record_bank_item: {
         parameters: {
             query?: never;
@@ -19606,6 +20399,75 @@ export interface operations {
             };
         };
     };
+    command_submit_architectural_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_submit_architectural_request_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_submit_architectural_request_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_submit_vendor_invoice: {
         parameters: {
             query?: never;
@@ -20484,6 +21346,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    architectural_api_list_own_architectural_requests: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalArchitecturalPage"];
+                };
+            };
+        };
+    };
+    architectural_api_send_architectural_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitArchitecturalIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalArchitecturalOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalArchitecturalRefusedOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

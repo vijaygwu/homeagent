@@ -34,6 +34,7 @@ function target(fields: Partial<Target> = {}): Target {
     violation_id: null,
     question_id: null,
     submission_id: null,
+    architectural_request_id: null,
     ...fields,
   };
 }
@@ -102,7 +103,7 @@ test("the three commands read as the spec's phrases, each in its two forms", () 
 // fails_when=the kind is missing from the words, stands before another kind, its heading or a count's words differ from the spec's, a count of one reads with the plural, the page `owner_email` has no address, another email's, the inbox's or one that holds an association, or a thing's address differs from a work item's for the same email;
 // no_claim=the words and the two functions alone; that Work draws them is the next test's, and that the server sends an item for each email that is not finished is the server's test.
 test("the tenth kind of work has the spec's words, and its page the email's own address", () => {
-  expect(KINDS).toHaveLength(12);
+  expect(KINDS).toHaveLength(13);
   expect(KINDS[9]).toBe("owner_email");
   expect(kindOf("owner_email")).toBe("owner_email");
   expect(KIND_WORDS.owner_email).toEqual({
@@ -144,6 +145,7 @@ test("the tenth kind of work has the spec's words, and its page the email's own 
     violation_id: null,
     question_id: null,
     submission_id: null,
+    architectural_request_id: null,
   };
   expect(thingAddress(shownAt)).toBe(`/owner-emails/${EMAIL_ID}`);
   expect(thingAddress(shownAt)).toBe(addressOf(target({ email_id: EMAIL_ID })));

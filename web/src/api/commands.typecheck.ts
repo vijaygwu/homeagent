@@ -1809,6 +1809,81 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // submit_architectural_request: the login that asks, the home, the kind,
+  // the text and the earlier request it follows, or null. Only the portal's
+  // own endpoint sends it: no staff role holds it.
+  const change = await api.POST("/api/commands/submit_architectural_request", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        portal_user_id: id,
+        unit_id: id,
+        kind: "fence",
+        text: "A cedar fence at the back.",
+        follows_id: null,
+      },
+    },
+  });
+  const changeRequestId: string | undefined = change.data?.result.request_id;
+  await api.POST("/api/commands/submit_architectural_request", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        portal_user_id: id,
+        unit_id: id,
+        // @ts-expect-error a kind is one of the seven
+        kind: "pool",
+        text: "A pool.",
+        follows_id: null,
+      },
+    },
+  });
+
+  // record_architectural_decide_by_day: the request and the day.
+  const decideBy = await api.POST(
+    "/api/commands/record_architectural_decide_by_day",
+    {
+      body: {
+        idempotency_key: key,
+        payload: { request_id: id, day: "2025-04-30" },
+      },
+    },
+  );
+  const decideById: string | undefined = decideBy.data?.result.decide_by_id;
+  await api.POST("/api/commands/record_architectural_decide_by_day", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error day is required
+      payload: { request_id: id },
+    },
+  });
+
+  // decide_architectural_request: the request, the record it takes the place
+  // of or null, what was decided, and the fields that go with it.
+  const decided = await api.POST("/api/commands/decide_architectural_request", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        request_id: id,
+        replaces_id: null,
+        outcome: "denied",
+        decided_by: "board",
+        decided_on: "2025-04-02",
+        document_id: id,
+        section_number: "7.1",
+        text: "The fence is too high.",
+      },
+    },
+  });
+  const decisionId: string | undefined = decided.data?.result.decision_id;
+  await api.POST("/api/commands/decide_architectural_request", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error replaces_id is required
+      payload: { request_id: id, outcome: "closed", text: "Sent twice." },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1875,5 +1950,8 @@ export async function commandBodiesTypeCheck() {
     askedQuestionId,
     questionReplyId,
     questionClosingId,
+    changeRequestId,
+    decideById,
+    decisionId,
   };
 }

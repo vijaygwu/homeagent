@@ -129,17 +129,19 @@ It stays one page of stated figures. It gives no advice, takes no payment, and w
 **One home**, from the top:
 
 1. **The heading**: the street, with the zeros at its front left off, "616 Maria Junctions"; under it "Home 0001 · Taylor Homeowners Association". The zeros are left off in what the owner's pages show and nowhere else.
-2. **The balance card**, on the left. One sentence, set in three sizes: "You owe" / "$347.00" / "as of Feb 28, 2025." For a credit "You have a credit of", and for nothing "Nothing is owed" / "as of Dec 22, 2026." Under a line, two facts from the activity the page has already read: **Last payment** and **Last assessment**, each with its amount and its day. Each is the newest of its kind on the first page of the activity; where that page holds none and more follows, the fact is left out, and where nothing follows, it says "None since {the owner's first day}". Where money is owed: "This page takes no payments. Ask {company} how to pay."
+2. **The balance card**, on the left. One sentence, set in three sizes: "You owe" / "$347.00" / "as of Feb 28, 2025." For a credit "You have a credit of", and for nothing "Nothing is owed" / "as of Dec 22, 2026." Under a line, two facts from the activity the page has already read: **Last payment** and **Last assessment**, each with its amount and its day. Each is the newest of its kind on the first page of the activity; where that page holds none and more follows, the fact is left out, and where nothing follows, it says "None since {the owner's first day}". Where money is owed: "This page takes no payments. Ask {company} how to pay.", whose second sentence is a link to **Ask a question**
 3. **What you can do**, under the balance: three links, each a whole row with a name and a line that says what is behind it.
 
 | Link | Line |
 |---|---|
-| Ask a question | "About your home, your account or your association's rules" |
+| Ask a question | "Your home, your account or the rules" |
 | Ask to change the outside of your home | "A fence, a color, a roof, solar, planting" |
 | Where the assessments go | "Your association's budget, line by line" |
 
-4. **Your questions and requests**, under those: the three newest of this home, of both kinds together, each with its first words, its day and its state as a pill, and each a link to its page. It reads the first page of the two lists the owner's other pages read. Where the home has none, the card is not drawn. Where one of the two cannot be read, the card says so in one line and the rest of the page stands.
-5. **The activity**, on the right: "Amounts in US dollars" in its head; days as "Feb 1, 2025"; "February 2025 assessment" for "Assessment 2025-02"; the balance brought forward as before. It shows twelve at first, and **Show earlier activity** adds more.
+4. **Your questions and requests**, under those: the three newest of this home, of both kinds together, each line leading to its page as a whole, with its first words, "Asked {day}" or "Requested {day}", and its state as a pill. It reads the first page of the two lists the owner's other pages read. A request that was sent again is left out, since the later one stands for it. Where the home has none, the card is not drawn. Where one of the two cannot be read, the card says so in one line and the rest of the page stands.
+5. **The activity**, on the right: "Amounts in US dollars" in its head; days as "Feb 1, 2025"; "February 2025 assessment" for "Assessment 2025-02"; a payment in green as well as in a column of its own; the balance brought forward as before, and a credit as "Credit brought forward". It shows twelve at first, and **Show earlier activity** adds more.
+
+**A home with no account yet** says so in the balance's place, has no activity, and shows items 3 and 4 on the right.
 
 **More than one home**: each has all of it under its own heading.
 

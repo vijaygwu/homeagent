@@ -6,8 +6,8 @@ sends, and Work, the shell's count and the Audit log as a test reads them.
 
 Not a test module. Every name, address and text here is made up.
 
-The lists of Work written out here are this app's own: the eleven kinds and
-the five counts as they stand with this piece. Nothing here is taken from
+The lists of Work written out here are this app's own: the thirteen kinds
+and the seven counts as they stand today. Nothing here is taken from
 another app's test files but the portal's sign-in, which is its support's.
 """
 
@@ -49,8 +49,8 @@ MISSING = UUID("01960000-0000-7000-8000-00000000dead")
 NOT_FOUND = {"detail": "not found"}
 UNAUTHORIZED = {"detail": "Unauthorized"}
 
-# The eleven kinds of work, in the order the queue gives them, written out
-# here and not imported: a question an owner asked in the portal is the last.
+# The thirteen kinds of work, in the order the queue gives them, written out
+# here and not imported: an owner's request to change a home is the last.
 KINDS = [
     "proposal",
     "invoice_email",
@@ -64,6 +64,7 @@ KINDS = [
     "owner_email",
     "owner_question",
     "vendor_submission",
+    "architectural_request",
 ]
 
 # The words a statement that changes a row begins with, and those by which
@@ -290,7 +291,7 @@ def writes(sent: list[str]) -> list[str]:
 
 
 def queue_of(client: ApiClient, **query: Any) -> dict[str, Any]:
-    """The queue, which must answer 200 with the eleven kinds in order."""
+    """The queue, which must answer 200 with the thirteen kinds in order."""
     response = client.get(QUEUE, query)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -318,7 +319,7 @@ def board_of(client: ApiClient, **query: Any) -> dict[str, Any]:
 
 
 def waiting_of(client: ApiClient) -> dict[str, int]:
-    """The shell's counts, which must answer 200 with their five keys."""
+    """The shell's counts, which must answer 200 with their seven keys."""
     response = client.get(WAITING)
     assert response.status_code == 200, response.content
     body: dict[str, int] = response.json()
@@ -329,6 +330,7 @@ def waiting_of(client: ApiClient) -> dict[str, int]:
         "owner_emails",
         "owner_questions",
         "vendor_submissions",
+        "architectural_requests",
     }
     return body
 
@@ -387,5 +389,6 @@ def email_thing(
             "violation_id": None,
             "question_id": None,
             "submission_id": None,
+            "architectural_request_id": None,
         },
     }

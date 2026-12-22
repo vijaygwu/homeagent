@@ -14,7 +14,7 @@ export type AnswerPart =
   | Schemas["AnswerFiguresPartOut"];
 
 /** What a quoted section says whose place an amendment has taken since. */
-const REPLACED = "An amendment has replaced this section since.";
+export const REPLACED = "An amendment has replaced this section since.";
 
 /** A section: where the words stand, the words, and the whole section to
  * open. */

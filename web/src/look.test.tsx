@@ -982,10 +982,10 @@ function home(number: number, changes: Partial<PortalUnit>): PortalUnit {
   };
 }
 
-// protects=the owner's home says what it said before the look, word for word, for a home that owes, one in credit, one that owes nothing and one with no account;
+// protects=the owner's home says what docs/specs/m2-3-architectural-requests.md gives it (criteria 26 and 27), word for word, for a home that owes, one in credit, one that owes nothing and one with no account;
 // fails_when=a word, a label or a figure is added to, taken from or changed in the page;
 // no_claim=requests are stubbed; the header, which holds the company's and the owner's name, is outside `main` and is compared in the test of the header.
-test("the owner's home says what it said before the look", async () => {
+test("the owner's home says what its page is specified to say, word for word", async () => {
   vi.stubGlobal("location", {
     pathname: "/portal",
     assign: vi.fn(),
@@ -1046,51 +1046,76 @@ test("the owner's home says what it said before the look", async () => {
   });
   renderAt("/portal", <Root />);
 
-  await screen.findByRole("heading", { name: "104, 104 Alder Way" });
+  await screen.findByRole("heading", { name: "104 Alder Way" });
   await within(screen.getByRole("main")).findByText("Balance brought forward");
   await within(screen.getByRole("main")).findByText("Nothing yet.");
   await within(screen.getByRole("main")).findByText("Payment by card");
-  const columns = ["Activity", "Date", "Description", "Charge", "Payment"];
+  const columns = [
+    "Activity Amounts in US dollars",
+    "Date",
+    "Description",
+    "Charge",
+    "Payment",
+  ];
+  const actions = [
+    "Ask a question",
+    "Your home, your account or the rules",
+    "Ask to change the outside of your home",
+    "A fence, a color, a roof, solar, planting",
+    "Where the assessments go",
+    "Your association's budget, line by line",
+  ];
   expect(mainText()).toBe(
     [
-      "Ask a question",
-      "101, 101 Alder Way",
-      "Alder Association 1",
-      "Where the assessments go",
-      "You owe $447.00 as of 2025-02-28.",
+      "101 Alder Way",
+      "Home 101 · Alder Association 1",
+      "You owe $447.00 as of Feb 28, 2025.",
+      "This page takes no payments. Ask Alder Management how to pay.",
+      "Last payment",
+      "$347.00 Jan 8, 2025",
+      "Last assessment",
+      "$347.00 Feb 1, 2025",
+      ...actions,
       ...columns,
-      "2025-02-01",
-      "Assessment 2025-02",
+      "Feb 1, 2025",
+      "February 2025 assessment",
       "347.00",
-      "2025-01-08",
+      "Jan 8, 2025",
       "Payment by check",
       "347.00",
-      "2025-01-01",
-      "Assessment 2025-01",
+      "Jan 1, 2025",
+      "January 2025 assessment",
       "347.00",
-      "2025-01-01",
+      "Jan 1, 2025",
       "Balance brought forward",
       "100.00",
-      "102, 102 Alder Way",
-      "Alder Association 1",
-      "Where the assessments go",
-      "You have a credit of $347.00 as of 2025-02-28.",
+      "102 Alder Way",
+      "Home 102 · Alder Association 1",
+      "You have a credit of $347.00 as of Feb 28, 2025.",
+      "Last payment",
+      "$347.00 Jan 8, 2025",
+      ...actions,
       ...columns,
-      "2025-01-08",
+      "Jan 8, 2025",
       "Payment by card",
       "347.00",
-      "Load more",
-      "103, 103 Alder Way",
-      "Alder Association 1",
-      "Where the assessments go",
-      "Nothing is owed as of 2025-02-28.",
+      "Show earlier activity",
+      "103 Alder Way",
+      "Home 103 · Alder Association 1",
+      "Nothing is owed as of Feb 28, 2025.",
+      "Last payment",
+      "None since Jan 1, 2025",
+      "Last assessment",
+      "None since Jan 1, 2025",
+      ...actions,
       ...columns,
       "Nothing yet.",
-      "104, 104 Alder Way",
-      "Alder Association 1",
-      "Where the assessments go",
+      "104 Alder Way",
+      "Home 104 · Alder Association 1",
       "No account has been opened for this home yet.",
-      "To sign in again, use this address: https://homes.example.com/portal/signin/01960000-0000-7000-8000-00000000000a",
+      ...actions,
+      "Bookmark your sign-in page",
+      "You need it to sign in again: each management company has its own.",
     ].join(""),
   );
 });

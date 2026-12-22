@@ -82,8 +82,8 @@ function homeOf(number: number): PortalUnit {
 // One home of each login, and the heading the home page draws for each.
 const FIRST_HOME = homeOf(1);
 const SECOND_HOME = homeOf(2);
-const FIRST_HEADING = "101, 101 Alder Way";
-const SECOND_HEADING = "201, 201 Alder Way";
+const FIRST_HEADING = "101 Alder Way";
+const SECOND_HEADING = "201 Alder Way";
 
 /** The homes of a login, as the server answers them. */
 function homesOf(who: PortalMe): Response {
@@ -104,6 +104,13 @@ const REMEMBERED = "portal.company";
 const CSRF = "GET /api/auth/csrf";
 const ME = "GET /api/portal/me";
 const UNITS = "GET /api/portal/units";
+// What the owner's home asks as it is drawn: the homes, and what the owner
+// asked and asked to change.
+const HOME_ASKS = [
+  UNITS,
+  "GET /api/portal/questions?limit=50",
+  "GET /api/portal/architectural-requests?limit=50",
+];
 const ASSESSMENTS = `GET /api/portal/associations/${ASSOCIATION.id}/assessments`;
 const LOGIN = "POST /api/portal/login";
 const LOGOUT = "POST /api/portal/logout";
@@ -312,7 +319,7 @@ test("a word of another tab draws the page anew under the login then signed in, 
   expect(screen.getByText("Robin Avery")).toBeTruthy();
   expect(screen.queryByText("Casey Morgan")).toBeNull();
   expect(where()).toBe(HOMES);
-  expect(seen().slice(before)).toEqual([CSRF, ME, UNITS]);
+  expect(seen().slice(before)).toEqual([CSRF, ME, ...HOME_ASKS]);
   expect(wrong).toEqual([]);
   // The tab said nothing itself: it heard, and did not sign anybody in.
   expect(tab.heard).toEqual([]);
@@ -448,7 +455,7 @@ test("a sign-in and a sign-out that were answered each post one word, and the ta
   await vi.waitFor(() => expect(homes()).toEqual([FIRST_HEADING]));
   await vi.waitFor(() => expect(tab.heard).toEqual([WORD]));
   await settled();
-  wanted.push(LOGIN, UNITS);
+  wanted.push(LOGIN, ...HOME_ASKS);
   expect(seen()).toEqual(wanted);
   expect(tab.heard).toEqual([WORD]);
 
@@ -479,7 +486,7 @@ test("a sign-in and a sign-out that were answered each post one word, and the ta
   await screen.findByRole("heading", { name: "Sign in" });
   await vi.waitFor(() => expect(tab.heard).toEqual([WORD, WORD, WORD, WORD]));
   await settled();
-  wanted.push(LOGIN, UNITS, LOGOUT);
+  wanted.push(LOGIN, ...HOME_ASKS, LOGOUT);
   expect(seen()).toEqual(wanted);
 
   // A sign-in once more, and a reading that finds the session ended: the
@@ -491,7 +498,7 @@ test("a sign-in and a sign-out that were answered each post one word, and the ta
   await userEvent.click(screen.getByRole("link", { name: TO_THE_DUES }));
   await screen.findByRole("heading", { name: "Sign in" });
   await settled();
-  wanted.push(LOGIN, UNITS, ASSESSMENTS);
+  wanted.push(LOGIN, ...HOME_ASKS, ASSESSMENTS);
   expect(seen()).toEqual(wanted);
   expect(tab.heard).toEqual([WORD, WORD, WORD, WORD, WORD]);
 
@@ -533,7 +540,7 @@ test("a password set by a link posts one word, which the tab's own pages do not 
   await vi.waitFor(() => expect(tab.heard).toEqual([WORD]));
   await settled();
   expect(tab.heard).toEqual([WORD]);
-  expect(seen()).toEqual([CSRF, ME, INVITE, ACTIVATE, UNITS]);
+  expect(seen()).toEqual([CSRF, ME, INVITE, ACTIVATE, ...HOME_ASKS]);
   expect(stored()).toEqual({ local: [REMEMBERED], session: [] });
 });
 
@@ -588,7 +595,16 @@ async function theWholeWay() {
 
 // The requests of the whole way, which are the requests of before this
 // piece: the portal starts once, and asks who is signed in once.
-const THE_WHOLE_WAY = [CSRF, ME, INVITE, ACTIVATE, UNITS, LOGOUT, LOGIN, UNITS];
+const THE_WHOLE_WAY = [
+  CSRF,
+  ME,
+  INVITE,
+  ACTIVATE,
+  ...HOME_ASKS,
+  LOGOUT,
+  LOGIN,
+  ...HOME_ASKS,
+];
 
 // protects=C2-14, its first half: in a window with no `BroadcastChannel`, and in one whose `BroadcastChannel` cannot be made, the portal sets a password by a link, reads, signs out and signs in as it did before this piece, sends the same requests and raises nothing: a tab then hears nothing and tells nothing;
 // fails_when=a channel is made with no guard, so that a window without one, or one that refuses, breaks the page a link opens, the sign-in or the sign-out, or leaves an error nobody caught;
@@ -754,7 +770,7 @@ test.each([
     ).toBeDefined();
     units.answer(homesOf(SECOND));
     await vi.waitFor(() => expect(homes()).toEqual([SECOND_HEADING]));
-    expect(seen()).toEqual([CSRF, ME, LOGIN, CSRF, ME, UNITS]);
+    expect(seen()).toEqual([CSRF, ME, LOGIN, CSRF, ME, ...HOME_ASKS]);
   },
 );
 
@@ -838,7 +854,7 @@ test("a word heard while a sign-out is away leaves no line under the login then 
   expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
   expect(screen.getByText("Robin Avery")).toBeTruthy();
   expect(homes()).toEqual([SECOND_HEADING]);
-  expect(seen().slice(before)).toEqual([LOGOUT, CSRF, ME, UNITS, CSRF]);
+  expect(seen().slice(before)).toEqual([LOGOUT, CSRF, ME, ...HOME_ASKS, CSRF]);
 });
 
 // protects=round 2, item 2: the same where the word is heard later, while the cookie is asked for after the sign-out was answered as failed: the asking's answer sets no line under the login then signed in;
@@ -881,5 +897,5 @@ test("a word heard while the cookie is asked for after a failed sign-out leaves 
   expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
   expect(screen.getByText("Robin Avery")).toBeTruthy();
   expect(homes()).toEqual([SECOND_HEADING]);
-  expect(seen().slice(before)).toEqual([LOGOUT, CSRF, CSRF, ME, UNITS]);
+  expect(seen().slice(before)).toEqual([LOGOUT, CSRF, CSRF, ME, ...HOME_ASKS]);
 });

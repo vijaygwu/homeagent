@@ -84,6 +84,8 @@ const QUESTIONS_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts";
 const SUBMISSIONS_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.vendor-submissions.config.ts";
+const ARCHITECTURAL_RUN =
+  "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.architectural-requests.config.ts";
 
 // The script and the run of a violation that is followed, which stand
 // between the run of the agent that drafts replies and the inbox's since
@@ -111,7 +113,7 @@ const LOOK_GAINED_SINCE = [
 ];
 
 // protects=the browser files that were there meet the company they have always met, with no owner's email: the first run of `make check` reads `web/e2e/`, where no file sends one of the three commands of the owners' emails, nor does the close desk's file, the Inspection agent's or the inbox's, which runs after this piece's and opens no owner's email; and this piece's own file runs alone, by a config that changes the folder and nothing else, directly after the script that loads the world's owners' emails and before the inbox's file, which stays the last, with the script and the browser run of the three more kinds, then those of the agent that drafts replies, then those of a violation that is followed, then the browser run of the owners' questions and then the browser run of the vendors' invoices between the two and nothing else;
-// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/` or `web/e2e-inbox/` names one of the three commands, the button "Add an owner's email", "Write a reply", "Review the letter" or "Finalize the reply", an address under `/owner-emails/`, the world's file owner-emails.jsonl, a class of the page that begins `owner-email-`, or this folder; the folder `web/e2e-owner-emails/` holds another file or none; the file there no longer holds the three commands' names and the buttons that send them; `playwright.owner-emails.config.ts` sets anything but `testDir` or does not take the first config's settings; `make check` does not end with the eighteen lines written here, runs the browser another number of times than ten, or runs this file anywhere but fourth of the ten, directly after `scripts/check_owner_emails.sh` and directly before `scripts/check_more_kinds.sh`, whose own browser run stands directly before `scripts/check_owner_reply_drafts.sh`, whose own browser run stands directly before `scripts/check_violation_follow.sh`, whose own browser run stands directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before the inbox's run;
+// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/` or `web/e2e-inbox/` names one of the three commands, the button "Add an owner's email", "Write a reply", "Review the letter" or "Finalize the reply", an address under `/owner-emails/`, the world's file owner-emails.jsonl, a class of the page that begins `owner-email-`, or this folder; the folder `web/e2e-owner-emails/` holds another file or none; the file there no longer holds the three commands' names and the buttons that send them; `playwright.owner-emails.config.ts` sets anything but `testDir` or does not take the first config's settings; `make check` does not end with the twenty lines written here, runs the browser another number of times than eleven, or runs this file anywhere but fourth of the eleven, directly after `scripts/check_owner_emails.sh` and directly before `scripts/check_more_kinds.sh`, whose own browser run stands directly before `scripts/check_owner_reply_drafts.sh`, whose own browser run stands directly before `scripts/check_violation_follow.sh`, whose own browser run stands directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before the run of the architectural requests, which stands directly before the inbox's run;
 // no_claim=the files are read as text, with their comments: a press written another way would not be seen, as a file that came to an owner's email by the side link and a row's link found by no class of the page, and pressed "Set aside" there. That Playwright then runs what they say is `make check`'s own run, whose counts the progress file records.
 test("the browser file of the owners' emails stands outside the first run, and runs alone, after its script and before the inbox's", () => {
   // The first run reads `e2e`, and nothing there is this piece's file.
@@ -170,6 +172,8 @@ test("the browser file of the owners' emails stands outside the first run, and r
   // (docs/specs/s3-a-violation-followed.md), then the run of the owners'
   // questions (docs/specs/m4-3-homeowner-assistant.md), then the run of the
   // vendors' invoices (docs/specs/m3-6-a-vendor-sends-an-invoice.md), then
+  // the run of the architectural requests
+  // (docs/specs/m2-3-architectural-requests.md), then
   // the inbox's run and
   // the one script after it.
   const makefile = code("../Makefile");
@@ -178,7 +182,7 @@ test("the browser file of the owners' emails stands outside the first run, and r
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-19)).toEqual([
+  expect(lines.slice(-20)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -196,18 +200,19 @@ test("the browser file of the owners' emails stands outside the first run, and r
     QUESTIONS_SCRIPT,
     QUESTIONS_RUN,
     SUBMISSIONS_RUN,
+    ARCHITECTURAL_RUN,
     INBOX_RUN,
     "scripts/check_return_by.sh",
   ]);
-  // Ten runs of the browser in all, and this file's is the fourth:
+  // Eleven runs of the browser in all, and this file's is the fourth:
   // directly after its script, and before the inbox's run, which is the
-  // last of the ten. Between the two stand the script and the run of
+  // last of the eleven. Between the two stand the script and the run of
   // the three more kinds, then the script and the run of the agent that
   // drafts replies, then the script and the run of a violation that is
   // followed, then the runs of the owners' questions and of the vendors'
   // invoices, and nothing else.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(10);
+  expect(runs).toHaveLength(11);
   expect(runs.indexOf(RUN)).toBe(3);
   expect(runs.at(-1)).toBe(INBOX_RUN);
   expect(lines.filter((line) => line === RUN)).toHaveLength(1);
@@ -227,7 +232,8 @@ test("the browser file of the owners' emails stands outside the first run, and r
   expect(lines[place + 7]).toBe(QUESTIONS_SCRIPT);
   expect(lines[place + 8]).toBe(QUESTIONS_RUN);
   expect(lines[place + 9]).toBe(SUBMISSIONS_RUN);
-  expect(lines[place + 10]).toBe(INBOX_RUN);
+  expect(lines[place + 10]).toBe(ARCHITECTURAL_RUN);
+  expect(lines[place + 11]).toBe(INBOX_RUN);
 
   // The check sees what it looks for, and does not take the side
   // navigation's link for it.

@@ -94,6 +94,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   create_person: { proposed: "Add a person", done: "Added a person" },
   create_unit: { proposed: "Add a unit", done: "Added a unit" },
   create_vendor: { proposed: "Add a vendor", done: "Added a vendor" },
+  decide_architectural_request: {
+    proposed: "Record a decision on an architectural request",
+    done: "Recorded a decision on an architectural request",
+  },
   finalize_lender_questionnaire: {
     proposed: "Finalize a lender questionnaire",
     done: "Finalized a lender questionnaire",
@@ -206,6 +210,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   reconcile_bank_account: {
     proposed: "Reconcile a bank account",
     done: "Reconciled a bank account",
+  },
+  record_architectural_decide_by_day: {
+    proposed: "Record the day to decide an architectural request by",
+    done: "Recorded the day to decide an architectural request by",
   },
   record_answer_sheet_sent: {
     proposed: "Record an answer sheet sent",
@@ -320,6 +328,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   start_inspection_round: {
     proposed: "Start an inspection round",
     done: "Started an inspection round",
+  },
+  submit_architectural_request: {
+    proposed: "Ask to change a home in the portal",
+    done: "Asked to change a home in the portal",
   },
   submit_vendor_invoice: {
     proposed: "Send an invoice in the vendor portal",

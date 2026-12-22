@@ -31,8 +31,8 @@ def sender(world: World) -> Sender:
 
 def _kind(client: Any, **query: Any) -> dict[str, Any]:
     kinds = client.get("/api/work/queue", query).json()["kinds"]
-    assert kinds[-1]["kind"] == "vendor_submission" and len(kinds) == 12
-    found: dict[str, Any] = kinds[-1]
+    assert kinds[-2]["kind"] == "vendor_submission" and len(kinds) == 13
+    found: dict[str, Any] = kinds[-2]
     return found
 
 

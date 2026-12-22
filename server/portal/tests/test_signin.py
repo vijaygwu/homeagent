@@ -71,6 +71,13 @@ QUESTION_ENDPOINTS = (
     ("get", "/api/portal/questions/{question_id}"),
     ("post", "/api/portal/questions/{question_id}/person"),
 )
+# The two of the requests an owner sends to change a home
+# (docs/specs/m2-3-architectural-requests.md), which need that session too.
+# What each answers its owner is held in architectural/tests/.
+ARCHITECTURAL_ENDPOINTS = (
+    ("get", "/api/portal/architectural-requests"),
+    ("post", "/api/portal/architectural-requests"),
+)
 # The two operations outside /api/portal/ that need no session at all.
 OPEN_TO_ALL = {("get", "/api/auth/csrf"), ("post", "/api/auth/login")}
 
@@ -679,7 +686,11 @@ def test_sessions_do_not_cross(world: World) -> None:
     # With a staff session: the eight owner endpoints answer 401.
     for role in ("admin", "read_only"):
         staff_client = world.client(role)
-        for method, path in (*OWNER_ENDPOINTS, *QUESTION_ENDPOINTS):
+        for method, path in (
+            *OWNER_ENDPOINTS,
+            *QUESTION_ENDPOINTS,
+            *ARCHITECTURAL_ENDPOINTS,
+        ):
             response = _call(staff_client, method, path, ids)
             assert response.status_code == 401, (role, method, path)
             assert response.json() == UNAUTHORIZED, (role, method, path)
@@ -690,12 +701,17 @@ def test_sessions_do_not_cross(world: World) -> None:
         if path == "/api/portal/logout":
             continue
         assert _call(owner_client, method, path, ids).status_code == 200, path
-    for method, path in QUESTION_ENDPOINTS:
+    for method, path in (*QUESTION_ENDPOINTS, *ARCHITECTURAL_ENDPOINTS):
         assert _call(owner_client, method, path, ids).status_code != 401, path
 
     # No session at all: 401 from every operation that needs one.
     nobody = ApiClient()
-    for method, path in [*staff_side, *OWNER_ENDPOINTS, *QUESTION_ENDPOINTS]:
+    for method, path in [
+        *staff_side,
+        *OWNER_ENDPOINTS,
+        *QUESTION_ENDPOINTS,
+        *ARCHITECTURAL_ENDPOINTS,
+    ]:
         assert _call(nobody, method, path, ids).status_code == 401, (method, path)
 
 
@@ -719,7 +735,7 @@ def test_every_portal_answer_is_marked_not_to_be_stored(world: World) -> None:
         for method, path in _operations()
         if path.startswith("/api/portal/")
     ]
-    owners = {*OWNER_ENDPOINTS, *QUESTION_ENDPOINTS}
+    owners = {*OWNER_ENDPOINTS, *QUESTION_ENDPOINTS, *ARCHITECTURAL_ENDPOINTS}
     assert owners < set(marked)
     assert {path for _, path in marked} - {path for _, path in owners} == {
         "/api/portal/invite",

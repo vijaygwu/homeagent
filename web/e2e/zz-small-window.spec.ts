@@ -1,7 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { dayInWords, rounds, ruleOf, untouched } from "./inspections-rows";
 import { labelOf } from "./zz-names-file";
-import { answerPortal, HOME_HEADING, OWNER_NAME } from "./zz-portal-mock";
+import {
+  answerPortal,
+  HOME_HEADING,
+  OWNER_NAME,
+  withLargeCharge,
+} from "./zz-portal-mock";
 import { associationPath, signInAsAdmin, watchRequests } from "./zz-staff";
 import {
   answerVendorPortal,
@@ -33,7 +38,7 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
 }
 
 // protects=a person can use the staff's sign-in and the associations on a telephone: nothing is cut off sideways, and the navigation is all there;
-// fails_when=at 390 by 844 the document is wider than the window on sign-in or on the associations, the sign-in card is wider than the window, one of the eleven links cannot be brought into view in the bar's own row, the brand, the email or Sign out is not shown, or the tabs push the page sideways;
+// fails_when=at 390 by 844 the document is wider than the window on sign-in or on the associations, the sign-in card is wider than the window, one of the twelve links cannot be brought into view in the bar's own row, the brand, the email or Sign out is not shown, or the tabs push the page sideways;
 // no_claim=Chromium only; one size of window; a table wider than its card scrolls inside the card, which is not tried by hand here.
 test("at 390 by 844 the staff's sign-in and the associations fit the window", async ({
   page,
@@ -51,7 +56,7 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   expect((card?.x ?? 0) + (card?.width ?? 0)).toBeLessThanOrEqual(SMALL.width);
 
   // The associations: the navigation is a bar across the top, with the
-  // brand, the eleven links, who is signed in and Sign out. The eleven scroll
+  // brand, the twelve links, who is signed in and Sign out. The twelve scroll
   // sideways in the bar's own row, so each is brought into view first.
   await signInAsAdmin(page);
   const under = await associationPath(page);
@@ -67,6 +72,7 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
     "Lender questionnaires",
     "Owner emails",
     "Owner questions",
+    "Architectural requests",
     "Agents",
     "Audit log",
     "Staff",
@@ -125,18 +131,59 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
-// protects=an owner can read their home on a telephone: nothing is cut off sideways, and the bar holds the company, their name and Sign out;
-// fails_when=at 390 by 844 the document is wider than the window on the owner's home, or a part of the bar is not shown;
+// protects=an owner can read their home on a telephone: nothing is cut off sideways, the activity does not scroll with a charge of six figures, each of the three rows is at least 44 pixels high (M2-3 criteria 28 and 30), and the bar holds the company, their name and Sign out;
+// fails_when=at 390 by 844 the document is wider than the window on the owner's home, the activity's card scrolls, a row is lower than 44 pixels, or a part of the bar is not shown;
 // no_claim=every request to /api/portal/ is answered by the test with made-up values: no owner signs in; Chromium only; one size of window.
 test("at 390 by 844 the owner's home fits the window", async ({ page }) => {
   await page.setViewportSize(SMALL);
   await answerPortal(page);
+  // The same activity with its newest charge a large one.
+  await page.route("**/api/portal/units/*/activity?*", async (route) => {
+    await route.fulfill({ json: withLargeCharge(12345678) });
+  });
   await page.goto("/portal");
   await expect(
     page.getByRole("heading", { name: HOME_HEADING, exact: true }),
   ).toBeVisible();
   await page.getByText("Balance brought forward").waitFor();
   await expectNoSidewaysScroll(page, "the owner's home");
+
+  // Nor does the card of the activity, which holds a charge of six figures:
+  // a charge and a payment stand in one place at the end of a line.
+  await expect(page.getByText("123,456.78", { exact: true })).toBeVisible();
+  const card = page.locator(".portal-unit .table-card");
+  await expect(card).toHaveCount(1);
+  expect(await card.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(
+    0,
+  );
+  // Each of the three rows of what an owner can do is high enough to press,
+  // and so are the lines of what they asked, whose links fill them, and the
+  // link at the foot.
+  const rows = page.locator(".home-actions a");
+  await expect(rows).toHaveCount(3);
+  for (const row of await rows.all()) {
+    expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  const asked = page.locator(".home-line");
+  expect(await asked.count()).toBeGreaterThan(0);
+  for (const line of await asked.all()) {
+    await line.scrollIntoViewIfNeeded();
+    const box = await line.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    // A press on the day under the words leads where the words do.
+    expect(
+      await line.locator(".home-line-day").evaluate((day) => {
+        const at = day.getBoundingClientRect();
+        return document.elementFromPoint(
+          at.x + at.width / 2,
+          at.y + at.height / 2,
+        )?.tagName;
+      }),
+    ).toBe("A");
+  }
+  const foot = page.getByRole("link", { name: "Bookmark your sign-in page" });
+  expect((await foot.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.evaluate(() => window.scrollTo(0, 0));
 
   const header = page.locator("header.app-header");
   await expect(header).toHaveClass("app-header top");

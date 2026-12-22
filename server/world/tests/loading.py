@@ -241,6 +241,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         # Nor sends an invoice in a vendor's.
         "vendor_submission": 0,
         "vendor_submission_return": 0,
+        # Nor sends or decides an architectural request.
+        "architectural_request": 0,
+        "architectural_decide_by": 0,
+        "architectural_decision": 0,
     }
 
 

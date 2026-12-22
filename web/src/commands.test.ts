@@ -143,6 +143,14 @@ const TABLE: [string, string, string][] = [
   ["create_person", "Add a person", "Added a person"],
   ["create_unit", "Add a unit", "Added a unit"],
   ["create_vendor", "Add a vendor", "Added a vendor"],
+  // The three commands of architectural requests
+  // (docs/specs/m2-3-architectural-requests.md): this one, the one that
+  // records a day and the one by which the portal sends a request.
+  [
+    "decide_architectural_request",
+    "Record a decision on an architectural request",
+    "Recorded a decision on an architectural request",
+  ],
   [
     "finalize_lender_questionnaire",
     "Finalize a lender questionnaire",
@@ -280,6 +288,11 @@ const TABLE: [string, string, string][] = [
     "Reconciled a bank account",
   ],
   [
+    "record_architectural_decide_by_day",
+    "Record the day to decide an architectural request by",
+    "Recorded the day to decide an architectural request by",
+  ],
+  [
     "record_answer_sheet_sent",
     "Record an answer sheet sent",
     "Recorded an answer sheet sent",
@@ -405,6 +418,11 @@ const TABLE: [string, string, string][] = [
     "Started an inspection round",
   ],
   [
+    "submit_architectural_request",
+    "Ask to change a home in the portal",
+    "Asked to change a home in the portal",
+  ],
+  [
     "submit_vendor_invoice",
     "Send an invoice in the vendor portal",
     "Sent an invoice in the vendor portal",
@@ -455,7 +473,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(80);
+  expect(registered).toHaveLength(83);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -492,9 +510,9 @@ test("the table holds every command of the product, and no other", () => {
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 77 and those six, none missing and none more.
+  // The table: those 83 and those six, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(86);
+  expect(COMMAND_NAMES).toHaveLength(89);
 
   // No other file of the server writes an audit entry: the action layer's
   // own, the approval's second entry, and the three files above.
@@ -523,7 +541,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(86);
+  expect(TABLE).toHaveLength(89);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -554,9 +572,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(86);
-  expect(new Set(done).size).toBe(86);
-  expect(new Set([...proposed, ...done]).size).toBe(172);
+  expect(new Set(proposed).size).toBe(89);
+  expect(new Set(done).size).toBe(89);
+  expect(new Set([...proposed, ...done]).size).toBe(178);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");

@@ -727,7 +727,8 @@ test("the owner's header is a bar across the top, with what it held before", asy
       json(200, { items: [], next_cursor: null }),
   });
   const { container } = renderAt("/portal", <Root />);
-  const balance = await screen.findByText("You owe $347.00 as of 2025-02-28.");
+  await screen.findByText("Nothing yet.");
+  const balance = container.querySelector(".portal-balance") as HTMLElement;
 
   const headers = container.querySelectorAll("header");
   expect(headers).toHaveLength(1);
@@ -751,12 +752,21 @@ test("the owner's header is a bar across the top, with what it held before", asy
   expect(header.nextElementSibling).toBe(screen.getByRole("main"));
   expect(container.querySelector(".shell")).toBeNull();
 
-  // The sentence of the balance: whole, in one element.
+  // The sentence of the balance: whole, in one element, set in three parts.
+  expect(balance.textContent).toBe("You owe $347.00 as of Feb 28, 2025.");
   expect(balance.className).toBe("portal-balance");
   expect(balance.tagName).toBe("P");
-  expect(balance.children).toHaveLength(0);
+  expect(
+    Array.from(balance.children).map((part) => [
+      part.tagName,
+      part.textContent,
+    ]),
+  ).toEqual([
+    ["SPAN", "You owe "],
+    ["STRONG", "$347.00"],
+    ["SPAN", "as of Feb 28, 2025."],
+  ]);
   // The activity is a table in a card.
-  await screen.findByText("Nothing yet.");
   const table = screen.getByRole("table");
   expect(table.parentElement?.className).toBe("table-card");
 });
@@ -1735,6 +1745,7 @@ test("the mark of what is overdue is an amber pill on a bill, a questionnaire an
     violation_id: null,
     question_id: null,
     submission_id: null,
+    architectural_request_id: null,
     ...fields,
   });
   const lineOfBills = (status: "open" | "approved", due: string): WorkItem =>

@@ -11,6 +11,7 @@ from actions.api import add_command_operations, on_validation_error
 from actions.api import router as actions_router
 from agents.api import router as agents_router
 from agents.close_api import router as close_router
+from architectural.api import router as architectural_router
 from assistant.api import router as assistant_router
 from audit.api import router as audit_router
 from correspondence.api import router as correspondence_router
@@ -43,6 +44,7 @@ api.add_router("", documents_router)
 api.add_router("", inspections_router)
 api.add_router("", correspondence_router)
 api.add_router("", assistant_router)
+api.add_router("", architectural_router)
 api.add_router("", work_router)
 # One POST /commands/<name> per registered command.
 add_command_operations(api.default_router)

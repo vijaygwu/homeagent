@@ -90,9 +90,17 @@ export const KIND_WORDS: Record<Kind, KindWords> = {
     one: "vendor invoice to record",
     several: "vendor invoices to record",
   },
+  // A request to change the outside of a home that waits: the association
+  // decides, and a person records what was decided
+  // (docs/specs/m2-3-architectural-requests.md).
+  architectural_request: {
+    heading: "Architectural requests to decide",
+    one: "architectural request to decide",
+    several: "architectural requests to decide",
+  },
 };
 
-/** The twelve kinds, in the order the queue gives them. */
+/** The thirteen kinds, in the order the queue gives them. */
 export const KINDS = Object.keys(KIND_WORDS) as Kind[];
 
 /** The kind an address names; undefined when it names none, or one there

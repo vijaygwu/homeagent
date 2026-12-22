@@ -5,6 +5,7 @@ import { Activate } from "./Activate";
 import { type PortalMe, portalApi } from "./client";
 import { rememberCompany, rememberedSignInPath } from "./company";
 import { PortalAsk } from "./PortalAsk";
+import { PortalChanges } from "./PortalChanges";
 import { PortalDues } from "./PortalDues";
 import type { SignOut } from "./PortalHeader";
 import { PortalHome } from "./PortalHome";
@@ -227,6 +228,22 @@ function SignedPages() {
             // A question to the company's staff, and what they replied. It
             // leaves on a 401 as the home does.
             <PortalAsk
+              owner={owner}
+              signOut={signOutFacts}
+              onSignedOut={leave}
+            />
+          ) : (
+            <Navigate to={rememberedSignInPath()} replace />
+          )
+        }
+      />
+      <Route
+        path="changes"
+        element={
+          owner ? (
+            // A request to change the outside of a home, and what was
+            // decided. It leaves on a 401 as the home does.
+            <PortalChanges
               owner={owner}
               signOut={signOutFacts}
               onSignedOut={leave}

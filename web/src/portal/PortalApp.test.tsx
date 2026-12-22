@@ -49,7 +49,6 @@ const NOT_LOADED = "Could not load. Reload the page to try again.";
 const ORIGIN = "https://homes.example.com";
 // The sign-in page of the owner's company, and its whole address.
 const SIGN_IN = `/portal/signin/${OWNER.company.id}`;
-const SIGN_IN_ADDRESS = `${ORIGIN}${SIGN_IN}`;
 // The page for a browser that remembers no company.
 const NO_ADDRESS = "Use the sign-in address your management company gave you.";
 const REMEMBERED = "portal.company";
@@ -149,7 +148,7 @@ function renderRoot(path: string) {
 /** The section of the home page for one unit. */
 async function sectionOf(item: PortalUnit): Promise<HTMLElement> {
   const heading = await screen.findByRole("heading", {
-    name: `${item.unit.label}, ${item.unit.street}`,
+    name: item.unit.street,
   });
   const section = heading.closest("section");
   if (!section) {
@@ -166,6 +165,16 @@ function activityRows(section: HTMLElement): string[][] {
       .getAllByRole("cell")
       .map((cell) => cell.textContent ?? ""),
   );
+}
+
+/** The sentence of a home's balance, which is set in parts. */
+function balanceOf(section: HTMLElement): string | null | undefined {
+  return section.querySelector(".portal-balance")?.textContent;
+}
+
+/** The way back to the sign-in page, under the last home. */
+function signInLink(): HTMLElement {
+  return screen.getByRole("link", { name: "Bookmark your sign-in page" });
 }
 
 function bodiesOf(calls: Request[], path: string): Promise<unknown[]> {
@@ -263,15 +272,15 @@ test("test_portal_pages", async () => {
   ]);
   expect(screen.getByText("Alder Management")).toBeTruthy();
   expect(screen.getByText("Casey Morgan")).toBeTruthy();
-  expect(within(section).getByText("Alder Association 1")).toBeTruthy();
   expect(
-    within(section).getByText("You owe $347.00 as of 2025-02-28."),
+    within(section).getByText("Home 101 · Alder Association 1"),
   ).toBeTruthy();
+  expect(balanceOf(section)).toBe("You owe $347.00 as of Feb 28, 2025.");
   await vi.waitFor(() =>
     expect(activityRows(section)).toEqual([
-      ["2025-01-08", "Payment by check", "", "347.00"],
-      ["2025-02-01", "Assessment 2025-02", "347.00", ""],
-      ["2025-01-01", "Assessment 2025-01", "347.00", ""],
+      ["Jan 8, 2025", "Payment by check", "", "347.00"],
+      ["Feb 1, 2025", "February 2025 assessment", "347.00", ""],
+      ["Jan 1, 2025", "January 2025 assessment", "347.00", ""],
     ]),
   );
   // The portal asked for the CSRF cookie and then who is signed in when it
@@ -280,10 +289,8 @@ test("test_portal_pages", async () => {
   expect(seen().slice(0, 2)).toEqual([CSRF, ME]);
   expect(seen().filter((call) => call === ME)).toHaveLength(1);
   // Under the home, the address to come back to: the company's own.
-  const address = screen.getByText(/To sign in again, use this address:/);
-  expect(address.textContent).toBe(
-    `To sign in again, use this address: ${SIGN_IN_ADDRESS}`,
-  );
+  const address = signInLink();
+  expect(address.getAttribute("href")).toBe(SIGN_IN);
   expect(
     section.compareDocumentPosition(address) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -300,11 +307,9 @@ test("test_portal_pages", async () => {
   await userEvent.type(screen.getByLabelText("Email"), OWNER.email);
   await userEvent.type(screen.getByLabelText("Password"), NEW_PASSWORD);
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  expect(
-    within(await sectionOf(home)).getByText(
-      "You owe $347.00 as of 2025-02-28.",
-    ),
-  ).toBeTruthy();
+  expect(balanceOf(await sectionOf(home))).toBe(
+    "You owe $347.00 as of Feb 28, 2025.",
+  );
   expect(where()).toBe("/portal");
   expect(await bodiesOf(calls, "/api/portal/login")).toEqual([
     {
@@ -571,7 +576,7 @@ test("a second person in the same browser is never shown the first person's home
   };
   const firstHome = unit(1, { balance_cents: 34700 });
   const secondHome = unit(2, { balance_cents: -5000 });
-  const firstHeading = `${firstHome.unit.label}, ${firstHome.unit.street}`;
+  const firstHeading = firstHome.unit.street;
   let who: PortalMe | null = OWNER;
   let hold = false;
   // The answer to the second person's request for their homes, held back.
@@ -628,9 +633,7 @@ test("a second person in the same browser is never shown the first person's home
     const view = renderRoot("/portal");
     // The first person reads their home.
     const section = await sectionOf(firstHome);
-    expect(
-      within(section).getByText("You owe $347.00 as of 2025-02-28."),
-    ).toBeTruthy();
+    expect(balanceOf(section)).toBe("You owe $347.00 as of Feb 28, 2025.");
     await vi.waitFor(() => expect(activityRows(section)).toHaveLength(1));
     // Something else is cached as well, of no kind the portal knows.
     queryClient.setQueryData(["left-by-someone"], "anything");
@@ -686,12 +689,12 @@ test("a second person in the same browser is never shown the first person's home
       answer(json(200, units([secondHome])));
     }
     const theirs = await sectionOf(secondHome);
-    expect(
-      within(theirs).getByText("You have a credit of $50.00 as of 2025-02-28."),
-    ).toBeTruthy();
+    expect(balanceOf(theirs)).toBe(
+      "You have a credit of $50.00 as of Feb 28, 2025.",
+    );
     await vi.waitFor(() =>
       expect(activityRows(theirs)).toEqual([
-        ["2025-01-05", "Payment by check", "", "50.00"],
+        ["Jan 5, 2025", "Payment by check", "", "50.00"],
       ]),
     );
     expect(screen.queryByRole("heading", { name: firstHeading })).toBeNull();
@@ -851,9 +854,7 @@ test("signing in remembers the company in this browser", async () => {
   expect(window.localStorage.getItem(REMEMBERED)).toBe(OWNER.company.id);
   expect(window.localStorage.length).toBe(1);
   // A person with no home is shown the address to come back to as well.
-  expect(
-    screen.getByText(/To sign in again, use this address:/).textContent,
-  ).toBe(`To sign in again, use this address: ${SIGN_IN_ADDRESS}`);
+  expect(signInLink().getAttribute("href")).toBe(SIGN_IN);
 });
 
 // Each home says what it owes in one sentence; a home with no ledger says
@@ -885,20 +886,20 @@ test("the home page shows a sentence for each home", async () => {
   const view = renderRoot("/portal");
 
   const sentences: [PortalUnit, string][] = [
-    [owes, "You owe $347.00 as of 2025-02-28."],
-    [credit, "You have a credit of $347.00 as of 2025-02-28."],
-    [even, "Nothing is owed as of 2025-02-28."],
-    [large, "You owe $1,234,567.89 as of 2025-02-28."],
+    [owes, "You owe $347.00 as of Feb 28, 2025."],
+    [credit, "You have a credit of $347.00 as of Feb 28, 2025."],
+    [even, "Nothing is owed as of Feb 28, 2025."],
+    [large, "You owe $1,234,567.89 as of Feb 28, 2025."],
     [noLedger, "No account has been opened for this home yet."],
   ];
   for (const [item, sentence] of sentences) {
     const section = await sectionOf(item);
-    expect(within(section).getByText(sentence), sentence).toBeTruthy();
-    expect(within(section).getByText(item.association.name)).toBeTruthy();
-    // One sentence only.
+    expect(balanceOf(section), sentence).toBe(sentence);
     expect(
-      within(section).queryAllByText(/as of|No account has been opened/),
-    ).toHaveLength(1);
+      within(section).getByText(
+        `Home ${item.unit.label} · ${item.association.name}`,
+      ),
+    ).toBeTruthy();
   }
   // A home with no ledger has no activity table, and none is asked for.
   expect(within(await sectionOf(noLedger)).queryByRole("table")).toBeNull();
@@ -919,10 +920,8 @@ test("the home page shows a sentence for each home", async () => {
   expect(screen.getAllByRole("heading")).toHaveLength(5);
   expect(screen.queryByText("No home is linked to this login.")).toBeNull();
   // The address to come back to is under the last home, once.
-  const address = screen.getByText(/To sign in again, use this address:/);
-  expect(address.textContent).toBe(
-    `To sign in again, use this address: ${SIGN_IN_ADDRESS}`,
-  );
+  const address = signInLink();
+  expect(address.getAttribute("href")).toBe(SIGN_IN);
   expect(
     (await sectionOf(noLedger)).compareDocumentPosition(address) &
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -976,42 +975,44 @@ test("the activity loads more, and ends with the balance brought forward", async
   const first = await sectionOf(owed);
   await vi.waitFor(() =>
     expect(activityRows(first)).toEqual([
-      ["2025-03-05", "Payment by check", "", "340.00"],
+      ["Mar 5, 2025", "Payment by check", "", "340.00"],
     ]),
   );
   await userEvent.click(
-    within(first).getByRole("button", { name: "Load more" }),
+    within(first).getByRole("button", { name: "Show earlier activity" }),
   );
   // The last page: the row is the table's last, with what was owed before
   // in the Charge column.
   await vi.waitFor(() =>
     expect(activityRows(first)).toEqual([
-      ["2025-03-05", "Payment by check", "", "340.00"],
-      ["2025-03-01", "Assessment 2025-03", "300.00", ""],
-      ["2025-03-01", "Balance brought forward", "340.00", ""],
+      ["Mar 5, 2025", "Payment by check", "", "340.00"],
+      ["Mar 1, 2025", "March 2025 assessment", "300.00", ""],
+      ["Mar 1, 2025", "Balance brought forward", "340.00", ""],
     ]),
   );
-  expect(within(first).queryByRole("button", { name: "Load more" })).toBeNull();
+  expect(
+    within(first).queryByRole("button", { name: "Show earlier activity" }),
+  ).toBeNull();
   expect(seen().filter((call) => call.startsWith(activityOf(1)))).toEqual([
-    `${activityOf(1)}?limit=50`,
-    `${activityOf(1)}?limit=50&cursor=after-first`,
+    `${activityOf(1)}?limit=12`,
+    `${activityOf(1)}?limit=12&cursor=after-first`,
   ]);
 
   // A credit brought forward is a positive figure in the Payment column.
   const second = await sectionOf(inCredit);
   await vi.waitFor(() =>
     expect(activityRows(second)).toEqual([
-      ["2025-04-01", "Balance brought forward", "", "50.00"],
+      ["Apr 1, 2025", "Credit brought forward", "", "50.00"],
     ]),
   );
   // Nothing brought forward: no such row.
   const third = await sectionOf(nothing);
   await vi.waitFor(() =>
     expect(activityRows(third)).toEqual([
-      ["2025-01-01", "Assessment 2025-01", "300.00", ""],
+      ["Jan 1, 2025", "January 2025 assessment", "300.00", ""],
     ]),
   );
-  expect(within(third).queryByText("Balance brought forward")).toBeNull();
+  expect(within(third).queryByText(/brought forward/)).toBeNull();
   // A table whose one row is the figure brought forward does not also say
   // that there is nothing.
   expect(screen.queryByText("Nothing yet.")).toBeNull();
@@ -1021,7 +1022,9 @@ test("the activity loads more, and ends with the balance brought forward", async
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
     ).toEqual(["Date", "Description", "Charge", "Payment"]);
-    expect(within(section).getByText("Activity")).toBeTruthy();
+    expect(
+      within(section).getByRole("table").querySelector("caption")?.textContent,
+    ).toBe("Activity Amounts in US dollars");
   }
 });
 
@@ -1089,9 +1092,7 @@ test("the home page shows its loading and failure texts", async () => {
   });
   renderRoot("/portal");
   const section = await sectionOf(unit(1));
-  expect(
-    within(section).getByText("You owe $1.00 as of 2025-02-28."),
-  ).toBeTruthy();
+  expect(balanceOf(section)).toBe("You owe $1.00 as of Feb 28, 2025.");
   expect(within(section).getByText("Loading…")).toBeTruthy();
   await vi.waitFor(() => expect(answerActivity).toBeDefined());
   answerActivity?.(json(500, { detail: "Server error" }));
@@ -1120,18 +1121,16 @@ test("the home page shows its loading and failure texts", async () => {
     NOT_LOADED,
   );
   expect(within(broken).queryByRole("table")).toBeNull();
-  expect(
-    within(broken).getByText("You owe $1.00 as of 2025-02-28."),
-  ).toBeTruthy();
+  expect(balanceOf(broken)).toBe("You owe $1.00 as of Feb 28, 2025.");
   await vi.waitFor(() =>
     expect(activityRows(whole)).toEqual([
-      ["2025-01-01", "Assessment 2025-01", "300.00", ""],
+      ["Jan 1, 2025", "January 2025 assessment", "300.00", ""],
     ]),
   );
   expect(within(whole).queryByRole("alert")).toBeNull();
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.getAllByRole("heading")).toHaveLength(2);
-  expect(screen.getByText(/To sign in again, use this address:/)).toBeTruthy();
+  expect(signInLink()).toBeTruthy();
 });
 
 // Anyone not signed in is sent to the sign-in address of the company the

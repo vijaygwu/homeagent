@@ -1,7 +1,7 @@
-"""The counts beside five links of the side navigation (U5-11 of
+"""The counts beside six links of the side navigation (U5-11 of
 docs/specs/u5-rows-that-name-the-thing.md, and the count's half of U5-12).
 
-`GET /api/work/waiting` answers five whole numbers, and none has a rule
+`GET /api/work/waiting` answers seven whole numbers, and none has a rule
 of its own: `work` is what the Work page counts for the person who asks,
 `invoice_emails` what the inbox opens on, and `questionnaires` what the
 lender questionnaires open on. Each is held here to the reading of the page
@@ -51,13 +51,14 @@ QUESTIONNAIRES = "/api/lender-questionnaires"
 OWNER_EMAILS = "/api/owner-emails"
 OWNER_QUESTIONS = "/api/owner-questions"
 VENDOR_SUBMISSIONS = "/api/vendor-submissions"
+ARCHITECTURAL_REQUESTS = "/api/architectural-requests"
 RESERVE_CASH = KINDS_BY_CODE["F01"].wordings[0]
 # A statement that reads the bank's figures of one statement's month.
 FIGURES = "WITH cash AS"
 
 
 def _waiting(client: ApiClient) -> dict[str, int]:
-    """The five counts, which must answer 200 with their five keys."""
+    """The seven counts, which must answer 200 with their seven keys."""
     response = client.get(WAITING)
     assert response.status_code == 200, response.content
     body: dict[str, int] = response.json()
@@ -68,6 +69,7 @@ def _waiting(client: ApiClient) -> dict[str, int]:
         "owner_emails",
         "owner_questions",
         "vendor_submissions",
+        "architectural_requests",
     }
     return body
 
@@ -184,11 +186,11 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
 
 
 def _of_the_pages(client: ApiClient) -> dict[str, int]:
-    """What the six pages count for the person who asks: the sum of the
-    queue's twelve counts under no scope, and the items each of the five
+    """What the seven readings count for the person who asks: the sum of the
+    queue's thirteen counts under no scope, and the items each of the six
     lists gives under `waiting`, paged to its end."""
     counts = [kind["count"] for kind in queue(client)["kinds"]]
-    assert len(counts) == 12
+    assert len(counts) == 13
     return {
         "work": sum(counts),
         "invoice_emails": len(_paged(client, EMAILS)),
@@ -196,6 +198,7 @@ def _of_the_pages(client: ApiClient) -> dict[str, int]:
         "owner_emails": len(_paged(client, OWNER_EMAILS)),
         "owner_questions": len(_paged(client, OWNER_QUESTIONS)),
         "vendor_submissions": len(_paged(client, VENDOR_SUBMISSIONS)),
+        "architectural_requests": len(_paged(client, ARCHITECTURAL_REQUESTS)),
     }
 
 
@@ -206,7 +209,7 @@ def test_each_count_is_the_number_its_page_counts(
     """protects=U5-11: the number beside Work, beside Invoice inbox and
     beside Lender questionnaires is the number its own page shows, for the
     person who asks;
-    fails_when=`work` is not the sum of the twelve counts of the queue
+    fails_when=`work` is not the sum of the thirteen counts of the queue
     asked with no scope, or not the sum of the board's totals; for a
     manager with one association assigned it is the count of `all`, or
     holds another person's bills; `invoice_emails` is not the number of
@@ -216,7 +219,7 @@ def test_each_count_is_the_number_its_page_counts(
     a new one is left out or a finalized one counted; a paid bill or a
     decided proposal is counted; anything of company B is counted; either
     list's count does not follow when the name the reading reads for its
-    rule is replaced; or the answer holds another key than the five;
+    rule is replaced; or the answer holds another key than the seven;
     no_claim=one company with an item of every kind, an email in each of
     its five states and a questionnaire in each of its four; the admin has
     three associations assigned, the manager one, and the read-only user
@@ -244,6 +247,7 @@ def test_each_count_is_the_number_its_page_counts(
         "owner_emails": 0,
         "owner_questions": 0,
         "vendor_submissions": 0,
+        "architectural_requests": 0,
     }
     assert counted["accountant"] == counted["read_only"]
     # The admin's own: two proposals, three emails, two bills to approve
@@ -255,6 +259,7 @@ def test_each_count_is_the_number_its_page_counts(
         "owner_emails": 0,
         "owner_questions": 0,
         "vendor_submissions": 0,
+        "architectural_requests": 0,
     }
     # The manager's own: the proposal of no association, three emails and
     # the four open bills. The admin's bills are not in it, and it is the
@@ -266,6 +271,7 @@ def test_each_count_is_the_number_its_page_counts(
         "owner_emails": 0,
         "owner_questions": 0,
         "vendor_submissions": 0,
+        "architectural_requests": 0,
     }
     manager = clients["manager"]
     assert counted["manager"]["work"] == sum(
@@ -302,6 +308,7 @@ def test_each_count_is_the_number_its_page_counts(
         "owner_emails": 0,
         "owner_questions": 0,
         "vendor_submissions": 0,
+        "architectural_requests": 0,
     }
     set_company(b.id)
     theirs = staff_actor(b.admin_id)
@@ -335,6 +342,7 @@ def test_each_count_is_the_number_its_page_counts(
         "owner_emails": 0,
         "owner_questions": 0,
         "vendor_submissions": 0,
+        "architectural_requests": 0,
     }
     set_company(a.id)
     assert {role: _waiting(client) for role, client in clients.items()} == counted
@@ -353,6 +361,7 @@ def test_each_count_is_the_number_its_page_counts(
         "owner_emails": 0,
         "owner_questions": 0,
         "vendor_submissions": 0,
+        "architectural_requests": 0,
     }
     monkeypatch.setattr(
         work_api,
@@ -366,6 +375,7 @@ def test_each_count_is_the_number_its_page_counts(
         "owner_emails": 0,
         "owner_questions": 0,
         "vendor_submissions": 0,
+        "architectural_requests": 0,
     }
 
 
@@ -424,7 +434,7 @@ def test_the_count_grows_as_the_board_does_and_by_no_more(world: World) -> None:
     statements of open months, and by no more;
     fails_when=the count runs a statement more with thirty associations
     that each hold bills and a proposal than with three, sends another
-    number of statements more than the board than the five of its lists,
+    number of statements more than the board than the six of its lists,
     reads the bank's figures for a statement that is not reconciled, reads
     them more or less than once for a reconciled statement of an open
     month, or runs another statement more with three such statements than
@@ -467,10 +477,10 @@ def test_the_count_grows_as_the_board_does_and_by_no_more(world: World) -> None:
     assert _waiting(client)["work"] == 2 + 90
     assert len(with_thirty) == len(with_three)
     # Beside the board's own statements, the count sends one for each of
-    # its five lists and no other: the board reads the associations' names,
+    # its six lists and no other: the board reads the associations' names,
     # which the count does not.
     of_the_board = _statements(client, BOARD)
-    assert len(with_thirty) == len(of_the_board) - 1 + 5
+    assert len(with_thirty) == len(of_the_board) - 1 + 6
     assert len([sql for sql in with_thirty if '"lender_questionnaire"' in sql]) == 1
     # The emails are counted twice, by two rules: once among the work, the
     # new ones and those that need a person, and once for the inbox, with
@@ -500,7 +510,7 @@ def test_the_count_grows_as_the_board_does_and_by_no_more(world: World) -> None:
     assert len(with_reconciled) == len(with_none) + 3
     # The board grows by the same three, and the count by no more than the
     # board: it still sends the board's statements, less the one that
-    # reads the names, and its own five.
+    # reads the names, and its own six.
     board_with_reconciled = _statements(client, BOARD)
     assert len(board_with_reconciled) == len(board_with_none) + 3
-    assert len(with_reconciled) == len(board_with_reconciled) - 1 + 5
+    assert len(with_reconciled) == len(board_with_reconciled) - 1 + 6

@@ -8,6 +8,8 @@ section it replaces.
 """
 
 import datetime
+from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -134,6 +136,28 @@ def _amendment_order(document: Document) -> tuple[datetime.date, str]:
     return (document.effective_date, document.title)
 
 
+def _amendment_in_place_of(
+    document: Document,
+    number: str,
+    amendments: list[Document],
+    numbers: dict[UUID, list[str]],
+) -> Document | None:
+    """The amendment that now stands in the place of a document's section of
+    that number, or None: the last of them that has a section of the same
+    number. `amendments` are those of the base document, by date and then
+    title, and `numbers` the section numbers of each. A section of the base
+    document can be replaced by any amendment, a section of an amendment
+    only by a later one."""
+    for amendment in reversed(amendments):
+        if document.amends_id is not None and _amendment_order(
+            amendment
+        ) <= _amendment_order(document):
+            return None
+        if number in numbers.get(amendment.id, []):
+            return amendment
+    return None
+
+
 def _item(
     document: Document, amendments: list[Document], sections: int
 ) -> dict[str, Any]:
@@ -218,23 +242,12 @@ def read_document(request: StaffRequest, document_id: UUID) -> Status[dict[str, 
         document__amends_id=base_id
     ).values_list("document_id", "number"):
         numbers.setdefault(amendment_id, []).append(number)
-    # A section of the base document can be replaced by any amendment, a
-    # section of an amendment only by a later one.
-    if document.amends_id is None:
-        later = amendments
-    else:
-        later = [
-            amendment
-            for amendment in amendments
-            if _amendment_order(amendment) > _amendment_order(document)
-        ]
 
     def replaced_by(number: str) -> dict[str, Any] | None:
-        # The last of them that has a section of the same number.
-        for amendment in reversed(later):
-            if number in numbers.get(amendment.id, []):
-                return {"document_id": amendment.id, "title": amendment.title}
-        return None
+        amendment = _amendment_in_place_of(document, number, amendments, numbers)
+        if amendment is None:
+            return None
+        return {"document_id": amendment.id, "title": amendment.title}
 
     sections = [
         {
@@ -259,6 +272,74 @@ def read_document(request: StaffRequest, document_id: UUID) -> Status[dict[str, 
             "sections": sections,
         },
     )
+
+
+# --- Sections of many documents -----------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CitedSection:
+    """One section as a page that cites it shows it."""
+
+    title: str
+    number: str
+    heading: str
+    body: str
+    replaced: bool
+
+
+def read_sections(
+    cited: Iterable[tuple[UUID, str]],
+) -> dict[tuple[UUID, str], CitedSection]:
+    """The sections named by these pairs of a document and a number, each
+    with whether an amendment now stands in its place, as `read_document`
+    says it. Three statements for any number of them, and none for none. A
+    pair that names no section of the company that is set has none."""
+    pairs = set(cited)
+    if not pairs:
+        return {}
+    sections = [
+        section
+        for section in DocumentSection.objects.filter(
+            document_id__in={document_id for document_id, _ in pairs},
+            number__in={number for _, number in pairs},
+        ).select_related("document")
+        if (section.document_id, section.number) in pairs
+    ]
+    amendments: dict[UUID, list[Document]] = {}
+    for amendment in sorted(
+        Document.objects.filter(
+            amends_id__in={
+                section.document.amends_id or section.document_id
+                for section in sections
+            }
+        ),
+        key=_amendment_order,
+    ):
+        if amendment.amends_id is not None:
+            amendments.setdefault(amendment.amends_id, []).append(amendment)
+    numbers: dict[UUID, list[str]] = {}
+    for amendment_id, number in DocumentSection.objects.filter(
+        document__amends_id__in=list(amendments),
+        number__in={number for _, number in pairs},
+    ).values_list("document_id", "number"):
+        numbers.setdefault(amendment_id, []).append(number)
+    return {
+        (section.document_id, section.number): CitedSection(
+            title=section.document.title,
+            number=section.number,
+            heading=section.heading,
+            body=section.body,
+            replaced=_amendment_in_place_of(
+                section.document,
+                section.number,
+                amendments.get(section.document.amends_id or section.document_id, []),
+                numbers,
+            )
+            is not None,
+        )
+        for section in sections
+    }
 
 
 # --- Search ----------------------------------------------------------------------

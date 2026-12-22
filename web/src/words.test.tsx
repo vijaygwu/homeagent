@@ -113,10 +113,10 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 86 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 89 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(86);
+  expect(COMMAND_NAMES).toHaveLength(89);
   // The four commands of who checked and what was sent
   // (docs/specs/r1-who-checked-and-what-was-sent.md, R1-32), each with
   // its two phrases written out: a proposal, a trail entry and an audit
@@ -195,6 +195,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
                 violation_id: null,
                 question_id: null,
                 submission_id: null,
+                architectural_request_id: null,
               },
               thing: null,
               total_cents: null,
@@ -206,7 +207,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(86);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(89);
   // A proposal of each of the four reads as its phrase for a thing asked
   // for.
   for (const { place, name, proposed } of signoffs) {
@@ -260,7 +261,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(86);
+  expect(trail).toHaveLength(89);
   // A trail entry of each of the four reads as one of its two phrases, by
   // how the call ended.
   for (const { place, name, proposed, done } of signoffs) {
@@ -319,7 +320,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(172);
+  expect(rows).toHaveLength(178);
   // An audit entry of each of the four, carried out and failed: its two
   // phrases, each with the name as stored under it.
   for (const { place, name, proposed, done } of signoffs) {
@@ -348,7 +349,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(172);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(178);
   // An entry of the command that gives a bill its due day, carried out
   // and failed: its two phrases, each with the name as stored under it.
   expect(
@@ -364,7 +365,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   ]);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 87 + 1);
+  expect(main.querySelectorAll("option").length).toBe(8 + 90 + 1);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -416,6 +417,7 @@ const target = (
   violation_id: null,
   question_id: null,
   submission_id: null,
+  architectural_request_id: null,
   ...fields,
 });
 
@@ -548,6 +550,17 @@ const WORK: Record<Schemas["WorkKindOut"]["kind"], Schemas["WorkItemOut"][]> = {
       title: "Greenway Lawn Care",
       total_cents: 125000,
       target: target("vendor_submission", { submission_id: id(74) }),
+    }),
+  ],
+  // A request to change the outside of a home that waits is one item, named
+  // by its home (docs/specs/m2-3-architectural-requests.md).
+  architectural_request: [
+    item({
+      title: "14",
+      due: "2025-04-30",
+      target: target("architectural_request", {
+        architectural_request_id: id(75),
+      }),
     }),
   ],
 };
@@ -1389,6 +1402,7 @@ const PAGES: Page[] = [
                     violation_id: null,
                     question_id: null,
                     submission_id: null,
+                    architectural_request_id: null,
                   },
                 },
         })),

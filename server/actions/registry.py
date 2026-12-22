@@ -31,9 +31,10 @@ ADMIN_MANAGER_ACCOUNTANT = frozenset({"admin", "manager", "accountant"})
 # proposal cannot hold, the two after it are how the system records what
 # the agent that reads the photographs read and which closings its runner
 # proposed, the one after those is how it records what the agent that drafts
-# replies to owners' emails made of an email, and the last two are how the
-# system asks a question for a signed-in owner of the portal and sends an
-# invoice for a signed-in vendor.
+# replies to owners' emails made of an email, and the last five are how the
+# system asks a question and then a person for a signed-in owner of the
+# portal, records what the assistant read, sends an invoice for a signed-in
+# vendor, and sends an architectural request for a signed-in owner.
 CONTROL_COMMANDS = frozenset(
     {
         "set_autonomy_level",
@@ -53,6 +54,7 @@ CONTROL_COMMANDS = frozenset(
         "ask_for_a_person",
         "log_assistant_reading",
         "submit_vendor_invoice",
+        "submit_architectural_request",
     }
 )
 

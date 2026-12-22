@@ -28,6 +28,9 @@ from actions.tests.world import (
     post_command,
     table_counts,
 )
+from architectural.tests.raw_rows import (
+    one_of_each as one_of_each_of_architectural_requests,
+)
 from assistant.tests.raw_rows import one_of_each as one_of_each_of_questions
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
@@ -1449,6 +1452,14 @@ def test_making_a_packet_changes_no_books(
     # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): it is given one
     # of each, for its own vendor.
     one_of_each_of_vendor_portal(world.company.id)
+    # Nor of the three tables of architectural requests
+    # (docs/specs/m2-3-architectural-requests.md): it is given one
+    # of each.
+    one_of_each_of_architectural_requests(
+        world.company.id,
+        world.company.association_ids[0],
+        world.company.unit_ids[0],
+    )
     before = _checksums()
     assert set(before) == set(fenced_tables()) and "journal_line" in before
     assert all(count > 0 for count, _ in before.values())

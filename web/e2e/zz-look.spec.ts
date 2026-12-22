@@ -3033,7 +3033,9 @@ test("photographs where the assessments go, with a year before and a change", as
     .locator("section")
     .filter({ has: heading(HOME_HEADING, 1) });
   await expect(home).toHaveCount(1);
-  const association = home.getByText(ASSOCIATION_NAME, { exact: true });
+  const association = home.getByText(`Home 114 · ${ASSOCIATION_NAME}`, {
+    exact: true,
+  });
   const link = home.getByRole("link", {
     name: "Where the assessments go",
     exact: true,

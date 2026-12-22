@@ -68,7 +68,6 @@ An earlier `make check` exited 2 with 11 server tests failed. Each writes out a 
 ## For the founder to look at
 
 - **`holdout-a` can be run after `test` whether `test` passed or not** (choice 7), so part three must hold both passes to one model and one text.
-- **The measurement is the next step.** It spends money and needs the founder: the steps are below.
 
 ## The measurement
 

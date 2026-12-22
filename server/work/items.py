@@ -1,7 +1,7 @@
 """The work items: the things that wait for a person, each worked out from
 rows that exist (docs/specs/m2-2-work-in-view.md).
 
-There are ten kinds:
+There are thirteen kinds:
 
     proposal           a proposal whose status is `pending`
     invoice_email      an invoice email whose status is `new` or
@@ -23,6 +23,14 @@ There are ten kinds:
                        (docs/specs/m4-2-1-owner-emails.md). An email whose
                        status is `drafted` waits as its proposal
                        (docs/specs/m4-2-2-owner-reply-agent.md)
+    owner_question     a question an owner asked in the portal that a person
+                       has to answer (docs/specs/m4-3-homeowner-assistant.md)
+    vendor_submission  an invoice a vendor sent from its portal that no
+                       person has finished
+                       (docs/specs/m3-6-a-vendor-sends-an-invoice.md)
+    architectural_request  an owner's request to change the outside of a
+                       home whose status is `waiting`
+                       (docs/specs/m2-3-architectural-requests.md)
 
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
@@ -36,22 +44,25 @@ need a person are one line as well, which holds their count and the day
 the round was walked (docs/specs/m4-7-2-photograph-reading.md). The
 proposal of a questionnaire's draft
 holds a `due` too: the questionnaire's return-by day, while the
-questionnaire is not finished. An item's target holds what
-the address of its page needs: ids, a month and a status, and nothing else.
-A proposal's item carries its thing, what its stored command and payload
+questionnaire is not finished. An architectural request holds one as well,
+the day it is to be decided by, where a person recorded one. An item's
+target holds what the address of its page needs: ids, a month and a status,
+and nothing else. A proposal's item carries its thing, what its stored command and payload
 name, by the one rule of `audit/things.py`.
 
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
 
-The eight statuses an item rests on are each worked out by the app that
+The statuses an item rests on are each worked out by the app that
 owns them, and by nothing here: a bill's by `ledger/status.py`, whether a
 reconciliation is current by the same module, an email's by
 `agents/api.py`, a violation's and a photograph's state by
 `inspections/status.py`, and an owner's email's by
 `correspondence/status.py`. An owner's question asked in the portal is new
 or needs a person by the one rule of `assistant/status.py`, and an invoice a vendor sent
-waits by the one rule of `vendorportal/submissions.py`.
+waits by the one rule of `vendorportal/submissions.py`. An architectural
+request waits by the one rule of `architectural/status.py`, and the day it
+is to be decided by is that of `architectural/due.py`.
 `month_to_close` says a month looks ready; `close_period` still decides.
 
 Every query runs inside the company's fence and filters by nothing of its
@@ -82,6 +93,9 @@ from agents.models import (
     LenderQuestionnaire,
     QuestionnaireDraft,
 )
+from architectural import due as decide_by_day
+from architectural.models import ArchitecturalRequest
+from architectural.status import requests_not_finished
 from assistant.models import OwnerQuestion
 from assistant.status import owner_questions_to_answer
 from audit.things import Call, Thing, things_of
@@ -125,7 +139,11 @@ OWNER_QUESTION = "owner_question"
 # (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
 VENDOR_SUBMISSION = "vendor_submission"
 
-# The twelve kinds, in the order the queue gives them.
+# The owners' requests to change the outside of a home that wait for a
+# decision (docs/specs/m2-3-architectural-requests.md).
+ARCHITECTURAL_REQUEST = "architectural_request"
+
+# The thirteen kinds, in the order the queue gives them.
 KINDS = (
     "proposal",
     "invoice_email",
@@ -139,6 +157,7 @@ KINDS = (
     OWNER_EMAIL,
     OWNER_QUESTION,
     VENDOR_SUBMISSION,
+    ARCHITECTURAL_REQUEST,
 )
 
 # How many items of a kind the queue holds. The count beside them is exact.
@@ -186,8 +205,9 @@ class Item:
     # The item's place in its kind: oldest date first, then by this id,
     # which is the id of the row the item is. A line of bills has no date,
     # and its id is its association's: the lines stand by the day their
-    # first bill is due and then by name. The proposals that have a `due`
-    # stand before those that have none.
+    # first bill is due and then by name. The proposals and the
+    # architectural requests that have a `due` stand before those that have
+    # none.
     date: datetime.date | None
     row_id: UUID
     # None for an item of no association.
@@ -224,7 +244,9 @@ class Item:
     # The day the item is due by: for a line of bills the earliest due day
     # among its bills, by the one rule of `ledger/due.py`; for the proposal
     # of a questionnaire's draft that questionnaire's return-by day, while
-    # the questionnaire is not finished and has one; None for every other
+    # the questionnaire is not finished and has one; for an architectural
+    # request the day it is to be decided by, by the one rule of
+    # `architectural/due.py`, where one is recorded; None for every other
     # item. No day of today is read for it, and nothing here says whether
     # it is past.
     due: datetime.date | None = None
@@ -241,6 +263,9 @@ class Item:
     # The invoice a vendor sent, for the page `vendor_submission`. None for
     # every other item.
     submission_id: UUID | None = None
+    # The request to change a home, for the page `architectural_request`.
+    # None for every other item.
+    architectural_request_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -625,6 +650,58 @@ def _first_submissions(scope: Scope) -> list[Item]:
         ) in _waiting_submissions(scope)
         .order_by("sent_on", "id")
         .values_list("id", "sent_on", "association_id", "vendor__name", "amount_cents")[
+            :QUEUE_LIMIT
+        ]
+    ]
+
+
+# --- Architectural requests ----------------------------------------------------
+
+
+def _waiting_requests(scope: Scope) -> QuerySet[ArchitecturalRequest]:
+    """The requests of the scope's associations that wait for a decision, by
+    the one rule of `architectural/status.py`. A request belongs to the
+    association of its home."""
+    return _of_scope(
+        ArchitecturalRequest.objects.filter(requests_not_finished()), scope
+    )
+
+
+def _request_counts(scope: Scope) -> Counter[UUID]:
+    """How many of them wait, by association: one statement."""
+    return Counter(
+        {
+            row["association_id"]: row["waiting"]
+            for row in _waiting_requests(scope)
+            .values("association_id")
+            .annotate(waiting=Count("id"))
+        }
+    )
+
+
+def _first_requests(scope: Scope) -> list[Item]:
+    """The first of them, the first due first and then those with no day,
+    oldest first, by the one order of `architectural/due.py`: one
+    statement, which reads the day to decide by too. An item's title is the
+    label of the home. Nothing of the request's text, of its kind or of who
+    sent it is read."""
+    return [
+        Item(
+            kind=ARCHITECTURAL_REQUEST,
+            date=sent_on,
+            row_id=request_id,
+            association_id=association_id,
+            title=label,
+            page="architectural_request",
+            due=decide_by,
+            architectural_request_id=request_id,
+        )
+        for request_id, sent_on, association_id, label, decide_by in _waiting_requests(
+            scope
+        )
+        .annotate(decide_by=decide_by_day.standing_day())
+        .order_by(*decide_by_day.FIRST_DUE_FIRST)
+        .values_list("id", "sent_on", "association_id", "unit__label", "decide_by")[
             :QUEUE_LIMIT
         ]
     ]
@@ -1056,7 +1133,7 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 
 def queue(scope: Scope) -> list[KindItems]:
-    """The twelve kinds in order, each with its exact count and its first
+    """The thirteen kinds in order, each with its exact count and its first
     QUEUE_LIMIT items, oldest date first and then by id; of the proposals
     those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
@@ -1109,6 +1186,10 @@ def queue(scope: Scope) -> list[KindItems]:
             # Two statements, a count and the first few.
             count = _waiting_submissions(scope).count()
             items = _first_submissions(scope)
+        elif kind == ARCHITECTURAL_REQUEST:
+            # Two statements, a count and the first few.
+            count = _waiting_requests(scope).count()
+            items = _first_requests(scope)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -1151,6 +1232,8 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
             unplaced[VENDOR_SUBMISSION] += waiting
         else:
             add(VENDOR_SUBMISSION, submitted_for, waiting)
+    for association_id, waiting in _request_counts(scope).items():
+        add(ARCHITECTURAL_REQUEST, association_id, waiting)
     books = _books(scope, months)
     for item in (*_bank_items(books), *_month_items(books), *_packet_items(books)):
         if item.association_id is not None:

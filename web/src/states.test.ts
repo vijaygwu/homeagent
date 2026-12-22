@@ -237,6 +237,30 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     sent: ["Sent", "blue"],
     returned: ["Returned", "amber"],
   },
+  // What an owner asked and asked to change, on the owner's own pages
+  // (docs/specs/m2-3-architectural-requests.md).
+  ownQuestion: {
+    looking: ["Looking for an answer", "blue"],
+    with_staff: ["With the staff", "blue"],
+    answered: ["Answered", "green"],
+    closed: ["Closed", "grey"],
+  },
+  ownChange: {
+    waiting: ["With the staff", "blue"],
+    approved: ["Approved", "green"],
+    approved_with_conditions: ["Approved with conditions", "green"],
+    denied: ["Denied", "grey"],
+    more_information: ["More information needed", "amber"],
+    closed: ["Closed", "grey"],
+  },
+  architecturalRequest: {
+    waiting: ["Decision needed", "amber"],
+    approved: ["Approved", "green"],
+    approved_with_conditions: ["Approved with conditions", "green"],
+    denied: ["Denied", "grey"],
+    more_information: ["More information asked for", "blue"],
+    closed: ["Closed", "grey"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -270,7 +294,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(90);
+  expect(all).toHaveLength(106);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -349,6 +373,8 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "email.approved",
     "closeStep.approved",
     "vendorInvoice.approved",
+    "ownChange.approved",
+    "architecturalRequest.approved",
   ]);
 
   // What is no state of one thing: the bills that are open or approved,
@@ -691,6 +717,9 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "vendorInvoice",
     "vendorSubmission",
     "vendorSent",
+    "ownQuestion",
+    "ownChange",
+    "architecturalRequest",
   ]);
   const tables: unknown[] = Object.values(STATES);
   for (const words of [AGENT_RECORD, STAFF_ROLE]) {
@@ -841,7 +870,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(90);
+  expect(ofTheTable).toHaveLength(106);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

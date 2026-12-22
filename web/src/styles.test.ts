@@ -4070,8 +4070,8 @@ const NAMES_THE_DUES_PAGE = /\.(portal-dues|dues-[\w-]+)(?![\w-])/;
 const COLOUR_WORD =
   /\b(white|black|gr[ae]y|silver|red|maroon|orange|yellow|olive|lime|green|aqua|teal|blue|navy|fuchsia|purple)\b/i;
 
-// protects=M3-4 criterion 12 and "The page": every rule of the style sheet for the page of where the assessments go begins with the class of the page's `main`, `.portal-dues`, so that none reaches the owner's home or a page of the staff; none writes a colour or names a value the first block lacks (look rule 1); none makes an element scroll, since the page's tables stand in the card every table stands in (look rule 6); none stands in a block for a small window or for paper, as the page's block says of itself; the link of the year in view is filled on the pair the look holds; and the one rule the owner's home gained for its link is the home's own;
-// fails_when=a selector that names `.portal-dues` or a class that begins `dues-` does not begin with `.portal-dues`, or begins with a class that only starts with those letters; a class of the list has no rule, or a rule names a class of the page that the list lacks; fewer than ten selectors are the page's; a rule of the page writes a `#` colour, a colour function or a colour's word, names a value the first block does not hold, declares an overflow that scrolls, or stands in a block for windows under 1100px, 900px or 480px or in the block for paper; the link of the year in view is not on `--primary` with `--on-primary`; or the rule of the home's link is gone, written twice, moved into a block, begins with `.portal-dues` or names a class of the page;
+// protects=M3-4 criterion 12 and "The page": every rule of the style sheet for the page of where the assessments go begins with the class of the page's `main`, `.portal-dues`, so that none reaches the owner's home or a page of the staff; none writes a colour or names a value the first block lacks (look rule 1); none makes an element scroll, since the page's tables stand in the card every table stands in (look rule 6); none stands in a block for a small window or for paper, as the page's block says of itself; the link of the year in view is filled on the pair the look holds; and the owner's home has no rule for its link alone;
+// fails_when=a selector that names `.portal-dues` or a class that begins `dues-` does not begin with `.portal-dues`, or begins with a class that only starts with those letters; a class of the list has no rule, or a rule names a class of the page that the list lacks; fewer than ten selectors are the page's; a rule of the page writes a `#` colour, a colour function or a colour's word, names a value the first block does not hold, declares an overflow that scrolls, or stands in a block for windows under 1100px, 900px or 480px or in the block for paper; the link of the year in view is not on `--primary` with `--on-primary`; or a rule for the home's link alone comes back;
 // no_claim=the style sheet is read as text: that a browser draws no page wider than a window of 390px is held by a browser file, and how the page looks is judged from its photograph. Whether the page needs a rule for paper is not judged here: the test holds that it has none, as its block's comment says. The rules every page shares, a table's and a card's among them, are held by no test (packet rule 2).
 test("every rule of the page of where the assessments go begins with the page's class, writes no colour and stands in no block for a small window or for paper", () => {
   // The whole style sheet is read: the rules of a screen, of the three
@@ -4143,21 +4143,11 @@ test("every rule of the page of where the assessments go begins with the page's 
   expect(inView.get("background")).toBe("var(--primary)");
   expect(inView.get("color")).toBe("var(--on-primary)");
 
-  // The home's link to the page is drawn by one rule, which is the home's:
-  // it begins with the class of a home's section, stands on a screen, and
-  // names nothing of the page.
-  const homes = everywhere.filter(({ selector }) =>
-    /\.portal-where(?![\w-])/.test(selector),
-  );
-  expect(homes.map(({ query, selector }) => [query, selector])).toEqual([
-    ["", ".portal-unit > .portal-where"],
-  ]);
-  for (const { selector } of homes) {
-    expect(DUES_PAGE.test(selector), selector).toBe(false);
-    expect(selector.includes(".portal-dues"), selector).toBe(false);
-    expect(NAMES_THE_DUES_PAGE.test(selector), selector).toBe(false);
-  }
-  expect(ruleOf(".portal-unit > .portal-where").size).toBeGreaterThan(0);
+  // The home's link to the page is a row like the two above it: the rule
+  // it once had alone is gone.
+  expect(
+    everywhere.filter(({ selector }) => selector.includes("portal-where")),
+  ).toEqual([]);
 
   // The checks see what they look for.
   expect(DUES_PAGE.test(".portal-dues .dues-note")).toBe(true);
@@ -4168,7 +4158,6 @@ test("every rule of the page of where the assessments go begins with the page's 
   expect(NAMES_THE_DUES_PAGE.test(".dues-note")).toBe(true);
   expect(NAMES_THE_DUES_PAGE.test(".table-card .dues-fund h2")).toBe(true);
   expect(NAMES_THE_DUES_PAGE.test("main.portal-dues")).toBe(true);
-  expect(NAMES_THE_DUES_PAGE.test(".portal-unit > .portal-where")).toBe(false);
   expect(NAMES_THE_DUES_PAGE.test(".portal-association")).toBe(false);
   expect("color: #5d6b80").toMatch(/#[0-9a-f]/i);
   expect("color: rgb(93, 107, 128)").toMatch(/\b(rgba?|hsla?)\s*\(/i);

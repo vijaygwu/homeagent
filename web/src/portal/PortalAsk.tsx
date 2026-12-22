@@ -11,13 +11,10 @@ import {
   type PortalUnit,
   portalApi,
 } from "./client";
+import { homeInWords } from "./homeWords";
 import { PortalHeader, type SignOut } from "./PortalHeader";
-import {
-  NO_HOME,
-  SignedOut,
-  useLeaveWhenSignedOut,
-  usePortalUnits,
-} from "./PortalHome";
+import { NO_HOME } from "./PortalHome";
+import { SignedOut, useLeaveWhenSignedOut, usePortalUnits } from "./readings";
 import { PORTAL_DATA_KEY } from "./session";
 import { FAILED, LOADING } from "./texts";
 
@@ -75,10 +72,6 @@ const PRESS_NOT_NEEDED =
 const PRESS_GONE = "The question you opened is no longer shown to you.";
 const PRESS_UNKNOWN =
   "We could not confirm that a person was asked. Try again: it will not be sent twice.";
-
-function homeName({ unit }: PortalUnit): string {
-  return `${unit.label}, ${unit.street}`;
-}
 
 /** The form: which home, the question, and the button that sends it. */
 function AskForm({
@@ -192,7 +185,7 @@ function AskForm({
   return (
     <form className="ask-form" onSubmit={submit} noValidate>
       {only ? (
-        <p>Your question is about {homeName(only)}.</p>
+        <p>Your question is about {homeInWords(only.unit)}.</p>
       ) : (
         <label className="ask-home">
           Home
@@ -209,7 +202,7 @@ function AskForm({
             <option value="">Choose a home</option>
             {homes.map((one) => (
               <option key={one.unit.id} value={one.unit.id}>
-                {homeName(one)}
+                {homeInWords(one.unit)}
               </option>
             ))}
           </select>

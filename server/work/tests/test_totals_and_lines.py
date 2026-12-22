@@ -24,6 +24,7 @@ from django.test.utils import CaptureQueriesContext
 from actions.tests.world import ROLES, World, table_counts, table_rows
 from agents.models import InboundEmail
 from agents.tests.support import Inbox
+from architectural.tests.raw_rows import request_row
 from assistant.tests.raw_rows import a_login, question_row
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, staff_actor
@@ -237,6 +238,16 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
             world.company.unit_ids[0],
         ),
     )
+    # A request to change that home, sent in the portal, that waits.
+    insert(
+        "architectural_request",
+        request_row(
+            world.company.id,
+            a_login(world.company.id),
+            world.company.association_ids[0],
+            world.company.unit_ids[0],
+        ),
+    )
     # An invoice the fixture's vendor sent from its portal, for an
     # association whose name it typed, that nobody has finished.
     insert(
@@ -306,6 +317,8 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "owner_question": 1,
         # The one invoice a vendor sent, of no association.
         "vendor_submission": 1,
+        # The one request to change a home of that association.
+        "architectural_request": 1,
     }
     assert list(body["totals"]) == KINDS
     # Each kind: the sum over the squares, and the items of no association.
@@ -345,6 +358,7 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "owner_email": 1,
         "owner_question": 1,
         "vendor_submission": 1,
+        "architectural_request": 1,
     }
     assert mine["unplaced"] == 6
     assert sum(mine["totals"].values()) == (
