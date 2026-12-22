@@ -196,11 +196,11 @@ def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
     `test_owner_reply_runs.py`'s.
     """
     assert RUN_KINDS[3] == KIND
-    assert len(RUN_KINDS) == 7
+    assert len(RUN_KINDS) == 8
     assert get_args(RunKind) == RUN_KINDS
     tasks = get_args(RunTask)
     assert tasks[18:20] == ("read_photograph", "propose_finding")
-    assert len(tasks) == len(set(tasks)) == 33
+    assert len(tasks) == len(set(tasks)) == 36
     outcomes = get_args(RunOutcome)
     assert set(PHOTOGRAPH_STATES) <= set(outcomes)
     assert PHOTOGRAPH_STATES == (
@@ -224,7 +224,7 @@ def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
     )
     shapes = get_args(AgentRunDetailOut.model_fields["trigger"].annotation)
     assert RunPhotographTriggerOut in shapes
-    assert len(shapes) == 7
+    assert len(shapes) == 8
 
 
 # --- A run for each reading that proposed or needs a person -------------------------

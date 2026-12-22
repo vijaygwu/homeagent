@@ -10,7 +10,8 @@ def set_company(company_id: UUID | str | None, using: str = "default") -> None:
 
     The setting is transaction-local, so it must be made inside the
     transaction that runs the queries. Middleware runs before the request
-    transaction starts and therefore never calls this.
+    transaction starts, so one that needs this opens a transaction of its
+    own, as `homeagent.middleware` does for its sign-in check.
     """
     connection = connections[using]
     if not connection.in_atomic_block:

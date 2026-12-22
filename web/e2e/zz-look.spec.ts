@@ -62,7 +62,7 @@ import { needingAttention } from "./zz-vendor-records-file";
 // it is taken on. And `80` to `85` are those of names and records
 // (docs/specs/n1-names-and-records.md, N1-44): the Staff page, the same
 // with its form open, the Audit log by one actor, the Agents page with
-// its eight cards, and the cards and the Staff page on a telephone. And
+// its nine cards, and the cards and the Staff page on a telephone. And
 // `86` to `92` are those of who checked and what was sent
 // (docs/specs/r1-who-checked-and-what-was-sent.md, R1-35): the Bank page
 // of a reconciliation that is reviewed, the same page of one that is not
@@ -2443,8 +2443,8 @@ test("photographs when a thing is due", async ({ page }) => {
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
-// protects=N1-44 of docs/specs/n1-names-and-records.md: the founder can look at names and records as they are drawn, with the world's data in them: the Staff page with its ten people, nine by name; the same with the form open on the member who has no name; the Audit log with the first manager chosen in the filter Actor, the address under the name on every row; the Agents page with the eight cards above the runs; and the cards and the Staff page on a telephone, the row of links at its end;
-// fails_when=a page does not show its heading or what it is photographed for; the Staff page does not hold ten rows or its form does not open on the member with no name; the Audit log's rows under the manager's filter do not each hold the address under the name; the Agents page does not hold eight cards above its runs; at 390 by 844 the document is wider than the window or the cards do not stand one under another; the three counts beside the side links are not there when a photograph is taken; a photograph cannot be written; or the page sends anything but the sign-in;
+// protects=N1-44 of docs/specs/n1-names-and-records.md: the founder can look at names and records as they are drawn, with the world's data in them: the Staff page with its ten people, nine by name; the same with the form open on the member who has no name; the Audit log with the first manager chosen in the filter Actor, the address under the name on every row; the Agents page with the nine cards above the runs; and the cards and the Staff page on a telephone, the row of links at its end;
+// fails_when=a page does not show its heading or what it is photographed for; the Staff page does not hold ten rows or its form does not open on the member with no name; the Audit log's rows under the manager's filter do not each hold the address under the name; the Agents page does not hold nine cards above its runs; at 390 by 844 the document is wider than the window or the cards do not stand one under another; the three counts beside the side links are not there when a photograph is taken; a photograph cannot be written; or the page sends anything but the sign-in;
 // no_claim=how a screen looks is judged by eye, not here; Chromium only. The six are the world's own pages, as `make check` leaves them when this file runs. No form is sent: nothing is pressed that sends a command.
 test("photographs names and records: the staff, the name's form, the log by an actor, and the agents' cards", async ({
   page,
@@ -2520,18 +2520,19 @@ test("photographs names and records: the staff, the name's form, the log by an a
   await expect(counts).toHaveCount(3);
   await photograph(page, "82-audit-log-actor");
 
-  // The Agents page of the world: the eight cards above the runs. The
+  // The Agents page of the world: the nine cards above the runs. The
   // fifth is the Inspection agent's, which has read nothing yet, the
   // sixth the Owner reply agent's, which has drafted nothing yet, the
-  // seventh the Homeowner assistant's, which was asked nothing yet, and
-  // the eighth the Architectural request agent's, which has read nothing.
+  // seventh the Homeowner assistant's, which was asked nothing yet,
+  // the eighth the Architectural request agent's, which has read nothing,
+  // and the ninth the Onboarding agent's, which has read nothing.
   await page.goto("/agents");
   await expect(heading("Agents")).toBeVisible();
   await expect(
     heading("What became of each agent's proposals", 2),
   ).toBeVisible();
   const cards = main.locator("section.agent-card");
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(9);
   await expect(heading("Runs", 2)).toBeVisible();
   await main.locator("table.runs tbody tr").first().waitFor();
   await expect(counts).toHaveCount(3);
@@ -2542,7 +2543,7 @@ test("photographs names and records: the staff, the name's form, the log by an a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/agents");
   await expect(heading("Agents")).toBeVisible();
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(9);
   await main.locator("table.runs tbody tr").first().waitFor();
   const [first, second] = [
     await cards.nth(0).boundingBox(),

@@ -69,14 +69,15 @@ def test_the_seventh_kind_of_run_and_the_names_it_gained() -> None:
     """protects=work rule 3: an owner's request the agent read is the
     seventh kind of run, with four tasks and one outcome of its own, and a
     trigger that names the request by its home and its day;
-    fails_when=the kind is not the last of `RUN_KINDS` or not in `RunKind`;
+    fails_when=the kind is not the seventh of `RUN_KINDS` or not in `RunKind`;
     a task or the outcome is missing; or the trigger holds another name than
     these, as a text or a person's name would be;
-    no_claim=the names are read, and no request is made.
+    no_claim=the names are read, and no request is made. The eighth kind and
+    its three tasks are `test_sheet_runs.py`'s.
     """
-    assert RUN_KINDS[6] == KIND and len(RUN_KINDS) == 7
+    assert RUN_KINDS[6] == KIND and len(RUN_KINDS) == 8
     assert get_args(RunKind) == RUN_KINDS
-    assert get_args(RunTask)[29:] == (
+    assert get_args(RunTask)[29:33] == (
         "read_request",
         "leave_out",
         "work_out_day",
@@ -91,7 +92,7 @@ def test_the_seventh_kind_of_run_and_the_names_it_gained() -> None:
         "sent_on",
     ]
     shapes = get_args(AgentRunDetailOut.model_fields["trigger"].annotation)
-    assert RunArchitecturalRequestTriggerOut in shapes and len(shapes) == 7
+    assert RunArchitecturalRequestTriggerOut in shapes and len(shapes) == 8
 
 
 @pytest.mark.django_db

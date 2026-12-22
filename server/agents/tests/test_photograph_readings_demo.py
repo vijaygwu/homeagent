@@ -92,7 +92,7 @@ from world.tests.test_load_demo import expected_steps
 # four of three more kinds (docs/specs/m4-7-3-three-more-kinds.md).
 # Written out here, not taken from the code.
 BEFORE = 68
-ALL = 79
+ALL = 80
 # What a load here is handed so that it stops at the 72nd step, the one
 # of the second budget: the four after it read and load the world's
 # second files, which are another piece's, and so is the one after those,
@@ -569,7 +569,7 @@ def test_the_step_is_the_demos_69th() -> None:
     """protects=a copy that holds what the first 68 steps loaded gains the
     agent's readings at its next load, after its inspections are loaded,
     since the step comes after them;
-    fails_when=the list holds another number of steps than 79, the step is
+    fails_when=the list holds another number of steps than 80, the step is
     missing, its command stands in the list another number of times than
     twice, here and 76th, or the step anywhere but 69th, with anything
     in the seven places after it but the two steps of the owners' emails,

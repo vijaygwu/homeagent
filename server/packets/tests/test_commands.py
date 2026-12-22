@@ -49,6 +49,7 @@ from ledger.cash import CASH_ROLES
 from ledger.tests.banking import insert_bank_account, reconcile
 from ledger.tests.books import books_of, new_association, new_books, run_sql
 from ledger.tests.documents import assert_ties
+from onboarding.tests.raw_rows import one_of_each as one_of_each_of_rule_sheet
 from packets import content as content_module
 from packets.content import PacketContentError, plain, summarize
 from packets.models import BoardPacket
@@ -1464,6 +1465,13 @@ def test_making_a_packet_changes_no_books(
     # Nor of the two tables of what insurance a vendor must carry
     # (docs/specs/v3-insurance-required.md): it is given one of each.
     one_of_each_of_insurance(world.company.id)
+    # Nor of the three tables of an association's rule sheet
+    # (docs/specs/m5-1-association-onboarding.md): it is given one of each.
+    one_of_each_of_rule_sheet(
+        world.company.id,
+        world.company.association_ids[0],
+        world.company.document_id,
+    )
     before = _checksums()
     assert set(before) == set(fenced_tables()) and "journal_line" in before
     assert all(count > 0 for count, _ in before.values())

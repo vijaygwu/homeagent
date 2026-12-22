@@ -340,6 +340,38 @@ export const ARCHITECTURAL_READING: Record<
   rejected: { text: "Rejected", colour: "grey" },
 };
 
+/** What became of a request to read an association's documents
+ * (docs/specs/m5-1-association-onboarding.md): a person is needed where they
+ * were not read, one decides while a group of rules waits, and after that
+ * they are read. What became of each group is a step of the run. */
+export const SHEET_READING: Record<"needs_person" | "pending" | "read", State> =
+  {
+    needs_person: NEEDS_A_PERSON,
+    pending: TO_DECIDE,
+    read: { text: "Read", colour: "green" },
+  };
+
+/** The Onboarding agent's card of the Agents page: the words of the two
+ * counts that are its own, and no state of one thing. */
+export const SHEET_RECORD: Record<"read" | "groups", string> = {
+  read: "Requests read",
+  groups: "Groups of rules proposed",
+};
+
+/** What each step of that agent's run is called, after its own
+ * `read_documents`: plain words with no pill. */
+export const SHEET_TASK: Record<
+  Extract<
+    Schemas["RunStepOut"]["task"],
+    "find_rules" | "drop_entries" | "propose_rules"
+  >,
+  string
+> = {
+  find_rules: "Find the rules",
+  drop_entries: "Leave out what failed a check",
+  propose_rules: "Propose a group of rules",
+};
+
 /** The kinds of change a request asks for, in the order the form offers
  * them, as the owner and the staff both read them: plain words with no
  * pill, by the kind as stored. */
@@ -877,6 +909,7 @@ export const STATES = {
   architecturalRequest: ARCHITECTURAL_REQUEST,
   silenceApproves: SILENCE_APPROVES,
   architecturalReading: ARCHITECTURAL_READING,
+  sheetReading: SHEET_READING,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */
@@ -903,6 +936,7 @@ const RUN: Record<RunKind, Record<string, State>> = {
   owner_reply_draft: OWNER_EMAIL,
   assistant_reading: OWNER_QUESTION,
   architectural_reading: ARCHITECTURAL_READING,
+  sheet_reading: SHEET_READING,
 };
 
 /**

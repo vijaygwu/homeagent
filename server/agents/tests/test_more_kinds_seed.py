@@ -105,7 +105,7 @@ from world.tests.upkeeping import (
 # Written out here, not taken from the code.
 EARLIER = 72
 LOADED = 75
-ALL = 79
+ALL = 80
 SEED = "seed_photograph_readings"
 # The second file of inspections, which `--file` names, and no other.
 SECOND_FILE = "inspections-2.jsonl"

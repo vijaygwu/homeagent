@@ -17,7 +17,9 @@ import {
 } from "react-router";
 import { expect, test, vi } from "vitest";
 import { queryClient } from "../api/client";
+import { SESSION_KEY } from "../session";
 import {
+  ADMIN,
   associationRow,
   json,
   renderAt,
@@ -27,6 +29,7 @@ import {
 import { Associations } from "./Associations";
 
 const LIST = "GET /api/work/associations";
+
 const id = (number: number) => `01960000-0000-7000-8000-0000000000a${number}`;
 
 // Five associations, in the server's order, by name. Abbott and Dune have
@@ -158,6 +161,8 @@ function where(): string {
 
 /** The list at an address, with the address drawn beside it. */
 function draw(path = "/associations") {
+  // An admin is signed in, so the button that adds one stands beside it all.
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
   return renderAt(
     path,
     <>
@@ -203,14 +208,14 @@ function sortedBy(): (string | null)[][] {
     .map((cell) => [cell.textContent, cell.getAttribute("aria-sort")]);
 }
 
-/** The page holds its title and one more element, and nothing else: no
- * field, no sentence, no note, no table. */
+/** The page holds its title, the button that adds one and one more element,
+ * and nothing else: no field, no sentence, no note, no table. */
 function expectTitleAnd(text: string) {
   const section = screen.getByRole("heading", { level: 1 }).parentElement;
   expect(
     Array.from(section?.children ?? []).map((child) => child.tagName),
-  ).toHaveLength(2);
-  expect(section?.textContent).toBe(`Associations${text}`);
+  ).toHaveLength(3);
+  expect(section?.textContent).toBe(`AssociationsAdd an association${text}`);
   expect(screen.queryByLabelText("Search associations")).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
   expect(
@@ -256,7 +261,9 @@ test.each(["/associations", "/associations?tab=bank"])(
 
     expect(await screen.findByText("No associations yet")).toBeTruthy();
     expectTitleAnd("No associations yet");
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Add an association"]);
   },
 );
 
@@ -733,10 +740,11 @@ test("with a tab in the address each name leads to that tab, and any other tab i
     expect(links(), segment).toEqual(
       FIVE.map((row) => `/associations/${row.id}/${segment}`),
     );
-    // The sentence stands under the title, above the search.
-    const title = screen.getByRole("heading", { level: 1 });
-    expect(title.nextElementSibling?.className).toBe("list-note");
-    expect(title.nextElementSibling?.nextElementSibling).toBe(
+    // The sentence stands under the title and its button, above the search.
+    const button = screen.getByRole("heading", { level: 1 }).nextElementSibling;
+    expect(button?.className).toBe("add-association-open");
+    expect(button?.nextElementSibling?.className).toBe("list-note");
+    expect(button?.nextElementSibling?.nextElementSibling).toBe(
       field().closest("div"),
     );
     // A count still leads to the association's work.
@@ -762,9 +770,10 @@ test("with a tab in the address each name leads to that tab, and any other tab i
     expect(links(), search).toEqual(
       FIVE.map((row) => `/associations/${row.id}/trial-balance`),
     );
-    expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toBe(
-      field().closest("div"),
-    );
+    expect(
+      screen.getByRole("heading", { level: 1 }).nextElementSibling
+        ?.nextElementSibling,
+    ).toBe(field().closest("div"));
     drawn.unmount();
   }
 
@@ -782,6 +791,7 @@ test("with a tab in the address each name leads to that tab, and any other tab i
     ]),
   ).toEqual([
     ["H1", "", "Associations"],
+    ["DIV", "add-association-open", "Add an association"],
     ["P", "list-note", "Choose an association to open its Owners page."],
     ["DIV", "filters association-search", "Search associations"],
     ["P", "status", "No association matches."],
@@ -817,6 +827,7 @@ function Lead() {
 test("typing and sorting replace the address, and the field follows a link and the browser's Back", async () => {
   answerWith(FIVE);
   visits.length = 0;
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter

@@ -1407,6 +1407,8 @@ test("the associations page links to the bills page at its route", async () => {
       }),
     ...reads(() => [OPEN, APPROVED]),
   });
+  // Drawn alone the list has the manager the page below is drawn for.
+  queryClient.setQueryData(SESSION_KEY, staff("manager"));
   const list = renderAt("/associations?tab=bills", <Associations />);
   const link = await screen.findByRole("link", { name: "Abbott Townhomes" });
   expect(link.getAttribute("href")).toBe(PAGE);

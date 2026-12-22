@@ -17,7 +17,7 @@
 // (docs/specs/u3-one-set-of-words.md).
 //
 // Above the runs, on the list and not on a run's page, a card for each of
-// the eight agents says what became of its proposals in this company
+// the nine agents says what became of its proposals in this company
 // (docs/specs/n1-names-and-records.md): counts of what people decided, as
 // `GET /api/agent-records` sends them, under the words `web/src/states.ts`
 // has for them. A card holds no rate, no percentage and no score, and says
@@ -55,7 +55,14 @@
 // and its day and never by its text, as a link to the request on its own
 // page, and its steps say what was sent, which parts were found and which
 // were left out, the day that was worked out or why none was, and what
-// became of the proposed day. Its card stands last.
+// became of the proposed day. Its card stands eighth.
+//
+// The ninth agent reads an association's documents for its rule sheet
+// (docs/specs/m5-1-association-onboarding.md). A run of it is one request to
+// read them: its trigger is that request, as a link to the rule sheet, and
+// its steps say how many documents there were, how the reading ended and what
+// became of each group of rules, with no value and no sentence. Its card
+// stands last.
 import {
   type InfiniteData,
   type UseInfiniteQueryResult,
@@ -89,6 +96,8 @@ import {
   RUN_STEP,
   type RunStepState,
   runState,
+  SHEET_RECORD,
+  SHEET_TASK,
 } from "../states";
 import { Time } from "../times";
 import { architecturalRequestAddress } from "./architectural-requests/reading";
@@ -103,6 +112,8 @@ import { roundAddress } from "./inspections/reading";
 import { DISPOSITION } from "./owner-emails/words";
 import { ownerQuestionAddress } from "./owner-questions/reading";
 import { whyWords } from "./owner-questions/words";
+import { ruleSheetAddress } from "./rule-sheet/reading";
+import { groupWords, readingEnded } from "./rule-sheet/words";
 
 type RunPage = components["schemas"]["AgentRunPage"];
 type RunItem = components["schemas"]["AgentRunOut"];
@@ -176,6 +187,13 @@ export const TASKS: Record<Task, { text: string; proposes: boolean }> = {
   leave_out: { text: ARCHITECTURAL_TASK.leave_out, proposes: false },
   work_out_day: { text: ARCHITECTURAL_TASK.work_out_day, proposes: false },
   propose_day: { text: ARCHITECTURAL_TASK.propose_day, proposes: true },
+  // An association's documents the Onboarding agent read
+  // (docs/specs/m5-1-association-onboarding.md), after its own
+  // `read_documents`: how the reading ended, what code left out, and each
+  // group of rules it proposed.
+  find_rules: { text: SHEET_TASK.find_rules, proposes: false },
+  drop_entries: { text: SHEET_TASK.drop_entries, proposes: false },
+  propose_rules: { text: SHEET_TASK.propose_rules, proposes: true },
 };
 
 /** The state a step reads and looks as: the one the server sent, but for a
@@ -191,9 +209,10 @@ function stateOf(step: Step): RunStepState {
  * month, or a photograph's association, home and round's day, or an
  * owner's email's subject and the day it was received, or the association,
  * the home and the day of an owner's question or of a request to change a
- * home. The month is written in words, for a report's run, and the day for a
- * photograph's reading, for a drafted reply, for a question and for a
- * request, and for no other: a lender may be named as a month is written.
+ * home, or an association and the day its documents were asked for. The month
+ * is written in words, for a report's run, and the day for a photograph's
+ * reading, for a drafted reply, for a question, for a request and for the
+ * documents, and for no other: a lender may be named as a month is written.
  * An owner's email with no subject is sent with an empty one, and reads as
  * every email with none. */
 function subjectText(kind: Kind, subject: RunItem["subject"]): string {
@@ -209,7 +228,8 @@ function subjectText(kind: Kind, subject: RunItem["subject"]): string {
       : kind === "photograph_reading" ||
           kind === "owner_reply_draft" ||
           kind === "assistant_reading" ||
-          kind === "architectural_reading"
+          kind === "architectural_reading" ||
+          kind === "sheet_reading"
         ? dayInWords
         : null;
   const values =
@@ -290,8 +310,9 @@ function counted(count: unknown, one: string, many: string): string {
 }
 
 /** What a step established, in words. A result is null, one value, or
- * values in the order fixed for the step's task. */
-function resultText(step: Step): string {
+ * values in the order fixed for the step's task. `kind` is the run's: one
+ * task is of three agents, and one of them reads whole documents. */
+function resultText(step: Step, kind: Kind): string {
   const result = step.result;
   const values = Array.isArray(result) ? result : [];
   switch (step.task) {
@@ -320,8 +341,34 @@ function resultText(step: Step): string {
     case "read_documents": {
       // How many sections in force the request held, and the name of the
       // association they are of.
-      const [sections, association] = values;
-      return `${counted(sections, "section", "sections")} · ${association}`;
+      // The Onboarding agent's request holds whole documents, and is
+      // counted by them.
+      const [count, association] = values;
+      const read =
+        kind === "sheet_reading"
+          ? counted(count, "document", "documents")
+          : counted(count, "section", "sections");
+      return `${read} · ${association}`;
+    }
+    case "find_rules": {
+      // How the reading ended, by a name, and for documents that were read
+      // how many rules were found and how many a person is needed for.
+      const [disposition, found, toPerson] = values;
+      return disposition === "usable"
+        ? [
+            counted(found, "rule found", "rules found"),
+            `${toPerson} for a person`,
+          ].join(" · ")
+        : readingEnded(String(disposition));
+    }
+    case "drop_entries":
+      // How many of the sentences it gave did not pass a check.
+      return counted(result, "sentence", "sentences");
+    case "propose_rules": {
+      // The group's key, alone while its proposal waits, and after it who
+      // decided and the day once a person has.
+      const [group, label, day] = Array.isArray(result) ? result : [result];
+      return `${groupWords(String(group))} · ${decisionText(step, label, day)}`;
     }
     case "find_answer": {
       // How the reading ended, by a name; how many sources were picked; and
@@ -595,6 +642,22 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
           </p>
         </div>
       );
+    case "rule_sheet":
+      // The association is the link, and opens its rule sheet.
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">
+            A person asked for an association's documents to be read
+          </p>
+          <p className="run-trigger-subject">
+            <Link to={ruleSheetAddress(trigger.association.id)}>
+              {trigger.association.name}
+            </Link>
+            {" · "}
+            {dayInWords(trigger.asked_on)}
+          </p>
+        </div>
+      );
   }
 }
 
@@ -685,7 +748,7 @@ function RunView({ runId }: { runId: string }) {
                     </span>{" "}
                     {TASKS[step.task].text}
                   </th>
-                  <td className="step-result">{resultText(step)}</td>
+                  <td className="step-result">{resultText(step, kind)}</td>
                 </tr>
               );
             })}
@@ -784,6 +847,10 @@ export const RECORD_WORDS: Record<RecordKind, { line: string; note?: string }> =
     architectural_reading: {
       line: "Reads a request to change a home and the association's documents, shows what they say of it, and proposes the day to decide by where they set a time limit. It does not say what to decide. A person records the day, records another or dismisses it.",
       note: `A proposed day that a person did not use, since they recorded another or the request was decided first, is counted under ${AGENT_RECORD.rejected}.`,
+    },
+    sheet_reading: {
+      line: "Reads an association's documents when a person asks, finds the rules its rule sheet holds, each with the sentence it came from, and proposes them in groups. A person confirms a group, changes a rule in it or dismisses it.",
+      note: `A group that a person recorded with a rule changed is counted under ${AGENT_RECORD.rejected}, and so is one that a later reading replaced. The first and the last row count requests.`,
     },
   };
 
@@ -975,9 +1042,39 @@ function architecturalRows(record: AgentRecord): CountRow[] {
   ];
 }
 
+/** The rows of the Onboarding agent's card
+ * (docs/specs/m5-1-association-onboarding.md): the requests it read, the
+ * groups of rules it proposed with what became of them, and the requests
+ * that needed a person. The groups proposed are the three counts under them
+ * added. */
+function sheetRows(record: AgentRecord): CountRow[] {
+  const { waiting, as_proposed: asProposed, rejected } = record;
+  return [
+    {
+      key: "read",
+      label: SHEET_RECORD.read,
+      count: record.read,
+      part: false,
+    },
+    {
+      key: "groups",
+      label: SHEET_RECORD.groups,
+      count: totalOf([waiting, asProposed, rejected]),
+      part: false,
+    },
+    ...decidedRows("groups", waiting, asProposed, rejected),
+    {
+      key: "needs_person",
+      label: AGENT_RECORD.needs_person,
+      count: record.needs_person,
+      part: false,
+    },
+  ];
+}
+
 /** The rows of a card, in the order the card shows them: the Inspection
  * agent's own, the Homeowner assistant's own, the Architectural request
- * agent's own, and for every other agent the seven counts of a card, each
+ * agent's own, the Onboarding agent's own, and for every other agent the seven counts of a card, each
  * under the label every card has for it, or under the card's own where it
  * has one. */
 function rowsOf(record: AgentRecord): CountRow[] {
@@ -989,6 +1086,9 @@ function rowsOf(record: AgentRecord): CountRow[] {
   }
   if (record.kind === "architectural_reading") {
     return architecturalRows(record);
+  }
+  if (record.kind === "sheet_reading") {
+    return sheetRows(record);
   }
   const own = OWN_LABELS[record.kind] ?? {};
   return COUNTS.map((name) => ({
@@ -1156,7 +1256,11 @@ function Runs({ runs }: { runs: RunsQuery }) {
                   {/* The step the server names, worded as the run's own
                       page words it: a reason is the stored text, as text.
                       An empty cell for a run with none. */}
-                  <td>{run.detail === null ? "" : resultText(run.detail)}</td>
+                  <td>
+                    {run.detail === null
+                      ? ""
+                      : resultText(run.detail, run.kind)}
+                  </td>
                   <td>
                     <Time value={run.started_at} />
                   </td>

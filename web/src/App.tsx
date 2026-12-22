@@ -5,6 +5,8 @@ import { api, type StaffUser } from "./api/client";
 import { AgentRuns } from "./pages/AgentRuns";
 import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
+import { holdsText, letAllGo } from "./pages/add-document/drafts";
+import { LEAVING } from "./pages/add-document/words";
 import { ArchitecturalRequests } from "./pages/architectural-requests/ArchitecturalRequests";
 import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
@@ -19,6 +21,7 @@ import { Owners } from "./pages/Owners";
 import { OwnerEmails } from "./pages/owner-emails/OwnerEmails";
 import { OwnerQuestions } from "./pages/owner-questions/OwnerQuestions";
 import { Questionnaires } from "./pages/Questionnaires";
+import { RuleSheet } from "./pages/rule-sheet/RuleSheet";
 import { SignIn } from "./pages/SignIn";
 import { Staff } from "./pages/Staff";
 import { Statements } from "./pages/Statements";
@@ -49,12 +52,19 @@ export function App() {
   const user = session.data;
 
   function signedIn(staffUser: StaffUser) {
+    // A document somebody began in this tab is of them alone.
+    letAllGo();
     queryClient.setQueryData(SESSION_KEY, staffUser);
     navigate("/associations");
   }
 
   async function signOut() {
+    // A document that is not saved goes with the session.
+    if (holdsText() && !window.confirm(LEAVING)) {
+      return;
+    }
     await api.POST("/api/auth/logout");
+    letAllGo();
     // Drop everything the last user loaded, then mark the session as ended.
     queryClient.removeQueries({
       predicate: (query) => query.queryKey[0] !== SESSION_KEY[0],
@@ -123,6 +133,12 @@ export function App() {
       <Route
         path="/associations/:associationId/documents/:documentId"
         element={signedInPage(<Documents />)}
+      />
+      {/* What the documents say of an association's rules
+          (docs/specs/m5-1-association-onboarding.md). */}
+      <Route
+        path="/associations/:associationId/rule-sheet"
+        element={signedInPage(<RuleSheet />)}
       />
       {/* The six addresses of the inspections, all drawn by one page,
           which reads the view from its address

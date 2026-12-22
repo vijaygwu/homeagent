@@ -256,6 +256,7 @@ test("the generated schema holds the shapes this piece sends", () => {
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "rule_sheet",
   ]);
   expect(Object.keys(of("BoardOut").properties).sort()).toEqual([
     "items",

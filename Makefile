@@ -121,6 +121,8 @@ check:
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.insurance.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 	scripts/check_return_by.sh
+	scripts/check_onboarding.sh
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.onboarding.config.ts
 
 # The proof that every association of the world closes all 24 months and
 # both fiscal years (docs/specs/m1-9-year-end.md). It is not part of

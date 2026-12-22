@@ -29,7 +29,8 @@ accounts, the statements, the bank lines, the units, the people, the staff,
 the questionnaires, the emails, the packets, the documents, the
 reconciliations, the answer sheets, the inspection rounds, the inspection
 photographs, the violations, the owners' emails, the owners' questions, the
-invoices vendors sent and the architectural requests. A statement's month
+invoices vendors sent, the architectural requests and the requests to read an
+association's documents. A statement's month
 and a bank line's
 statement are read in the statement that reads the row, by a join, and so
 are a reconciliation's bank account and month, a packet's month, an answer
@@ -37,7 +38,8 @@ sheet's questionnaire with its lender and its home, a photograph's round
 with its day, its home and whether it was withdrawn, and a violation's
 home.
 
-This module reads. At its head it imports models and nothing of an API;
+This module reads. At its head it imports models, two tables of names that
+are plain code, and nothing of an API;
 its reader of the staff imports `audit.api` inside the function, since that
 module imports this one, and reaches the one rule of a person's label
 there at the time it is asked. It writes no row and no entry of the log.
@@ -75,6 +77,8 @@ from ledger.models import (
     BankStatement,
     VendorBill,
 )
+from onboarding.models import SheetRequest
+from onboarding.rules import rule_of
 from packets.models import BoardPacket
 from tenancy.models import Association, Person, Unit, Vendor
 from vendorportal.models import VendorSubmission
@@ -103,6 +107,7 @@ ThingKind = Literal[
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "rule_sheet",
 ]
 # The pages a thing is shown on by itself, or as the one subject of the
 # page.
@@ -121,6 +126,7 @@ ThingPage = Literal[
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "rule_sheet",
 ]
 # The kinds of rule an inspection holds a home to
 # (docs/specs/m4-7-1-inspections.md, docs/specs/m4-7-3-three-more-kinds.md),
@@ -169,7 +175,8 @@ class ThingOut(Schema):
     # an agent's, an association's, the company's; a staff member's label,
     # and the email address of a login that was made or named; an email's
     # subject, an owner's email's among them; a document's title; a journal
-    # entry's memo.
+    # entry's memo. For the kind `rule_sheet` the key of the group of rules a
+    # call is of, as `onboarding/rules.py` has it: the page words it.
     name: str | None
     # The name a call gave a staff member, for `set_staff_name` alone, and
     # null for every other thing and for a call that removed the name.
@@ -468,6 +475,15 @@ def _read_architectural_requests(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     }
 
 
+def _read_sheet_requests(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    return {
+        row[0]: row
+        for row in SheetRequest.objects.filter(pk__in=ids).values_list(
+            "id", "association_id"
+        )
+    }
+
+
 def _read_packets(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     # The month's first day is read here, by a join.
     return {
@@ -581,6 +597,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "owner_question": _read_owner_questions,
     "submission": _read_submissions,
     "architectural_request": _read_architectural_requests,
+    "sheet_request": _read_sheet_requests,
 }
 
 
@@ -1052,6 +1069,41 @@ def _request_thing(request: tuple[Any, ...]) -> Thing:
     )
 
 
+def _sheet_thing(association_id: UUID | None, group: str | None = None) -> Thing:
+    return Thing(
+        "rule_sheet",
+        name=group,
+        target=None
+        if association_id is None
+        else Target("rule_sheet", association_id=association_id),
+    )
+
+
+def _a_rule_sheet(call: Call, rows: _Rows) -> Thing:
+    """The rule sheet of the association the payload names."""
+    return _sheet_thing(_association_of(call, rows))
+
+
+def _record_association_rules(call: Call, rows: _Rows) -> Thing:
+    """The rule sheet of the association the payload names, and the group
+    its rules are of, by the first of them: all of a call are of one. No
+    rule's value and no sentence of a document is named."""
+    rules = _value(call.payload, "rules")
+    first = rules[0] if isinstance(rules, list) and rules else None
+    rule = rule_of(_text(first, "rule"))
+    return _sheet_thing(
+        _association_of(call, rows), None if rule is None else rule.group
+    )
+
+
+def _log_sheet_reading(call: Call, rows: _Rows) -> Thing:
+    """The rule sheet of the association whose documents the request the
+    payload names asks to be read. What was read in them, with its
+    sentences, is in the payload and is not named."""
+    request = rows.row("sheet_request", _id(call.payload, "request_id"))
+    return _sheet_thing(None if request is None else request[1])
+
+
 def _create_vendor(call: Call, rows: _Rows) -> Thing:
     vendor_id = _id(call.result, "vendor_id")
     return Thing(
@@ -1423,6 +1475,9 @@ RULES: dict[str, Rule] = {
     "log_architectural_reading": _an_architectural_request,
     "record_architectural_decide_by_day": _an_architectural_request,
     "decide_architectural_request": _an_architectural_request,
+    "request_sheet_reading": _a_rule_sheet,
+    "record_association_rules": _record_association_rules,
+    "log_sheet_reading": _log_sheet_reading,
 }
 
 # The commands whose call names nothing: a row of such a call shows its

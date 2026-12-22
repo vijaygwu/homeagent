@@ -43,6 +43,7 @@ services:
       HA_HOMEOWNER_ASSISTANT_MODEL: ${HA_HOMEOWNER_ASSISTANT_MODEL:-}
       HA_ASSISTANT_STAND_IN: ${HA_ASSISTANT_STAND_IN:-}
       HA_ARCHITECTURAL_STAND_IN: ${HA_ARCHITECTURAL_STAND_IN:-}
+      HA_ONBOARDING_STAND_IN: ${HA_ONBOARDING_STAND_IN:-}
       HA_MODEL_SPEND_LIMIT_USD: ${HA_MODEL_SPEND_LIMIT_USD:-}
       # Tracing. Both are empty unless a person sets them, and then only an
       # eval's run on `dev` is traced. This service alone is given them:
@@ -52,6 +53,9 @@ services:
       # Inspection photographs: 1 lets a staff member add and withdraw one.
       # Empty is off. The production stack is never given it.
       HA_PHOTOGRAPH_UPLOADS: ${HA_PHOTOGRAPH_UPLOADS:-}
+      # Documents recorded by a person: on in this stack unless it is set to
+      # 0. The production stack is never given it, and unset is off there.
+      HA_DOCUMENT_ENTRY: ${HA_DOCUMENT_ENTRY:-1}
     ports:
       - "127.0.0.1:${HA_API_PORT:?copy .env.example to .env}:8000"
     volumes:
@@ -96,8 +100,10 @@ services:
       HA_HOMEOWNER_ASSISTANT_MODEL: ${HA_HOMEOWNER_ASSISTANT_MODEL:-}
       HA_ASSISTANT_STAND_IN: ${HA_ASSISTANT_STAND_IN:-}
       HA_ARCHITECTURAL_STAND_IN: ${HA_ARCHITECTURAL_STAND_IN:-}
+      HA_ONBOARDING_STAND_IN: ${HA_ONBOARDING_STAND_IN:-}
       HA_MODEL_SPEND_LIMIT_USD: ${HA_MODEL_SPEND_LIMIT_USD:-}
       HA_PHOTOGRAPH_UPLOADS: ${HA_PHOTOGRAPH_UPLOADS:-}
+      HA_DOCUMENT_ENTRY: ${HA_DOCUMENT_ENTRY:-1}
     volumes:
       - .:/repo
     depends_on:
@@ -149,8 +155,10 @@ services:
       HA_HOMEOWNER_ASSISTANT_MODEL: ${HA_HOMEOWNER_ASSISTANT_MODEL:-}
       HA_ASSISTANT_STAND_IN: ${HA_ASSISTANT_STAND_IN:-}
       HA_ARCHITECTURAL_STAND_IN: ${HA_ARCHITECTURAL_STAND_IN:-}
+      HA_ONBOARDING_STAND_IN: ${HA_ONBOARDING_STAND_IN:-}
       HA_MODEL_SPEND_LIMIT_USD: ${HA_MODEL_SPEND_LIMIT_USD:-}
       HA_PHOTOGRAPH_UPLOADS: ${HA_PHOTOGRAPH_UPLOADS:-}
+      HA_DOCUMENT_ENTRY: ${HA_DOCUMENT_ENTRY:-1}
       HA_TEMPORAL_ADDRESS: temporal:7233
     volumes:
       - .:/repo

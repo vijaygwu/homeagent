@@ -1,17 +1,21 @@
 #!/bin/sh
-# Checks README.md against the tree. Reads only; changes nothing; needs python3.
+# Checks README.md and docs/architecture.md against the tree. Reads only; changes nothing; needs python3.
 #   sh docs/check_readme.sh
 # It holds that: every relative link and image names a file that exists; every
-# link to a heading of the README names a heading it has; every diagram source
+# link to a heading of either page names a heading it has; every diagram source
 # has its light and its dark file, built from the source as it stands; and the
-# counts the README states are the counts of the tree.
+# counts the two pages state are the counts of the tree.
 set -eu
 cd "$(dirname "$0")/.."
 python3 docs/images/build.py --check
 exec python3 - <<'PY'
-import pathlib, re, sys
+import os, pathlib, re, sys
 
-readme = pathlib.Path("README.md").read_text()
+pages = {
+    name: pathlib.Path(name).read_text()
+    for name in ("README.md", "docs/architecture.md")
+}
+readme = "\n".join(pages.values())
 bad = []
 
 # Headings as GitHub names them.
@@ -19,20 +23,25 @@ def slug(text):
     text = re.sub(r"[`*]", "", text.strip().lower())
     return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
 
-slugs = {slug(m) for m in re.findall(r"^#{1,6} (.+)$", readme, re.M)}
-
-targets = re.findall(r"\]\(([^)\s]+)\)", readme)
-targets += re.findall(r'(?:src|srcset|href)="([^"]+)"', readme)
-for target in targets:
-    if re.match(r"[a-z]+://|mailto:", target):
-        continue
-    path, _, anchor = target.partition("#")
-    if not path:
-        if anchor not in slugs:
-            bad.append(f"no heading for #{anchor}")
-        continue
-    if not pathlib.Path(path).exists():
-        bad.append(f"no file for {target}")
+slugs = {
+    name: {slug(m) for m in re.findall(r"^#{1,6} (.+)$", text, re.M)}
+    for name, text in pages.items()
+}
+links = 0
+for name, text in pages.items():
+    here = pathlib.Path(name).parent
+    targets = re.findall(r"\]\(([^)\s]+)\)", text)
+    targets += re.findall(r'(?:src|srcset|href)="([^"]+)"', text)
+    links += len(targets)
+    for target in targets:
+        if re.match(r"[a-z]+://|mailto:", target):
+            continue
+        path, _, anchor = target.partition("#")
+        page = os.path.normpath(here / path) if path else name
+        if not pathlib.Path(page).exists():
+            bad.append(f"{name}: no file for {target}")
+        elif anchor and page in slugs and anchor not in slugs[page]:
+            bad.append(f"{name}: no heading for {target}")
 
 # Each source has both built files, and the README shows each diagram.
 for source in sorted(pathlib.Path("docs/images/src").glob("*.svg")):
@@ -40,8 +49,8 @@ for source in sorted(pathlib.Path("docs/images/src").glob("*.svg")):
         built = f"docs/images/{source.stem}.{theme}.svg"
         if not pathlib.Path(built).exists():
             bad.append(f"not built: {built}")
-        if built not in readme:
-            bad.append(f"not in the README: {built}")
+        if built.removeprefix("docs/") not in readme:
+            bad.append(f"in neither page: {built}")
 
 # Counts the README states.
 def stated(pattern, what):
@@ -75,5 +84,5 @@ for line in bad:
     print("check_readme:", line)
 if bad:
     sys.exit(1)
-print(f"check_readme: {len(targets)} links and {len(slugs)} headings hold, and the counts are the tree's")
+print(f"check_readme: {links} links and {sum(map(len, slugs.values()))} headings hold, and the counts are the tree's")
 PY

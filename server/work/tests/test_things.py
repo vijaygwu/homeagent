@@ -20,7 +20,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from django.db import connection
-from django.test.utils import CaptureQueriesContext
+from django.test.utils import CaptureQueriesContext, override_settings
 
 from accounts.models import StaffUser
 from actions.actor import Actor
@@ -171,7 +171,8 @@ NAMES_NOTHING = {"set_liability_requirement", "test_spend"}
 
 def _names_written_outside_the_action_layer() -> set[str]:
     """The names three files write to the log outside the action layer, read
-    from the files as text: two of each."""
+    from the files as text: two of each. A fourth file writes there too, under
+    a command's own name."""
     bootstrap = (SERVER / "accounts" / "bootstrap.py").read_text()
     of_bootstrap = set(re.findall(r'_audit\(\s*company_id,\s*"([a-z_]+)"', bootstrap))
     owners = (SERVER / "portal" / "logins.py").read_text()
@@ -190,14 +191,21 @@ def test_the_rule_holds_every_command() -> None:
     is listed as having none, and never left out by accident;
     fails_when=a registered command, or one of the six names written
     outside the action layer, has no rule and is not listed as having
-    none; a name has a rule or is listed that no command has; a name is
-    both; or another name than `test_spend` and the command that sets what
+    none; the fourth file that writes there writes another name than
+    `record_document`; a name has a rule or is listed that no command has; a
+    name is both; or another name than `test_spend` and the command that sets what
     insurance is required is listed as having none;
     no_claim=the names alone are held, and what each rule gives by the
     test of U5-8; the six names are read from the three files as text.
     """
     outside = _names_written_outside_the_action_layer()
     assert len(outside) == 6
+    # A fourth file writes an entry there, for a document a hosted copy
+    # refuses before it is read, since `execute` would keep its text. It has
+    # no name of its own: it writes the refused command's.
+    refusal = (SERVER / "homeagent" / "middleware.py").read_text()
+    assert re.findall(r'command_name="([a-z_]+)"', refusal) == ["record_document"]
+    assert "record_document" in registered_commands()
     with_a_rule = set(things.RULES) | set(things.DECISIONS)
     # A decision's rule is its proposal's command's: it is no rule of its
     # own in the table, and no name is in both.
@@ -2208,6 +2216,50 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             ),
         )
 
+    # --- The rule sheet of Things Court ------------------------------------------------
+    # A request to read its documents, a reading that called nothing, and a
+    # late fee a person typed: each names the association's sheet, the last with
+    # the group its rule is of, and none a value or a sentence.
+    with override_settings(ONBOARDING_STAND_IN=False):
+        to_read = did("request_sheet_reading", {"association_id": court})["request_id"]
+    did(
+        "log_sheet_reading",
+        {
+            "request_id": to_read,
+            "agent_id": str(company.agent_id),
+            "outcome": "needs_person",
+            "disposition": "level_off",
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        system,
+    )
+    did(
+        "record_association_rules",
+        {
+            "association_id": court,
+            "rules": [
+                {
+                    "rule": "late_fee",
+                    "value": {"kind": "cents", "number": 5_000},
+                    "source": None,
+                    "sheet_request_id": None,
+                    "stands_id": None,
+                }
+            ],
+        },
+    )
+    its_sheet = thing_target("rule_sheet", association_id=court)
+    expected["request_sheet_reading"] = thing("rule_sheet", target=its_sheet)
+    expected["log_sheet_reading"] = thing("rule_sheet", target=its_sheet)
+    expected["record_association_rules"] = thing(
+        "rule_sheet", name="money", target=its_sheet
+    )
+
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.
     assert set(ids) == set(expected)
@@ -2218,7 +2270,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for name, entry_id in ids.items():
         assert entries[entry_id]["command_name"] == name
         assert entries[entry_id]["thing"] == expected[name], name
-    # The twenty-three kinds, each held by an entry here.
+    # The twenty-four kinds, each held by an entry here.
     assert {named["kind"] for named in expected.values()} == {
         "bill",
         "bank_month",
@@ -2243,6 +2295,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "owner_question",
         "vendor_submission",
         "architectural_request",
+        "rule_sheet",
     }
 
     # The entry the approval wrote for the stored command has no key: it

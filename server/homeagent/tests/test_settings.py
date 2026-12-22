@@ -100,8 +100,9 @@ def hosted(laptop: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """An environment the settings load under with `HA_HTTPS=1`: the four
     secrets have values of the test's own, which do not begin `dev-only-`,
     and neither the testing switch nor a model key nor a Braintrust key
-    nor the switch that takes in a photograph from a person is set, nor the
-    one of the architectural request agent's stand-in."""
+    nor the switch that takes in a photograph or a document from a person is
+    set, nor the one of the architectural request agent's or the onboarding
+    agent's stand-in."""
     for name in SECRETS:
         laptop.setenv(name, f"made-up-for-this-test-{name.lower()}")
     laptop.delenv("HA_TESTING", raising=False)
@@ -109,6 +110,8 @@ def hosted(laptop: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     laptop.delenv("BRAINTRUST_API_KEY", raising=False)
     laptop.delenv("HA_PHOTOGRAPH_UPLOADS", raising=False)
     laptop.delenv("HA_ARCHITECTURAL_STAND_IN", raising=False)
+    laptop.delenv("HA_DOCUMENT_ENTRY", raising=False)
+    laptop.delenv("HA_ONBOARDING_STAND_IN", raising=False)
     laptop.setenv("HA_HTTPS", "1")
     return laptop
 
@@ -427,3 +430,78 @@ def test_hosted_copy_refuses_an_architectural_agent_with_no_stand_in(
         load_settings()
     hosted.setenv("HA_HTTPS", "0")
     assert load_settings().ARCHITECTURAL_STAND_IN is False
+
+
+def test_a_document_is_taken_from_a_person_only_where_the_switch_is_1(
+    laptop: pytest.MonkeyPatch,
+) -> None:
+    """protects=decision 1 of docs/specs/m5-1-association-onboarding.md: a
+    person records a document only on a copy that says so;
+    fails_when=HA_DOCUMENT_ENTRY unset, empty or anything but 1 switches it
+    on, or 1 does not;
+    no_claim=what the switch keeps out is server/onboarding/tests/'s.
+    """
+    laptop.delenv("HA_DOCUMENT_ENTRY", raising=False)
+    assert load_settings().DOCUMENT_ENTRY is False
+    for value in ("", "0", "true", "yes", " 1", "1 ", "2"):
+        laptop.setenv("HA_DOCUMENT_ENTRY", value)
+        assert load_settings().DOCUMENT_ENTRY is False, repr(value)
+    laptop.setenv("HA_DOCUMENT_ENTRY", "1")
+    assert load_settings().DOCUMENT_ENTRY is True
+
+
+def test_hosted_copy_refuses_to_take_in_a_document(
+    hosted: pytest.MonkeyPatch,
+) -> None:
+    """protects=decision 1: a visitor of the hosted demo pastes no document,
+    which could be a real association's;
+    fails_when=the settings load with HA_HTTPS=1 and HA_DOCUMENT_ENTRY=1, or
+    refuse the switch where it is off or on the laptop;
+    no_claim=that the production stack is never handed the switch is
+    scripts/check_prod.sh's.
+    """
+    assert load_settings().DOCUMENT_ENTRY is False
+    hosted.setenv("HA_DOCUMENT_ENTRY", "1")
+    with pytest.raises(ImproperlyConfigured, match="HA_DOCUMENT_ENTRY is 1"):
+        load_settings()
+    hosted.setenv("HA_HTTPS", "0")
+    assert load_settings().DOCUMENT_ENTRY is True
+
+
+def test_the_onboarding_stand_in_is_on_unless_it_is_switched_off(
+    laptop: pytest.MonkeyPatch,
+) -> None:
+    """protects="Which way it runs" of m5-1: the stand-in reads an
+    association's documents where HA_ONBOARDING_STAND_IN is unset, empty or
+    1, and only 0 switches it off;
+    fails_when=another value is taken for one of them, or the error repeats
+    it;
+    no_claim=what is read is server/onboarding/tests/'s.
+    """
+    laptop.delenv("HA_ONBOARDING_STAND_IN", raising=False)
+    assert load_settings().ONBOARDING_STAND_IN is True
+    for value, expected in (("", True), ("1", True), ("0", False)):
+        laptop.setenv("HA_ONBOARDING_STAND_IN", value)
+        assert load_settings().ONBOARDING_STAND_IN is expected, value
+    for value in ("no", "false", " 0"):
+        laptop.setenv("HA_ONBOARDING_STAND_IN", value)
+        with pytest.raises(ImproperlyConfigured) as refused:
+            load_settings()
+        assert "HA_ONBOARDING_STAND_IN" in str(refused.value)
+        assert repr(value) not in str(refused.value)
+
+
+def test_hosted_copy_refuses_an_onboarding_agent_with_no_stand_in(
+    hosted: pytest.MonkeyPatch,
+) -> None:
+    """protects="Which way it runs" of m5-1: a hosted copy runs no worker, so
+    HA_HTTPS=1 refuses HA_ONBOARDING_STAND_IN=0;
+    fails_when=the settings load, or refuse the stand-in where it is on;
+    no_claim=nothing of the third build's runner.
+    """
+    assert load_settings().ONBOARDING_STAND_IN is True
+    hosted.setenv("HA_ONBOARDING_STAND_IN", "0")
+    with pytest.raises(ImproperlyConfigured, match="HA_ONBOARDING_STAND_IN is 0"):
+        load_settings()
+    hosted.setenv("HA_HTTPS", "0")
+    assert load_settings().ONBOARDING_STAND_IN is False

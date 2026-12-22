@@ -6,11 +6,13 @@ No test here has a database, and none calls a model.
 """
 
 import ast
+import time
 from pathlib import Path
 
 import pytest
 
 from agents import silence
+from agents.quoting import one_spaced, sentence_bounds
 from agents.silence import silence_meaning
 
 # The three wordings of section 7.2 of the made-up declarations, each with
@@ -266,6 +268,123 @@ def test_the_two_kinds_of_true_sentence_the_rule_loses(sentence: str) -> None:
     no_claim=a person who reads the sentence sees what it says.
     """
     assert silence_meaning(sentence) == "other"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "first_part_says"),
+    [
+        # Abbreviations.
+        ("It is deemed approved by Hale Inc. only if the owner asks.", "approved"),
+        ("It is deemed approved by Dr. Hale only if the owner asks.", "approved"),
+        ("It is deemed approved for lots, etc. if the owner asks.", "approved"),
+        ("It is deemed approved (see Sec. 4) only if the owner asks.", "approved"),
+        ("It is deemed approved under sec. (b) only if the owner asks.", "approved"),
+        ("It is approved by Hale Inc. if the owner asks.", "approved"),
+        # Numbers.
+        ("It is deemed denied under sec. 7.2 unless the Board meets.", "denied"),
+        ("It is deemed approved under Rule No. 4 only if asked.", "approved"),
+        ("It is deemed approved in approx. 30 days, if asked.", "approved"),
+        ("It is deemed approved under Rule 7.2. only if asked.", "approved"),
+        # Initials.
+        ("It is deemed approved by J. Hale, provided he is asked.", "approved"),
+        ("It is deemed denied by J. R. Hale unless he is asked.", "denied"),
+        # Times of day.
+        ("It is deemed approved at 5 p.m. if the owner asks.", "approved"),
+        ("It is deemed approved at 9 a.m. Monday, unless the Board meets.", "approved"),
+        # The other side past the dot, and a "no" before it.
+        ("It is deemed approved by Hale Inc. or denied by the Board.", "approved"),
+        (
+            "In no event shall a request sent to Hale Inc. be deemed approved.",
+            "approved",
+        ),
+    ],
+)
+def test_a_dot_that_may_not_end_the_sentence_hides_nothing(
+    sentence: str, first_part_says: str
+) -> None:
+    """protects=a condition, the other side or a "no" is seen across the dot
+    of an abbreviation, a number, an initial or a time of day;
+    fails_when=one of them is read as if the sentence ended at that dot;
+    no_claim=an abbreviation written small, with a vowel in it, is not seen
+    where a capital follows, as in "under art. IV only if".
+    """
+    text = one_spaced(sentence)
+    every_end = sorted(sentence_bounds(text)[1])
+    assert silence._meaning(silence._Quotation(text, every_end)) == first_part_says
+    assert silence_meaning(sentence) == "other"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "means"),
+    [
+        # A dot in doubt with nothing past it that takes the meaning back.
+        ("A late request is deemed approved by Hale Inc. within 45 days.", "approved"),
+        ("At 5 p.m. on the last day, an open request is deemed denied.", "denied"),
+        ("If Dr. Hale does not answer, the request is deemed approved.", "approved"),
+        ("A request sent to J. R. Hale and left open is deemed denied.", "denied"),
+        # A dot that ends its sentence, with a condition in the next.
+        ("It is deemed approved by the Board. If work stops, ask again.", "approved"),
+        ("It is deemed approved in 45 days. Only the Board may add one.", "approved"),
+        ("It is deemed denied under Rule 7.2. If work began, it stops.", "denied"),
+        ("It is deemed approved for a fee of $25.00. If unpaid, ask.", "approved"),
+        ("It is deemed approved in time. “Work” is building, if begun.", "approved"),
+        # The next item of a list.
+        ("It is deemed approved. (b) If work stops, ask again.", "approved"),
+        ("It is deemed approved. 2. If work stops, ask again.", "approved"),
+    ],
+)
+def test_a_plain_sentence_keeps_its_meaning_beside_a_dot(
+    sentence: str, means: str
+) -> None:
+    """protects=a true sentence is not lost for a dot in it, nor for a
+    condition in the sentence after it;
+    fails_when=one of them is lowered to `other`;
+    no_claim=a sentence that ends in what may be an abbreviation is lost
+    where the next holds a condition.
+    """
+    assert silence_meaning(sentence) == means
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "It is deemed approved by Hale Inc. If work stops, ask again.",
+        "It is deemed approved at 5 p.m. If work stops, ask again.",
+    ],
+)
+def test_what_a_dot_in_doubt_costs(sentence: str) -> None:
+    """protects=what the rule costs is written down: a true sentence that
+    ends in what may be an abbreviation, before one with a condition;
+    fails_when=one of them gives a meaning, and the note at the function no
+    longer says what is so;
+    no_claim=a person who reads the sentence sees what it says.
+    """
+    assert silence_meaning(sentence) == "other"
+
+
+@pytest.mark.parametrize(
+    ("words", "means"),
+    [
+        ("deemed approved ", "approved"),
+        ("treated as granted ", "approved"),
+        ("deemed, approved, ", "approved"),
+        ("deemed approved or denied ", "other"),
+        ("deemed approved by Hale Inc. ", "approved"),
+    ],
+)
+def test_a_long_quotation_is_read_in_little_time(words: str, means: str) -> None:
+    """protects=a section of 12,000 characters that says a word of result and
+    a side again and again is read in a small part of a second, so that one
+    document holds up nobody;
+    fails_when=each word of result walks over all the words after it once
+    more, which took more than ten seconds here;
+    no_claim=the limit is hundreds of times what it takes, and is of the
+    processor's time and not the clock's, so that a busy computer passes.
+    """
+    quotation = (words * 1_000)[:12_000]
+    began = time.process_time()
+    assert silence_meaning(quotation) == means
+    assert time.process_time() - began < 4
 
 
 def test_the_rule_can_be_asked_by_any_module() -> None:

@@ -154,6 +154,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Record a drafted questionnaire",
     done: "Recorded a drafted questionnaire",
   },
+  log_sheet_reading: {
+    proposed: "Record the reading of an association's documents",
+    done: "Recorded the reading of an association's documents",
+  },
   make_board_packet: {
     proposed: "Make a board packet",
     done: "Made a board packet",
@@ -223,6 +227,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Record an answer sheet sent",
     done: "Recorded an answer sheet sent",
   },
+  record_association_rules: {
+    proposed: "Record an association's rules",
+    done: "Recorded an association's rules",
+  },
   record_bank_item: {
     proposed: "Record a bank fee or interest",
     done: "Recorded a bank fee or interest",
@@ -279,6 +287,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   reject_proposal: {
     proposed: "Reject a proposal",
     done: "Rejected a proposal",
+  },
+  request_sheet_reading: {
+    proposed: "Ask for an association's documents to be read",
+    done: "Asked for an association's documents to be read",
   },
   return_vendor_submission: {
     proposed: "Return an invoice to a vendor",

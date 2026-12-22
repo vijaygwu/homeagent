@@ -439,6 +439,10 @@ def _first_proposals(scope: Scope) -> list[Item]:
         # own item: a day to record and a decision to record are two things.
         if proposal.command_name == "record_architectural_decide_by_day":
             return "architectural_request"
+        # A group of rules the agent proposed is confirmed or dismissed on
+        # the association's rule sheet.
+        if proposal.command_name == "record_association_rules":
+            return "rule_sheet"
         # A proposed finding, a proposed closing and a proposed notice are
         # known by their command, whoever made them: no agent's row is asked.
         if proposal.command_name in _INSPECTION_COMMANDS:

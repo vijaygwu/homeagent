@@ -62,3 +62,7 @@ Merged into `main` on 2026-12-21 at the founder's request (`3dcefa5`), directly 
 ## Still open
 
 - The README is rendered through GitHub's markdown API and looked at in both themes, as the plan asks, once it is pushed.
+
+## Split in three on 2026-12-22
+
+The README had grown into a manual. It is now a short page for a reader who knows the industry, with three pictures of the screens. The engineering half is `docs/architecture.md`, and how the agents were tested is `docs/evals/README.md`. `docs/check_readme.sh` reads the README and the architecture page. The page of the tests is held by no check: whoever adds a measurement changes it by hand, from the agent's own record.

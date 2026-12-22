@@ -198,7 +198,7 @@ async function setsPassword(page: Page, link: string): Promise<string> {
 }
 
 // protects=criterion 20 of docs/specs/m4-3-homeowner-assistant.md, in a real browser: an owner a manager invited presses a suggested question and writes one of their own; the assistant's stand-in, which calls no model, drafts an answer to the first, which waits for a person, and finds nothing for the second; the manager approves the first, reads why the second needs a person and replies; the owner reads both, the first with the section's own words; and the Agents page counts what became of the assistant's questions;
-// fails_when=the owner's page does not say that an automated assistant answers, offers other than six suggested questions, or shows a draft before it was approved; the drafted answer quotes other words than the first sentence on pets of the world's documents; Approve or Reply does not leave its question finished; the list does not hold the four questions scripts/check_owner_questions.sh left waiting, before and after; the assistant's card is not the seventh of eight or its counts are other than these; or a page is wider than its window at 1440 by 960 or at 390 by 844;
+// fails_when=the owner's page does not say that an automated assistant answers, offers other than six suggested questions, or shows a draft before it was approved; the drafted answer quotes other words than the first sentence on pets of the world's documents; Approve or Reply does not leave its question finished; the list does not hold the four questions scripts/check_owner_questions.sh left waiting, before and after; the assistant's card is not the seventh of nine or its counts are other than these; or a page is wider than its window at 1440 by 960 or at 390 by 844;
 // no_claim=Chromium only; the stand-in is no model; the four questions of the script are opened by nothing here.
 test("an owner asks two questions, a manager approves one answer and replies to the other, and the owner reads both", async ({
   browser,
@@ -345,11 +345,11 @@ test("an owner asks two questions, a manager approves one answer and replies to 
   await expectFits(owner, "the owner's page at 390 by 844");
   await expect(send).toBeVisible();
 
-  // The assistant's card, the seventh of eight: the script's six questions and
+  // The assistant's card, the seventh of nine: the script's six questions and
   // these two.
   await staff.goto("/agents");
   const cards = staff.locator("main section.agent-card");
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(9);
   await expect(cards.nth(6).locator("h3")).toHaveText("Homeowner assistant");
   const counts = cards.nth(6).locator("dl > div");
   await expect(counts).toHaveCount(CARD.length);

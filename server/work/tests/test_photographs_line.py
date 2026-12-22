@@ -338,7 +338,7 @@ def test_the_ninth_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     assert none is type(None)
     # The page is the one the violations' line leads to: no page is added.
     assert "inspections" in get_args(work_api.TargetPage)
-    assert len(get_args(work_api.TargetPage)) == 14
+    assert len(get_args(work_api.TargetPage)) == 15
 
 
 @pytest.mark.django_db

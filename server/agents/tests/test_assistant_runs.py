@@ -79,9 +79,10 @@ def test_the_sixth_kind_of_run_and_the_names_it_gained() -> None:
     the trigger holds another name than these, as a text or a person's name
     would be;
     no_claim=the names are read, and no request is made. The seventh kind
-    and what it brought are `test_architectural_runs.py`'s.
+    and what it brought are `test_architectural_runs.py`'s, and the eighth
+    `test_sheet_runs.py`'s.
     """
-    assert RUN_KINDS[5] == KIND and len(RUN_KINDS) == 7
+    assert RUN_KINDS[5] == KIND and len(RUN_KINDS) == 8
     assert get_args(RunKind) == RUN_KINDS
     tasks = get_args(RunTask)
     assert tasks[25:29] == (

@@ -31,6 +31,7 @@ import {
 } from "./inspections/reading";
 import { ownerEmailAddress } from "./owner-emails/reading";
 import { ownerQuestionAddress } from "./owner-questions/reading";
+import { ruleSheetAddress } from "./rule-sheet/reading";
 import { ScopeLinks, scopeOf } from "./Today";
 import { submissionAddress } from "./vendor-submissions/reading";
 
@@ -121,6 +122,10 @@ export function addressOf(target: Target): string | null {
       // An architectural request's own address, where a person records what
       // was decided (docs/specs/m2-3-architectural-requests.md).
       return architecturalRequestAddress(target.architectural_request_id);
+    case "rule_sheet":
+      // The association's rule sheet, where a person confirms a group of
+      // its rules (docs/specs/m5-1-association-onboarding.md).
+      return ruleSheetAddress(String(target.association_id));
   }
 }
 

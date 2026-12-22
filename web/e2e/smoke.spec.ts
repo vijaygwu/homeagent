@@ -2,9 +2,12 @@ import { expect, test } from "@playwright/test";
 
 // The synthetic company at full scale for seed 1, as loaded by
 // scripts/check_full_world.sh: 50 associations, and far more than 100 audit
-// entries.
+// entries. The production stack holds the whole demo, whose last step adds an
+// association (docs/specs/m5-1-association-onboarding.md): there
+// scripts/check_prod.sh says how many there are.
 const ADMIN_EMAIL = "admin@example.com";
-const ASSOCIATIONS = 50;
+const ASSOCIATIONS_GIVEN = process.env.E2E_ASSOCIATIONS ?? "50";
+const ASSOCIATIONS = Number(ASSOCIATIONS_GIVEN);
 const AUDIT_PAGE = 50;
 
 // The association whose homes the world's company walked
@@ -24,6 +27,10 @@ const UPLOADS_OFF = "Photographs cannot be added or withdrawn on this copy.";
 test("an admin signs in, browses and signs out", async ({ page }) => {
   const password = process.env.HA_STAFF_PASSWORD;
   expect(password, "HA_STAFF_PASSWORD must be set").toBeTruthy();
+  // An empty one would read as none, and an empty list would then pass.
+  expect(ASSOCIATIONS_GIVEN, "E2E_ASSOCIATIONS must be a count").toMatch(
+    /^[1-9][0-9]*$/,
+  );
 
   // Sign in as the admin.
   await page.goto("/signin");
@@ -31,7 +38,7 @@ test("an admin signs in, browses and signs out", async ({ page }) => {
   await page.getByLabel("Password").fill(password ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  // The associations page shows all 50 on its first page.
+  // The associations page shows them all on one page.
   await expect(page).toHaveURL(/\/associations$/);
   await expect(
     page.getByRole("heading", { name: "Associations" }),
@@ -39,7 +46,7 @@ test("an admin signs in, browses and signs out", async ({ page }) => {
   const rows = page.locator("tbody tr");
   const loadMore = page.getByRole("button", { name: "Load more" });
   await expect(rows).toHaveCount(ASSOCIATIONS);
-  // Exactly 50: there is no further page to load.
+  // Exactly so many: there is no further page to load.
   await expect(loadMore).toHaveCount(0);
 
   // The audit log shows one page, and "Load more" adds a second.

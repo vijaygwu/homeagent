@@ -63,6 +63,9 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   await expectNoSidewaysScroll(page, "the associations");
   const header = page.locator("header.app-header");
   const main = page.getByRole("navigation", { name: "Main", exact: true });
+  // The counts beside three links arrive after the page and make the row
+  // wider, and so could push a link out of view after it was scrolled to.
+  await expect(main.locator(".place-count")).toHaveCount(3);
   for (const words of [
     "Today",
     "Work",
@@ -106,14 +109,14 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
     ),
   ).toBe(true);
 
-  // A page of an association: the nine tabs scroll sideways in their own
+  // A page of an association: the ten tabs scroll sideways in their own
   // row, and the page still does not.
   await page.goto(`${under}/trial-balance`);
   const tabs = page.getByRole("navigation", {
     name: "Association",
     exact: true,
   });
-  await expect(tabs.getByRole("link")).toHaveCount(9);
+  await expect(tabs.getByRole("link")).toHaveCount(10);
   await expect(page.getByRole("table").first()).toBeVisible();
   await expectNoSidewaysScroll(page, "a trial balance");
   expect(

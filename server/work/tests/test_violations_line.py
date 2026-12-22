@@ -278,6 +278,7 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
         "owner_question",
         "vendor_submission",
         "architectural_request",
+        "rule_sheet",
     )
     # A target's status is one of the two of the bills, the one of the
     # violations, the one of a round's photographs, or none.

@@ -146,6 +146,11 @@ metal, and the owner of the step before it asks to add a pergola. The
 Architectural request agent reads the documents for each with a stand-in,
 which calls no model, and proposes the day to decide by. Both requests and
 both proposed days wait for a person; nothing is recorded for the agent.
+And after it `seed_onboarding`
+(docs/specs/m5-1-association-onboarding.md): one association more, Quillmere
+Commons, which is not the world's, with 82 homes, five documents and an
+amendment, and no owner, no books and no manager. Its documents are not read:
+whoever looks at the demo presses for that. Nothing waits by it.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -543,6 +548,13 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # login is shut or a call is refused the step says so and ends well. It
     # takes the folder alone and writes no report.
     DemoStep("seed_architectural_requests"),
+    # One association more, Quillmere Commons, with its homes and its
+    # documents, as the system, for the rule sheet: nothing of it is read,
+    # so nothing waits. Every call has the same key each time, whatever a
+    # visitor has recorded since, and where a visitor has used the name the
+    # step says so and ends well. It takes the folder alone and writes no
+    # report.
+    DemoStep("seed_onboarding"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

@@ -27,6 +27,14 @@ TESTING = os.environ.get("HA_TESTING") == "1"
 # the laptop's stack sets; unset, empty and anything else are off. A hosted
 # copy never has it on: HA_HTTPS=1 refuses it, below.
 PHOTOGRAPH_UPLOADS = os.environ.get("HA_PHOTOGRAPH_UPLOADS") == "1"
+# Whether a person may record a document (documents/commands/record_document.py)
+# and have a pasted text split into sections (onboarding/api.py). On only
+# where HA_DOCUMENT_ENTRY is 1, which the laptop's stack sets; unset, empty
+# and anything else are off. A hosted copy never has it on: HA_HTTPS=1
+# refuses it, below. The system's own load of documents never asks it. Where
+# it is off homeagent/middleware.py refuses a person's document before its text
+# is read, so that the audit log keeps none of it.
+DOCUMENT_ENTRY = os.environ.get("HA_DOCUMENT_ENTRY") == "1"
 
 
 def _assistant_stand_in() -> bool:
@@ -64,6 +72,25 @@ def _architectural_stand_in() -> bool:
 
 # A hosted copy never has it off: HA_HTTPS=1 refuses it, below.
 ARCHITECTURAL_STAND_IN = _architectural_stand_in()
+
+
+def _onboarding_stand_in() -> bool:
+    """Whether the documents of an association are read for its rule sheet
+    inside the request that asks for it, by the onboarding agent's stand-in,
+    which calls no model: on where HA_ONBOARDING_STAND_IN is unset, empty or
+    1, and off where it is 0, when nothing reads them until the third build.
+    Nothing else is a value of it."""
+    value = os.environ.get("HA_ONBOARDING_STAND_IN", "")
+    if value not in ("", "0", "1"):
+        raise ImproperlyConfigured(
+            "HA_ONBOARDING_STAND_IN is not empty, not the digit zero and not "
+            "the digit one"
+        )
+    return value != "0"
+
+
+# A hosted copy never has it off: HA_HTTPS=1 refuses it, below.
+ONBOARDING_STAND_IN = _onboarding_stand_in()
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "server", "web"]
 CSRF_TRUSTED_ORIGINS = [
@@ -113,8 +140,9 @@ def _refuse_on_a_host() -> None:
     """What a copy on the internet must not run on: a secret that is in git,
     a key that can spend, a key that sends an eval's calls to be read
     elsewhere, the switch that is for tests alone, the switch that
-    lets a person add a photograph, and a homeowner assistant or an
-    architectural request agent that waits for a runner."""
+    lets a person add a photograph, the one that lets a person record a
+    document, and a homeowner assistant, an architectural request agent or an
+    onboarding agent that waits for a runner."""
     for name in _secrets:
         if os.environ.get(name, "").startswith(_development_secret):
             raise ImproperlyConfigured(
@@ -141,6 +169,11 @@ def _refuse_on_a_host() -> None:
             "HA_PHOTOGRAPH_UPLOADS is 1; HA_HTTPS=1 refuses it, since a "
             "hosted copy takes in no photograph from a person"
         )
+    if DOCUMENT_ENTRY:
+        raise ImproperlyConfigured(
+            "HA_DOCUMENT_ENTRY is 1; HA_HTTPS=1 refuses it, since a hosted "
+            "copy takes in no document from a person"
+        )
     if not ASSISTANT_STAND_IN:
         raise ImproperlyConfigured(
             "HA_ASSISTANT_STAND_IN is 0; HA_HTTPS=1 refuses it, since a "
@@ -150,6 +183,11 @@ def _refuse_on_a_host() -> None:
         raise ImproperlyConfigured(
             "HA_ARCHITECTURAL_STAND_IN is 0; HA_HTTPS=1 refuses it, since a "
             "hosted copy runs no worker to read an owner's request"
+        )
+    if not ONBOARDING_STAND_IN:
+        raise ImproperlyConfigured(
+            "HA_ONBOARDING_STAND_IN is 0; HA_HTTPS=1 refuses it, since a "
+            "hosted copy runs no worker to read an association's documents"
         )
 
 
@@ -165,9 +203,9 @@ def _screens_dir() -> Path | None:
 
 # HA_HTTPS=1 is a copy behind a host's edge, which serves HTTPS: the cookies
 # are marked Secure, the local names are left out, and the development
-# secrets, a model key, a Braintrust key, the testing switch, the switch
-# for photographs, and the assistant or the architectural request agent
-# without its stand-in are refused.
+# secrets, a model key, a Braintrust key, the testing switch, the switches
+# for photographs and for documents, and the assistant, the architectural
+# request agent or the onboarding agent without its stand-in are refused.
 # Nothing here redirects to HTTPS or trusts a header of a proxy: the server
 # itself sees plain HTTP, and a redirect would turn the host's health check
 # away.
@@ -221,6 +259,7 @@ INSTALLED_APPS = [
     "correspondence",
     "assistant",
     "architectural",
+    "onboarding",
     "work",
     "world",
 ]
@@ -230,6 +269,10 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # Where it stands here does not keep a body unread: ninja's own forgery
+    # check reads a form's fields, and the middleware empties `request.POST`
+    # before it calls that check.
+    "homeagent.middleware.DocumentEntryOff",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 ]

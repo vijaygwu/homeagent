@@ -250,6 +250,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         # stands on a certificate: the world's certificates hold no amount.
         "liability_requirement": 0,
         "vendor_insurance_detail": 0,
+        # Nor has the documents of one read, or records a rule of them.
+        "sheet_request": 0,
+        "sheet_reading": 0,
+        "association_rule": 0,
     }
 
 

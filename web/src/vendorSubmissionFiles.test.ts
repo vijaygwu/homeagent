@@ -50,11 +50,11 @@ function others(): string[] {
 const SENDS =
   /form\.invoice-form|Send invoice|Return to the vendor|Return invoice|submit_vendor_invoice|return_vendor_submission/;
 
-// protects=every other browser file meets a company to which no vendor has sent an invoice: none names the vendor's form, the button that sends one, the buttons that return one or either command; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the owners' questions' run and directly before the script that seeds two architectural requests, whose own run stands directly before that of the insurance a vendor must carry and then the inbox's, the last browser run;
+// protects=every other browser file meets a company to which no vendor has sent an invoice: none names the vendor's form, the button that sends one, the buttons that return one or either command; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the owners' questions' run and directly before the script that seeds two architectural requests, whose own run stands directly before that of the insurance a vendor must carry and then the inbox's, the last browser run but the onboarding's;
 // fails_when=a browser file of another folder names one of them; the folder holds another file or none; the file no longer chooses its vendor from the world's files, holds it apart from the vendors `zz-vendor-choice.ts` names, sends, records and returns; the config sets anything but `testDir`; or `make check` runs the file twice, never, or in another place;
 // no_claim=the files are read as text: a press written another way would not be seen, and a file that opens the vendor's page of the form or the staff's tab and presses nothing is allowed. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of the vendors' invoices runs alone, after the owners' questions' and before the architectural requests' and the inbox's", () => {
-  expect(others()).toHaveLength(11);
+  expect(others()).toHaveLength(12);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       expect(SENDS.test(read(`${folder}/${name}`)), `${folder}/${name}`).toBe(
@@ -106,9 +106,9 @@ test("the browser file of the vendors' invoices runs alone, after the owners' qu
   );
   expect(lines[place + 3]).toBe(`${RUN_WITH} playwright.insurance.config.ts`);
   expect(lines[place + 4]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
-  // Twelve runs of the browser in all, and this file's is the ninth.
+  // Thirteen runs of the browser in all, and this file's is the ninth.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(12);
+  expect(runs).toHaveLength(13);
   expect(runs.indexOf(run)).toBe(8);
 });
 

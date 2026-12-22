@@ -143,7 +143,7 @@ MADE: dict[str, int | None] = {
 
 def records(client: ApiClient) -> list[dict[str, Any]]:
     """The reading, which must answer 200 with one item for each of the
-    eight kinds, each with its sixteen names in their order."""
+    nine kinds, each with its sixteen names in their order."""
     response = client.get(RECORDS)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -158,6 +158,7 @@ def records(client: ApiClient) -> list[dict[str, Any]]:
         "owner_reply_draft",
         "assistant_reading",
         "architectural_reading",
+        "sheet_reading",
     ]
     for item in items:
         assert list(item) == ITEM_NAMES, item
@@ -362,14 +363,18 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     assert card(client) == MADE
     after = records(client)
     assert after[4] == {"kind": KIND, "name": "Inspection agent", **MADE}
-    # The seven other agents' cards are as they were, and hold none of the
+    # The eight other agents' cards are as they were, and hold none of the
     # five counts of this one, but for `read`, which the Architectural
-    # request agent's card has too and is a nought here.
+    # request agent's and the Onboarding agent's cards have too and is a
+    # nought here.
     assert after[:4] == before[:4]
     assert after[5:] == before[5:]
     for item in (*after[:4], *after[5:]):
         for count in ITS_OWN:
-            shared = (item["kind"], count) == ("architectural_reading", "read")
+            shared = count == "read" and item["kind"] in (
+                "architectural_reading",
+                "sheet_reading",
+            )
             assert item[count] == (0 if shared else None), (item["kind"], count)
     # The function is the endpoint's, with nothing between them.
     set_company(company.id)
@@ -445,7 +450,7 @@ def test_the_card_is_named_fenced_and_asks_three_times(
     than the session's, takes a lock, or leaves another row or another
     audit entry behind;
     no_claim=how long a statement takes on more rows than these. That the
-    whole reading sends at most twelve statements that name a table of an
+    whole reading sends at most fourteen statements that name a table of an
     agent or `proposal` is held by `test_records_api.py`, with the four
     agents' rows before this one's.
     """
@@ -460,7 +465,7 @@ def test_the_card_is_named_fenced_and_asks_three_times(
 
     # The names.
     assert RECORD_KINDS[4] == KIND
-    assert len(RECORD_KINDS) == 8
+    assert len(RECORD_KINDS) == 9
     assert RECORD_AGENT_NAMES[KIND] == AGENT_NAME == "Inspection agent"
     # A company made by `create_company` alone: the card is there, named,
     # with noughts and the five nulls.

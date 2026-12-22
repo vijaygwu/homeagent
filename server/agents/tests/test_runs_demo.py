@@ -59,7 +59,7 @@ LENDER = "Larkmoor Home Loans"
 # out, the last that is loaded here. The list holds four steps more, of
 # three more kinds, which this load stops before.
 LOADED = 72
-ALL = 79
+ALL = 80
 # The file the 68th step writes beside the world: the id of every row its
 # lines made, by the line's key.
 INSPECTIONS_REPORT = "inspections-report.json"

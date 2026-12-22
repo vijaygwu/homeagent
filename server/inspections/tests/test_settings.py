@@ -65,12 +65,13 @@ def hosted(laptop: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """An environment the settings load under with `HA_HTTPS=1`: the four
     secrets have values of the test's own, which do not begin `dev-only-`,
     and neither the testing switch nor a model key nor a Braintrust key
-    nor the switch of this file is set."""
+    nor the switch of this file nor the one that takes in a document is set."""
     for name in SECRETS:
         laptop.setenv(name, f"made-up-for-this-test-{name.lower()}")
     laptop.delenv("HA_TESTING", raising=False)
     laptop.delenv("ANTHROPIC_API_KEY", raising=False)
     laptop.delenv("BRAINTRUST_API_KEY", raising=False)
+    laptop.delenv("HA_DOCUMENT_ENTRY", raising=False)
     laptop.setenv("HA_HTTPS", "1")
     return laptop
 

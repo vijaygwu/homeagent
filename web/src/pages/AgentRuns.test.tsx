@@ -756,6 +756,17 @@ const LISTED_AS: Record<
     subject: ["Taylor Homeowners Association", "0042", "2025-03-05"],
     words: "Taylor Homeowners Association · 0042 · Mar 5, 2025",
   },
+  // An association's documents (docs/specs/m5-1-association-onboarding.md):
+  // the association and the day a person asked. Its runs are held by
+  // `AgentRunsSheet.test.tsx`.
+  sheet_reading: {
+    agent: {
+      id: "01960000-0000-7000-8000-0000000000e9",
+      name: "Onboarding agent",
+    },
+    subject: ["Taylor Homeowners Association", "2025-03-05"],
+    words: "Taylor Homeowners Association · Mar 5, 2025",
+  },
 };
 
 // protects=C1-9: the Agents page lists what every agent did: each run with its agent's name, what it worked on as the link to the run, and what came of it in the words and the pill its agent's own page gives that state;

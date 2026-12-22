@@ -82,7 +82,7 @@ const MAIN_LINKS = [
   ["Staff", "/staff"],
 ];
 
-// The nine tabs of an association, in order, with their addresses.
+// The ten tabs of an association, in order, with their addresses.
 const TAB_LINKS = [
   ["Trial balance", `${UNDER}/trial-balance`],
   ["Bills", `${UNDER}/bills`],
@@ -92,10 +92,11 @@ const TAB_LINKS = [
   ["Board packets", `${UNDER}/board-packets`],
   ["Owners", `${UNDER}/owners`],
   ["Documents", `${UNDER}/documents`],
+  ["Rule sheet", `${UNDER}/rule-sheet`],
   ["Inspections", `${UNDER}/inspections`],
 ];
 
-// The thirty-six routes of the staff app that draw a page inside the shell:
+// The thirty-nine routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -130,6 +131,9 @@ const ROUTES: [string, string, string | null, string][] = [
     "Documents",
     "Documents",
   ],
+  // What the documents say of an association's rules
+  // (docs/specs/m5-1-association-onboarding.md).
+  [`${UNDER}/rule-sheet`, "Associations", "Rule sheet", "Rule sheet"],
   // The six addresses of the inspections, all one page with one tab
   // (docs/specs/m4-7-1-inspections.md): the rounds, a round, the
   // violations, a violation, a letter and the rule lines.
@@ -563,7 +567,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(38);
+  expect(ROUTES).toHaveLength(39);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);
