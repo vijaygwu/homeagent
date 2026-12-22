@@ -641,14 +641,19 @@ function sentenceOf(home: Home): RegExp {
   );
 }
 
+/** The heading of a home on the owner's page: its street without the zeros
+ * at its front, which the stored street has. */
+function headingOf(home: Home): string {
+  return home.street.replace(/^0+(?=[1-9])/, "");
+}
+
 /** The owner's page shows the home, the figure, and one activity row for
  * each of the unit's charges and payments. */
 async function expectHome(page: Page, home: Home) {
   await expect(page).toHaveURL(/\/portal$/);
   const section = page.locator("section").filter({
     has: page.getByRole("heading", {
-      // Without the zeros at its front, which the stored street has.
-      name: home.street.replace(/^0+(?=[1-9])/, ""),
+      name: headingOf(home),
       exact: true,
     }),
   });
@@ -788,7 +793,7 @@ async function readWhereTheAssessmentsGo(page: Page, home: Home, dues: Dues) {
   const other = `/portal/associations/${dues.otherAssociationId}/assessments`;
   const section = main.locator("section").filter({
     has: page.getByRole("heading", {
-      name: `${home.label}, ${home.street}`,
+      name: headingOf(home),
       exact: true,
     }),
   });

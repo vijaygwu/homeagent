@@ -239,8 +239,10 @@ test("an owner asks two questions, a manager approves one answer and replies to 
   await expect(
     owner.getByText("You have not asked a question yet."),
   ).toBeVisible();
+  // The street stands without the zeros at its front, which the stored has.
+  const street = home.street.replace(/^0+(?=[1-9])/, "");
   await expect(
-    owner.getByText(`Your question is about ${home.label}, ${home.street}.`),
+    owner.getByText(`Your question is about ${street} (home ${home.label}).`),
   ).toBeVisible();
 
   // One suggested question, by its button, which fills the text box.
