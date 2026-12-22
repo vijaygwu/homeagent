@@ -21,6 +21,17 @@ Server tests are under `server/assistant/tests/`, page tests under `web/src/`.
 | 17 | `test_readings.py`: `test_an_owner_reads_the_reply_and_who_replied_is_not_said`; `portal/PortalAsk.test.tsx`: "the page says who replies ... and names no assistant" |
 | 20, its share | `web/e2e-owner-questions/owner-questions.spec.ts`, and "The gates" below |
 
+## The gates
+
+Both were run on 2026-12-21 on commit `98f05e1`, on the builder's laptop, with one untracked file beside it, the draft of `docs/specs/m3-6-a-vendor-sends-an-invoice.md`.
+
+| Gate | Result |
+|---|---|
+| `make check JOBS=8` | Exit 0 in 29 minutes 32 seconds. Server: 5,388 tests collected, 5,328 passed side by side and 60 one after another. Web: 1,627 passed in 112 files. The ten browser runs passed, the owners' questions' own among them |
+| `make check-prod` | Exit 0 in 2 minutes 53 seconds, run alone |
+
+An earlier `make check-prod` exited 2. Its checks of the image and of the demo passed, and its last one, that the development project was not touched, failed: the builder's own test runs had started and stopped containers of that project beside it. It was run again with nothing beside it.
+
 ## For the founder to look at
 
 - **Four test files in shared folders changed beyond the three changes that were approved with the spec.** The founder approved them on 2026-12-21; `test_fence.py` and `test_api.py` had been changed before they were asked for. `server/tenancy/tests/test_fence.py` lists the two tables and their references; `server/actions/tests/test_api.py` gives a second company a row of each; and `server/actions/tests/test_agents.py` and `test_registry.py` name `ask_owner_question` among the commands an agent can never call. No rule in any is loosened.
