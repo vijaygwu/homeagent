@@ -100,18 +100,172 @@ def _side(word: str) -> Meaning | None:
     return None
 
 
+def _last_before(marked: list[bool]) -> list[int]:
+    """For each place, and the one after the last, the last marked place
+    before it, or -1."""
+    last = [-1]
+    for place, is_marked in enumerate(marked):
+        last.append(place if is_marked else last[-1])
+    return last
+
+
+def _next_from(marked: list[bool]) -> list[int]:
+    """For each place, and the one after the last, the first marked place
+    from it on, or the number of places."""
+    following = [len(marked)]
+    for place in range(len(marked) - 1, -1, -1):
+        following.append(place if marked[place] else following[-1])
+    return following[::-1]
+
+
+def _counts(marked: list[bool]) -> list[int]:
+    """For each place, and the one after the last, how many marked places
+    stand before it."""
+    counts = [0]
+    for is_marked in marked:
+        counts.append(counts[-1] + is_marked)
+    return counts
+
+
+# What opens an item of a list, and closes itself: "(b)", "2.", "iv)".
+_ITEM = re.compile(r"\(?(?:[0-9]{1,3}|[a-z]{1,4})[.)]", re.IGNORECASE)
+_VOWEL = re.compile(r"[aeiouy]", re.IGNORECASE)
+
+
+def _is_shortened(word: str) -> bool:
+    """Whether a word that a full stop follows may be an abbreviation or an
+    initial, by its form alone: "a.m", "J", "Inc", "vs". A number is none,
+    and neither is a word written small that has a vowel, such as "etc",
+    since "time" and "fee" end many a sentence."""
+    if "." in word:
+        return any(map(str.isalpha, word))
+    last = re.split(r"[-/&]", word)[-1]
+    return last.isalpha() and (
+        len(last) == 1
+        or (last[0].isupper() and len(last) <= 4)
+        or _VOWEL.search(last) is None
+    )
+
+
+def _may_go_on(text: str, end: int) -> bool:
+    """Whether the sentence of a one-spaced text may go on past the mark that
+    stands before `end`: where the next word does not begin with a capital,
+    or where the word before the mark may be an abbreviation. An item of a
+    list, as in "(b) If", is looked past."""
+    if end >= len(text):
+        return False
+    before = text[text.rfind(" ", 0, end) + 1 : end - 1]
+    if _is_shortened(before.strip("()[]\"'“”‘’")):
+        return True
+    following = text[end + 1 : _word_end(text, end + 1)]
+    if _ITEM.fullmatch(following):
+        start = end + len(following) + 2
+        following = text[start : _word_end(text, start)] or following
+    first = next(filter(str.isalnum, following), "")
+    return not first.isupper()
+
+
+def _word_end(text: str, start: int) -> int:
+    """Where the first space from `start` on stands, or the text's end."""
+    space = text.find(" ", start)
+    return len(text) if space == -1 else space
+
+
 class _Quotation:
     """A quotation as its words in lower case, each with the place of its
-    sentence and of its clause."""
+    sentence and of its clause.
 
-    def __init__(self, quotation: str) -> None:
-        text = one_spaced(quotation)
-        ends = sorted(sentence_bounds(text)[1])
+    What a question asks of the words before or after a place is worked out
+    here once, for every place, in a walk over the words. So no question
+    walks over them again, and a long quotation costs time in line with its
+    length, however often a word of result or of a side stands in it.
+
+    The text is one-spaced, and `ends` are the places where its sentences are
+    taken to end, in order."""
+
+    def __init__(self, text: str, ends: list[int]) -> None:
         found = list(_WORD.finditer(text))
+        starts = [word.start() for word in found]
         self.words = [word.group().lower() for word in found]
-        self.sentences = [sum(end <= word.start() for end in ends) for word in found]
+        self.sentences = self._passed(starts, ends)
+        # A mark is no part of a word, so none stands where a word starts.
         marks = [mark.start() for mark in _CLAUSE_MARKS.finditer(text)]
-        self.clauses = [sum(mark < word.start() for mark in marks) for word in found]
+        self.clauses = self._passed(starts, marks)
+
+        words = self.words
+        places = range(len(words))
+        self.next_sentence = _next_from(
+            [
+                place > 0 and self.sentences[place] != self.sentences[place - 1]
+                for place in places
+            ]
+        )
+        self.last_modal = _last_before([word in MODALS for word in words])
+        self.last_none_of_them = _last_before(
+            [
+                words[place] == "no"
+                and not NONE_OF_THEM.isdisjoint(words[place + 1 : place + 2])
+                for place in places
+            ]
+        )
+        self.last_to_come = _last_before([self._says_to_come(at) for at in places])
+        self.next_binding = _next_from([self._binds(at) for at in places])
+        self.next_condition = _next_from([self._is_condition(at) for at in places])
+
+        self.sides = [_side(word) for word in words]
+        self.approvals = _counts([side == "approved" for side in self.sides])
+        self.denials = _counts([side == "denied" for side in self.sides])
+        self.last_side = _last_before([side is not None for side in self.sides])
+        # The sides in doubt for what stands in their own sentence, whatever
+        # word of result comes before them.
+        self.doubts = _counts(
+            [
+                self.sides[place] is not None
+                and self.is_in_doubt(place, 0, self.sentence_end(place + 1))
+                for place in places
+            ]
+        )
+
+    @staticmethod
+    def _passed(starts: list[int], bounds: list[int]) -> list[int]:
+        """For each start, how many of the bounds stand at it or before it.
+        Both rise."""
+        passed = []
+        count = 0
+        for start in starts:
+            while count < len(bounds) and bounds[count] <= start:
+                count += 1
+            passed.append(count)
+        return passed
+
+    def _says_to_come(self, at: int) -> bool:
+        """Whether the word at `at` says that a side after it is still to
+        come."""
+        return self.words[at] in STILL_TO_COME and not (
+            self.words[at] == "pending"
+            and not AFTER_A_STATE.isdisjoint(self.words[at + 1 : at + 2])
+        )
+
+    def _binds(self, at: int) -> bool:
+        """Whether the word at `at` binds or takes back a side before it."""
+        if self.words[at] in BINDING_WORDS:
+            return True
+        if self.words[at] != "no" or at == 0:
+            return False
+        return self.words[at - 1] == "under" or (
+            self.words[at - 1] == "in"
+            and not NO_OCCASIONS.isdisjoint(self.words[at + 1 : at + 2])
+        )
+
+    def _is_condition(self, at: int) -> bool:
+        """Whether the word at `at` begins a condition of a side before it
+        in its sentence. "As provided in this article", "as if" and "if any"
+        are none."""
+        return (
+            self.words[at] in CONDITION_WORDS
+            and self.words[at - 1 : at] != ["as"]
+            and self.words[at : at + 2] != ["if", "any"]
+        )
 
     def results(self) -> list[int]:
         """The place after each word of result."""
@@ -125,8 +279,7 @@ class _Quotation:
     def sentence_end(self, place: int) -> int:
         """The place after the last word of the sentence that holds the word
         before `place`."""
-        sentence = self.sentences[place - 1]
-        return place + sum(one == sentence for one in self.sentences[place:])
+        return self.next_sentence[place]
 
     def is_denied_before(self, place: int) -> bool:
         """Whether what stands before a word takes it back: a "not" within
@@ -136,89 +289,108 @@ class _Quotation:
         if any(map(_is_not, self.words[max(0, place - REACH) : place])):
             return True
         sentence, clause = self.sentences[place], self.clauses[place]
-        before = [at for at in range(place) if self.sentences[at] == sentence]
-        for at in before:
-            if (
-                self.words[at] == "no"
-                and self.clauses[at] == clause
-                and self.words[at + 1] in NONE_OF_THEM
-            ):
-                return True
+        # Sentences and clauses follow each other, so where any such "no"
+        # stands in this one, the last before the word does.
+        at = self.last_none_of_them[place]
+        if at >= 0 and self.sentences[at] == sentence and self.clauses[at] == clause:
+            return True
         if "be" not in self.words[max(0, place - 2) : place]:
             return False
-        ruling = next((at for at in reversed(before) if self.words[at] in MODALS), None)
-        if ruling is None:
+        ruling = self.last_modal[place]
+        if ruling < 0 or self.sentences[ruling] != sentence:
             return False
         return (
             self.words[ruling] == "cannot"
             or _is_not(self.words[ruling + 1])
-            or (ruling - 2 in before and self.words[ruling - 2] == "no")
+            or (
+                ruling >= 2
+                and self.sentences[ruling - 2] == sentence
+                and self.words[ruling - 2] == "no"
+            )
         )
 
     def is_bound_after(self, place: int, end: int) -> bool:
         """Whether a word that follows, up to `end`, binds or takes back the
         word at `place`."""
-        for at in range(place + 1, end):
-            if self.words[at] in BINDING_WORDS or self.is_condition(at, place):
-                return True
-            if self.words[at] != "no":
-                continue
-            if self.words[at - 1] == "under":
-                return True
-            if self.words[at - 1] == "in" and not NO_OCCASIONS.isdisjoint(
-                self.words[at + 1 : at + 2]
-            ):
-                return True
-        return False
+        condition = self.next_condition[place + 1]
+        return self.next_binding[place + 1] < end or (
+            condition < end and self.sentences[condition] == self.sentences[place]
+        )
 
-    def is_condition(self, at: int, place: int) -> bool:
-        """Whether the word at `at` begins a condition of the side at
-        `place`. "As provided in this article", "as if" and "if any" are
-        none."""
+    def is_in_doubt(self, place: int, start: int, end: int) -> bool:
+        """Whether the words from `start` to `end` take back the side at
+        `place`, but for what says that it is still to come."""
+        near = self.words[max(start, place - REACH) : place]
         return (
-            self.words[at] in CONDITION_WORDS
-            and self.sentences[at] == self.sentences[place]
-            and self.words[at - 1] != "as"
-            and self.words[at : at + 2] != ["if", "any"]
-        )
-
-    def is_to_come(self, start: int, place: int) -> bool:
-        """Whether a word from `start` on says that the side at `place` is
-        still to come."""
-        return any(
-            self.words[at] in STILL_TO_COME
-            and not (
-                self.words[at] == "pending" and self.words[at + 1] in AFTER_A_STATE
-            )
-            for at in range(start, place)
-        )
-
-    def meaning(self, start: int, end: int, *, after_result: bool) -> Meaning | None:
-        """What the words from `start` to `end` say, or None where no word
-        of either side stands among them."""
-        sides: set[Meaning] = set()
-        doubt = False
-        for place in range(start, end):
-            side = _side(self.words[place])
-            if side is None:
-                continue
-            sides.add(side)
-            near = self.words[max(start, place - REACH) : place]
-            doubt |= self.is_denied_before(place) or self.is_bound_after(place, end)
-            doubt |= any(word in LACKING_WORDS for word in near)
-            # After a word of result all of what comes before the side is
-            # looked at. With none the words before may be the silence
-            # itself: "if nobody answers for 45 days, it is approved".
-            leading = start if after_result else max(start, place - REACH)
-            doubt |= self.is_to_come(leading, place)
+            self.is_denied_before(place)
+            or self.is_bound_after(place, end)
+            or not LACKING_WORDS.isdisjoint(near)
             # "Fails to approve".
-            doubt |= near[-1:] == ["to"] and not FAILING_WORDS.isdisjoint(near[-2:-1])
-            if not after_result:
-                then = self.words[place + 1 : place + 1 + REACH]
-                doubt |= any(_is_not(word) or word in WITHHELD_WORDS for word in then)
-        if not sides:
+            or (near[-1:] == ["to"] and not FAILING_WORDS.isdisjoint(near[-2:-1]))
+        )
+
+    def meaning_of_all(self) -> Meaning | None:
+        """What all the words say, where none is a word of result, or None
+        where no word of either side stands among them."""
+        end = len(self.words)
+        doubt = False
+        for place in range(end):
+            if self.sides[place] is None:
+                continue
+            # The words before may be the silence itself: "if nobody answers
+            # for 45 days, it is approved". So only the nearest are looked at.
+            then = self.words[place + 1 : place + 1 + REACH]
+            doubt = (
+                doubt
+                or self.is_in_doubt(place, 0, end)
+                or self.last_to_come[place] >= max(0, place - REACH)
+                or any(_is_not(word) or word in WITHHELD_WORDS for word in then)
+            )
+        return self._said(0, end, doubt)
+
+    def meaning_after(self, start: int) -> Meaning | None:
+        """What the words from `start`, after a word of result, to the end
+        of its sentence say, or None where no word of either side stands
+        among them."""
+        end = self.sentence_end(start)
+        # Of a side with fewer than three words between it and the word of
+        # result, only those are looked at. For the others it is known.
+        known_from = min(start + REACH, end)
+        doubt = (
+            self.doubts[end] > self.doubts[known_from]
+            or any(
+                self.sides[place] is not None and self.is_in_doubt(place, start, end)
+                for place in range(start, known_from)
+            )
+            # All of what comes before a side is looked at.
+            or self.last_to_come[max(start, self.last_side[end])] >= start
+        )
+        return self._said(start, end, doubt)
+
+    def _said(self, start: int, end: int, doubt: bool) -> Meaning | None:
+        approved = self.approvals[end] > self.approvals[start]
+        denied = self.denials[end] > self.denials[start]
+        if not approved and not denied:
             return None
-        return "other" if doubt or len(sides) > 1 else sides.pop()
+        if doubt or (approved and denied):
+            return "other"
+        return "approved" if approved else "denied"
+
+
+def _meaning(read: _Quotation) -> Meaning:
+    """What a quotation says, with its sentences ending where it was told."""
+    results = read.results()
+    if not results:
+        return read.meaning_of_all() or "other"
+    meanings: set[Meaning] = set()
+    for start in results:
+        made = read.meaning_after(start)
+        if made is None:
+            continue
+        # The word of result itself: one word, or two with "as".
+        first = start - (2 if read.words[start - 1] == "as" else 1)
+        meanings.add("other" if read.is_denied_before(first) else made)
+    return meanings.pop() if len(meanings) == 1 else "other"
 
 
 def silence_meaning(quotation: str) -> Meaning:
@@ -247,17 +419,22 @@ def silence_meaning(quotation: str) -> Meaning:
     of result, and give `other` though they say what silence does: "a request
     it does not decide is deemed approved" and "a request left with no answer
     is deemed approved". A person then reads the sentence. The rule is kept,
-    since a wrong meaning costs more than a missing one."""
-    read = _Quotation(quotation)
-    results = read.results()
-    if not results:
-        return read.meaning(0, len(read.words), after_result=False) or "other"
-    meanings: set[Meaning] = set()
-    for start in results:
-        made = read.meaning(start, read.sentence_end(start), after_result=True)
-        if made is None:
-            continue
-        # The word of result itself: one word, or two with "as".
-        first = start - (2 if read.words[start - 1] == "as" else 1)
-        meanings.add("other" if read.is_denied_before(first) else made)
-    return meanings.pop() if len(meanings) == 1 else "other"
+    since a wrong meaning costs more than a missing one.
+
+    A full stop does not always end a sentence: "deemed approved by Hale Inc.
+    only if the owner asks again". So where one may not, the quotation is
+    read once more as if the sentence went on, and a side is said only where
+    both readings say it. That can only make a meaning `other`. It costs a
+    true one where a sentence ends in what may be an abbreviation and the
+    next holds a condition: "deemed approved by Hale Inc. If work is not
+    begun, the owner asks again". An abbreviation written small, with a vowel
+    in it, is not seen before a capital: "under art. IV only if"."""
+    text = one_spaced(quotation)
+    ends = sorted(sentence_bounds(text)[1])
+    meaning = _meaning(_Quotation(text, ends))
+    if meaning == "other":
+        return "other"
+    sure = [end for end in ends if not _may_go_on(text, end)]
+    if sure == ends or _meaning(_Quotation(text, sure)) == meaning:
+        return meaning
+    return "other"
