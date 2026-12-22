@@ -623,7 +623,7 @@ The side-by-side run is described in [`docs/specs/g1-server-tests-side-by-side.m
 <details>
 <summary><b>Evals and the tuning harness</b></summary>
 
-An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The six agents that call a model each have one, and the owner-reply repair loop has its own: seven `eval_*` commands in [`server/agents/management/commands/`](server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](docs/evals/). The Homeowner assistant's has not been run yet.
+An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The six agents that call a model each have one, and the owner-reply repair loop has its own: seven `eval_*` commands in [`server/agents/management/commands/`](server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](docs/evals/).
 
 The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimizer to search for a better fixed prompt for the Inspection agent. It runs only in the `tools` image, writes a candidate to `var/tune/` for a person to read, and changes nothing the product runs.
 
