@@ -6,7 +6,7 @@ and "The module of logins"; vendor portal rules 3 and 5).
 by name; neither app imports the other; every class of the vendor's a
 schema is made from has a name of its own; a link signed for the one opens
 nothing of the other; and nothing of the vendor's reads whether a vendor is
-marked active.
+marked active but the sending of an invoice.
 
 These tests read files, loaded modules and, in one place, the database's
 own functions. None writes a row. No token is printed: a token is made and
@@ -71,18 +71,39 @@ SCHEMA_CLASSES = [
     "VendorPortalLoginIn",
     "VendorPortalMeOut",
     "VendorPortalPaymentOut",
+    "VendorPortalSubmissionFormOut",
+    "VendorPortalSubmissionIn",
+    "VendorPortalSubmissionList",
+    "VendorPortalSubmissionOut",
+    "VendorPortalSubmissionRefusedOut",
     "VendorPortalSummaryOut",
     "VendorPortalTokenIn",
     "VendorPortalVendorOut",
     "VendorPortalWeakPasswordOut",
+    "VendorSubmissionAssociationOut",
+    "VendorSubmissionBillOut",
+    "VendorSubmissionDetailOut",
+    "VendorSubmissionDetailParams",
+    "VendorSubmissionOut",
+    "VendorSubmissionPage",
+    "VendorSubmissionParams",
+    "VendorSubmissionVendorOut",
 ]
 
-# The two commands of the app, with the classes of their payload and result.
+# The four commands of the app, with the classes of their payload and result.
 COMMAND_CLASSES = {
     "invite_vendor": ("InviteVendorPayload", "InviteVendorResult"),
     "set_vendor_portal_access": (
         "SetVendorPortalAccessPayload",
         "SetVendorPortalAccessResult",
+    ),
+    "submit_vendor_invoice": (
+        "SubmitVendorInvoicePayload",
+        "SubmitVendorInvoiceResult",
+    ),
+    "return_vendor_submission": (
+        "ReturnVendorSubmissionPayload",
+        "ReturnVendorSubmissionResult",
     ),
 }
 
@@ -363,7 +384,7 @@ def test_every_schema_class_of_the_vendors_has_a_name_of_its_own() -> None:
         if issubclass(found, Schema) and found.__module__ == vendor_api.__name__
     }
     assert sorted(own) == SCHEMA_CLASSES
-    assert len(own) == 16
+    assert len(own) == 29
 
     schemas = _every_subclass(Schema)
     models = _every_subclass(BaseModel)
@@ -373,7 +394,7 @@ def test_every_schema_class_of_the_vendors_has_a_name_of_its_own() -> None:
     by_module = Counter(found.__module__ for found in schemas)
     assert by_module["ledger.vendors_api"] > 10
     assert by_module["portal.api"] > 10
-    assert by_module["vendorportal.api"] == 16
+    assert by_module["vendorportal.api"] == 29
     assert len({found.__module__ for found in schemas}) > 12
 
     schema_names = Counter(found.__name__ for found in schemas)
@@ -396,13 +417,12 @@ def test_every_schema_class_of_the_vendors_has_a_name_of_its_own() -> None:
         assert set(components[name]["properties"]) == set(found.model_fields), name
 
 
-def test_the_two_commands_classes_have_names_no_other_command_has() -> None:
-    """protects=the two commands' payload and result classes have names no
+def test_the_four_commands_classes_have_names_no_other_command_has() -> None:
+    """protects=the four commands' payload and result classes have names no
     other command's has, so that each operation keeps its own typed body in
     the exported schema;
-    fails_when=`invite_vendor` or `set_vendor_portal_access` is not
-    registered, is not the vendor's app's, its payload or its result is not
-    the class listed here, or one of the four names is the name of another
+    fails_when=one of the four commands listed here is not registered, is not the vendor's app's, its payload or its result is not
+    the class listed here, or one of the eight names is the name of another
     registered command's payload or result, or of any other loaded Pydantic
     model;
     no_claim=the commands are those of the registry, `registered_commands()`
@@ -427,7 +447,7 @@ def test_the_two_commands_classes_have_names_no_other_command_has() -> None:
         for class_name in (payload, result):
             assert names[class_name] == 1, class_name
             assert models[class_name] == 1, class_name
-    # The app registers these two and no other.
+    # The app registers these four and no other.
     assert sorted(
         name
         for name, command in commands.items()
@@ -501,15 +521,17 @@ def _root(node: ast.AST) -> str:
     return node.id if isinstance(node, ast.Name) else ast.unparse(node)
 
 
-def test_nothing_reads_whether_a_vendor_is_marked_active() -> None:
+def test_only_sending_an_invoice_reads_whether_a_vendor_is_marked_active() -> None:
     """protects=vendor portal rule 5: a vendor's access is its login's
-    alone, and nothing of this piece reads whether a vendor is marked
-    active: not the session's check, not the backend, not a usable invite,
-    not a command and not a reading;
+    alone, and whether a vendor is marked active plays no part but in
+    sending an invoice: not in the session's check, not in the backend, not
+    in a usable invite, and in no other command and no other reading;
     fails_when=a file under `server/vendorportal/`, its tests aside, comes
     to hold `is_active` in another place than these: as an attribute of the
     name `user` in `auth.py` or of the name `login` in `logins.py` and in
-    `commands/invite_vendor.py`; as a keyword of a call that starts from
+    `commands/invite_vendor.py`; as an attribute of `login`, the login's own,
+    and of `vendor` in `commands/submit_vendor_invoice.py`, and of `vendor`
+    in `api.py`, for the form's `can_send`; as a keyword of a call that starts from
     `VendorPortalUser`, in `logins.py` and `backends.py`; in the text of a
     statement as `l.is_active`, in `logins.py` and `api.py`, where every
     table joined as `l` is `vendor_portal_user`; as a local name inside
@@ -581,6 +603,10 @@ def test_nothing_reads_whether_a_vendor_is_marked_active() -> None:
         ("auth.py", "user"),
         ("logins.py", "login"),
         ("commands/invite_vendor.py", "login"),
+        # Sending an invoice: the login's own, and the vendor's twice.
+        ("commands/submit_vendor_invoice.py", "login"),
+        ("commands/submit_vendor_invoice.py", "vendor"),
+        ("api.py", "vendor"),
     }
     assert keywords == {
         ("logins.py", "VendorPortalUser"),

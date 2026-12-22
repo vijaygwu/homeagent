@@ -3452,6 +3452,155 @@ span.terms {
   margin-top: 0;
 }
 
+/* --- The invoice inbox's two tabs and what vendors sent
+   (docs/specs/m3-6-a-vendor-sends-an-invoice.md) --------------------------- */
+
+/* The row of the two tabs stands on both of the inbox's pages, under the
+   title, and looks as the statements' row does. */
+.inbox-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 18px 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.inbox-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.inbox-tabs a:hover {
+  background: var(--line-soft);
+  text-decoration: none;
+}
+
+.inbox-tabs a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* A tab's own count, as a side link's. Its hidden words are placed, so the
+   count is what they are placed in. */
+.inbox-tabs .tab-count {
+  position: relative;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: var(--primary-tint);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--primary-ink);
+}
+
+/* The list, laid out as the emails' is. */
+.vendor-submissions .submission-table th,
+.vendor-submissions .submission-table td {
+  padding-right: 14px;
+  padding-left: 14px;
+}
+
+.vendor-submissions .submission-table td {
+  font-size: 14px;
+  vertical-align: top;
+}
+
+.vendor-submissions .submission-table .submission-day {
+  white-space: nowrap;
+}
+
+/* What a vendor typed may be one long word. */
+.vendor-submissions .submission-table .submission-name {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+
+/* A line under a cell's value or a fact's: a standing's mark, the
+   invoice's day, and that a name was typed. */
+.vendor-submissions .submission-under {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* What became of the open one and what a person can do with it: a column
+   in line with the pane's head. */
+.vendor-submissions .submission-next {
+  display: grid;
+  gap: 10px;
+  padding: 14px 22px 18px;
+  font-size: 14px;
+}
+
+.vendor-submissions .submission-next p {
+  margin: 0;
+}
+
+.vendor-submissions .submission-next h3 {
+  margin: 0 -22px;
+}
+
+/* Why it was returned: its own line breaks are kept. */
+.vendor-submissions .submission-returned {
+  display: grid;
+  gap: 4px;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+.vendor-submissions .submission-reason {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.vendor-submissions .submission-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A value of the bill that is not the one the vendor sent. */
+.vendor-submissions .submission-differs {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-tint);
+  overflow-wrap: anywhere;
+  color: var(--amber-ink);
+}
+
+/* The vendor on the form is text: its name stands as a field's label and
+   its value would. */
+.vendor-submissions .submission-vendor {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.vendor-submissions .submission-vendor dt {
+  color: var(--muted);
+}
+
+.vendor-submissions .submission-vendor dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* --- Rules that outrank others of their kind ----------------------------- */
 
 /* Each of these names its element more closely than the rules of a page
@@ -3488,6 +3637,12 @@ span.terms {
 .vendor-bills td:nth-child(9),
 table[aria-label="Payments made"] td:first-child {
   white-space: nowrap;
+}
+
+/* The invoices vendors sent stand in line with their card's edges. */
+.vendor-submissions .submission-table th:first-child,
+.vendor-submissions .submission-table td:first-child {
+  padding-left: 22px;
 }
 
 /* The email, and the questionnaire, that is open beside the list. */
@@ -4170,6 +4325,15 @@ h1 + .list-note {
   width: 100%;
 }
 
+/* The fields of the form a vendor sends an invoice with, each as wide as
+   its form. The rest of that form's rules stand with the vendor portal's;
+   this one stands here, before the rules that name a label more closely. */
+.vendor-portal .invoice-form label,
+.vendor-portal .invoice-form label > * {
+  width: 100%;
+  min-width: 0;
+}
+
 .questionnaire-detail .sheet-sent .signoff-form label {
   min-width: 0;
 }
@@ -4355,12 +4519,27 @@ h1 + .list-note {
   text-align: right;
 }
 
+/* The last column of the invoices vendors sent, as its first above. */
+.vendor-submissions .submission-table th:last-child,
+.vendor-submissions .submission-table td:last-child {
+  padding-right: 22px;
+}
+
 /* The row of the thing that is open beside the list. */
 .inspections-page .inspection-list tbody tr.chosen td {
   background: var(--primary-tint);
 }
 
 .inspections-page .inspection-list tbody tr.chosen td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* The same row of the invoices vendors sent. */
+.vendor-submissions .submission-table tbody tr.chosen td {
+  background: var(--primary-tint);
+}
+
+.vendor-submissions .submission-table tbody tr.chosen td:first-child {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
@@ -5924,6 +6103,59 @@ h1 + .list-note {
   color: var(--muted);
 }
 
+/* An invoice a vendor sends (docs/specs/m3-6-a-vendor-sends-an-invoice.md):
+   a line of a page, which is a link that leads to or from the form or a
+   sentence about it. */
+.vendor-portal .invoice-line {
+  margin: 0 0 12px;
+}
+
+/* The form: each field under the one before, as wide as a line that is
+   easy to read, and never wider than the page. */
+.vendor-portal .invoice-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 12px;
+  max-width: 480px;
+  margin: 20px 0 30px;
+}
+
+.vendor-portal .invoice-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What was sent and is no bill yet: one under another, with a line between
+   them. A text a person typed can break anywhere. */
+.vendor-portal .invoice-sent {
+  max-width: 720px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.vendor-portal .invoice-sent li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.vendor-portal .invoice-sent li:first-child {
+  border-top: 0;
+}
+
+.vendor-portal .invoice-sent p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+/* Why an invoice was returned: its own line breaks are kept. */
+.vendor-portal .invoice-sent .invoice-reason {
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+  white-space: pre-wrap;
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -6522,8 +6754,8 @@ h1 + .list-note {
 
   /* A vendor's own view (docs/specs/m3-5-a-vendors-own-view.md). What
      the vendors' app is drawn in lays nothing out on paper, as the app's
-     root does not. Of the vendor's page the choice of what the list shows
-     and the button that loads more are not printed: each is named as
+     root does not. Of the vendor's pages the choice of what the list shows,
+     the form and the button that loads more are not printed: each is named as
      closely as the rule that lays it out on a screen. The card of the
      three figures does not scroll, so it is named here: on paper it is no
      card, as no card is, and its figures stand at the edge of the paper. */
@@ -6532,6 +6764,7 @@ h1 + .list-note {
   }
 
   .vendor-portal .invoice-choice,
+  .vendor-portal .invoice-form,
   .vendor-portal .load-more {
     display: none;
   }
@@ -6582,4 +6815,13 @@ h1 + .list-note {
   }
 
   /* end of w2 on paper */
+
+  /* The invoices vendors sent: neither the tabs of the inbox, nor the
+     list's choice, nor a button or a form is printed. */
+  .inbox-tabs,
+  .vendor-submissions > .filters,
+  .vendor-submissions .submission-next .form-buttons,
+  .vendor-submissions .submission-next .row-form {
+    display: none;
+  }
 }

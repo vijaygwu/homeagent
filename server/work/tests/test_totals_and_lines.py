@@ -50,6 +50,7 @@ from ledger.tests.closing import close
 from ledger.tests.documents import new_vendor
 from ledger.tests.payments import approve, new_bill, pay_bill, raw_vendor_payment
 from tenancy.context import set_company
+from vendorportal.tests.raw_rows import insert_login, submission_row
 from work import items as work_items
 from work.tests.support import (
     BOARD,
@@ -236,6 +237,16 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
             world.company.unit_ids[0],
         ),
     )
+    # An invoice the fixture's vendor sent from its portal, for an
+    # association whose name it typed, that nobody has finished.
+    insert(
+        "vendor_submission",
+        submission_row(
+            world.company.id,
+            insert_login(world.company.id, world.company.vendor_id),
+            world.company.vendor_id,
+        ),
+    )
     return {
         "admins": admins.association_id,
         "managers": managers.association_id,
@@ -293,14 +304,21 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "owner_email": 1,
         # The one question an owner of the fixture's first association asked.
         "owner_question": 1,
+        # The one invoice a vendor sent, of no association.
+        "vendor_submission": 1,
     }
     assert list(body["totals"]) == KINDS
     # Each kind: the sum over the squares, and the items of no association.
-    of_none = {"proposal": 1, "invoice_email": 3, "owner_email": 1}
+    of_none = {
+        "proposal": 1,
+        "invoice_email": 3,
+        "owner_email": 1,
+        "vendor_submission": 1,
+    }
     for kind in KINDS:
         over_squares = sum(item["kinds"].get(kind, 0) for item in body["items"])
         assert body["totals"][kind] == over_squares + of_none.get(kind, 0), kind
-    assert body["unplaced"] == sum(of_none.values()) == 5
+    assert body["unplaced"] == sum(of_none.values()) == 6
     assert sum(body["totals"].values()) == (
         sum(item["waiting"] for item in body["items"]) + body["unplaced"]
     )
@@ -326,8 +344,9 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "photograph_to_look_at": 1,
         "owner_email": 1,
         "owner_question": 1,
+        "vendor_submission": 1,
     }
-    assert mine["unplaced"] == 5
+    assert mine["unplaced"] == 6
     assert sum(mine["totals"].values()) == (
         sum(item["waiting"] for item in mine["items"]) + mine["unplaced"]
     )
@@ -338,6 +357,7 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "invoice_email": 3,
         "bill_to_approve": 4,
         "owner_email": 1,
+        "vendor_submission": 1,
     }
 
 
@@ -930,7 +950,12 @@ def test_the_statements_do_not_grow_with_the_associations_or_the_bills(
         of_bills = [sql for sql in with_thirty[name] if "vendor_bill b" in sql]
         assert len(of_bills) == 2, name
         assert all("GROUP BY b.association_id" in sql for sql in of_bills), name
-        assert not any("invoice_number" in sql for sql in with_thirty[name]), name
+        # The rule of what a vendor sent compares a number with the bills'.
+        of_no_submission = [
+            sql for sql in with_thirty[name] if '"vendor_submission"' not in sql
+        ]
+        assert len(of_no_submission) == len(with_thirty[name]) - 2, name
+        assert not any("invoice_number" in sql for sql in of_no_submission), name
 
 
 # --- U5-4 of docs/specs/u5-rows-that-name-the-thing.md ---------------------------
@@ -1044,9 +1069,10 @@ def test_a_total_is_a_lines_alone_and_holds_no_other_companys_bill(
     inbox: Inbox, two_companies: TwoCompanies
 ) -> None:
     """protects=U5-4 and work rule 7: `total_cents` is the total of a line
-    of bills and of nothing else, and a line sums the bills of its own
+    of bills, or the amount of the one invoice a vendor sent, and of
+    nothing else, and a line sums the bills of its own
     company alone;
-    fails_when=an item that is no line of bills holds a total, a line
+    fails_when=an item that is neither holds a total, a line
     holds none, an item of any kind holds another name than the twelve, a
     line's total is not what the bills' summary says for that association,
     or a line of one company sums a bill of the other;
@@ -1078,6 +1104,8 @@ def test_a_total_is_a_lines_alone_and_holds_no_other_companys_bill(
             if kind["kind"] in BILL_KINDS:
                 assert isinstance(entry["total_cents"], int), entry
                 assert entry["total_cents"] > 0, entry
+            elif kind["kind"] == "vendor_submission":
+                assert entry["total_cents"] == 12_500, entry
             else:
                 assert entry["total_cents"] is None, entry
             seen.add(kind["kind"])

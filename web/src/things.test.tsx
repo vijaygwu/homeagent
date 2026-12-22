@@ -63,6 +63,7 @@ function shownAt(
     photograph_id: null,
     violation_id: null,
     question_id: null,
+    submission_id: null,
     ...fields,
   };
 }
@@ -393,6 +394,7 @@ test("thingAddress gives the nine addresses, and those of Work for the six pages
       photograph_id: target.photograph_id,
       violation_id: target.violation_id,
       question_id: target.question_id,
+      submission_id: target.submission_id,
     };
     expect(addressOf(onWork), target.page).toBe(address);
     expect(addressOf(onWork), target.page).toBe(thingAddress(target));
@@ -726,4 +728,27 @@ test("thingAddress gives a thing of an inspection the address of the thing itsel
     roundAddress(ASSOCIATION_ID, ROUND_ID, { photograph: PHOTOGRAPH_ID }),
   );
   expect(at({})).toBe(rulesAddress(ASSOCIATION_ID));
+});
+
+// --- What vendors sent (docs/specs/m3-6-a-vendor-sends-an-invoice.md) ------
+
+// protects=M3-6, "What the audit log names": an invoice a vendor sent is named by its vendor, its number and its amount, in the one order, and leads to its own address under the inbox's second tab, the same from the log and from Work; where a target holds no id it leads to the tab;
+// fails_when=the thing is worded otherwise, its address is another's, holds `null`, or differs between Work and the log;
+// no_claim=the thing is written by the test; that the server sends such things is held by the server's tests.
+test("an invoice a vendor sent reads by its vendor, number and amount and leads to its own address", () => {
+  const SUBMISSION_ID = "01960000-0000-7000-8000-0000000000f6";
+  expect(
+    thingText(
+      thing("vendor_submission", {
+        name: "Summit Roofing",
+        invoice_number: "SR-77",
+        amount_cents: 125_000,
+      }),
+    ),
+  ).toBe("Summit Roofing · SR-77 · 1,250.00");
+  const target = shownAt("vendor_submission", { submission_id: SUBMISSION_ID });
+  expect(thingAddress(target)).toBe(`/invoices/from-vendors/${SUBMISSION_ID}`);
+  expect(thingAddress(shownAt("vendor_submission"))).toBe(
+    "/invoices/from-vendors",
+  );
 });

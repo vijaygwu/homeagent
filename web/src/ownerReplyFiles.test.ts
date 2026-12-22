@@ -72,10 +72,14 @@ const KINDS_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.kinds.config.ts";
 const INBOX_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts";
-// The run of the questions owners ask in the portal, which stands directly
-// before the inbox's since docs/specs/m4-3-homeowner-assistant.md.
+// The run of the questions owners ask in the portal, which stands before
+// the inbox's since docs/specs/m4-3-homeowner-assistant.md, and the run of
+// the invoices vendors send, which stands between the two since
+// docs/specs/m3-6-a-vendor-sends-an-invoice.md.
 const QUESTIONS_RUN =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts";
+const SUBMISSIONS_RUN =
+  "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.vendor-submissions.config.ts";
 
 // The script and the run of a violation that is followed, which stand
 // between this file's run and the inbox's since
@@ -93,7 +97,7 @@ const PHOTOGRAPHS = [
 ];
 
 // protects=the browser files that were there meet the company they have always met, with no drafted reply: the first run of `make check` reads `web/e2e/`, where no file names this piece's folder or the element of a draft, nor does the close desk's file, the Inspection agent's, the owners' emails', three more kinds' or the inbox's, which runs after this piece's and opens no owner's email; and this piece's own file runs alone, by the seventh config, which changes the folder and nothing else, directly after the script that has the agent draft, which stands directly after three more kinds' run, and directly before the script and the browser run of a violation that is followed, with the inbox's run the last;
-// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/`, `web/e2e-owner-emails/`, `web/e2e-kinds/` or `web/e2e-inbox/` names this folder or the class `owner-reply-draft`; the folder `web/e2e-owner-replies/` holds another file or none; the file there no longer finds a draft by its class, presses "Finalize as drafted" or "Finalize with changes", or no longer holds the four commands its presses send; `playwright.owner-replies.config.ts` sets anything but `testDir` or does not take the first config's settings; `web/` holds another number of Playwright configurations than nine, or `make check` does not run each of them exactly once; `make check` does not end with the seventeen lines written here, runs the browser another number of times than nine, runs the script or this file twice, or runs this file anywhere but sixth of the nine, directly after `scripts/check_owner_reply_drafts.sh`, which stands directly after three more kinds' run, and directly before `scripts/check_violation_follow.sh`, whose own browser run stands directly before the run of the owners' questions, which stands directly before the inbox's run, with `scripts/check_return_by.sh` the last line;
+// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/`, `web/e2e-close/`, `web/e2e-inspections/`, `web/e2e-owner-emails/`, `web/e2e-kinds/` or `web/e2e-inbox/` names this folder or the class `owner-reply-draft`; the folder `web/e2e-owner-replies/` holds another file or none; the file there no longer finds a draft by its class, presses "Finalize as drafted" or "Finalize with changes", or no longer holds the four commands its presses send; `playwright.owner-replies.config.ts` sets anything but `testDir` or does not take the first config's settings; `web/` holds another number of Playwright configurations than ten, or `make check` does not run each of them exactly once; `make check` does not end with the eighteen lines written here, runs the browser another number of times than ten, runs the script or this file twice, or runs this file anywhere but sixth of the ten, directly after `scripts/check_owner_reply_drafts.sh`, which stands directly after three more kinds' run, and directly before `scripts/check_violation_follow.sh`, whose own browser run stands directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before the inbox's run, with `scripts/check_return_by.sh` the last line;
 // no_claim=the files are read as text: the two presses that decide a proposal are held as the lines of code that name and press them, and every other word with the file's comments, so that a command named in a comment alone would pass; a press written another way would not be seen, as a file that came to a drafted email by the side link and a row's link and pressed "Review the letter" there, which the owners' emails' own test holds against every folder but its own and three more kinds'. That Playwright then runs what the files say is `make check`'s own run, whose counts the progress file records.
 test("the browser file of the drafted replies stands outside the first run, and runs alone, after its script and before the inbox's", () => {
   // The first run reads `e2e`, and nothing there is this piece's file.
@@ -164,7 +168,9 @@ test("the browser file of the drafted replies stands outside the first run, and 
   // script and this file's run, then the script that follows the
   // violations and the browser run of the proposed notice
   // (docs/specs/s3-a-violation-followed.md), then the run of the owners'
-  // questions (docs/specs/m4-3-homeowner-assistant.md), then the inbox's run and the
+  // questions (docs/specs/m4-3-homeowner-assistant.md), then the run of the
+  // vendors' invoices (docs/specs/m3-6-a-vendor-sends-an-invoice.md), then
+  // the inbox's run and the
   // one script after it.
   const makefile = code("../Makefile");
   const target = /^check:\n((?:\t.*\n)+)/m.exec(makefile)?.[1] ?? "";
@@ -172,7 +178,7 @@ test("the browser file of the drafted replies stands outside the first run, and 
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-17)).toEqual([
+  expect(lines.slice(-18)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -188,16 +194,18 @@ test("the browser file of the drafted replies stands outside the first run, and 
     FOLLOW_SCRIPT,
     FOLLOW_RUN,
     QUESTIONS_RUN,
+    SUBMISSIONS_RUN,
     INBOX_RUN,
     "scripts/check_return_by.sh",
   ]);
-  // Nine runs of the browser in all, and this file's is the sixth:
+  // Ten runs of the browser in all, and this file's is the sixth:
   // directly after its script, which stands directly after three more
   // kinds' run, and directly before the script of a violation that is
-  // followed, whose own run stands directly before the inbox's run, which
-  // is the last of the nine.
+  // followed, whose own run stands before the runs of the owners' questions
+  // and of the vendors' invoices and then the inbox's, which is the last
+  // of the ten.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(9);
+  expect(runs).toHaveLength(10);
   expect(runs.indexOf(RUN)).toBe(5);
   expect(runs.at(-1)).toBe(INBOX_RUN);
   expect(lines.filter((line) => line === RUN)).toHaveLength(1);
@@ -208,12 +216,13 @@ test("the browser file of the drafted replies stands outside the first run, and 
   expect(lines[place + 1]).toBe(FOLLOW_SCRIPT);
   expect(lines[place + 2]).toBe(FOLLOW_RUN);
   expect(lines[place + 3]).toBe(QUESTIONS_RUN);
-  expect(lines[place + 4]).toBe(INBOX_RUN);
+  expect(lines[place + 4]).toBe(SUBMISSIONS_RUN);
+  expect(lines[place + 5]).toBe(INBOX_RUN);
   expect(lines.at(-1)).toBe("scripts/check_return_by.sh");
 
-  // Nine Playwright configurations, and each is run exactly once: the
+  // Ten Playwright configurations, and each is run exactly once: the
   // first by the `e2e` service's own command, with no config named, and
-  // each of the eight others by its name.
+  // each of the nine others by its name.
   const configs = files
     .readdirSync(WEB)
     .filter((name) => /^playwright(\.[a-z-]+)?\.config\.ts$/.test(name))
@@ -227,6 +236,7 @@ test("the browser file of the drafted replies stands outside the first run, and 
     "playwright.owner-emails.config.ts",
     "playwright.owner-questions.config.ts",
     "playwright.owner-replies.config.ts",
+    "playwright.vendor-submissions.config.ts",
     "playwright.violations.config.ts",
   ]);
   expect(runs.filter((line) => !line.includes("--config"))).toHaveLength(1);

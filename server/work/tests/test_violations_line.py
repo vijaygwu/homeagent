@@ -54,7 +54,7 @@ FEBRUARY, MARCH, APRIL = "2025-02-12", "2025-03-12", "2025-04-09"
 # to put it right.
 SOON = ("2025-02-14", "2025-02-28")
 LATER = ("2025-04-11", "2025-04-25")
-# The eleven kinds of work, written out here.
+# The twelve kinds of work, written out here.
 NINE_KINDS = (
     "proposal",
     "invoice_email",
@@ -67,6 +67,7 @@ NINE_KINDS = (
     "photograph_to_look_at",
     "owner_email",
     "owner_question",
+    "vendor_submission",
 )
 # The twelve names of an item, written out here.
 ITEM_NAMES = {
@@ -197,6 +198,7 @@ def _line(community: Community, count: int) -> dict[str, Any]:
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
         "thing": None,
         "total_cents": None,
@@ -240,7 +242,7 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     questions, which came after it, and a kind whose items are lines, and a target can name the
     page `inspections` and the status `to_notice`;
     fails_when=`KINDS` of server/work/items.py is another list than the
-    eleven written out here, `violation_to_notice` is not its eighth or is
+    twelve written out here, `violation_to_notice` is not its eighth or is
     not among `LINE_KINDS`, `LINE_KINDS` is another list than the four
     written out here, or `WorkKind`, `TargetPage` or the values of a
     target's `status` in server/work/api.py are others than those written
@@ -271,6 +273,7 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
         "inspections",
         "owner_email",
         "owner_question",
+        "vendor_submission",
     )
     # A target's status is one of the two of the bills, the one of the
     # violations, the one of a round's photographs, or none.
@@ -378,6 +381,7 @@ def test_the_violations_that_wait_for_a_notice_are_one_line_with_their_count(
                 "photograph_id": None,
                 "violation_id": None,
                 "question_id": None,
+                "submission_id": None,
             },
             "thing": None,
             "total_cents": None,

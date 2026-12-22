@@ -18,6 +18,7 @@
 // and the 3 commands of owners' emails
 // and the 3 commands of the questions owners ask in the portal
 // and the 2 commands of a vendor's portal login (M3 piece 5)
+// and the 2 commands of the invoices vendors send (M3 piece 6)
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
@@ -884,6 +885,52 @@ export async function commandBodiesTypeCheck() {
         // @ts-expect-error active is a boolean, not a word
         active: "false",
       },
+    },
+  });
+
+  // submit_vendor_invoice: carried out for a login of a vendor, by the
+  // vendor portal's own endpoint. No page calls this operation.
+  await api.POST("/api/commands/submit_vendor_invoice", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        login_id: id,
+        association_name: "Abbott Townhomes",
+        invoice_number: "GW-1002",
+        invoice_date: "2025-03-10",
+        amount_cents: 125000,
+        description: "Mowing of the common areas",
+      },
+    },
+  });
+  await api.POST("/api/commands/submit_vendor_invoice", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        login_id: id,
+        association_name: "Abbott Townhomes",
+        invoice_number: "GW-1002",
+        invoice_date: "2025-03-10",
+        // @ts-expect-error an amount is whole cents, not a text
+        amount_cents: "1,250.00",
+        description: "Mowing of the common areas",
+      },
+    },
+  });
+
+  // return_vendor_submission: the submission and the reason its vendor
+  // reads.
+  await api.POST("/api/commands/return_vendor_submission", {
+    body: {
+      idempotency_key: key,
+      payload: { submission_id: id, reason: "It names another association." },
+    },
+  });
+  await api.POST("/api/commands/return_vendor_submission", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error reason is required
+      payload: { submission_id: id },
     },
   });
 

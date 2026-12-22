@@ -28,9 +28,10 @@ pytestmark = pytest.mark.django_db
 
 def _kind(client: Any, **query: Any) -> dict[str, Any]:
     kinds = client.get("/api/work/queue", query).json()["kinds"]
-    assert kinds[-1]["kind"] == "owner_question" and len(kinds) == 11
-    found: dict[str, Any] = kinds[-1]
-    return found
+    assert len(kinds) == 12
+    (found,) = [kind for kind in kinds if kind["kind"] == "owner_question"]
+    held: dict[str, Any] = found
+    return held
 
 
 def test_a_question_nothing_has_read_waits_on_work(world: World, asker: Asker) -> None:

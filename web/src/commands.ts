@@ -252,6 +252,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Reject a proposal",
     done: "Rejected a proposal",
   },
+  return_vendor_submission: {
+    proposed: "Return an invoice to a vendor",
+    done: "Returned an invoice to a vendor",
+  },
   reverse_journal_entry: {
     proposed: "Reverse a journal entry",
     done: "Reversed a journal entry",
@@ -304,6 +308,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   start_inspection_round: {
     proposed: "Start an inspection round",
     done: "Started an inspection round",
+  },
+  submit_vendor_invoice: {
+    proposed: "Send an invoice in the vendor portal",
+    done: "Sent an invoice in the vendor portal",
   },
   transfer_between_funds: {
     proposed: "Transfer between funds",

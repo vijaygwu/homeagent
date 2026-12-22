@@ -814,7 +814,7 @@ const HANDED: EmailDetail = {
   },
 };
 
-// protects=the invoice inbox says what it said before the look, word for word, with no email chosen, with a proposal open and with an email that needs a person open, and since docs/specs/u5-rows-that-name-the-thing.md what that spec gives its rows: the headings "Association", "Vendor" and "Amount", a row's association, vendor and amount, and a reason under a subject; and since docs/specs/i2-a-next-step-in-the-inbox.md what that spec gives it: the two choices "Recorded by hand" and "Set aside" of Status, and under an email that needs a person the buttons "Record the bill by hand" and "Set aside";
+// protects=the invoice inbox says what it said before the look, word for word, with no email chosen, with a proposal open and with an email that needs a person open, and since docs/specs/u5-rows-that-name-the-thing.md what that spec gives its rows: the headings "Association", "Vendor" and "Amount", a row's association, vendor and amount, and a reason under a subject; and since docs/specs/i2-a-next-step-in-the-inbox.md what that spec gives it: the two choices "Recorded by hand" and "Set aside" of Status, and under an email that needs a person the buttons "Record the bill by hand" and "Set aside"; and since docs/specs/m3-6-a-vendor-sends-an-invoice.md the two tabs "Email" and "From vendors" under the title;
 // fails_when=a word, a label or a count is added to, taken from or changed in the page;
 // no_claim=requests are stubbed; the form that rejects a proposal is not opened, and neither are the form that records a bill by hand and the form that sets an email aside, whose words web/src/pages/InvoiceInboxNextStep.test.tsx holds.
 test("the invoice inbox says what it said before the look", async () => {
@@ -832,6 +832,9 @@ test("the invoice inbox says what it said before the look", async () => {
   expect(await screen.findByText("Invoice GW-1005")).toBeTruthy();
   const list = [
     "Invoice inbox",
+    // The two tabs (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+    "Email",
+    "From vendors",
     "Status",
     "Not finished",
     "New",

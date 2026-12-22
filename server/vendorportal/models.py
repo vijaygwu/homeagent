@@ -1,10 +1,18 @@
-"""A vendor's login and the invites that lead to one.
+"""A vendor's login, the invites that lead to one, and the invoices a
+vendor sent from its portal.
 
-Both tables carry company_id and are fenced by row-level security in the
+The first two tables carry company_id and are fenced by row-level security in the
 migration that creates them. The same migration holds what the database
 itself enforces: an invite is never changed or deleted, a login is never
 deleted, a vendor has one login, and an email is the login of one vendor of
 a company.
+
+The other two are of docs/specs/m3-6-a-vendor-sends-an-invoice.md: what a
+vendor sent, and that a person returned it. Both are fenced and append-only
+for every role, by the app's second migration, which also holds the length
+of each text, the size of an amount and that a submission names one
+association, chosen or typed. A submission's status is not stored: the one
+rule is `vendorportal/submissions.py`.
 """
 
 import datetime
@@ -16,7 +24,7 @@ from django.db.models import Q
 from django.db.models.functions import UUID7, Lower, Now
 
 from accounts.models import Company, StaffUser
-from tenancy.models import Vendor
+from tenancy.models import Association, Vendor
 
 # The name a vendor's sign-in is made and counted under starts with this.
 # The staff sign-in refuses a name that starts with it, in its backend and
@@ -34,6 +42,13 @@ def vendor_username(company_id: UUID, email: str) -> str:
 
 # How long a link works, counted from the moment the invite is made.
 INVITE_LIFETIME = datetime.timedelta(days=7)
+# The ledger's own limit on an invoice's number, so that what was sent can
+# be recorded.
+MAX_NUMBER_LENGTH = 100
+# How long the reason of a return may be, in characters.
+MAX_REASON_LENGTH = 500
+# How many invoices one login may send on one day of the database's date.
+SUBMISSIONS_A_DAY = 20
 
 
 class VendorPortalInvite(models.Model):
@@ -124,3 +139,49 @@ class VendorPortalUser(AbstractBaseUser):
     def clean(self) -> None:
         """Nothing. The base class writes get_username() back into the
         username field, which here would put the prefix into the email."""
+
+
+class VendorSubmission(models.Model):
+    """An invoice a vendor sent from its portal, as it typed it: a claim and
+    no bill. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    login = models.ForeignKey(VendorPortalUser, on_delete=models.PROTECT)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT)
+    # The association the vendor chose from its list, or the name it typed:
+    # exactly one of the two is set.
+    association = models.ForeignKey(Association, on_delete=models.PROTECT, null=True)
+    other_association = models.TextField(null=True)
+    invoice_number = models.TextField()
+    invoice_date = models.DateField()
+    amount_cents = models.BigIntegerField()
+    description = models.TextField()
+    # The database's date when it was sent. The limit of a day counts it.
+    sent_on = models.DateField()
+
+    class Meta:
+        db_table = "vendor_submission"
+
+
+class VendorSubmissionReturn(models.Model):
+    """A person gave a submission back to its vendor, with a reason the
+    vendor reads. A submission has one or none. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    submission = models.ForeignKey(VendorSubmission, on_delete=models.PROTECT)
+    reason = models.TextField()
+    # The person. Never an agent and never the system.
+    staff_user = models.ForeignKey(StaffUser, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "vendor_submission_return"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "submission"],
+                name="vendor_submission_return_submission_uniq",
+            ),
+        )

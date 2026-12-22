@@ -4210,6 +4210,11 @@ const VENDOR_SCREEN_CLASSES = [
   "invoice-paid-day",
   "invoice-how",
   "invoice-record",
+  // An invoice a vendor sends (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+  "invoice-line",
+  "invoice-form",
+  "invoice-sent",
+  "invoice-reason",
 ];
 // The classes the vendor's screens are drawn by that every page shares:
 // the header's, the sign-in card's, a wait's and a failure's, a table's
@@ -4270,8 +4275,8 @@ function classesOfTheVendorScreens(): { written: string[]; worked: string[] } {
   return { written: [...written].sort(), worked: [...worked].sort() };
 }
 
-// protects=M3-5 criterion 15, its first half, and "The vendor's screens": every rule of the style sheet for the vendor's screens begins with `.vendor-portal`, the class of the element the vendors' app is drawn in, on a screen, in a small window and on paper, so that none reaches the owner's portal or a page of the staff; the classes those screens are drawn by are that one, the fourteen written out here and ten every page shares, and no other; none of their rules writes a colour or names a value the first block lacks (look rule 1), names a font or an image, or makes an element scroll, since the table stands in the card every table stands in (look rule 6); the three figures stand in a row that wraps, in a card that is named in the block for paper, where it is no card (look rule 7); and on paper the choice and the button that loads more are not printed;
-// fails_when=a selector that names `.vendor-portal` or a class that begins `invoice-` does not begin with `.vendor-portal`, or begins with a class that only starts with those letters, as `.vendor-portals` or `.vendor-portal-x`; a class of the list has no rule, or a rule names a class of the screens that the list lacks; a file of `web/src/vendor-portal/` writes a class that is none of the app's, the list's and the ten shared ones, or works a class out by anything but `pillClass`; a class called shared has no rule of its own outside the vendor's; fewer than twenty-five selectors are the screens'; a rule of the screens writes a `#` colour, a colour function or a colour's word, names a value the first block does not hold, names a font's family or an image, or declares an overflow that scrolls; the figures do not wrap, their card is not a card on a screen or is one on paper; or the choice or the button is printed;
+// protects=M3-5 criterion 15, its first half, and "The vendor's screens": every rule of the style sheet for the vendor's screens begins with `.vendor-portal`, the class of the element the vendors' app is drawn in, on a screen, in a small window and on paper, so that none reaches the owner's portal or a page of the staff; the classes those screens are drawn by are that one, the eighteen written out here and ten every page shares, and no other; none of their rules writes a colour or names a value the first block lacks (look rule 1), names a font or an image, or makes an element scroll, since the table stands in the card every table stands in (look rule 6); the three figures stand in a row that wraps, in a card that is named in the block for paper, where it is no card (look rule 7); and on paper the choice, the form that sends an invoice and the button that loads more are not printed;
+// fails_when=a selector that names `.vendor-portal` or a class that begins `invoice-` does not begin with `.vendor-portal`, or begins with a class that only starts with those letters, as `.vendor-portals` or `.vendor-portal-x`; a class of the list has no rule, or a rule names a class of the screens that the list lacks; a file of `web/src/vendor-portal/` writes a class that is none of the app's, the list's and the ten shared ones, or works a class out by anything but `pillClass`; a class called shared has no rule of its own outside the vendor's; fewer than twenty-five selectors are the screens'; a rule of the screens writes a `#` colour, a colour function or a colour's word, names a value the first block does not hold, names a font's family or an image, or declares an overflow that scrolls; the figures do not wrap, their card is not a card on a screen or is one on paper; or the choice, the form or the button is printed;
 // no_claim=the style sheet and the screens' sources are read as text: a class put together from parts would not be seen, and that a browser draws no page wider than a window of 390px is a browser file's. How the page looks is judged from its photographs. The rules every page shares, the header's, the sign-in card's and a table's among them, are held by no test (packet rule 2).
 test("every rule of the vendor's screens begins with .vendor-portal, writes no colour, and the figures' card is no card on paper", () => {
   // The whole style sheet is read: the rules of a screen, of the three
@@ -4407,6 +4412,9 @@ test("every rule of the vendor's screens begins with .vendor-portal, writes no c
   expect(inView.get("background")).toBe("var(--primary)");
   expect(inView.get("color")).toBe("var(--on-primary)");
   expect(ruleOf(".vendor-portal .invoice-choice", paper).get("display")).toBe(
+    "none",
+  );
+  expect(ruleOf(".vendor-portal .invoice-form", paper).get("display")).toBe(
     "none",
   );
   expect(ruleOf(".vendor-portal .load-more", paper).get("display")).toBe(

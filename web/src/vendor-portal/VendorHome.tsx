@@ -22,11 +22,14 @@ const PAGE_SIZE = 50;
 const HOME = "/vendor-portal";
 
 /** Thrown by a query whose request answered 401: the session is gone. */
-class SignedOut extends Error {}
+export class SignedOut extends Error {}
 
 /** When a request of the page answered 401, tell the app, which leads to
  * the vendor portal's own sign-in page. */
-function useLeaveWhenSignedOut(error: Error | null, onSignedOut: () => void) {
+export function useLeaveWhenSignedOut(
+  error: Error | null,
+  onSignedOut: () => void,
+) {
   const signedOut = error instanceof SignedOut;
   useEffect(() => {
     if (signedOut) {
@@ -68,7 +71,7 @@ function pathOf(show: Show): string {
 // What the table says in the place of its rows: for a vendor with no
 // invoice at all, and under a choice that holds none.
 const NO_INVOICE = "No invoice is on record.";
-const NONE_HERE = "No invoice here.";
+export const NONE_HERE = "No invoice here.";
 
 /** "1 invoice", and "0 invoices" or "3 invoices" for any other number. */
 function invoicesText(count: number): string {
@@ -160,7 +163,7 @@ function InvoiceRow({ item }: { item: VendorInvoice }) {
 }
 
 /**
- * The vendor's one page: where each of its invoices stands with this
+ * The vendor's first page: where each of its invoices stands with this
  * management company. Everything on it is the server's: the page adds
  * nothing up, and sets nothing the server sends as HTML.
  */
@@ -258,6 +261,9 @@ export function VendorHome({
         <h1>Your invoices</h1>
         <p className="invoice-company">With {company}.</p>
         <p className="invoice-currency">Amounts in US dollars.</p>
+        <p className="invoice-line">
+          <Link to={`${HOME}/send`}>Send an invoice</Link>
+        </p>
         <Figures summary={summary} />
         {summary.days_to_pay !== null && (
           <p className="invoice-days">{daysSentence(summary.days_to_pay)}</p>

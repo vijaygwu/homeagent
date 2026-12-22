@@ -63,6 +63,7 @@ KINDS = [
     "photograph_to_look_at",
     "owner_email",
     "owner_question",
+    "vendor_submission",
 ]
 
 # The words a statement that changes a row begins with, and those by which
@@ -327,6 +328,7 @@ def waiting_of(client: ApiClient) -> dict[str, int]:
         "questionnaires",
         "owner_emails",
         "owner_questions",
+        "vendor_submissions",
     }
     return body
 
@@ -384,5 +386,6 @@ def email_thing(
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
     }

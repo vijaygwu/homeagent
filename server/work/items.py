@@ -44,13 +44,14 @@ name, by the one rule of `audit/things.py`.
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
 
-The seven statuses an item rests on are each worked out by the app that
+The eight statuses an item rests on are each worked out by the app that
 owns them, and by nothing here: a bill's by `ledger/status.py`, whether a
 reconciliation is current by the same module, an email's by
 `agents/api.py`, a violation's and a photograph's state by
 `inspections/status.py`, and an owner's email's by
 `correspondence/status.py`. An owner's question asked in the portal is new
-by the one rule of `assistant/status.py`.
+by the one rule of `assistant/status.py`, and an invoice a vendor sent
+waits by the one rule of `vendorportal/submissions.py`.
 `month_to_close` says a month looks ready; `close_period` still decides.
 
 Every query runs inside the company's fence and filters by nothing of its
@@ -105,6 +106,8 @@ from ledger.status import (
     reconciliation_is_current,
 )
 from packets.models import BoardPacket
+from vendorportal.models import VendorSubmission
+from vendorportal.submissions import submissions_not_finished
 
 # The violations that wait for a notice.
 VIOLATION_TO_NOTICE = "violation_to_notice"
@@ -118,7 +121,11 @@ OWNER_EMAIL = "owner_email"
 # (docs/specs/m4-3-homeowner-assistant.md).
 OWNER_QUESTION = "owner_question"
 
-# The eleven kinds, in the order the queue gives them.
+# The invoices vendors sent from their portal that no person has finished
+# (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+VENDOR_SUBMISSION = "vendor_submission"
+
+# The twelve kinds, in the order the queue gives them.
 KINDS = (
     "proposal",
     "invoice_email",
@@ -131,6 +138,7 @@ KINDS = (
     PHOTOGRAPH_TO_LOOK_AT,
     OWNER_EMAIL,
     OWNER_QUESTION,
+    VENDOR_SUBMISSION,
 )
 
 # How many items of a kind the queue holds. The count beside them is exact.
@@ -210,8 +218,8 @@ class Item:
     # What a proposal's stored command and payload name; None for every
     # other kind of work, and for a proposal that names nothing.
     thing: Thing | None = None
-    # What the bills of a line come to, in cents; None for an item that is
-    # no line of bills.
+    # What the bills of a line come to, in cents, or the amount a vendor
+    # typed for an invoice it sent; None for every other item.
     total_cents: int | None = None
     # The day the item is due by: for a line of bills the earliest due day
     # among its bills, by the one rule of `ledger/due.py`; for the proposal
@@ -230,6 +238,9 @@ class Item:
     # The question an owner asked in the portal, for the page
     # `owner_question`. None for every other item.
     question_id: UUID | None = None
+    # The invoice a vendor sent, for the page `vendor_submission`. None for
+    # every other item.
+    submission_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -250,7 +261,8 @@ class Tally:
     # How many items belong to no association.
     unplaced: int
     # The same items, by kind: the proposals of no association, the invoice
-    # emails that wait and the owners' emails that are not finished. Its
+    # emails that wait, the owners' emails that are not finished, and the
+    # invoices vendors sent for an association they typed. Its
     # figures add up to `unplaced`.
     unplaced_by_kind: Counter[str]
     # For each association that has a month: its latest closed month,
@@ -548,6 +560,65 @@ def _first_owner_questions(scope: Scope) -> list[Item]:
         )
         .order_by("asked_on", "id")
         .values_list("id", "asked_on", "association_id", "unit__label")[:QUEUE_LIMIT]
+    ]
+
+
+# --- The invoices vendors sent -------------------------------------------------
+
+
+def _waiting_submissions(scope: Scope) -> QuerySet[VendorSubmission]:
+    """The invoices vendors sent that wait for a person, by the one rule of
+    `vendorportal/submissions.py`: those of the scope's associations, and
+    those whose association the vendor typed where the scope holds the
+    items of none."""
+    rows = VendorSubmission.objects.filter(submissions_not_finished())
+    if scope.association_ids is None:
+        return rows if scope.unplaced else rows.filter(association_id__isnull=False)
+    wanted = Q(association_id__in=scope.association_ids)
+    if scope.unplaced:
+        wanted |= Q(association_id__isnull=True)
+    return rows.filter(wanted)
+
+
+def _submission_counts(scope: Scope) -> Counter[UUID | None]:
+    """How many of them wait, by association; None is no association: one
+    statement."""
+    return Counter(
+        {
+            row["association_id"]: row["waiting"]
+            for row in _waiting_submissions(scope)
+            .values("association_id")
+            .annotate(waiting=Count("id"))
+        }
+    )
+
+
+def _first_submissions(scope: Scope) -> list[Item]:
+    """The first of them, oldest day first and then by id: one statement.
+    An item's title is the vendor's name, and it carries the amount the
+    vendor typed. Nothing else the vendor typed is read."""
+    return [
+        Item(
+            kind=VENDOR_SUBMISSION,
+            date=sent_on,
+            row_id=submission_id,
+            association_id=association_id,
+            title=vendor_name,
+            page="vendor_submission",
+            total_cents=amount_cents,
+            submission_id=submission_id,
+        )
+        for (
+            submission_id,
+            sent_on,
+            association_id,
+            vendor_name,
+            amount_cents,
+        ) in _waiting_submissions(scope)
+        .order_by("sent_on", "id")
+        .values_list("id", "sent_on", "association_id", "vendor__name", "amount_cents")[
+            :QUEUE_LIMIT
+        ]
     ]
 
 
@@ -977,7 +1048,7 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 
 def queue(scope: Scope) -> list[KindItems]:
-    """The eleven kinds in order, each with its exact count and its first
+    """The twelve kinds in order, each with its exact count and its first
     QUEUE_LIMIT items, oldest date first and then by id; of the proposals
     those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
@@ -1026,6 +1097,10 @@ def queue(scope: Scope) -> list[KindItems]:
             # Two statements, a count and the first few.
             count = _waiting_owner_questions(scope).count()
             items = _first_owner_questions(scope)
+        elif kind == VENDOR_SUBMISSION:
+            # Two statements, a count and the first few.
+            count = _waiting_submissions(scope).count()
+            items = _first_submissions(scope)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -1042,8 +1117,9 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
     def add(kind: str, association_id: UUID, waiting: int = 1) -> None:
         by_association.setdefault(association_id, Counter())[kind] += waiting
 
-    # The items of no association, by kind: a proposal that names none, and
-    # an invoice email and an owner's email, which have none.
+    # The items of no association, by kind: a proposal that names none, an
+    # invoice email and an owner's email, which have none, and an invoice a
+    # vendor sent for an association whose name it typed.
     unplaced: Counter[str] = Counter()
     for association_id, waiting in _proposal_counts(scope).items():
         if association_id is None:
@@ -1062,6 +1138,11 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
         add(PHOTOGRAPH_TO_LOOK_AT, association_id, waiting)
     for association_id, waiting in _owner_question_counts(scope).items():
         add(OWNER_QUESTION, association_id, waiting)
+    for submitted_for, waiting in _submission_counts(scope).items():
+        if submitted_for is None:
+            unplaced[VENDOR_SUBMISSION] += waiting
+        else:
+            add(VENDOR_SUBMISSION, submitted_for, waiting)
     books = _books(scope, months)
     for item in (*_bank_items(books), *_month_items(books), *_packet_items(books)):
         if item.association_id is not None:

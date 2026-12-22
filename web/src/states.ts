@@ -76,7 +76,8 @@ export const NOT_PAID = "Not paid";
  * (docs/specs/m4-7-2-photograph-reading.md). And the owners' emails that
  * are not finished, those to answer, to decide or in need of a person, are
  * the first choice of their list (docs/specs/m4-2-1-owner-emails.md,
- * docs/specs/m4-2-2-owner-reply-agent.md).
+ * docs/specs/m4-2-2-owner-reply-agent.md). So are the invoices vendors sent
+ * that wait to be recorded (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
  */
 export const NOT_FINISHED = "Not finished";
 
@@ -177,6 +178,36 @@ export const OWNER_QUESTION: Record<
   new: { text: "To answer", colour: "amber" },
   replied: { text: "Replied", colour: "green" },
   closed: { text: "Closed", colour: "grey" },
+};
+
+/**
+ * An invoice a vendor sent from its portal, on the staff's page
+ * (docs/specs/m3-6-a-vendor-sends-an-invoice.md). One that waits a person
+ * records as a bill or returns; one with a bill is done; one a person
+ * returned is decided, and nothing went wrong.
+ */
+export const VENDOR_SUBMISSION: Record<
+  Schemas["VendorSubmissionOut"]["status"],
+  State
+> = {
+  waiting: { text: "To record", colour: "amber" },
+  recorded: { text: "Recorded", colour: "green" },
+  returned: { text: "Returned", colour: "grey" },
+};
+
+/**
+ * The same invoice on the vendor's own page, while it is no bill
+ * (docs/specs/m3-6-a-vendor-sends-an-invoice.md). One that was sent asks
+ * nothing of the vendor who reads it; one that was returned the vendor
+ * corrects and sends again. One the staff recorded is a bill, stands among
+ * the vendor's invoices and has no state here.
+ */
+export const VENDOR_SENT: Record<
+  Exclude<Schemas["VendorPortalSubmissionOut"]["state"], "recorded">,
+  State
+> = {
+  sent: { text: "Sent", colour: "blue" },
+  returned: { text: "Returned", colour: "amber" },
 };
 
 /** Why an owner's email was set aside, as the form offers the five and as
@@ -679,6 +710,8 @@ export const STATES = {
   ownerEmail: OWNER_EMAIL,
   ownerQuestion: OWNER_QUESTION,
   vendorInvoice: VENDOR_INVOICE,
+  vendorSubmission: VENDOR_SUBMISSION,
+  vendorSent: VENDOR_SENT,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */

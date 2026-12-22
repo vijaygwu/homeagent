@@ -1,6 +1,6 @@
 # M3-6: a vendor sends an invoice
 
-Status: **approved by the founder on 2026-12-21, with its ten decisions and the changes in shared folders that "Files" names.** Nothing of it is built yet.
+Status: **approved by the founder on 2026-12-21, with its ten decisions and the changes in shared folders that "Files" names.** Built on 2026-12-21; the builder's choices are in `docs/decision-logs/0086-m3-6-choices.md` and the state of the build in `docs/progress/m3-6-a-vendor-sends-an-invoice.md`.
 
 The second piece of the vendor's portal. A signed-in vendor fills in a form with an invoice's association, number, day, amount and what it was for. The staff find it in the invoice inbox, under a tab of its own, and record the bill with the ledger's own command, or return it with a reason the vendor reads. It adds two tables, two commands and a tab. It calls no model, takes in no file, sends nothing and moves no money.
 

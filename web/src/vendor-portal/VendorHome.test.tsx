@@ -329,6 +329,7 @@ test("the vendor's page draws a received, an approved and a paid bill, a check a
     "h1",
     "p.invoice-company",
     "p.invoice-currency",
+    "p.invoice-line",
     "div.invoice-figures",
     "p.invoice-days",
     "nav.invoice-choice",
@@ -708,6 +709,7 @@ test("while another choice loads, the figures and the choice stay and the rows o
     "h1",
     "p.invoice-company",
     "p.invoice-currency",
+    "p.invoice-line",
     "div.invoice-figures",
     "p.invoice-days",
     "nav.invoice-choice",
@@ -1129,9 +1131,10 @@ test("what the server sends is drawn as text and never set as HTML", async () =>
   expect(main().querySelector(".invoice-record")?.textContent).toBe(
     "This is what Alder <b>Management</b> holds on record. To ask about an invoice, write to them.",
   );
-  // None of them made an element: the only links are the three choices.
+  // None of them made an element: the only links are the one to the form
+  // and the three choices.
   expect(document.querySelectorAll("b, i, u, img, script")).toHaveLength(0);
-  expect(main().querySelectorAll("a")).toHaveLength(3);
+  expect(main().querySelectorAll("a")).toHaveLength(4);
   expect(header.querySelectorAll("a")).toHaveLength(0);
   // A state the table does not hold stands on the quiet pill.
   const pill = main().querySelector("tbody .pill");
@@ -1176,7 +1179,7 @@ function isOfTheOwnersPortal(name: string): boolean {
   return /(^|\/)portal(\/|$)/.test(name);
 }
 
-// protects="What is a sibling of what" and the holding's second point: nothing under `web/src/vendor-portal/` imports a file of `web/src/portal/`: each sibling is written as the vendor's own; the folder holds the ten files the owner's has a sibling for and the four files of tests, no two of which differ only in the case of their names; and the page takes a state's words and its class from the table of states, a day from `dayInWords` and an amount from `amountText`, and writes none itself;
+// protects="What is a sibling of what" and the holding's second point: nothing under `web/src/vendor-portal/` imports a file of `web/src/portal/`: each sibling is written as the vendor's own; the folder holds the eleven files the owner's has a sibling for and the five files of tests, no two of which differ only in the case of their names; and the page takes a state's words and its class from the table of states, a day from `dayInWords` and an amount from `amountText`, and writes none itself;
 // fails_when=a file of the vendor's screens, a test among them, imports a file of the owner's portal, by any path that leads into a folder named `portal`; a file is missing, or one is added and this list is not brought to it; two names differ only in case; a file writes "Not paid", "Received", "Approved" or "Paid" as a text of its own, or the class of a pill of a colour; or the page writes an amount with `formatCents`, which leaves a zero empty, or a day as stored;
 // no_claim=the sources are read as text: a path put together from parts, or a word put together another way, would not be seen. That the two portals share nothing at run time is not claimed: both use the shared client's `csrfToken`, the generated types and the helpers every page uses.
 test("no file of the vendor's screens imports the owner's portal, and the page takes its words from the table of states", () => {
@@ -1189,6 +1192,8 @@ test("no file of the vendor's screens imports the owner's portal, and the page t
     "VendorHome.tsx",
     "VendorPortalApp.test.tsx",
     "VendorPortalApp.tsx",
+    "VendorSend.test.tsx",
+    "VendorSend.tsx",
     "VendorSignIn.tsx",
     "client.ts",
     "company.ts",
@@ -1236,7 +1241,7 @@ test("no file of the vendor's screens imports the owner's portal, and the page t
   const pages = [...every]
     .filter(([name]) => !name.includes(".test."))
     .map(([name, source]): [string, string] => [name, code(source)]);
-  expect(pages).toHaveLength(10);
+  expect(pages).toHaveLength(11);
   // None writes a state's words, between quotation marks or between two
   // tags, or the class of a pill of a colour (look rule 5).
   const words =

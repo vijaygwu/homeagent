@@ -178,6 +178,7 @@ def test_a_review_is_no_kind_of_work() -> None:
         "photograph_to_look_at",
         "owner_email",
         "owner_question",
+        "vendor_submission",
     )
     source = Path(work.items.__file__).read_text(encoding="utf-8")
     for module in _imports(source):

@@ -32,6 +32,7 @@ import { formatCents } from "../money";
 import { useSession } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
 import { EMAIL, NOT_FINISHED, pillClass } from "../states";
+import { NOT_ALLOWED, NOT_SAVED } from "./billRefusals";
 import {
   type Answer,
   accountLine,
@@ -40,8 +41,6 @@ import {
   type DueLine,
   type EmailDetail,
   Handled,
-  NOT_ALLOWED,
-  NOT_SAVED,
   OpenMarks,
   RecordForm,
   RowMarks,
@@ -50,6 +49,7 @@ import {
   Unnamed,
   Waiting,
 } from "./InvoiceInboxNextStep";
+import { InboxTabs } from "./vendor-submissions/InboxTabs";
 
 // An account as it is shown is written in one place, which the Agents
 // page reads from here.
@@ -740,6 +740,7 @@ export function InvoiceInbox() {
   return (
     <section>
       <h1>Invoice inbox</h1>
+      <InboxTabs />
       <div className="filters">
         <label>
           Status

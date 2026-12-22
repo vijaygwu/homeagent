@@ -88,7 +88,7 @@ KIND = "photograph_to_look_at"
 WAITING = "/api/work/waiting"
 # The three days the rounds of these tests were walked on.
 FEBRUARY, MARCH, APRIL = "2025-02-12", "2025-03-12", "2025-04-09"
-# The eleven kinds of work, written out here.
+# The twelve kinds of work, written out here.
 NINE_KINDS = (
     "proposal",
     "invoice_email",
@@ -101,8 +101,9 @@ NINE_KINDS = (
     "photograph_to_look_at",
     "owner_email",
     "owner_question",
+    "vendor_submission",
 )
-# The twelve names of an item and the eleven of a work target, written out
+# The twelve names of an item and the twelve of a work target, written out
 # here.
 ITEM_NAMES = {
     "association",
@@ -130,6 +131,7 @@ TARGET_NAMES = [
     "photograph_id",
     "violation_id",
     "question_id",
+    "submission_id",
 ]
 
 
@@ -228,6 +230,7 @@ def _line(
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
         "thing": None,
         "total_cents": None,
@@ -305,13 +308,13 @@ def _label(unit_id: UUID) -> str:
 def test_the_ninth_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     """protects=work rule 3 and the spec's bullet On Work: the photographs
     that need a person are the ninth kind of work, the last but for the
-    owners' emails and the owners' questions, which came after it, and a kind whose items are
-    lines, and a work target can name a round, a photograph in its round
+    owners' emails, the owners' questions and the invoices vendors sent,
+    which came after it, and a kind whose items are lines, and a work target can name a round, a photograph in its round
     or a violation and the status `needs_person`;
     fails_when=`KINDS` of server/work/items.py is another list than the
-    eleven written out here, `photograph_to_look_at` is not its ninth or is
+    twelve written out here, `photograph_to_look_at` is not its ninth or is
     not the last of `LINE_KINDS`, `WorkKind` is another list, a target
-    holds another name than the eleven written out here or lacks one of the
+    holds another name than the twelve written out here or lacks one of the
     three ids, or its `status` cannot say `needs_person`;
     no_claim=the names are read, and no request is made: what the kind
     counts is in the tests below, and that the screens word it is held by
@@ -331,7 +334,7 @@ def test_the_ninth_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     assert none is type(None)
     # The page is the one the violations' line leads to: no page is added.
     assert "inspections" in get_args(work_api.TargetPage)
-    assert len(get_args(work_api.TargetPage)) == 12
+    assert len(get_args(work_api.TargetPage)) == 13
 
 
 @pytest.mark.django_db
@@ -849,6 +852,7 @@ def test_a_proposed_finding_leads_to_its_photograph_and_a_closing_to_its_violati
         "photograph_id": str(seen),
         "violation_id": None,
         "question_id": None,
+        "submission_id": None,
     }
     assert shown[1]["target"] == {
         "page": "inspections",
@@ -862,6 +866,7 @@ def test_a_proposed_finding_leads_to_its_photograph_and_a_closing_to_its_violati
         "photograph_id": None,
         "violation_id": violation_id,
         "question_id": None,
+        "submission_id": None,
     }
     # Each of the two is its thing's own target, name by name.
     for entry in shown[:4]:

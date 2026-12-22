@@ -38,9 +38,11 @@ import { useWaiting, type Waiting } from "./waiting";
  * `/associations`. A vendor belongs to the company and to no association,
  * so a vendor's page is under `/vendors` and has no tabs.
  *
- * Five places show how many things wait there: `counts` names the figure
- * of the shell's reading that is the place's own, the number its page
- * counts. The seventh, the owners' emails, counts those that are not
+ * Five places show how many things wait there: `counts` names the figures
+ * of the shell's reading that are the place's own, the numbers its page
+ * counts, and the shell adds them. The invoice inbox has two, one for each
+ * of its tabs (docs/specs/m3-6-a-vendor-sends-an-invoice.md), and every
+ * other place one. The seventh, the owners' emails, counts those that are not
  * finished (docs/specs/m4-2-1-owner-emails.md), and so does the eighth, the
  * questions owners asked in the portal
  * (docs/specs/m4-3-homeowner-assistant.md). The eleventh, the staff, counts
@@ -50,35 +52,35 @@ const PLACES: {
   to: string;
   label: string;
   Icon: () => ReactNode;
-  counts?: keyof Waiting;
+  counts?: readonly (keyof Waiting)[];
 }[] = [
   { to: "/today", label: "Today", Icon: TodayIcon },
-  { to: "/work", label: "Work", Icon: WorkIcon, counts: "work" },
+  { to: "/work", label: "Work", Icon: WorkIcon, counts: ["work"] },
   { to: "/associations", label: "Associations", Icon: AssociationsIcon },
   { to: "/vendors", label: "Vendors", Icon: VendorsIcon },
   {
     to: "/invoices",
     label: "Invoice inbox",
     Icon: InboxIcon,
-    counts: "invoice_emails",
+    counts: ["invoice_emails", "vendor_submissions"],
   },
   {
     to: "/questionnaires",
     label: "Lender questionnaires",
     Icon: QuestionnairesIcon,
-    counts: "questionnaires",
+    counts: ["questionnaires"],
   },
   {
     to: "/owner-emails",
     label: "Owner emails",
     Icon: OwnerEmailsIcon,
-    counts: "owner_emails",
+    counts: ["owner_emails"],
   },
   {
     to: "/owner-questions",
     label: "Owner questions",
     Icon: OwnerQuestionsIcon,
-    counts: "owner_questions",
+    counts: ["owner_questions"],
   },
   { to: "/agents", label: "Agents", Icon: AgentsIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
@@ -91,8 +93,8 @@ const PLACES: {
  * square. The four lists count what is not finished, the word their
  * filters open on, which is the one table's.
  */
-function countedAs(counts: keyof Waiting, count: number): string {
-  if (counts === "work") {
+function countedAs(counts: readonly (keyof Waiting)[], count: number): string {
+  if (counts.includes("work")) {
     return count === 1 ? " item waiting" : " items waiting";
   }
   return ` ${NOT_FINISHED}`;
@@ -265,7 +267,10 @@ export function Shell({
             // counts none, while the reading is on its way and when it
             // failed. A count of zero is not drawn.
             const { counts } = entry;
-            const count = counts === undefined ? 0 : (waiting?.[counts] ?? 0);
+            const count = (counts ?? []).reduce(
+              (sum, figure) => sum + (waiting?.[figure] ?? 0),
+              0,
+            );
             return (
               <Link
                 key={entry.to}

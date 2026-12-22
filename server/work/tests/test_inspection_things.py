@@ -90,6 +90,7 @@ TARGET_NAMES = [
     "photograph_id",
     "violation_id",
     "question_id",
+    "submission_id",
 ]
 # The six kinds of rule, written out here.
 RULE_KINDS = ("lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox")
@@ -150,6 +151,7 @@ def _inspections(association_id: UUID | str, **ids: UUID | str) -> dict[str, Any
         "photograph_id": None,
         "violation_id": None,
         "question_id": None,
+        "submission_id": None,
         **{name: str(value) for name, value in ids.items()},
     }
 
@@ -499,6 +501,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "photograph_id": None,
                 "violation_id": None,
                 "question_id": None,
+                "submission_id": None,
             },
         },
         ROUND: {
@@ -528,6 +531,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "photograph_id": None,
                 "violation_id": None,
                 "question_id": None,
+                "submission_id": None,
             },
         },
         ADD: {
@@ -557,6 +561,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "photograph_id": photograph_id,
                 "violation_id": None,
                 "question_id": None,
+                "submission_id": None,
             },
         },
         WITHDRAW: {
@@ -602,6 +607,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "photograph_id": None,
                 "violation_id": violation_id,
                 "question_id": None,
+                "submission_id": None,
             },
         },
         NOTICE: {
@@ -631,6 +637,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "photograph_id": None,
                 "violation_id": violation_id,
                 "question_id": None,
+                "submission_id": None,
             },
         },
         CLOSE: {
@@ -660,6 +667,7 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "photograph_id": None,
                 "violation_id": violation_id,
                 "question_id": None,
+                "submission_id": None,
             },
         },
     }
@@ -987,6 +995,7 @@ def test_a_proposal_of_each_of_the_six_reads_as_its_entry_reads(world: World) ->
             "photograph_id": second.result["photograph_id"],
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
     }
 

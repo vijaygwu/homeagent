@@ -1732,6 +1732,7 @@ test("the mark of what is overdue is an amber pill on a bill, a questionnaire an
     photograph_id: null,
     violation_id: null,
     question_id: null,
+    submission_id: null,
     ...fields,
   });
   const lineOfBills = (status: "open" | "approved", due: string): WorkItem =>

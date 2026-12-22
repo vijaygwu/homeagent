@@ -384,6 +384,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
         {
             "page": "questionnaire",
@@ -397,6 +398,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
         {
             "page": "board-reports",
@@ -410,6 +412,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
         # A proposed finding is decided on its photograph, in its round.
         *[
@@ -425,6 +428,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
                 "photograph_id": made["rows"][f"{FIRST}:round:2:{unit}"],
                 "violation_id": None,
                 "question_id": None,
+                "submission_id": None,
             }
             for unit in proposing
         ],
@@ -442,6 +446,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
                 "photograph_id": None,
                 "violation_id": made["violations"][key],
                 "question_id": None,
+                "submission_id": None,
             }
             for key in closing
         ],
@@ -464,6 +469,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
         "photograph_id": None,
         "violation_id": None,
         "question_id": None,
+        "submission_id": None,
     }
     # U4-11. The third association's month waits at the close desk: every
     # proposal of it that waits is a step of its prepared close, and leads
@@ -484,6 +490,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         }, step
         assert step["period"] is None and step["count"] == 1
 
@@ -533,6 +540,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
             **ids_named,
         }
 
@@ -562,6 +570,7 @@ def test_the_demo_shows_sixteen_runs_and_leads_each_draft_to_its_page(
                 "photograph_id": None,
                 "violation_id": None,
                 "question_id": None,
+                "submission_id": None,
             },
         ),
         # A packet that is not made has no version and no page.

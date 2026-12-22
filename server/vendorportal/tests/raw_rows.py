@@ -1,13 +1,14 @@
-"""Rows of the vendor portal's two tables written by raw SQL, around the
+"""Rows of the vendor portal's four tables written by raw SQL, around the
 commands, for the tests of what the database itself holds
-(docs/specs/m3-5-a-vendors-own-view.md, "Fixture").
+(docs/specs/m3-5-a-vendors-own-view.md, "Fixture", and
+docs/specs/m3-6-a-vendor-sends-an-invoice.md).
 
 Each table has a function that gives a row the database accepts, as a
 dictionary of its columns, and one that inserts it. `one_of_each` writes
-one invite and one login for a vendor of the company it is handed: the
-tests' fixture holds no row of the two tables, so a test that asks a row of
-every fenced table gives its company these, beside the helpers the earlier
-pieces gave those tests.
+one invite, one login, one submission and its return for a vendor of the
+company it is handed: the tests' fixture holds no row of the four tables,
+so a test that asks a row of every fenced table gives its company these,
+beside the helpers the earlier pieces gave those tests.
 
 An invite names a staff member. `a_staff_member` of the inspections' rows
 gives the company's own, and writes one by raw SQL only where the company
@@ -92,6 +93,38 @@ def login_row(company_id: UUID, vendor_id: UUID, /, **columns: Any) -> dict[str,
     }
 
 
+def submission_row(
+    company_id: UUID, login_id: UUID, vendor_id: UUID, /, **columns: Any
+) -> dict[str, Any]:
+    """An invoice a vendor sent for an association whose name it typed,
+    with a number of its own: no two calls give the same number."""
+    return {
+        "company_id": company_id,
+        "login_id": login_id,
+        "vendor_id": vendor_id,
+        "other_association": "A Made-up Association",
+        "invoice_number": f"RAW-{uuid4().hex[:12]}",
+        "invoice_date": "2025-03-10",
+        "amount_cents": 12_500,
+        "description": "Made-up work",
+        "sent_on": "2025-03-11",
+        **columns,
+    }
+
+
+def return_row(
+    company_id: UUID, submission_id: UUID, staff_user_id: UUID, /, **columns: Any
+) -> dict[str, Any]:
+    """A submission a person returned."""
+    return {
+        "company_id": company_id,
+        "submission_id": submission_id,
+        "reason": "The amount does not match the work order.",
+        "staff_user_id": staff_user_id,
+        **columns,
+    }
+
+
 # --- The same, inserted ---------------------------------------------------------
 
 
@@ -124,15 +157,17 @@ def one_of_each(
     staff_user_id: UUID | None = None,
     using: str = "default",
 ) -> dict[str, UUID]:
-    """One row of each of the two tables for a company, by raw SQL: the id
-    of each, by its table, in the order of `VENDOR_PORTAL_TABLES`.
+    """One row of each of the four tables for a company, by raw SQL: the id
+    of each, by its table, the first two in the order of
+    `VENDOR_PORTAL_TABLES`.
 
     An invite of a vendor of the company and that vendor's login, whose
-    password the invite set, as a used link leaves the two. The vendor and
+    password the invite set, as a used link leaves the two, and an invoice
+    that login sent and a person returned. The vendor and
     the staff member are the ones given, or the company's own of the lowest
     id, and each is written here, by raw SQL, only where the company has
     none: for a company of the tests' fixture no row is written outside the
-    two tables.
+    four tables.
     """
     vendor = vendor_id or a_vendor(company_id, using)
     staff_member = staff_user_id or a_staff_member(company_id, using)
@@ -146,4 +181,17 @@ def one_of_each(
         email=invited["email"],
         password_invite_id=invite,
     )
-    return {"vendor_portal_invite": invite, "vendor_portal_user": login}
+    submission = insert(
+        "vendor_submission", submission_row(company_id, login, vendor), using
+    )
+    returned = insert(
+        "vendor_submission_return",
+        return_row(company_id, submission, staff_member),
+        using,
+    )
+    return {
+        "vendor_portal_invite": invite,
+        "vendor_portal_user": login,
+        "vendor_submission": submission,
+        "vendor_submission_return": returned,
+    }

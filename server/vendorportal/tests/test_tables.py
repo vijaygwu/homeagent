@@ -191,8 +191,19 @@ def test_vendor_portal_tables_rules(world: World, two_companies: TwoCompanies) -
             run_sql(sql)
     with pytest.raises(ProgrammingError), transaction.atomic():
         VendorPortalInvite.objects.update(email="changed@example.com")
-    with pytest.raises(ProgrammingError), transaction.atomic():
-        VendorPortalUser.objects.all().delete()
+    # By the models, a login nothing was sent from: one an invoice was sent
+    # from is refused by Django before it asks the database.
+    with transaction.atomic():
+        unused = insert(
+            "vendor_portal_user", _raw_login(company_id, new_vendor(world).vendor_id)
+        )
+        set_company(company_id)
+        with (
+            pytest.raises(ProgrammingError, match="permission denied"),
+            transaction.atomic(),
+        ):
+            VendorPortalUser.objects.filter(pk=unused).delete()
+        transaction.set_rollback(True)
     assert vendor_portal_rows() == stored
 
     # The fence: both tables are fenced with FORCE, so the role that owns
@@ -420,9 +431,11 @@ def test_owner_role_cannot_truncate_invites() -> None:
         transaction.atomic(using="owner"),
     ):
         run_sql("TRUNCATE vendor_portal_invite", using="owner")
+    # The two that name the logins and the vendors as well.
+    sent = "vendor_submission, vendor_submission_return"
     for sql in (
-        "TRUNCATE vendor_portal_invite, vendor_portal_user",
-        "TRUNCATE vendor_portal_user, vendor_portal_invite",
+        f"TRUNCATE vendor_portal_invite, vendor_portal_user, {sent}",
+        f"TRUNCATE vendor_portal_user, vendor_portal_invite, {sent}",
         "TRUNCATE vendor_portal_invite CASCADE",
     ):
         with (
@@ -757,9 +770,11 @@ def test_the_migration_adds_the_two_tables_and_changes_no_other() -> None:
     """
     loader = MigrationLoader(None)
     migration = loader.disk_migrations[MIGRATION]
-    # The app has this one migration.
-    assert [key for key in loader.disk_migrations if key[0] == MIGRATION[0]] == [
-        MIGRATION
+    # The app's first of two. The second adds the tables of what a vendor
+    # sends, which test_submission_tables.py holds.
+    assert sorted(key for key in loader.disk_migrations if key[0] == MIGRATION[0]) == [
+        MIGRATION,
+        (MIGRATION[0], "0002_vendor_submissions"),
     ]
     # What the owner's portal's first migration depends on, and the
     # ledger's first, which gives `vendor` its key of company and id.

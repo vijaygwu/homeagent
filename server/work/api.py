@@ -20,7 +20,7 @@ list. Each reads, every role may read both, and no figure or order of
 either comes from a time a row was written or from the day's date.
 
 And one reading for the shell: how many things wait beside five of its
-links, each the number its own page counts
+links, one of them the sum of two figures, each the number its own page counts
 (docs/specs/u5-rows-that-name-the-thing.md).
 """
 
@@ -44,6 +44,8 @@ from correspondence.status import owner_emails_not_finished
 from ledger.api import MAX_SAFE_CENTS, DetailOut
 from ledger.balances import closing_cash
 from tenancy.models import Association, StaffAssignment
+from vendorportal.models import VendorSubmission
+from vendorportal.submissions import submissions_not_finished
 from work.items import (
     KINDS,
     LINE_KINDS,
@@ -74,6 +76,7 @@ WorkKind = Literal[
     "photograph_to_look_at",
     "owner_email",
     "owner_question",
+    "vendor_submission",
 ]
 TargetPage = Literal[
     "invoices",
@@ -88,10 +91,11 @@ TargetPage = Literal[
     "inspections",
     "owner_email",
     "owner_question",
+    "vendor_submission",
 ]
 # The pages of an association: a target of one of these names it. A
 # questionnaire's page is a page of the company, as the inbox is, and so is
-# an owner's email's and an owner's question's.
+# an owner's email's, an owner's question's and a vendor's submission's.
 _ASSOCIATION_PAGES = (
     "bills",
     "bank",
@@ -178,6 +182,9 @@ class TargetOut(Schema):
     violation_id: UUID | None
     # The owner's question it opens, for the page `owner_question`.
     question_id: UUID | None
+    # The invoice a vendor sent that it opens, for the page
+    # `vendor_submission`.
+    submission_id: UUID | None
 
 
 class WorkItemOut(Schema):
@@ -204,8 +211,8 @@ class WorkItemOut(Schema):
     # above is where the proposal is decided.
     thing: ThingOut | None
     # What the bills of a line come to, in cents: the sum of the amounts of
-    # the association's bills of that state. Null for an item that is no
-    # line of bills.
+    # the association's bills of that state; and for an invoice a vendor
+    # sent the amount the vendor typed. Null for every other item.
     total_cents: int | None
     # The day the item is due by (docs/specs/w1-when-it-is-due.md): for a
     # line of bills the earliest due day among its bills, by the one rule
@@ -240,7 +247,7 @@ class QueueOut(Schema):
     scope: ScopeName
     # The association that was asked for, or null.
     association: WorkAssociationOut | None
-    # The eleven kinds, in order.
+    # The twelve kinds, in order.
     kinds: list[WorkKindOut]
 
 
@@ -338,6 +345,7 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
             "photograph_id": item.photograph_id,
             "violation_id": item.violation_id,
             "question_id": item.question_id,
+            "submission_id": item.submission_id,
         },
         "thing": None if item.thing is None else item.thing.out(),
         "total_cents": item.total_cents,
@@ -471,14 +479,18 @@ class WaitingOut(Schema):
     # The questions of owners that page opens on: those that are not finished
     # (docs/specs/m4-3-homeowner-assistant.md).
     owner_questions: int
+    # The invoices vendors sent that the inbox's second tab opens on: those
+    # that wait (docs/specs/m3-6-a-vendor-sends-an-invoice.md). The inbox's
+    # link shows this figure and `invoice_emails` added up.
+    vendor_submissions: int
 
 
 @router.get("/work/waiting", auth=StaffSessionAuth(), response=WaitingOut)
 def waiting(request: StaffRequest) -> dict[str, Any]:
-    """The five counts of the shell. `work` is a whole count of the
+    """The six counts of the shell. `work` is a whole count of the
     board, by `tally`: the sum of the queue's counts under no scope, and
-    the sum of the board's `totals`. The four lists are counted by the
-    condition each gives `status=waiting`. The five rules are read by
+    the sum of the board's `totals`. The five lists are counted by the
+    condition each gives `status=waiting`. The six rules are read by
     their names when this is asked. It reads, and it reads no name."""
     _, scope = _scope(None, _mine(request))
     counted = tally(scope)
@@ -492,6 +504,9 @@ def waiting(request: StaffRequest) -> dict[str, Any]:
         "owner_emails": OwnerEmail.objects.filter(owner_emails_not_finished()).count(),
         "owner_questions": OwnerQuestion.objects.filter(
             owner_questions_not_finished()
+        ).count(),
+        "vendor_submissions": VendorSubmission.objects.filter(
+            submissions_not_finished()
         ).count(),
     }
 

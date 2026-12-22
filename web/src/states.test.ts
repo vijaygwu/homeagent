@@ -222,6 +222,18 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     approved: ["Approved", "blue"],
     paid: ["Paid", "green"],
   },
+  // An invoice a vendor sent, on the staff's page and, while it is no
+  // bill, on the vendor's own
+  // (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+  vendorSubmission: {
+    waiting: ["To record", "amber"],
+    recorded: ["Recorded", "green"],
+    returned: ["Returned", "grey"],
+  },
+  vendorSent: {
+    sent: ["Sent", "blue"],
+    returned: ["Returned", "amber"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -255,7 +267,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(82);
+  expect(all).toHaveLength(87);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -672,6 +684,8 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "ownerEmail",
     "ownerQuestion",
     "vendorInvoice",
+    "vendorSubmission",
+    "vendorSent",
   ]);
   const tables: unknown[] = Object.values(STATES);
   for (const words of [AGENT_RECORD, STAFF_ROLE]) {
@@ -822,7 +836,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(82);
+  expect(ofTheTable).toHaveLength(87);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

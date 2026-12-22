@@ -7,7 +7,8 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 // server.
 //
 // It runs alone, by `playwright.owner-questions.config.ts`, after every
-// other browser file but the inbox's, which opens no question. It invites
+// other browser file but the vendors' invoices' and the inbox's, which open
+// no question. It invites
 // an owner of `assoc-002`, whom no other browser file signs in, has them
 // ask one question, has the manager the world assigns that association
 // reply, and has the owner read the reply. A question and a reply are never

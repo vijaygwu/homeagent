@@ -1,10 +1,13 @@
 """The vendor portal's endpoints: for staff, the state of one vendor's
 access and the taking of an invite's link; for anyone, what a link is for,
 setting a password with it, and signing in to one company's vendor portal;
-for a signed-in vendor, who it is and where each of its own invoices stands.
+for a signed-in vendor, who it is, where each of its own invoices stands,
+and sending one; and for staff, the invoices vendors sent
+(docs/specs/m3-6-a-vendor-sends-an-invoice.md).
 
-A staff session opens the first two and no other of these; a vendor's
-session opens the last three and no other endpoint of the server. Every
+A staff session opens those for staff and no other of these; a vendor's
+session opens those of a signed-in vendor and no other endpoint of the
+server. Every
 answer of an endpoint under `/api/vendor-portal/` and of the taking of a
 link, a refusal included, is marked not to be stored.
 
@@ -16,7 +19,7 @@ server has.
 
 import datetime
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from django.contrib.auth import authenticate, login, logout
@@ -28,16 +31,39 @@ from django.views.decorators.csrf import csrf_protect
 from ninja import Field, Query, Router, Schema, Status
 from ninja.decorators import decorate_view
 from ninja.errors import ValidationError
+from pydantic import AfterValidator, ConfigDict, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
 
 from accounts.api import CompanyOut, ErrorOut
 from accounts.auth import StaffRequest, StaffSessionAuth
-from actions.registry import ADMIN_MANAGER
+from actions.registry import ADMIN_MANAGER, IsoDate
+from agents.models import InvoiceCoding
+
+# A staff member's label is read through this module at the time a reading
+# is asked (name rule 2).
+from audit import api as audit_api
 from audit.api import iso_utc
-from ledger.api import MAX_SAFE_CENTS, DetailOut, largest_magnitude
+from ledger.api import (
+    MAX_SAFE_CENTS,
+    DetailOut,
+    VendorStandingOut,
+    largest_magnitude,
+    standing_out,
+)
+from ledger.models import VendorBill
+from ledger.types import PositiveCents
 from tenancy.context import set_company
-from vendorportal import invoices, logins
+from vendorportal import invoices, logins, submissions
 from vendorportal.auth import VendorRequest, VendorSessionAuth
-from vendorportal.models import VendorPortalUser, vendor_username
+from vendorportal.models import (
+    MAX_NUMBER_LENGTH,
+    VendorPortalUser,
+    VendorSubmission,
+    VendorSubmissionReturn,
+    vendor_username,
+)
+from vendorportal.submitting import submit
+from vendors import standing
 
 router = Router()
 
@@ -456,3 +482,401 @@ def vendor_invoices(
         return Status(500, _TOO_LARGE)
     body["next_cursor"] = None if next_place is None else invoices.cursor_of(next_place)
     return Status(200, body)
+
+
+# --- For a signed-in vendor: sending an invoice --------------------------------------
+
+# What a vendor's list of what it sent holds at most, with no cursor.
+SUBMISSIONS_SHOWN = 100
+
+
+def _no_nul(value: str) -> str:
+    """The database cannot take a NUL character in a text."""
+    if NUL in value:
+        raise PydanticCustomError("nul_character", "must not hold a NUL character")
+    return value
+
+
+SubmittedText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    AfterValidator(_no_nul),
+]
+
+
+class VendorPortalSubmissionFormOut(Schema):
+    # False for a vendor the company has marked inactive: the page then
+    # offers no form.
+    can_send: bool
+    # The names of the associations it has a bill of, in the order of their
+    # names. No id of one is sent: an id carries the moment its row was
+    # written.
+    associations: list[str]
+
+
+class VendorPortalSubmissionIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    # Made by the page for one press. The same press sent twice sends one.
+    press_id: UUID
+    # Exactly one of the two: a name chosen from the list, or one typed.
+    association_name: SubmittedText | None = None
+    other_association: SubmittedText | None = None
+    invoice_number: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=MAX_NUMBER_LENGTH
+        ),
+        AfterValidator(_no_nul),
+    ]
+    invoice_date: IsoDate
+    amount_cents: PositiveCents
+    description: SubmittedText
+
+    @model_validator(mode="after")
+    def one_association(self) -> Self:
+        if (self.association_name is None) == (self.other_association is None):
+            raise PydanticCustomError(
+                "one_association", "must name one association, chosen or typed"
+            )
+        return self
+
+
+class VendorPortalSubmissionOut(Schema):
+    """What a vendor sent, as its page shows it."""
+
+    # The association's name: the one chosen, or the one typed.
+    association_name: str
+    invoice_number: str
+    invoice_date: datetime.date
+    amount_cents: int
+    description: str
+    # `recorded` is given to a press sent again alone: the list holds what
+    # is no bill yet.
+    state: Literal["sent", "returned", "recorded"]
+    # Why the staff returned it, for `returned`.
+    reason: str | None
+
+
+class VendorPortalSubmissionList(Schema):
+    # Sent last first, at most 100.
+    items: list[VendorPortalSubmissionOut]
+    # Whether there are others.
+    more: bool
+
+
+class VendorPortalSubmissionRefusedOut(Schema):
+    # One of the codes of `submit_vendor_invoice`, or `key_reuse_mismatch`
+    # where the page sent other values under a press it had used.
+    error: str
+
+
+def _association_name(submission: VendorSubmission) -> str:
+    """The name of the association chosen, or the one typed."""
+    if submission.association is not None:
+        return submission.association.name
+    return submission.other_association or ""
+
+
+def _sent_out(
+    submission: VendorSubmission,
+    bill: VendorBill | None,
+    returned: VendorSubmissionReturn | None,
+) -> dict[str, Any]:
+    status = submissions.submission_status(bill, returned)
+    return {
+        "association_name": _association_name(submission),
+        "invoice_number": submission.invoice_number,
+        "invoice_date": submission.invoice_date,
+        "amount_cents": submission.amount_cents,
+        "description": submission.description,
+        "state": "sent" if status == "waiting" else status,
+        "reason": returned.reason
+        if status == "returned" and returned is not None
+        else None,
+    }
+
+
+@router.get(
+    "/vendor-portal/submission-form",
+    auth=VendorSessionAuth(),
+    response=VendorPortalSubmissionFormOut,
+)
+@decorate_view(never_cache)
+def vendor_submission_form(request: VendorRequest) -> dict[str, Any]:
+    """What the form that sends an invoice offers: the names of the
+    associations the signed-in vendor has a bill of, and whether it may
+    send one at all. Whether the company has another association is not
+    said."""
+    vendor = request.auth.vendor
+    return {
+        "can_send": vendor.is_active,
+        "associations": list(
+            submissions.associations_of(vendor.id).values_list("name", flat=True)
+        ),
+    }
+
+
+@router.get(
+    "/vendor-portal/submissions",
+    auth=VendorSessionAuth(),
+    response=VendorPortalSubmissionList,
+)
+@decorate_view(never_cache)
+def vendor_submissions(request: VendorRequest) -> dict[str, Any]:
+    """What the signed-in vendor sent that is no bill yet, sent last first.
+    It holds no id, no name of a person and nothing of another vendor."""
+    rows = list(
+        VendorSubmission.objects.filter(
+            submissions.still_with_vendor(), vendor_id=request.auth.vendor_id
+        )
+        .select_related("association")
+        .order_by("-id")[: SUBMISSIONS_SHOWN + 1]
+    )
+    shown = rows[:SUBMISSIONS_SHOWN]
+    returns = submissions.returns_of(shown)
+    return {
+        "items": [_sent_out(row, None, returns.get(row.id)) for row in shown],
+        "more": len(rows) > SUBMISSIONS_SHOWN,
+    }
+
+
+@router.post(
+    "/vendor-portal/submissions",
+    auth=VendorSessionAuth(),
+    response={
+        200: VendorPortalSubmissionOut,
+        409: VendorPortalSubmissionRefusedOut,
+        500: DetailOut,
+    },
+)
+@decorate_view(csrf_protect, never_cache)
+def send_vendor_invoice(
+    request: VendorRequest, body: VendorPortalSubmissionIn
+) -> Status[dict[str, Any]]:
+    """Send an invoice to the company's staff. It is a claim and no bill
+    until one of them records it. The vendor is the session's."""
+    fields = body.model_dump(mode="json", exclude={"press_id"})
+    outcome = submit(request.auth, fields, body.press_id)
+    if outcome.outcome == "rejected_invalid":
+        return Status(409, {"error": str(outcome.error_code)})
+    if outcome.outcome != "executed" or outcome.result is None:
+        return Status(500, {"detail": "internal error"})
+    # Read by its id and not through the list: a press sent again after the
+    # staff recorded or returned it is answered with what it now is.
+    sent = VendorSubmission.objects.select_related("association").get(
+        pk=outcome.result["submission_id"]
+    )
+    return Status(
+        200,
+        _sent_out(
+            sent,
+            submissions.bills_of([sent]).get(sent.id),
+            submissions.returns_of([sent]).get(sent.id),
+        ),
+    )
+
+
+# --- For staff: the invoices vendors sent -------------------------------------------
+
+
+class VendorSubmissionParams(Schema):
+    status: submissions.SubmissionStatus | None = None
+    # The day each vendor's standing is asked for, written YYYY-MM-DD.
+    # Absent means no standing.
+    on: IsoDate | None = None
+    cursor: UUID | None = None
+    limit: int = Field(50, ge=1, le=200)
+
+
+class VendorSubmissionVendorOut(Schema):
+    id: UUID
+    name: str
+    # Null when the request names no day. It warns and blocks nothing.
+    standing: VendorStandingOut | None
+
+
+class VendorSubmissionAssociationOut(Schema):
+    # Null where the vendor typed the name.
+    id: UUID | None
+    name: str
+
+
+class VendorSubmissionOut(Schema):
+    """An invoice a vendor sent, as a row of the staff's list."""
+
+    id: UUID
+    sent_on: datetime.date
+    status: submissions.SubmissionStatus
+    vendor: VendorSubmissionVendorOut
+    association: VendorSubmissionAssociationOut
+    invoice_number: str
+    invoice_date: datetime.date
+    amount_cents: int
+
+
+class VendorSubmissionPage(Schema):
+    items: list[VendorSubmissionOut]
+    # The id of the page's last row, or null.
+    next_cursor: str | None
+
+
+class VendorSubmissionBillOut(Schema):
+    """The bill that finished a submission."""
+
+    id: UUID
+    association_id: UUID
+    association_name: str
+    invoice_number: str
+    invoice_date: datetime.date
+    amount_cents: int
+
+
+class VendorSubmissionDetailOut(VendorSubmissionOut):
+    description: str
+    # The person's reason, label and the UTC day, where one returned it.
+    reason: str | None
+    returned_by: str | None
+    returned_on: datetime.date | None
+    # The newest submission of the same vendor and number sent after it.
+    sent_again_as: UUID | None
+    bill: VendorSubmissionBillOut | None
+    # The email whose waiting proposal is of the same vendor and number.
+    proposed_email_id: UUID | None
+    # The key the bill of this submission is recorded under.
+    bill_key: str
+    # The code of the expense account of the vendor's trade.
+    suggested_account_code: str | None
+
+
+def _submission_rows(
+    rows: Sequence[VendorSubmission],
+    bills: dict[UUID, VendorBill],
+    returns: dict[UUID, VendorSubmissionReturn],
+    on: datetime.date | None,
+) -> list[dict[str, Any]]:
+    facts = (
+        {} if on is None else standing.standing_facts({row.vendor_id for row in rows})
+    )
+    return [
+        {
+            "id": row.id,
+            "sent_on": row.sent_on,
+            "status": submissions.submission_status(
+                bills.get(row.id), returns.get(row.id)
+            ),
+            "vendor": {
+                "id": row.vendor_id,
+                "name": row.vendor.name,
+                "standing": None
+                if on is None
+                else standing_out(facts[row.vendor_id], on),
+            },
+            "association": {
+                "id": row.association_id,
+                "name": _association_name(row),
+            },
+            "invoice_number": row.invoice_number,
+            "invoice_date": row.invoice_date,
+            "amount_cents": row.amount_cents,
+        }
+        for row in rows
+    ]
+
+
+@router.get(
+    "/vendor-submissions", auth=StaffSessionAuth(), response=VendorSubmissionPage
+)
+def list_vendor_submissions(
+    request: StaffRequest, params: Query[VendorSubmissionParams]
+) -> dict[str, Any]:
+    """The invoices vendors sent, one page at a time: those that wait in
+    the order they were sent, and any other choice sent last first. The
+    order is the id's, which is given as a row is written. Each statement
+    is one for a page of any size."""
+    rows = VendorSubmission.objects.select_related("vendor", "association")
+    if params.status is not None:
+        rows = rows.filter(submissions.with_status(params.status))
+    oldest_first = params.status == "waiting"
+    if params.cursor is not None:
+        rows = rows.filter(
+            **{"id__gt" if oldest_first else "id__lt": params.cursor},
+        )
+    found = list(rows.order_by("id" if oldest_first else "-id")[: params.limit + 1])
+    page = found[: params.limit]
+    return {
+        "items": _submission_rows(
+            page, submissions.bills_of(page), submissions.returns_of(page), params.on
+        ),
+        "next_cursor": str(page[-1].id) if len(found) > params.limit else None,
+    }
+
+
+class VendorSubmissionDetailParams(Schema):
+    on: IsoDate | None = None
+
+
+@router.get(
+    "/vendor-submissions/{submission_id}",
+    auth=StaffSessionAuth(),
+    response={200: VendorSubmissionDetailOut, 404: DetailOut},
+)
+def vendor_submission(
+    request: StaffRequest,
+    submission_id: UUID,
+    params: Query[VendorSubmissionDetailParams],
+) -> Status[dict[str, Any]]:
+    """One invoice a vendor sent: what it typed, what became of it, and
+    what the form that records its bill opens with."""
+    row = (
+        VendorSubmission.objects.select_related("vendor", "association")
+        .filter(pk=submission_id)
+        .first()
+    )
+    if row is None:
+        return Status(404, _NOT_FOUND)
+    bills = submissions.bills_of([row])
+    returns = submissions.returns_of([row])
+    bill = bills.get(row.id)
+    returned = returns.get(row.id)
+    labels = audit_api.staff_labels(
+        [] if returned is None else [returned.staff_user_id]
+    )
+    proposed_email_id = (
+        InvoiceCoding.objects.filter(
+            proposal__status="pending",
+            proposal__command_name=submissions.RECORD_COMMAND,
+            proposal__payload__vendor_id=str(row.vendor_id),
+            proposal__payload__invoice_number=row.invoice_number,
+        )
+        .order_by("id")
+        .values_list("email_id", flat=True)
+        .first()
+    )
+    (listed,) = _submission_rows([row], bills, returns, params.on)
+    return Status(
+        200,
+        {
+            **listed,
+            "description": row.description,
+            "reason": None if returned is None else returned.reason,
+            "returned_by": None if returned is None else labels[returned.staff_user_id],
+            "returned_on": None
+            if returned is None
+            else returned.created_at.astimezone(datetime.UTC).date(),
+            "sent_again_as": submissions.sent_again_as(row),
+            "bill": None
+            if bill is None
+            else {
+                "id": bill.id,
+                "association_id": bill.association_id,
+                "association_name": bill.association.name,
+                "invoice_number": bill.invoice_number,
+                "invoice_date": bill.invoice_date,
+                "amount_cents": bill.amount_cents,
+            },
+            "proposed_email_id": proposed_email_id,
+            "bill_key": submissions.bill_key(row.id),
+            "suggested_account_code": submissions.trade_account_code(row.vendor.trade),
+        },
+    )

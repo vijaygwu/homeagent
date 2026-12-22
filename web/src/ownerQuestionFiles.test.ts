@@ -3,7 +3,7 @@
 // "The gate"): every other browser file meets a company with no question,
 // and counts beside the side links that a question which waits would
 // change. So this file runs alone, after the violations' own file and
-// before the inbox's.
+// before the vendors' invoices' and the inbox's.
 import { expect, test } from "vitest";
 
 /** The files of the repository, read from the disk, described here as
@@ -33,6 +33,10 @@ function code(path: string): string {
 }
 
 const FOLDER = "e2e-owner-questions";
+// The folder of the browser file that runs directly after this one, whose
+// photographs are numbered after this one's
+// (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+const NEXT = "e2e-vendor-submissions";
 const OWN = `${FOLDER}/owner-questions.spec.ts`;
 const RUN_WITH =
   "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config";
@@ -48,11 +52,11 @@ function others(): string[] {
 // page, the button that sends, and the classes of the staff's pane.
 const ASKS = /\/portal\/ask|Send question|owner-question-/;
 
-// protects=every other browser file meets a company in which no owner has asked a question: none names the owner's page, the button that sends a question or a class of the staff's pane; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the violations' run and directly before the inbox's;
+// protects=every other browser file meets a company in which no owner has asked a question: none names the owner's page, the button that sends a question or a class of the staff's pane; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the violations' run and directly before the run of the vendors' invoices, which stands directly before the inbox's;
 // fails_when=a browser file of another folder names one of the three; the folder holds another file or none; the config sets anything but `testDir`; or `make check` runs the file twice, never, or in another place;
 // no_claim=the files are read as text: a file that came to the owner's page by the words of its link alone would not be seen. That Playwright runs what the file says is `make check`'s own run.
-test("the browser file of the owners' questions runs alone, after the violations' and before the inbox's", () => {
-  expect(others()).toHaveLength(8);
+test("the browser file of the owners' questions runs alone, after the violations' and before the vendors' invoices' and the inbox's", () => {
+  expect(others()).toHaveLength(9);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       expect(ASKS.test(read(`${folder}/${name}`)), `${folder}/${name}`).toBe(
@@ -81,11 +85,14 @@ test("the browser file of the owners' questions runs alone, after the violations
   expect(lines.filter((line) => line === own)).toHaveLength(1);
   const place = lines.indexOf(own);
   expect(lines[place - 1]).toBe(`${RUN_WITH} playwright.violations.config.ts`);
-  expect(lines[place + 1]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
+  expect(lines[place + 1]).toBe(
+    `${RUN_WITH} playwright.vendor-submissions.config.ts`,
+  );
+  expect(lines[place + 2]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
 });
 
-// protects=the two photographs of this piece are numbered after the last of the other browser files, `119`, and the file holds a run to its list;
-// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file names a photograph numbered 120 or 121;
+// protects=the two photographs of this piece are numbered after the last of the browser files before it, `119`, and the file holds a run to its list;
+// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file but the vendors' invoices' names a photograph numbered 120 or above, or that one names one numbered 121 or below;
 // no_claim=what a photograph shows is judged by eye.
 test("the browser file of the owners' questions names its two photographs", () => {
   const own = read(OWN);
@@ -97,13 +104,15 @@ test("the browser file of the owners' questions names its two photographs", () =
     "121-owner-question-staff",
   ]);
   expect(own).toContain("expect(taken).toEqual(NAMES);");
-  const elsewhere = others().flatMap((folder) =>
+  const numbersIn = (folder: string) =>
     files
       .readdirSync(`${WEB}/${folder}`)
       .flatMap((name) => [
         ...read(`${folder}/${name}`).matchAll(/"(\d{2,3})-[a-z][a-z0-9-]*"/g),
       ])
-      .map((found) => Number(found[1])),
-  );
-  expect(Math.max(...elsewhere)).toBe(119);
+      .map((found) => Number(found[1]));
+  const before = others().filter((folder) => folder !== NEXT);
+  expect(before).toHaveLength(8);
+  expect(Math.max(...before.flatMap(numbersIn))).toBe(119);
+  expect(Math.min(...numbersIn(NEXT))).toBe(122);
 });

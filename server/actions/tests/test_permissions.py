@@ -114,6 +114,9 @@ SYSTEM_ACTOR_FILES = {
     # M4 agent 3, part 1a: the portal's owners' questions, where the system
     # asks for a signed-in owner.
     "assistant/asking.py",
+    # M3-6: the vendor portal's submissions, where the system sends an
+    # invoice for a signed-in vendor.
+    "vendorportal/submitting.py",
 }
 
 
@@ -123,7 +126,7 @@ def test_system_actor_is_built_only_by_the_loader_and_tests() -> None:
     agents/questionnaire.py, agents/report.py, agents/close.py,
     world/vendor_records_load.py, world/staff_names_load.py,
     world/inspections_load.py, agents/inspection.py, agents/owner_reply.py,
-    assistant/asking.py and tests/ folders."""
+    assistant/asking.py, vendorportal/submitting.py and tests/ folders."""
     call = re.compile(r"Actor\s*\.\s*system\s*\(")
     offenders = []
     scanned = 0

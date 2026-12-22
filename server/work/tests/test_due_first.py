@@ -464,6 +464,7 @@ def test_the_queue_takes_no_day_and_asks_as_often(inbox: Inbox) -> None:
         "questionnaires",
         "owner_emails",
         "owner_questions",
+        "vendor_submissions",
     }
     queue_after = queue(client, scope="all")
     for kind in LINE_KINDS:

@@ -12,6 +12,12 @@ export type VendorInvoicePage =
   components["schemas"]["VendorPortalInvoicePage"];
 export type VendorPayment = components["schemas"]["VendorPortalPaymentOut"];
 export type VendorSummary = components["schemas"]["VendorPortalSummaryOut"];
+export type VendorSubmissionForm =
+  components["schemas"]["VendorPortalSubmissionFormOut"];
+export type VendorSubmission =
+  components["schemas"]["VendorPortalSubmissionOut"];
+export type VendorSubmissionList =
+  components["schemas"]["VendorPortalSubmissionList"];
 
 // The token is read on every request, never cached: it changes at sign-in.
 const sendCsrfToken: Middleware = {

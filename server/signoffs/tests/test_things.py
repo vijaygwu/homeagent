@@ -101,6 +101,7 @@ KINDS = (
     "owner_email",
     # The one owners' questions added (docs/specs/m4-3-homeowner-assistant.md).
     "owner_question",
+    "vendor_submission",
 )
 PAGES = (
     "bank",
@@ -118,6 +119,7 @@ PAGES = (
     "owner_email",
     # The one owners' questions added.
     "owner_question",
+    "vendor_submission",
 )
 
 
@@ -279,6 +281,7 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
         "photograph_id",
         "violation_id",
         "question_id",
+        "submission_id",
     ]
 
 
@@ -335,6 +338,7 @@ def test_an_entry_of_each_of_the_four_names_its_thing(world: World) -> None:
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
     }
 

@@ -2653,7 +2653,8 @@
                 "violation_to_notice",
                 "photograph_to_look_at",
                 "owner_email",
-                "owner_question"
+                "owner_question",
+                "vendor_submission"
               ]
             },
             "title": "Kinds",
@@ -2726,7 +2727,8 @@
                 "violation_to_notice",
                 "photograph_to_look_at",
                 "owner_email",
-                "owner_question"
+                "owner_question",
+                "vendor_submission"
               ]
             },
             "title": "Totals",
@@ -6633,6 +6635,49 @@
         "title": "Command_reply_to_owner_question_Response",
         "type": "object"
       },
+      "Command_return_vendor_submission_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReturnVendorSubmissionPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_return_vendor_submission_Body",
+        "type": "object"
+      },
+      "Command_return_vendor_submission_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ReturnVendorSubmissionResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_return_vendor_submission_Response",
+        "type": "object"
+      },
       "Command_reverse_journal_entry_Body": {
         "properties": {
           "idempotency_key": {
@@ -7190,6 +7235,49 @@
           "result"
         ],
         "title": "Command_start_inspection_round_Response",
+        "type": "object"
+      },
+      "Command_submit_vendor_invoice_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SubmitVendorInvoicePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_submit_vendor_invoice_Body",
+        "type": "object"
+      },
+      "Command_submit_vendor_invoice_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SubmitVendorInvoiceResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_submit_vendor_invoice_Response",
         "type": "object"
       },
       "Command_transfer_between_funds_Body": {
@@ -17470,6 +17558,42 @@
         "title": "ReportStatementPayload",
         "type": "object"
       },
+      "ReturnVendorSubmissionPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "submission_id": {
+            "format": "uuid",
+            "title": "Submission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission_id",
+          "reason"
+        ],
+        "title": "ReturnVendorSubmissionPayload",
+        "type": "object"
+      },
+      "ReturnVendorSubmissionResult": {
+        "properties": {
+          "return_id": {
+            "format": "uuid",
+            "title": "Return Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "return_id"
+        ],
+        "title": "ReturnVendorSubmissionResult",
+        "type": "object"
+      },
       "ReverseJournalEntryPayload": {
         "additionalProperties": false,
         "properties": {
@@ -19039,6 +19163,88 @@
         "title": "StatementVendorOut",
         "type": "object"
       },
+      "SubmitVendorInvoicePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Name"
+          },
+          "description": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "login_id": {
+            "format": "uuid",
+            "title": "Login Id",
+            "type": "string"
+          },
+          "other_association": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Association"
+          }
+        },
+        "required": [
+          "login_id",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "description"
+        ],
+        "title": "SubmitVendorInvoicePayload",
+        "type": "object"
+      },
+      "SubmitVendorInvoiceResult": {
+        "properties": {
+          "submission_id": {
+            "format": "uuid",
+            "title": "Submission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission_id"
+        ],
+        "title": "SubmitVendorInvoiceResult",
+        "type": "object"
+      },
       "TargetOut": {
         "description": "Where an item is worked: a page, and what its address needs. Null\nfor what it has not.",
         "properties": {
@@ -19091,7 +19297,8 @@
               "close",
               "inspections",
               "owner_email",
-              "owner_question"
+              "owner_question",
+              "vendor_submission"
             ],
             "title": "Page",
             "type": "string"
@@ -19172,6 +19379,18 @@
             ],
             "title": "Status"
           },
+          "submission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Id"
+          },
           "violation_id": {
             "anyOf": [
               {
@@ -19196,7 +19415,8 @@
           "round_id",
           "photograph_id",
           "violation_id",
-          "question_id"
+          "question_id",
+          "submission_id"
         ],
         "title": "TargetOut",
         "type": "object"
@@ -19282,7 +19502,8 @@
               "inspection_photograph",
               "violation",
               "owner_email",
-              "owner_question"
+              "owner_question",
+              "vendor_submission"
             ],
             "title": "Kind",
             "type": "string"
@@ -19452,7 +19673,8 @@
               "document",
               "inspections",
               "owner_email",
-              "owner_question"
+              "owner_question",
+              "vendor_submission"
             ],
             "title": "Page",
             "type": "string"
@@ -19516,6 +19738,18 @@
             ],
             "title": "Round Id"
           },
+          "submission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Id"
+          },
           "vendor_id": {
             "anyOf": [
               {
@@ -19554,7 +19788,8 @@
           "round_id",
           "photograph_id",
           "violation_id",
-          "question_id"
+          "question_id",
+          "submission_id"
         ],
         "title": "ThingTargetOut",
         "type": "object"
@@ -21011,6 +21246,186 @@
         "title": "VendorPortalPaymentOut",
         "type": "object"
       },
+      "VendorPortalSubmissionFormOut": {
+        "properties": {
+          "associations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Associations",
+            "type": "array"
+          },
+          "can_send": {
+            "title": "Can Send",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "can_send",
+          "associations"
+        ],
+        "title": "VendorPortalSubmissionFormOut",
+        "type": "object"
+      },
+      "VendorPortalSubmissionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Name"
+          },
+          "description": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "other_association": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Association"
+          },
+          "press_id": {
+            "format": "uuid",
+            "title": "Press Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "press_id",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "description"
+        ],
+        "title": "VendorPortalSubmissionIn",
+        "type": "object"
+      },
+      "VendorPortalSubmissionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorPortalSubmissionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "title": "VendorPortalSubmissionList",
+        "type": "object"
+      },
+      "VendorPortalSubmissionOut": {
+        "description": "What a vendor sent, as its page shows it.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association_name": {
+            "title": "Association Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "sent",
+              "returned",
+              "recorded"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_name",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "description",
+          "state",
+          "reason"
+        ],
+        "title": "VendorPortalSubmissionOut",
+        "type": "object"
+      },
+      "VendorPortalSubmissionRefusedOut": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "VendorPortalSubmissionRefusedOut",
+        "type": "object"
+      },
       "VendorPortalSummaryOut": {
         "properties": {
           "approved": {
@@ -21178,6 +21593,408 @@
           "soon_days"
         ],
         "title": "VendorStandingOut",
+        "type": "object"
+      },
+      "VendorSubmissionAssociationOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "VendorSubmissionAssociationOut",
+        "type": "object"
+      },
+      "VendorSubmissionBillOut": {
+        "description": "The bill that finished a submission.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "association_name": {
+            "title": "Association Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "association_id",
+          "association_name",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents"
+        ],
+        "title": "VendorSubmissionBillOut",
+        "type": "object"
+      },
+      "VendorSubmissionDetailOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association": {
+            "$ref": "#/components/schemas/VendorSubmissionAssociationOut"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorSubmissionBillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bill_key": {
+            "title": "Bill Key",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "proposed_email_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Email Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "returned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned By"
+          },
+          "returned_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned On"
+          },
+          "sent_again_as": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent Again As"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "returned",
+              "recorded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_account_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Account Code"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/VendorSubmissionVendorOut"
+          }
+        },
+        "required": [
+          "id",
+          "sent_on",
+          "status",
+          "vendor",
+          "association",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "description",
+          "reason",
+          "returned_by",
+          "returned_on",
+          "sent_again_as",
+          "bill",
+          "proposed_email_id",
+          "bill_key",
+          "suggested_account_code"
+        ],
+        "title": "VendorSubmissionDetailOut",
+        "type": "object"
+      },
+      "VendorSubmissionDetailParams": {
+        "properties": {
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          }
+        },
+        "title": "VendorSubmissionDetailParams",
+        "type": "object"
+      },
+      "VendorSubmissionOut": {
+        "description": "An invoice a vendor sent, as a row of the staff's list.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association": {
+            "$ref": "#/components/schemas/VendorSubmissionAssociationOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "returned",
+              "recorded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/VendorSubmissionVendorOut"
+          }
+        },
+        "required": [
+          "id",
+          "sent_on",
+          "status",
+          "vendor",
+          "association",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents"
+        ],
+        "title": "VendorSubmissionOut",
+        "type": "object"
+      },
+      "VendorSubmissionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorSubmissionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "VendorSubmissionPage",
+        "type": "object"
+      },
+      "VendorSubmissionParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting",
+                  "returned",
+                  "recorded"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "VendorSubmissionParams",
+        "type": "object"
+      },
+      "VendorSubmissionVendorOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "standing"
+        ],
+        "title": "VendorSubmissionVendorOut",
         "type": "object"
       },
       "VendorTaxFormOut": {
@@ -21849,6 +22666,10 @@
             "title": "Questionnaires",
             "type": "integer"
           },
+          "vendor_submissions": {
+            "title": "Vendor Submissions",
+            "type": "integer"
+          },
           "work": {
             "title": "Work",
             "type": "integer"
@@ -21859,7 +22680,8 @@
           "invoice_emails",
           "questionnaires",
           "owner_emails",
-          "owner_questions"
+          "owner_questions",
+          "vendor_submissions"
         ],
         "title": "WaitingOut",
         "type": "object"
@@ -22108,7 +22930,8 @@
               "violation_to_notice",
               "photograph_to_look_at",
               "owner_email",
-              "owner_question"
+              "owner_question",
+              "vendor_submission"
             ],
             "title": "Kind",
             "type": "string"
@@ -29331,6 +30154,91 @@
         "summary": "Command Reply To Owner Question"
       }
     },
+    "/api/commands/return_vendor_submission": {
+      "post": {
+        "description": "Run the return_vendor_submission command as the signed-in staff user.",
+        "operationId": "command_return_vendor_submission",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_return_vendor_submission_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_return_vendor_submission_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Return Vendor Submission"
+      }
+    },
     "/api/commands/reverse_journal_entry": {
       "post": {
         "description": "Run the reverse_journal_entry command as the signed-in staff user.",
@@ -30434,6 +31342,91 @@
           }
         ],
         "summary": "Command Start Inspection Round"
+      }
+    },
+    "/api/commands/submit_vendor_invoice": {
+      "post": {
+        "description": "Run the submit_vendor_invoice command as the signed-in staff user.",
+        "operationId": "command_submit_vendor_invoice",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_submit_vendor_invoice_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_submit_vendor_invoice_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Submit Vendor Invoice"
       }
     },
     "/api/commands/transfer_between_funds": {
@@ -32699,6 +33692,265 @@
         "summary": "Vendor Me"
       }
     },
+    "/api/vendor-portal/submission-form": {
+      "get": {
+        "description": "What the form that sends an invoice offers: the names of the\nassociations the signed-in vendor has a bill of, and whether it may\nsend one at all. Whether the company has another association is not\nsaid.",
+        "operationId": "vendorportal_api_vendor_submission_form",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalSubmissionFormOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "VendorSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Submission Form"
+      }
+    },
+    "/api/vendor-portal/submissions": {
+      "get": {
+        "description": "What the signed-in vendor sent that is no bill yet, sent last first.\nIt holds no id, no name of a person and nothing of another vendor.",
+        "operationId": "vendorportal_api_vendor_submissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalSubmissionList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "VendorSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Submissions"
+      },
+      "post": {
+        "description": "Send an invoice to the company's staff. It is a claim and no bill\nuntil one of them records it. The vendor is the session's.",
+        "operationId": "vendorportal_api_send_vendor_invoice",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorPortalSubmissionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalSubmissionOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPortalSubmissionRefusedOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "VendorSessionAuth": []
+          }
+        ],
+        "summary": "Send Vendor Invoice"
+      }
+    },
+    "/api/vendor-submissions": {
+      "get": {
+        "description": "The invoices vendors sent, one page at a time: those that wait in\nthe order they were sent, and any other choice sent last first. The\norder is the id's, which is given as a row is written. Each statement\nis one for a page of any size.",
+        "operationId": "vendorportal_api_list_vendor_submissions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "returned",
+                    "recorded"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorSubmissionPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Vendor Submissions"
+      }
+    },
+    "/api/vendor-submissions/{submission_id}": {
+      "get": {
+        "description": "One invoice a vendor sent: what it typed, what became of it, and\nwhat the form that records its bill opens with.",
+        "operationId": "vendorportal_api_vendor_submission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Submission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorSubmissionDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Submission"
+      }
+    },
     "/api/vendors": {
       "get": {
         "description": "The company's vendors by name and then id, those with no bill among\nthem, each with what it was billed, one page at a time. With `on`,\neach with its standing on that day; with `attention=true` as well,\nonly those that are not in good standing on it.",
@@ -33356,7 +34608,7 @@
     },
     "/api/work/waiting": {
       "get": {
-        "description": "The five counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's counts under no scope, and\nthe sum of the board's `totals`. The four lists are counted by the\ncondition each gives `status=waiting`. The five rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
+        "description": "The six counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's counts under no scope, and\nthe sum of the board's `totals`. The five lists are counted by the\ncondition each gives `status=waiting`. The six rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
         "operationId": "work_api_waiting",
         "parameters": [],
         "responses": {

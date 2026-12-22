@@ -25,6 +25,7 @@ import { Today } from "./pages/Today";
 import { TrialBalance } from "./pages/TrialBalance";
 import { Vendor } from "./pages/Vendor";
 import { Vendors } from "./pages/Vendors";
+import { VendorSubmissions } from "./pages/vendor-submissions/VendorSubmissions";
 import { Work } from "./pages/Work";
 import { SESSION_KEY, useSession } from "./session";
 import { Shell } from "./shell/Shell";
@@ -151,6 +152,18 @@ export function App() {
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/invoices" element={signedInPage(<InvoiceInbox />)} />
+      {/* The invoices vendors sent, the inbox's second tab, and one of them
+          open beside the list
+          (docs/specs/m3-6-a-vendor-sends-an-invoice.md). Before the route
+          of an email: "from-vendors" is no email's id. */}
+      <Route
+        path="/invoices/from-vendors"
+        element={signedInPage(<VendorSubmissions />)}
+      />
+      <Route
+        path="/invoices/from-vendors/:submissionId"
+        element={signedInPage(<VendorSubmissions />)}
+      />
       <Route
         path="/invoices/:emailId"
         element={signedInPage(<InvoiceInbox />)}

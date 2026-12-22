@@ -88,6 +88,7 @@ def _target(email_id: UUID | None, page: str = "owner_email") -> dict[str, Any]:
         "photograph_id": None,
         "violation_id": None,
         "question_id": None,
+        "submission_id": None,
     }
 
 

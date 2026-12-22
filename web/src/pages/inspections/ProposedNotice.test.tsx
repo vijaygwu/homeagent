@@ -949,6 +949,7 @@ function queueWithAProposedNotice(): Queue {
                   round_id: null,
                   photograph_id: null,
                   question_id: null,
+                  submission_id: null,
                   ...violationOf,
                 },
                 thing: {
@@ -975,6 +976,7 @@ function queueWithAProposedNotice(): Queue {
                     round_id: null,
                     photograph_id: null,
                     question_id: null,
+                    submission_id: null,
                     ...violationOf,
                   },
                 },

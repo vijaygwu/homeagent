@@ -247,6 +247,26 @@ class World:
                 "cache_read_tokens": 0,
                 "cache_write_tokens": 0,
             }
+        if name == "submit_vendor_invoice":
+            # A control command of the vendor portal: an invoice of a
+            # vendor made just now, sent for the login it was given just
+            # now. The import stands here: that module's own support
+            # imports this one.
+            from vendorportal.tests.raw_rows import insert_login
+
+            vendor = executed(
+                "create_vendor",
+                {"name": f"Valid Sender {number}", "trade": "plumbing"},
+                self.admin,
+            )
+            return {
+                "login_id": str(insert_login(company.id, UUID(vendor["vendor_id"]))),
+                "other_association": "A Made-up Association",
+                "invoice_number": f"VALID-{number}",
+                "invoice_date": "2025-03-10",
+                "amount_cents": 12_500,
+                "description": "Made-up work",
+            }
         if name == "log_questionnaire_draft":
             # A control command of the agents app: the draft of a lender
             # questionnaire taken in just now, which has none yet, for the

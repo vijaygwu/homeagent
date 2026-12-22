@@ -77,6 +77,8 @@ from portal.ownership import database_date
 from tenancy.context import set_company
 from tenancy.models import Association
 from vendorportal import logins as vendor_logins
+from vendorportal.tests.raw_rows import insert_login as insert_vendor_login
+from vendorportal.tests.raw_rows import submission_row
 from work.tests.support import (
     MISSING,
     QUEUE,
@@ -261,10 +263,10 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     desk = build_close_desk(world, name="Thing Close Desk")
     # Work of every other kind: an open bill and an approved one, a month
     # that is ready to close, a violation that waits for a notice, a
-    # photograph that needs a person, an owner's email and an owner's
-    # question that are not finished, and, with the desk's two statements
+    # photograph that needs a person, an owner's email, an owner's
+    # question and a vendor's invoice that are not finished, and, with the desk's two statements
     # that are not reconciled, the office's closed January that has no
-    # packet and the fixture's email, an item of each of the ten.
+    # packet and the fixture's email, an item of each kind.
     billed = new_books(admin, operating=100_000)
     new_bill(admin, billed, company.vendor_id, 1_100, "2025-03-10")
     approve(
@@ -317,6 +319,9 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             company.unit_ids[0],
         ),
     )
+    # The invoice a vendor sent that is not finished.
+    sender = insert_vendor_login(company.id, company.vendor_id)
+    insert("vendor_submission", submission_row(company.id, sender, company.vendor_id))
     # A second vendor with an address, made after the inbox's: the newest
     # vendor with an address is never the one the first email is from.
     executed(
@@ -504,6 +509,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
     }
     assert shown[5]["thing"] == {
@@ -532,10 +538,11 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "photograph_id": None,
             "violation_id": None,
             "question_id": None,
+            "submission_id": None,
         },
     }
     assert [entry["period"] for entry in shown] == [None] * 11
-    # An item of every other kind has no thing, and each of the ten kinds
+    # An item of every other kind has no thing, and each kind
     # has an item here.
     for kind in body["kinds"]:
         if kind["kind"] != "proposal":
@@ -2012,6 +2019,39 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         target=thing_target("owner_question", question_id=closed_question),
     )
 
+    # --- The invoices vendors send -----------------------------------------------------
+    # One a vendor of its own sent from the portal, returned by a person:
+    # the vendor, the number and the amount, and no text either typed.
+    sending = _call(
+        "create_vendor", {"name": "Sender of Things", "trade": "plumbing"}, admin
+    )
+    assert sending.result is not None
+    returned = did(
+        "submit_vendor_invoice",
+        {
+            "login_id": str(
+                insert_vendor_login(company.id, UUID(sending.result["vendor_id"]))
+            ),
+            "other_association": "A typed place",
+            "invoice_number": "THINGS-SENT",
+            "invoice_date": "2025-03-10",
+            "amount_cents": 4_200,
+            "description": "Made-up work",
+        },
+        system,
+    )["submission_id"]
+    did(
+        "return_vendor_submission",
+        {"submission_id": returned, "reason": "Not ours."},
+    )
+    expected["submit_vendor_invoice"] = expected["return_vendor_submission"] = thing(
+        "vendor_submission",
+        name="Sender of Things",
+        invoice_number="THINGS-SENT",
+        amount_cents=4_200,
+        target=thing_target("vendor_submission", submission_id=returned),
+    )
+
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.
     assert set(ids) == set(expected)
@@ -2022,7 +2062,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for name, entry_id in ids.items():
         assert entries[entry_id]["command_name"] == name
         assert entries[entry_id]["thing"] == expected[name], name
-    # The twenty-one kinds, each held by an entry here.
+    # The twenty-two kinds, each held by an entry here.
     assert {named["kind"] for named in expected.values()} == {
         "bill",
         "bank_month",
@@ -2045,6 +2085,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "violation",
         "owner_email",
         "owner_question",
+        "vendor_submission",
     }
 
     # The entry the approval wrote for the stored command has no key: it

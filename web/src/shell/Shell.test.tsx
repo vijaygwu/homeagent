@@ -31,6 +31,7 @@ const EMAIL_ID = "01960000-0000-7000-8000-0000000000e2";
 const OWNER_EMAIL_ID = "01960000-0000-7000-8000-0000000000e3";
 // A made-up id of a question an owner asked in the portal.
 const OWNER_QUESTION_ID = "01960000-0000-7000-8000-0000000000e4";
+const SUBMISSION_ID = "01960000-0000-7000-8000-0000000000f6";
 const VENDOR_ID = "01960000-0000-7000-8000-0000000000e1";
 // A made-up run's id: its kind, a colon and the id of the row it is read from.
 const RUN_ID = "invoice-coding:01960000-0000-7000-8000-0000000000f1";
@@ -91,7 +92,7 @@ const TAB_LINKS = [
   ["Inspections", `${UNDER}/inspections`],
 ];
 
-// The thirty-four routes of the staff app that draw a page inside the shell:
+// The thirty-six routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -159,6 +160,15 @@ const ROUTES: [string, string, string | null, string][] = [
   ["/invoices", "Invoice inbox", null, "Invoice inbox"],
   // An email is under the inbox's address, and has its place.
   [`/invoices/${EMAIL_ID}`, "Invoice inbox", null, "Invoice inbox"],
+  // The inbox's second tab, and an invoice a vendor sent, which has its
+  // place (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+  ["/invoices/from-vendors", "Invoice inbox", null, "Invoice inbox"],
+  [
+    `/invoices/from-vendors/${SUBMISSION_ID}`,
+    "Invoice inbox",
+    null,
+    "Invoice inbox",
+  ],
   ["/questionnaires", "Lender questionnaires", null, "Lender questionnaires"],
   // A questionnaire is under the list's address, and has its place.
   [
@@ -277,7 +287,13 @@ test.each(ROUTES)(
     const tabs = screen.queryByRole("navigation", { name: "Association" });
     if (tab === null) {
       expect(tabs).toBeNull();
-      expect(screen.getAllByRole("navigation")).toHaveLength(1);
+      // The inbox has two tabs of its own, inside `main`, and no other page
+      // without an association has a second row of links.
+      expect(
+        screen
+          .getAllByRole("navigation")
+          .map((one) => one.getAttribute("aria-label")),
+      ).toEqual(place === "Invoice inbox" ? ["Main", "Invoices"] : ["Main"]);
     } else {
       expect(tabs).not.toBeNull();
       const found = tabs as HTMLElement;
@@ -530,7 +546,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(34);
+  expect(ROUTES).toHaveLength(36);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);
@@ -1914,4 +1930,71 @@ test("the eighth link is Owner questions, with the count of what is not finished
   const bare = within(side()).getByRole("link", { name: "Owner questions" });
   expect(bare.querySelector("span.place-count")).toBeNull();
   expect(bare.hasAttribute("aria-describedby")).toBe(false);
+});
+
+// --- What vendors sent (docs/specs/m3-6-a-vendor-sends-an-invoice.md) ------
+
+// protects=M3-6, "What the staff see" and criterion 13: the count beside Invoice inbox is the sum of the two that wait there, the invoice emails and the invoices vendors sent; each of the inbox's two tabs, Email and From vendors, shows its own; a tab keeps its name and its count is its description; a count of zero is drawn on neither; and the tab of the address is marked, on an opened one too;
+// fails_when=the side link shows one of the two numbers, both side by side or none where one is zero, a tab shows the sum or the other's number, a count is part of a tab's name, a zero is drawn, no tab or both are marked, or the tabs make the shell's reading asked again;
+// no_claim=the reading is stubbed and every other request but the session's is answered 500, so each page shows its failed state. That the numbers are what the two lists show is the server's test.
+test("the inbox's link counts its two tabs together, and each tab its own", async () => {
+  const { queryClient } = await import("../api/client");
+  const numbers = {
+    work: 0,
+    questionnaires: 0,
+    owner_emails: 0,
+    owner_questions: 0,
+  };
+  const tabs = () =>
+    within(screen.getByRole("navigation", { name: "Invoices" }));
+  const own = (name: string) => {
+    const link = tabs().getByRole("link", { name });
+    const count = link.querySelector("span.tab-count");
+    return [link.getAttribute("href"), count?.firstChild?.textContent ?? null];
+  };
+  for (const [path, emails, sent, sum, mark] of [
+    ["/invoices", 2, 3, "5", "Email"],
+    [`/invoices/${EMAIL_ID}`, 2, 0, "2", "Email"],
+    ["/invoices/from-vendors", 0, 3, "3", "From vendors"],
+    [`/invoices/from-vendors/${SUBMISSION_ID}`, 2, 3, "5", "From vendors"],
+    ["/invoices/from-vendors", 0, 0, null, "From vendors"],
+  ] as const) {
+    const seen = stubWithCounts(() =>
+      json(200, {
+        ...numbers,
+        work: 9,
+        invoice_emails: emails,
+        vendor_submissions: sent,
+      }),
+    );
+    const view = renderAt(path, <App />);
+    await screen.findByRole("main");
+    await within(side()).findByText("9");
+    expect(counts().filter(([, count]) => count !== null)).toEqual([
+      ["Work", "9"],
+      ...(sum === null ? [] : [["Invoice inbox", sum]]),
+    ]);
+    expect(own("Email")).toEqual([
+      "/invoices",
+      emails === 0 ? null : String(emails),
+    ]);
+    expect(own("From vendors")).toEqual([
+      "/invoices/from-vendors",
+      sent === 0 ? null : String(sent),
+    ]);
+    expect(
+      describedBy(tabs().getByRole("link", { name: "From vendors" })),
+    ).toBe(sent === 0 ? null : `${sent} Not finished`);
+    expect(
+      tabs()
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("aria-current") === "page")
+        .map((link) => link.firstChild?.textContent),
+      path,
+    ).toEqual([mark]);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(seen.filter((request) => request === WAITING)).toEqual([WAITING]);
+    view.unmount();
+    queryClient.clear();
+  }
 });

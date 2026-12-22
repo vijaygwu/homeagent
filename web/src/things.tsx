@@ -18,6 +18,7 @@ import {
 } from "./pages/inspections/reading";
 import { ownerEmailAddress } from "./pages/owner-emails/reading";
 import { ownerQuestionAddress } from "./pages/owner-questions/reading";
+import { submissionAddress } from "./pages/vendor-submissions/reading";
 import { RULE_KIND } from "./states";
 
 export type Thing = components["schemas"]["ThingOut"];
@@ -192,5 +193,9 @@ export function thingAddress(target: ThingTarget): string {
       // An owner's question's own address, which the page's own file writes
       // (docs/specs/m4-3-homeowner-assistant.md).
       return ownerQuestionAddress(target.question_id);
+    case "vendor_submission":
+      // The own address of an invoice a vendor sent, which the page's own
+      // file writes (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+      return submissionAddress(target.submission_id);
   }
 }

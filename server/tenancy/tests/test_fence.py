@@ -237,6 +237,12 @@ FENCED_TABLES = {
     # companies and shows that neither reads the other's.
     "vendor_portal_invite": ("company_id", 0),
     "vendor_portal_user": ("company_id", 0),
+    # The invoices vendors send. The fixture gains nothing: neither command
+    # of the two is among its 57. vendorportal/tests/test_submission_tables.py
+    # holds a row of each for each of two companies and shows that neither
+    # reads the other's.
+    "vendor_submission": ("company_id", 0),
+    "vendor_submission_return": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -454,6 +460,12 @@ SAME_COMPANY_REFERENCES = {
     ("vendor_portal_invite", "invited_by_id", "staff_user"),
     ("vendor_portal_user", "vendor_id", "vendor"),
     ("vendor_portal_user", "password_invite_id", "vendor_portal_invite"),
+    # The invoices vendors send: every reference the two tables make.
+    ("vendor_submission", "login_id", "vendor_portal_user"),
+    ("vendor_submission", "vendor_id", "vendor"),
+    ("vendor_submission", "association_id", "association"),
+    ("vendor_submission_return", "submission_id", "vendor_submission"),
+    ("vendor_submission_return", "staff_user_id", "staff_user"),
 }
 
 

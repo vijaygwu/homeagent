@@ -207,6 +207,7 @@ def test_a_proposed_notice_is_a_proposal_that_leads_to_its_violation(
             "photograph_id": None,
             "violation_id": str(followed),
             "question_id": None,
+            "submission_id": None,
         },
         "thing": {
             "kind": "violation",
@@ -234,6 +235,7 @@ def test_a_proposed_notice_is_a_proposal_that_leads_to_its_violation(
                 "photograph_id": None,
                 "violation_id": str(followed),
                 "question_id": None,
+                "submission_id": None,
             },
         },
     }
