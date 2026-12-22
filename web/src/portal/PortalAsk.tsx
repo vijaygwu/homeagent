@@ -72,6 +72,7 @@ function refusal(
 // What the page says where a press of "Ask a person" was not carried out.
 const PRESS_NOT_NEEDED =
   "This question has changed since you opened the page. It is shown here as it is now.";
+const PRESS_GONE = "The question you opened is no longer shown to you.";
 const PRESS_UNKNOWN =
   "We could not confirm that a person was asked. Try again: it will not be sent twice.";
 
@@ -270,9 +271,16 @@ function AskForm({
  * server stores the press once, however often it is sent. */
 function AskPerson({
   questionId,
+  onPress,
+  onSettled,
   onSignedOut,
 }: {
   questionId: string;
+  /** A press is on its way: what an earlier one came to is not said. */
+  onPress: () => void;
+  /** The server's answer changes the question, which is then read again and
+   * mostly shown without this button: what is said of it stands above. */
+  onSettled: (changed: boolean) => void;
   onSignedOut: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -289,6 +297,7 @@ function AskPerson({
     sending.current = true;
     setAway(true);
     setProblem(null);
+    onPress();
     try {
       const { data, response } = await portalApi.POST(
         "/api/portal/questions/{question_id}/person",
@@ -302,10 +311,10 @@ function AskPerson({
         await portalApi.GET("/api/auth/csrf").catch(() => undefined);
       }
       const changed = response.status === 409 || response.status === 404;
-      if (data === undefined) {
-        setProblem(changed ? PRESS_NOT_NEEDED : PRESS_UNKNOWN);
-      }
-      if (data !== undefined || changed) {
+      if (data === undefined && !changed) {
+        setProblem(PRESS_UNKNOWN);
+      } else {
+        onSettled(data === undefined);
         await queryClient.invalidateQueries({ queryKey: QUESTIONS_KEY });
       }
     } catch {
@@ -337,15 +346,30 @@ function AskPerson({
 function Question({
   question,
   company,
+  changed,
+  onChanged,
   onSignedOut,
 }: {
   question: PortalQuestion;
   company: string;
+  /** A press found that the question was not what the page showed. */
+  changed: boolean;
+  onChanged: (changed: boolean) => void;
   onSignedOut: () => void;
 }) {
-  const { state, answer, reply } = question;
+  const { state, answer, reply, may_ask_for_a_person: mayAsk } = question;
+  const item = useRef<HTMLLIElement>(null);
+  // A press was answered: once its button is gone, the keyboard's place is
+  // put on the question.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!mayAsk && settled.current) {
+      settled.current = false;
+      item.current?.focus();
+    }
+  }, [mayAsk]);
   return (
-    <li>
+    <li ref={item} tabIndex={-1}>
       <p className="ask-note">
         Home {question.unit.label}, asked on {dayInWords(question.asked_on)}
       </p>
@@ -360,8 +384,21 @@ function Question({
         ) : (
           <p>Sent to the staff of {company}. Their reply will be shown here.</p>
         ))}
-      {question.may_ask_for_a_person && (
-        <AskPerson questionId={question.id} onSignedOut={onSignedOut} />
+      {changed && (
+        <p className="error" role="alert">
+          {PRESS_NOT_NEEDED}
+        </p>
+      )}
+      {mayAsk && (
+        <AskPerson
+          questionId={question.id}
+          onPress={() => onChanged(false)}
+          onSettled={(was) => {
+            settled.current = true;
+            onChanged(was);
+          }}
+          onSignedOut={onSignedOut}
+        />
       )}
       {state === "closed" && (
         <p>Closed by the staff of {company} without a written reply.</p>
@@ -445,6 +482,8 @@ function Questions({
   company: string;
   onSignedOut: () => void;
 }) {
+  // The question a press found changed. It may be gone from the list.
+  const [changed, setChanged] = useState<string | null>(null);
   if (questions.isPending) {
     return <p className="status">{LOADING}</p>;
   }
@@ -458,6 +497,11 @@ function Questions({
   const items = questions.data.pages.flatMap((page) => page.items);
   return (
     <>
+      {changed !== null && !items.some(({ id }) => id === changed) && (
+        <p className="error" role="alert">
+          {PRESS_GONE}
+        </p>
+      )}
       {items.length === 0 ? (
         <p className="status">You have not asked a question yet.</p>
       ) : (
@@ -467,6 +511,8 @@ function Questions({
               key={question.id}
               question={question}
               company={company}
+              changed={changed === question.id}
+              onChanged={(was) => setChanged(was ? question.id : null)}
               onSignedOut={onSignedOut}
             />
           ))}

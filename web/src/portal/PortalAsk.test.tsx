@@ -779,6 +779,10 @@ test("Ask a person sends the question to the staff once, and the page shows it w
   release(json(200, current));
   expect(await screen.findByText(WITH_STAFF)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Ask a person" })).toBeNull();
+  // The button is gone: the keyboard's place is the question.
+  expect(document.activeElement).toBe(
+    screen.getByText(WITH_STAFF).closest("li"),
+  );
   expect(
     calls.filter(
       (one) => `${one.method} ${new URL(one.url).pathname}` === PERSON,
@@ -832,17 +836,67 @@ test("a press of Ask a person that was not carried out says so, and a 401 leads 
   await vi.waitFor(() => expect(where()).toBe(SIGN_IN));
 });
 
+test.each([
+  [
+    "was replied to",
+    409,
+    [
+      question(1, {
+        state: "answered",
+        answer: ANSWER,
+        reply: { text: "Ask at the desk.", day: "2025-03-03" },
+      }),
+    ],
+    "This question has changed since you opened the page. It is shown here as it is now.",
+  ],
+  ["is gone", 404, [], "The question you opened is no longer shown to you."],
+] as [string, number, PortalQuestion[], string][])(
+  "a press on a question that %s says so once the page shows it so",
+  async (_, status, after, words) => {
+    let items = [
+      question(1, {
+        state: "answered",
+        answer: ANSWER,
+        may_ask_for_a_person: true,
+      }),
+    ];
+    openPage({
+      [LIST]: () => json(200, page(items)),
+      [PERSON]: () => {
+        items = after;
+        return json(status, { error: "already_finished" });
+      },
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Ask a person" }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Ask a person" })).toBeNull(),
+    );
+    expect(screen.getByRole("alert").textContent).toBe(words);
+  },
+);
+
 test("a question that is looked at is asked again by itself, for two minutes and no longer, and one that is not is left", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
     let current = question(1, { state: "looking" });
-    const first = openPage({ [LIST]: () => json(200, page([current])) });
+    let fails = false;
+    const first = openPage({
+      [LIST]: () => (fails ? json(500, {}) : json(200, page([current]))),
+    });
     const readings = (of: typeof first) =>
       of.seen().filter((one) => one === FIRST_PAGE).length;
     await screen.findByText(/^Looking for an answer/);
     expect(readings(first)).toBe(1);
     await vi.advanceTimersByTimeAsync(5_100);
     expect(readings(first)).toBe(2);
+    // A reading that fails is said, and the next is still asked.
+    fails = true;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect((await screen.findByRole("alert")).textContent).toBe(NOT_LOADED);
+    expect(screen.getByText(/^Looking for an answer/)).toBeTruthy();
+    fails = false;
     current = question(1, { state: "answered", answer: ANSWER });
     await vi.advanceTimersByTimeAsync(5_000);
     expect(await screen.findByText("Amount owed: $10.00")).toBeTruthy();

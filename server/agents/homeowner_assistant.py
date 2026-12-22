@@ -672,6 +672,13 @@ def _look(
             set_company(company_id)
             agent = _agent(company_id)
             ground = _ground(question_id, prompt)
+            if isinstance(ground, str) and ground != GONE:
+                # A row is to be written: the asker's lock first, as in the
+                # third step, and then what stands is asked again. Taken
+                # after the reading's key, it could wait for a run that
+                # holds the lock and waits for the key.
+                lock_login(_question(question_id).portal_user_id)
+                ground = _ground(question_id, prompt)
             if isinstance(ground, _Ground):
                 return agent, ground
             if ground == GONE:

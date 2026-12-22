@@ -215,7 +215,8 @@ export function QuestionPane({
     }
     waitingChanged();
     const [read] = await Promise.all([question.refetch(), listChanged()]);
-    if (!whole && read.data?.draft) {
+    // After a failed reading the draft at hand is the one from before.
+    if (!whole && !read.isError && read.data?.draft) {
       setInDraft(true);
       said.say(DRAFT_STAYS);
     }
@@ -237,6 +238,10 @@ export function QuestionPane({
     }
     const [read] = await Promise.all([question.refetch(), listChanged()]);
     said.say(read.isError ? refusalWords(refused) : words);
+    if (fromDraft && !read.isError) {
+      // The button that was pressed may be gone.
+      setToHeading(true);
+    }
   }
 
   /** This person's call changed nothing, so nothing is said of what
