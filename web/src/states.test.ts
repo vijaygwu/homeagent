@@ -207,6 +207,13 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     replied: ["Replied", "green"],
     set_aside: ["Set aside", "grey"],
   },
+  // A question an owner asked in the portal
+  // (docs/specs/m4-3-homeowner-assistant.md).
+  ownerQuestion: {
+    new: ["To answer", "amber"],
+    replied: ["Replied", "green"],
+    closed: ["Closed", "grey"],
+  },
   // A vendor's invoice, on the vendor's own page, in one of the three
   // states a vendor's own view gave it
   // (docs/specs/m3-5-a-vendors-own-view.md).
@@ -248,7 +255,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(79);
+  expect(all).toHaveLength(82);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -663,6 +670,7 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "violation",
     "photograph",
     "ownerEmail",
+    "ownerQuestion",
     "vendorInvoice",
   ]);
   const tables: unknown[] = Object.values(STATES);
@@ -814,7 +822,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(79);
+  expect(ofTheTable).toHaveLength(82);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),
@@ -1371,7 +1379,9 @@ test("a drafted reply's run has come to its email's status, and its tasks' words
     text: "toString",
     colour: "grey",
   });
-  expect(code("src/states.ts").match(/"Replied"/g)).toHaveLength(1);
+  // Twice in the file: an owner's email's state, and that of a question
+  // asked in the portal, each once.
+  expect(code("src/states.ts").match(/"Replied"/g)).toHaveLength(2);
 
   // The five tasks, by their names, in a run's order.
   expect(Object.entries(REPLY_TASK)).toEqual([

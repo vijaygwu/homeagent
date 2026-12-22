@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Activate } from "./Activate";
 import { type PortalMe, portalApi } from "./client";
 import { rememberCompany, rememberedSignInPath } from "./company";
+import { PortalAsk } from "./PortalAsk";
 import { PortalDues } from "./PortalDues";
 import type { SignOut } from "./PortalHeader";
 import { PortalHome } from "./PortalHome";
@@ -215,6 +216,22 @@ function SignedPages() {
           ) : (
             // A visitor with no session is led to sign in, as from any
             // address of the portal, and from there to the owner's home.
+            <Navigate to={rememberedSignInPath()} replace />
+          )
+        }
+      />
+      <Route
+        path="ask"
+        element={
+          owner ? (
+            // A question to the company's staff, and what they replied. It
+            // leaves on a 401 as the home does.
+            <PortalAsk
+              owner={owner}
+              signOut={signOutFacts}
+              onSignedOut={leave}
+            />
+          ) : (
             <Navigate to={rememberedSignInPath()} replace />
           )
         }

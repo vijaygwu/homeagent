@@ -40,7 +40,7 @@ const ISSUES =
   /mark_email_recorded|mark_email_set_aside|mark_emails_different|Record bill|Set this email aside|Finish this email|Record as different invoices|e2e-inbox/;
 
 // protects=I2-36 and rule 9 of the piece: the browser files that were there meet the inbox they have always met, with two emails that need a person: the first run of `make check` reads `web/e2e/`, where no file issues a command of the inbox's next step, and the inbox's own file runs alone, last, by a config that changes the folder and nothing else;
-// fails_when=the inbox's browser file is put under `web/e2e/`, a file there sends one of the three commands or presses "Record bill", "Set this email aside", "Finish this email" or "Record as different invoices", the folder `web/e2e-inbox/` holds another file or none, `playwright.inbox.config.ts` sets anything but `testDir` or does not take the first config's settings, `make check` does not end with the four lines it had, then the script that has the Inspection agent read a round and that agent's own browser run, then the script that loads the owners' emails and their own browser run, then the script that loads the world's second files and the browser run of the three more kinds, then the script that has the Owner reply agent draft and that agent's own browser run, then the script that follows the violations and the browser run of the proposed notice, then the inbox's run and then `scripts/check_return_by.sh`, or runs the browser another number of times than eight;
+// fails_when=the inbox's browser file is put under `web/e2e/`, a file there sends one of the three commands or presses "Record bill", "Set this email aside", "Finish this email" or "Record as different invoices", the folder `web/e2e-inbox/` holds another file or none, `playwright.inbox.config.ts` sets anything but `testDir` or does not take the first config's settings, `make check` does not end with the four lines it had, then the script that has the Inspection agent read a round and that agent's own browser run, then the script that loads the owners' emails and their own browser run, then the script that loads the world's second files and the browser run of the three more kinds, then the script that has the Owner reply agent draft and that agent's own browser run, then the script that follows the violations and the browser run of the proposed notice, then the browser run of the owners' questions, then the inbox's run and then `scripts/check_return_by.sh`, or runs the browser another number of times than nine;
 // no_claim=the files are read as text, with their comments: a press written another way would not be seen. That Playwright then runs what they say is `make check`'s own run, whose counts the progress file records.
 test("the inbox's browser file stands outside the first run, and runs alone, last", () => {
   // The first run reads `e2e`, and nothing there issues a command of the
@@ -97,7 +97,8 @@ test("the inbox's browser file stands outside the first run, and runs alone, las
   // that drafts replies to owners' emails, its script and its own browser
   // run (docs/specs/m4-2-2-owner-reply-agent.md), then the two of a
   // violation that is followed, its script and its own browser run
-  // (docs/specs/s3-a-violation-followed.md), then the inbox's run,
+  // (docs/specs/s3-a-violation-followed.md), then the run of the owners'
+  // questions (docs/specs/m4-3-homeowner-assistant.md), then the inbox's run,
   // and after it one line more, the script that takes in a questionnaire
   // with a return-by day (docs/specs/w1-when-it-is-due.md), which is the
   // last: every browser file meets the questionnaires it always met.
@@ -107,7 +108,7 @@ test("the inbox's browser file stands outside the first run, and runs alone, las
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-16)).toEqual([
+  expect(lines.slice(-17)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -122,13 +123,14 @@ test("the inbox's browser file stands outside the first run, and runs alone, las
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-replies.config.ts",
     "scripts/check_violation_follow.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.violations.config.ts",
+    "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts",
     "scripts/check_return_by.sh",
   ]);
-  // Eight runs of the browser in all, and the inbox's is the last of
+  // Nine runs of the browser in all, and the inbox's is the last of
   // them: the one line after it runs no browser.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(8);
+  expect(runs).toHaveLength(9);
   expect(lines.at(-2)).toBe(runs.at(-1));
   expect(lines.at(-1)).toBe("scripts/check_return_by.sh");
   // The check sees what it looks for.

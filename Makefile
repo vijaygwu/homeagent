@@ -113,6 +113,7 @@ check:
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-replies.config.ts
 	scripts/check_violation_follow.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.violations.config.ts
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.owner-questions.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 	scripts/check_return_by.sh
 

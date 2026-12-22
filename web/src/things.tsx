@@ -17,6 +17,7 @@ import {
   violationAddress,
 } from "./pages/inspections/reading";
 import { ownerEmailAddress } from "./pages/owner-emails/reading";
+import { ownerQuestionAddress } from "./pages/owner-questions/reading";
 import { RULE_KIND } from "./states";
 
 export type Thing = components["schemas"]["ThingOut"];
@@ -187,5 +188,9 @@ export function thingAddress(target: ThingTarget): string {
       // An owner's email's own address, which the page's own file writes
       // (docs/specs/m4-2-1-owner-emails.md).
       return ownerEmailAddress(target.email_id);
+    case "owner_question":
+      // An owner's question's own address, which the page's own file writes
+      // (docs/specs/m4-3-homeowner-assistant.md).
+      return ownerQuestionAddress(target.question_id);
   }
 }

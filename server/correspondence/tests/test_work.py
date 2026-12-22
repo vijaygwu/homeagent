@@ -72,6 +72,7 @@ def _item(email_id: UUID, date: str, title: str | None) -> dict[str, Any]:
             "round_id": None,
             "photograph_id": None,
             "violation_id": None,
+            "question_id": None,
         },
         "thing": None,
         "total_cents": None,
@@ -88,7 +89,7 @@ def test_an_email_that_is_not_finished_is_an_item_and_a_finished_one_is_none(
     that is, and an item carries names and values: no association, the
     subject as its title, the received day, and a target of the page
     `owner_email` with the email's id;
-    fails_when=the kind `owner_email` is not the last of the ten kinds;
+    fails_when=the kind `owner_email` is not the tenth of the eleven kinds;
     a replied email or one set aside is an item, or a new one is none;
     the kind's count is not the number of its items; an item holds
     another name than the twelve or another value than those written
@@ -109,7 +110,7 @@ def test_an_email_that_is_not_finished_is_an_item_and_a_finished_one_is_none(
 
     body = queue_of(client, scope="all")
 
-    assert [kind["kind"] for kind in body["kinds"]][-1] == "owner_email"
+    assert [kind["kind"] for kind in body["kinds"]][9] == "owner_email"
     assert kind_of(body) == {
         "kind": "owner_email",
         "count": 2,
@@ -323,12 +324,12 @@ def test_the_count_beside_the_link_is_the_number_the_list_shows_as_not_finished(
     `owner_emails` is the number the list of owners' emails shows under
     **Not finished**, by that page's own rule, and `work` grows by one
     for each such email;
-    fails_when=the answer holds another key than the four; for any of
+    fails_when=the answer holds another key than the five; for any of
     the four roles `owner_emails` is not the number of rows the list
     gives under `status=waiting`, every page counted, as when every email
     is counted or a finished one; `work` does not grow by exactly the
-    emails that wait, or is not the sum of the queue's ten counts; either
-    of the two other counts moves; a finished email is still counted;
+    emails that wait, or is not the sum of the queue's eleven counts; any
+    of the three other counts moves; a finished email is still counted;
     anything of company B is counted, or company B counts company A's;
     or the count does not follow when the name the reading reads for its
     rule is replaced;
@@ -372,6 +373,7 @@ def test_the_count_beside_the_link_is_the_number_the_list_shows_as_not_finished(
         "invoice_emails": 1,
         "questionnaires": 0,
         "owner_emails": 5,
+        "owner_questions": 0,
     }
 
     # Finishing one takes it from both counts.
@@ -388,6 +390,7 @@ def test_the_count_beside_the_link_is_the_number_the_list_shows_as_not_finished(
         "invoice_emails": 1,
         "questionnaires": 0,
         "owner_emails": 3,
+        "owner_questions": 0,
     }
     assert len(every_page(reader, 2, status="waiting")) == 3
 

@@ -415,9 +415,9 @@ test("a board that could not be loaded says so, and a name is shown as text", as
   ).toHaveLength(2);
 });
 
-// protects=W-11: on the board the side navigation holds the ten links and marks Today, and there are no tabs of an association;
+// protects=W-11: on the board the side navigation holds the eleven links and marks Today, and there are no tabs of an association;
 // fails_when=Today is not the one link marked at /today, with a scope in the address or without, or the tabs are drawn;
-// no_claim=the ten links, their order and their icons at every other route are held by the shell's own test.
+// no_claim=the eleven links, their order and their icons at every other route are held by the shell's own test.
 test.each(["/today", "/today?scope=all", "/today?scope=mine"])(
   "%s is drawn in the shell with Today marked",
   async (path) => {
@@ -437,6 +437,7 @@ test.each(["/today", "/today?scope=all", "/today?scope=mine"])(
       "Invoice inbox",
       "Lender questionnaires",
       "Owner emails",
+      "Owner questions",
       "Agents",
       "Audit log",
       "Staff",

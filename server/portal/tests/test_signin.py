@@ -62,6 +62,14 @@ OWNER_ENDPOINTS = (
     ("get", "/api/portal/units/{unit_id}/activity"),
     ("get", "/api/portal/associations/{association_id}/assessments"),
 )
+# The three of the questions an owner asks
+# (docs/specs/m4-3-homeowner-assistant.md), which need that session too. What
+# each answers its owner is held in assistant/tests/.
+QUESTION_ENDPOINTS = (
+    ("get", "/api/portal/questions"),
+    ("post", "/api/portal/questions"),
+    ("get", "/api/portal/questions/{question_id}"),
+)
 # The two operations outside /api/portal/ that need no session at all.
 OPEN_TO_ALL = {("get", "/api/auth/csrf"), ("post", "/api/auth/login")}
 
@@ -646,6 +654,7 @@ def test_sessions_do_not_cross(world: World) -> None:
     assert len(staff_side) >= len(commands) + 12
     assert OPEN_TO_ALL <= set(operations)
     assert set(OWNER_ENDPOINTS) <= set(operations)
+    assert set(QUESTION_ENDPOINTS) <= set(operations)
 
     # With an owner's session: every staff operation answers 401.
     owner_client = signed_in(owner.company_id, owner.email)
@@ -666,10 +675,10 @@ def test_sessions_do_not_cross(world: World) -> None:
         response = _call(staff_client, method, path, ids)
         assert response.status_code != 401, (method, path)
 
-    # With a staff session: the five owner endpoints answer 401.
+    # With a staff session: the eight owner endpoints answer 401.
     for role in ("admin", "read_only"):
         staff_client = world.client(role)
-        for method, path in OWNER_ENDPOINTS:
+        for method, path in (*OWNER_ENDPOINTS, *QUESTION_ENDPOINTS):
             response = _call(staff_client, method, path, ids)
             assert response.status_code == 401, (role, method, path)
             assert response.json() == UNAUTHORIZED, (role, method, path)
@@ -680,10 +689,12 @@ def test_sessions_do_not_cross(world: World) -> None:
         if path == "/api/portal/logout":
             continue
         assert _call(owner_client, method, path, ids).status_code == 200, path
+    for method, path in QUESTION_ENDPOINTS:
+        assert _call(owner_client, method, path, ids).status_code != 401, path
 
     # No session at all: 401 from every operation that needs one.
     nobody = ApiClient()
-    for method, path in [*staff_side, *OWNER_ENDPOINTS]:
+    for method, path in [*staff_side, *OWNER_ENDPOINTS, *QUESTION_ENDPOINTS]:
         assert _call(nobody, method, path, ids).status_code == 401, (method, path)
 
 
@@ -699,14 +710,17 @@ def test_every_portal_answer_is_marked_not_to_be_stored(world: World) -> None:
         "invite_id": invite(world.admin, owner.person_id),
         "unit_id": owner.unit_id,
         "association_id": world.association_id,
+        # No question of the owner's: its answer is a 404, marked as well.
+        "question_id": uuid4(),
     }
     marked = [
         (method, path)
         for method, path in _operations()
         if path.startswith("/api/portal/")
     ]
-    assert set(OWNER_ENDPOINTS) < set(marked)
-    assert {path for _, path in marked} - {path for _, path in OWNER_ENDPOINTS} == {
+    owners = {*OWNER_ENDPOINTS, *QUESTION_ENDPOINTS}
+    assert owners < set(marked)
+    assert {path for _, path in marked} - {path for _, path in owners} == {
         "/api/portal/invite",
         "/api/portal/activate",
         "/api/portal/login",
@@ -741,7 +755,7 @@ def test_every_portal_answer_is_marked_not_to_be_stored(world: World) -> None:
     # Each kind of answer was among them.
     assert answered["nobody"] == {401, 403, 422}
     assert answered["staff"] == {200, 401, 403, 422}
-    assert answered["owner"] == {200, 204, 401, 403, 422}
+    assert answered["owner"] == {200, 204, 401, 403, 404, 422}
     # A unit that is not the owner's, and a body that is not JSON at all.
     again = signed_in(owner.company_id, owner.email)
     missing = again.get(f"/api/portal/units/{uuid4()}/activity")

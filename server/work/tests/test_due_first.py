@@ -397,7 +397,7 @@ def test_the_queue_takes_no_day_and_asks_as_often(inbox: Inbox) -> None:
     whatever the number of associations, due days and return-by days;
     fails_when=the queue's answer follows an `on` it is handed, its
     parameters gain a day, an item gains a name for what is overdue, the
-    board's answer or one of the shell's four counts moves when a due day
+    board's answer or one of the shell's five counts moves when a due day
     is recorded, the queue sends a statement more with ten associations
     that hold bills than with two, a statement more once due days and
     return-by days are stored, more than one statement for the bills of a
@@ -447,7 +447,7 @@ def test_the_queue_takes_no_day_and_asks_as_often(inbox: Inbox) -> None:
     queue_before = queue(client, scope="all")
 
     # Due days for four of the six bills, one of them twice: the board
-    # and the four counts of the shell are as they were, and the queue's
+    # and the five counts of the shell are as they were, and the queue's
     # counts and totals too.
     for one, due_date in zip(
         bills[:4],
@@ -463,6 +463,7 @@ def test_the_queue_takes_no_day_and_asks_as_often(inbox: Inbox) -> None:
         "invoice_emails",
         "questionnaires",
         "owner_emails",
+        "owner_questions",
     }
     queue_after = queue(client, scope="all")
     for kind in LINE_KINDS:

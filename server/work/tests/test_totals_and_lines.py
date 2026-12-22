@@ -24,8 +24,10 @@ from django.test.utils import CaptureQueriesContext
 from actions.tests.world import ROLES, World, table_counts, table_rows
 from agents.models import InboundEmail
 from agents.tests.support import Inbox
+from assistant.tests.raw_rows import a_login, question_row
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, staff_actor
+from correspondence.tests.raw_rows import insert
 from inspections.tests.readings_support import log_reading
 from inspections.tests.support import (
     LAWN,
@@ -172,8 +174,8 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
     `closed`: January is closed and has no packet.
 
     And in the fixture's first association, which is the admin's: one
-    violation that waits for a notice, and one photograph that needs a
-    person.
+    violation that waits for a notice, one photograph that needs a person
+    and one question an owner asked that nobody has finished.
     """
     world = inbox.world
     admin = world.admin
@@ -222,6 +224,17 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
             "body": "Hello,\n\nWhen is the gate mended?\n\nA made-up owner",
         },
         admin,
+    )
+    # A question an owner of the fixture's first association asked in the
+    # portal, about its home, that nobody has finished.
+    insert(
+        "owner_question",
+        question_row(
+            world.company.id,
+            a_login(world.company.id),
+            world.company.association_ids[0],
+            world.company.unit_ids[0],
+        ),
     )
     return {
         "admins": admins.association_id,
@@ -278,6 +291,8 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "photograph_to_look_at": 1,
         # The one owner's email, of no association.
         "owner_email": 1,
+        # The one question an owner of the fixture's first association asked.
+        "owner_question": 1,
     }
     assert list(body["totals"]) == KINDS
     # Each kind: the sum over the squares, and the items of no association.
@@ -310,6 +325,7 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "violation_to_notice": 1,
         "photograph_to_look_at": 1,
         "owner_email": 1,
+        "owner_question": 1,
     }
     assert mine["unplaced"] == 5
     assert sum(mine["totals"].values()) == (

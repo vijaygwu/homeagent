@@ -44,12 +44,13 @@ name, by the one rule of `audit/things.py`.
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
 
-The six statuses an item rests on are each worked out by the app that
+The seven statuses an item rests on are each worked out by the app that
 owns them, and by nothing here: a bill's by `ledger/status.py`, whether a
 reconciliation is current by the same module, an email's by
 `agents/api.py`, a violation's and a photograph's state by
 `inspections/status.py`, and an owner's email's by
-`correspondence/status.py`.
+`correspondence/status.py`. An owner's question asked in the portal is new
+by the one rule of `assistant/status.py`.
 `month_to_close` says a month looks ready; `close_period` still decides.
 
 Every query runs inside the company's fence and filters by nothing of its
@@ -80,6 +81,8 @@ from agents.models import (
     LenderQuestionnaire,
     QuestionnaireDraft,
 )
+from assistant.models import OwnerQuestion
+from assistant.status import owner_questions_not_finished
 from audit.things import Call, Thing, things_of
 from correspondence.models import OwnerEmail, OwnerReplyDraft
 from correspondence.status import owner_emails_to_answer
@@ -111,8 +114,11 @@ PHOTOGRAPH_TO_LOOK_AT = "photograph_to_look_at"
 # The owners' emails a person writes the reply to
 # (docs/specs/m4-2-1-owner-emails.md, docs/specs/m4-2-2-owner-reply-agent.md).
 OWNER_EMAIL = "owner_email"
+# The questions owners asked in the portal that no person has finished
+# (docs/specs/m4-3-homeowner-assistant.md).
+OWNER_QUESTION = "owner_question"
 
-# The ten kinds, in the order the queue gives them.
+# The eleven kinds, in the order the queue gives them.
 KINDS = (
     "proposal",
     "invoice_email",
@@ -124,6 +130,7 @@ KINDS = (
     VIOLATION_TO_NOTICE,
     PHOTOGRAPH_TO_LOOK_AT,
     OWNER_EMAIL,
+    OWNER_QUESTION,
 )
 
 # How many items of a kind the queue holds. The count beside them is exact.
@@ -220,6 +227,9 @@ class Item:
     round_id: UUID | None = None
     photograph_id: UUID | None = None
     violation_id: UUID | None = None
+    # The question an owner asked in the portal, for the page
+    # `owner_question`. None for every other item.
+    question_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -492,6 +502,52 @@ def _first_owner_emails() -> list[Item]:
         for email_id, received_date, subject in _waiting_owner_emails()
         .order_by("received_date", "id")
         .values_list("id", "received_date", "subject")[:QUEUE_LIMIT]
+    ]
+
+
+# --- Owners' questions -----------------------------------------------------------
+
+
+def _waiting_owner_questions(scope: Scope) -> QuerySet[OwnerQuestion]:
+    """The questions of the scope's associations that no person has
+    finished, by the one rule of `assistant/status.py`. A question belongs
+    to the association of the home it is about."""
+    return _of_scope(
+        OwnerQuestion.objects.filter(owner_questions_not_finished()), scope
+    )
+
+
+def _owner_question_counts(scope: Scope) -> Counter[UUID]:
+    """How many of them wait, by association: one statement."""
+    return Counter(
+        {
+            row["association_id"]: row["waiting"]
+            for row in _waiting_owner_questions(scope)
+            .values("association_id")
+            .annotate(waiting=Count("id"))
+        }
+    )
+
+
+def _first_owner_questions(scope: Scope) -> list[Item]:
+    """The first of them, oldest day first and then by id: one statement.
+    An item's title is the label of the home. Nothing of the question's
+    text or of who asked is read."""
+    return [
+        Item(
+            kind=OWNER_QUESTION,
+            date=asked_on,
+            row_id=question_id,
+            association_id=association_id,
+            title=label,
+            page="owner_question",
+            question_id=question_id,
+        )
+        for question_id, asked_on, association_id, label in _waiting_owner_questions(
+            scope
+        )
+        .order_by("asked_on", "id")
+        .values_list("id", "asked_on", "association_id", "unit__label")[:QUEUE_LIMIT]
     ]
 
 
@@ -921,7 +977,7 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 
 def queue(scope: Scope) -> list[KindItems]:
-    """The ten kinds in order, each with its exact count and its first
+    """The eleven kinds in order, each with its exact count and its first
     QUEUE_LIMIT items, oldest date first and then by id; of the proposals
     those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
@@ -966,6 +1022,10 @@ def queue(scope: Scope) -> list[KindItems]:
             # none: two statements, a count and the first few.
             count = _waiting_owner_emails().count() if scope.unplaced else 0
             items = _first_owner_emails() if scope.unplaced else []
+        elif kind == OWNER_QUESTION:
+            # Two statements, a count and the first few.
+            count = _waiting_owner_questions(scope).count()
+            items = _first_owner_questions(scope)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -1000,6 +1060,8 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
         add(VIOLATION_TO_NOTICE, association_id, waiting)
     for association_id, _, _, waiting in photograph_rows(scope):
         add(PHOTOGRAPH_TO_LOOK_AT, association_id, waiting)
+    for association_id, waiting in _owner_question_counts(scope).items():
+        add(OWNER_QUESTION, association_id, waiting)
     books = _books(scope, months)
     for item in (*_bank_items(books), *_month_items(books), *_packet_items(books)):
         if item.association_id is not None:

@@ -41,6 +41,7 @@ from agents.tests.close_support import preparations, proposals_of
 from agents.tests.lender_support import build_desk
 from agents.tests.report_support import build_office
 from agents.tests.support import Inbox, plain_body
+from assistant.tests.raw_rows import a_login, question_row
 from audit import things
 from audit.models import AuditEntry
 from conftest import (
@@ -51,6 +52,7 @@ from conftest import (
     executed,
     run_command,
 )
+from correspondence.tests.raw_rows import insert
 from inspections.tests.readings_support import (
     closing_payload,
     log_reading,
@@ -70,6 +72,8 @@ from ledger.tests.books import books_of, new_books
 from ledger.tests.closing import close
 from ledger.tests.payments import approve, new_bill
 from portal import logins
+from portal.models import PortalUser
+from portal.ownership import database_date
 from tenancy.context import set_company
 from tenancy.models import Association
 from vendorportal import logins as vendor_logins
@@ -257,10 +261,10 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     desk = build_close_desk(world, name="Thing Close Desk")
     # Work of every other kind: an open bill and an approved one, a month
     # that is ready to close, a violation that waits for a notice, a
-    # photograph that needs a person, an owner's email that is not
-    # finished, and, with the desk's two statements that are not
-    # reconciled, the office's closed January that has no packet and the
-    # fixture's email, an item of each of the nine.
+    # photograph that needs a person, an owner's email and an owner's
+    # question that are not finished, and, with the desk's two statements
+    # that are not reconciled, the office's closed January that has no
+    # packet and the fixture's email, an item of each of the ten.
     billed = new_books(admin, operating=100_000)
     new_bill(admin, billed, company.vendor_id, 1_100, "2025-03-10")
     approve(
@@ -302,6 +306,16 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "body": "Hello,\n\nWhen is the gate mended?\n\nA made-up owner",
         },
         admin,
+    )
+    # The owner's question that is not finished, about the fixture's home.
+    insert(
+        "owner_question",
+        question_row(
+            company.id,
+            a_login(company.id),
+            company.association_ids[0],
+            company.unit_ids[0],
+        ),
     )
     # A second vendor with an address, made after the inbox's: the newest
     # vendor with an address is never the one the first email is from.
@@ -489,6 +503,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "round_id": None,
             "photograph_id": None,
             "violation_id": None,
+            "question_id": None,
         },
     }
     assert shown[5]["thing"] == {
@@ -516,10 +531,11 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "round_id": None,
             "photograph_id": None,
             "violation_id": None,
+            "question_id": None,
         },
     }
     assert [entry["period"] for entry in shown] == [None] * 11
-    # An item of every other kind has no thing, and each of the nine kinds
+    # An item of every other kind has no thing, and each of the ten kinds
     # has an item here.
     for kind in body["kinds"]:
         if kind["kind"] != "proposal":
@@ -1959,6 +1975,43 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         target=thing_target("owner_email", email_id=drafted),
     )
 
+    # --- The owners' questions --------------------------------------------------------
+    # Two questions Tess Thing asked in the portal about T-7, with the login
+    # turned on again for them: the home and the day it was asked, which is
+    # the database's, and nothing of a text. One is replied to and one is
+    # closed; the second is asked through `_call`, since `did` takes a
+    # command's name once.
+    _call("set_portal_access", {"person_id": person_id, "active": True}, admin)
+    about = {
+        "portal_user_id": str(PortalUser.objects.get(person_id=person_id).id),
+        "unit_id": unit_id,
+    }
+    replied_to = did(
+        "ask_owner_question", {**about, "text": "May I keep a second cat?"}, system
+    )["question_id"]
+    did(
+        "reply_to_owner_question",
+        {"question_id": replied_to, "reply": "Yes, two cats are allowed."},
+    )
+    expected["ask_owner_question"] = expected["reply_to_owner_question"] = thing(
+        "owner_question",
+        home="T-7",
+        day=str(database_date()),
+        target=thing_target("owner_question", question_id=replied_to),
+    )
+    second_asked = _call(
+        "ask_owner_question", {**about, "text": "Is the gate mended?"}, system
+    )
+    assert second_asked.result is not None
+    closed_question = second_asked.result["question_id"]
+    did("close_owner_question", {"question_id": closed_question})
+    expected["close_owner_question"] = thing(
+        "owner_question",
+        home="T-7",
+        day=str(database_date()),
+        target=thing_target("owner_question", question_id=closed_question),
+    )
+
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.
     assert set(ids) == set(expected)
@@ -1969,7 +2022,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for name, entry_id in ids.items():
         assert entries[entry_id]["command_name"] == name
         assert entries[entry_id]["thing"] == expected[name], name
-    # The twenty kinds, each held by an entry here.
+    # The twenty-one kinds, each held by an entry here.
     assert {named["kind"] for named in expected.values()} == {
         "bill",
         "bank_month",
@@ -1991,6 +2044,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "inspection_photograph",
         "violation",
         "owner_email",
+        "owner_question",
     }
 
     # The entry the approval wrote for the stored command has no key: it

@@ -11,6 +11,8 @@ export type PortalUnit = components["schemas"]["PortalUnitOut"];
 export type PortalUnits = components["schemas"]["PortalUnitsOut"];
 export type ActivityItem = components["schemas"]["ActivityItemOut"];
 export type ActivityPage = components["schemas"]["ActivityPage"];
+export type PortalQuestion = components["schemas"]["PortalQuestionOut"];
+export type PortalQuestionPage = components["schemas"]["PortalQuestionPage"];
 
 // The token is read on every request, never cached: it changes at sign-in.
 const sendCsrfToken: Middleware = {

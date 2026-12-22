@@ -1050,6 +1050,7 @@ test("the owner's home says what it said before the look", async () => {
   const columns = ["Activity", "Date", "Description", "Charge", "Payment"];
   expect(mainText()).toBe(
     [
+      "Ask a question",
       "101, 101 Alder Way",
       "Alder Association 1",
       "Where the assessments go",

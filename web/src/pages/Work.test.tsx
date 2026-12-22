@@ -53,6 +53,7 @@ const KINDS: Kind[] = [
 // Two emails, by the ids their addresses hold.
 const EMAIL_ID = "01960000-0000-7000-8000-0000000000c1";
 const OTHER_EMAIL_ID = "01960000-0000-7000-8000-0000000000c2";
+const QUESTION_ID = "01960000-0000-7000-8000-0000000000c3";
 
 function target(page: Target["page"], fields: Partial<Target> = {}): Target {
   return {
@@ -66,6 +67,7 @@ function target(page: Target["page"], fields: Partial<Target> = {}): Target {
     round_id: null,
     photograph_id: null,
     violation_id: null,
+    question_id: null,
     ...fields,
   };
 }
@@ -578,16 +580,17 @@ test("work that could not be loaded says so, and an item is shown as text", asyn
   expect(main.querySelector("b, script")).toBeNull();
 });
 
-// protects=U4-17: a target is turned into the one address of the eleven that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
+// protects=U4-17: a target is turned into the one address of the twelve that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
 // fails_when=an address lacks the association, the status, the month, the bank account, the questionnaire or the email its page reads, holds one it does not, or ends in `null`; an email's row leads to the list of the inbox, a drafted report's to every draft of its association or a packet's to the list of packets where the target names the thing; a step of a close leads elsewhere than to the close desk of its association; or a target `audit` is given an address;
 // no_claim=the function alone; the browser test follows an email's link and a line of bills against the real pages, and no browser test meets a proposal that waits.
-test("a target is one of eleven pages, ten of them with an address", () => {
+test("a target is one of twelve pages, eleven of them with an address", () => {
   const all: Partial<Target> = {
     association_id: ASSOCIATION_ID,
     period: "2025-03",
     bank_account_id: ACCOUNT_ID,
     status: "approved",
     questionnaire_id: QUESTIONNAIRE_ID,
+    question_id: QUESTION_ID,
     email_id: EMAIL_ID,
   };
   const under = `/associations/${ASSOCIATION_ID}`;
@@ -653,6 +656,7 @@ test("a target is one of eleven pages, ten of them with an address", () => {
     "close",
     "inspections",
     "owner_email",
+    "owner_question",
   ];
   const reads: Record<Target["page"], string[]> = {
     invoices: [EMAIL_ID],
@@ -666,12 +670,14 @@ test("a target is one of eleven pages, ten of them with an address", () => {
     close: [ASSOCIATION_ID],
     inspections: [ASSOCIATION_ID, "approved"],
     owner_email: [EMAIL_ID],
+    owner_question: [QUESTION_ID],
   };
   const values = [
     ASSOCIATION_ID,
     ACCOUNT_ID,
     QUESTIONNAIRE_ID,
     EMAIL_ID,
+    QUESTION_ID,
     "2025-03",
     "approved",
   ];
@@ -800,7 +806,7 @@ test.each([
       .filter((link) => link.getAttribute("aria-current") === "page")
       .map((link) => link.textContent),
   ).toEqual(["Work"]);
-  expect(within(side).getAllByRole("link")).toHaveLength(10);
+  expect(within(side).getAllByRole("link")).toHaveLength(11);
   expect(screen.queryByRole("navigation", { name: "Association" })).toBeNull();
   expect(screen.getAllByRole("main")).toHaveLength(1);
 });
@@ -1464,6 +1470,7 @@ function shownAt(
     round_id: null,
     photograph_id: null,
     violation_id: null,
+    question_id: null,
     ...fields,
   };
 }

@@ -118,6 +118,19 @@ export function OwnerEmailsIcon() {
   );
 }
 
+/** A house with a question beside it, drawn and not written: the questions
+ * owners asked in the portal. */
+export function OwnerQuestionsIcon() {
+  return (
+    <Icon>
+      <path d="M3.5 11 10 5.5l4 3.4" />
+      <path d="M5.5 9.6v8.9h7" />
+      <path d="M15.4 12.4a2.3 2.3 0 1 1 3.4 2c-.7.4-1.2.9-1.2 1.7" />
+      <path d="M17.6 18.9v.01" />
+    </Icon>
+  );
+}
+
 /** A spark and a smaller one beside it: the agents. */
 export function AgentsIcon() {
   return (

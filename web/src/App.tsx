@@ -16,6 +16,7 @@ import { Inspections } from "./pages/Inspections";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
 import { OwnerEmails } from "./pages/owner-emails/OwnerEmails";
+import { OwnerQuestions } from "./pages/owner-questions/OwnerQuestions";
 import { Questionnaires } from "./pages/Questionnaires";
 import { SignIn } from "./pages/SignIn";
 import { Staff } from "./pages/Staff";
@@ -168,6 +169,16 @@ export function App() {
       <Route
         path="/owner-emails/:emailId"
         element={signedInPage(<OwnerEmails />)}
+      />
+      {/* The questions owners asked in the portal, and one of them open beside
+          the list (docs/specs/m4-3-homeowner-assistant.md). */}
+      <Route
+        path="/owner-questions"
+        element={signedInPage(<OwnerQuestions />)}
+      />
+      <Route
+        path="/owner-questions/:questionId"
+        element={signedInPage(<OwnerQuestions />)}
       />
       <Route path="/vendors" element={signedInPage(<Vendors />)} />
       <Route path="/vendors/:vendorId" element={signedInPage(<Vendor />)} />

@@ -84,16 +84,17 @@ def test_test_spend_is_registered_only_under_testing() -> None:
     )
 
 
-def test_control_commands_are_the_thirteen_named() -> None:
-    """The control commands are exactly the thirteen an agent can never
+def test_control_commands_are_the_fourteen_named() -> None:
+    """The control commands are exactly the fourteen an agent can never
     call: the five of the action layer, the one that logs an agent's coding,
     the one that logs an agent's draft of a lender questionnaire, the one
     that logs an agent's draft of a board report, the one that logs an
     agent's preparation of a month's close, the one that adds an inspection
     photograph, whose bytes come beside its call, the one that logs an
     agent's reading of a photograph, the one that logs a closing its runner
-    proposed, and the one that logs an agent's draft of a reply to an
-    owner's email."""
+    proposed, the one that logs an agent's draft of a reply to an
+    owner's email, and the one by which the system asks a question for an
+    owner signed in to the portal."""
     assert CONTROL_COMMANDS == {
         "set_autonomy_level",
         "set_spend_cap",
@@ -108,8 +109,9 @@ def test_control_commands_are_the_thirteen_named() -> None:
         "log_photograph_reading",
         "log_closing_proposal",
         "log_owner_reply_draft",
+        "ask_owner_question",
     }
-    assert len(CONTROL_COMMANDS) == 13
+    assert len(CONTROL_COMMANDS) == 14
     assert CONTROL_COMMANDS <= set(registered_commands())
 
 

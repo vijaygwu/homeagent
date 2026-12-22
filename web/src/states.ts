@@ -164,6 +164,21 @@ export const OWNER_EMAIL: Record<Schemas["OwnerEmailOut"]["status"], State> = {
   set_aside: { text: "Set aside", colour: "grey" },
 };
 
+/**
+ * A question an owner asked in the portal, on the staff's page
+ * (docs/specs/m4-3-homeowner-assistant.md). One that is new waits for a
+ * person, who replies to it or closes it; one a person replied to is done;
+ * one closed without a reply is decided, and nothing went wrong.
+ */
+export const OWNER_QUESTION: Record<
+  Schemas["OwnerQuestionOut"]["status"],
+  State
+> = {
+  new: { text: "To answer", colour: "amber" },
+  replied: { text: "Replied", colour: "green" },
+  closed: { text: "Closed", colour: "grey" },
+};
+
 /** Why an owner's email was set aside, as the form offers the five and as
  * a finished email reads: plain words with no pill, by the reason as
  * stored. */
@@ -662,6 +677,7 @@ export const STATES = {
   violation: VIOLATION,
   photograph: PHOTOGRAPH,
   ownerEmail: OWNER_EMAIL,
+  ownerQuestion: OWNER_QUESTION,
   vendorInvoice: VENDOR_INVOICE,
 } as const;
 

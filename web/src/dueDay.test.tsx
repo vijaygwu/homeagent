@@ -123,6 +123,7 @@ function lineOfBills(association: typeof ASSOCIATION, due: string): WorkItem {
       round_id: null,
       photograph_id: null,
       violation_id: null,
+      question_id: null,
     },
     thing: null,
     total_cents: 2500000,

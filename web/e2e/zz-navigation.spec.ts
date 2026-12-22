@@ -27,7 +27,7 @@ const TABS: [string, string, string][] = [
   ["Inspections", "inspections", "Inspections"],
 ];
 
-// The ten links of the side navigation, in order: the words of each, its
+// The eleven links of the side navigation, in order: the words of each, its
 // address and the heading of the page it leads to.
 const PLACES: [string, string, string][] = [
   ["Today", "/today", "Today"],
@@ -37,6 +37,7 @@ const PLACES: [string, string, string][] = [
   ["Invoice inbox", "/invoices", "Invoice inbox"],
   ["Lender questionnaires", "/questionnaires", "Lender questionnaires"],
   ["Owner emails", "/owner-emails", "Owner emails"],
+  ["Owner questions", "/owner-questions", "Owner questions"],
   ["Agents", "/agents", "Agents"],
   ["Audit log", "/audit", "Audit log"],
   ["Staff", "/staff", "Staff"],

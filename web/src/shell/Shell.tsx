@@ -22,6 +22,7 @@ import {
   InboxIcon,
   Mark,
   OwnerEmailsIcon,
+  OwnerQuestionsIcon,
   QuestionnairesIcon,
   StaffIcon,
   TodayIcon,
@@ -31,17 +32,19 @@ import {
 import { useWaiting, type Waiting } from "./waiting";
 
 /**
- * The ten places of the side navigation, in its order. A place is marked
+ * The eleven places of the side navigation, in its order. A place is marked
  * on its own address and on every address under it: the run of an agent is
  * under `/agents`, as the pages of an association are under
  * `/associations`. A vendor belongs to the company and to no association,
  * so a vendor's page is under `/vendors` and has no tabs.
  *
- * Four places show how many things wait there: `counts` names the figure
+ * Five places show how many things wait there: `counts` names the figure
  * of the shell's reading that is the place's own, the number its page
  * counts. The seventh, the owners' emails, counts those that are not
- * finished (docs/specs/m4-2-1-owner-emails.md). The tenth, the staff,
- * counts nothing (docs/specs/n1-names-and-records.md).
+ * finished (docs/specs/m4-2-1-owner-emails.md), and so does the eighth, the
+ * questions owners asked in the portal
+ * (docs/specs/m4-3-homeowner-assistant.md). The eleventh, the staff, counts
+ * nothing (docs/specs/n1-names-and-records.md).
  */
 const PLACES: {
   to: string;
@@ -71,6 +74,12 @@ const PLACES: {
     Icon: OwnerEmailsIcon,
     counts: "owner_emails",
   },
+  {
+    to: "/owner-questions",
+    label: "Owner questions",
+    Icon: OwnerQuestionsIcon,
+    counts: "owner_questions",
+  },
   { to: "/agents", label: "Agents", Icon: AgentsIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
   { to: "/staff", label: "Staff", Icon: StaffIcon },
@@ -79,7 +88,7 @@ const PLACES: {
 /**
  * What a count counts, in words that follow the number for assistive
  * technology and are not drawn. Work counts its items, as Today writes a
- * square. The three lists count what is not finished, the word their
+ * square. The four lists count what is not finished, the word their
  * filters open on, which is the one table's.
  */
 function countedAs(counts: keyof Waiting, count: number): string {
@@ -187,7 +196,7 @@ export function Shell({
   const stoodAt = useRef<number | null>(null);
   // Whether the counts have arrived once.
   const counted = useRef(false);
-  // The counts beside four links, or nothing while they are on their way
+  // The counts beside five links, or nothing while they are on their way
   // and when they could not be read: the links work without them.
   const waiting = useWaiting();
 

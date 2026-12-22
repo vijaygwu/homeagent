@@ -28,7 +28,8 @@ each of the proposals, the associations, the vendors, the bills, the bank
 accounts, the statements, the bank lines, the units, the people, the staff,
 the questionnaires, the emails, the packets, the documents, the
 reconciliations, the answer sheets, the inspection rounds, the inspection
-photographs, the violations and the owners' emails. A statement's month
+photographs, the violations, the owners' emails and the owners' questions. A
+statement's month
 and a bank line's
 statement are read in the statement that reads the row, by a join, and so
 are a reconciliation's bank account and month, a packet's month, an answer
@@ -56,6 +57,7 @@ from ninja import Schema
 from accounts.models import StaffUser
 from actions.models import Proposal
 from agents.models import InboundEmail, LenderQuestionnaire, QuestionnaireAnswerSheet
+from assistant.models import OwnerQuestion
 from correspondence.models import OwnerEmail
 from documents.models import Document
 from inspections.kinds import RULE_KINDS
@@ -96,6 +98,7 @@ ThingKind = Literal[
     "inspection_photograph",
     "violation",
     "owner_email",
+    "owner_question",
 ]
 # The pages a thing is shown on by itself, or as the one subject of the
 # page.
@@ -111,6 +114,7 @@ ThingPage = Literal[
     "document",
     "inspections",
     "owner_email",
+    "owner_question",
 ]
 # The kinds of rule an inspection holds a home to
 # (docs/specs/m4-7-1-inspections.md, docs/specs/m4-7-3-three-more-kinds.md),
@@ -138,6 +142,9 @@ class ThingTargetOut(Schema):
     round_id: UUID | None
     photograph_id: UUID | None
     violation_id: UUID | None
+    # For the page `owner_question`: a question an owner asked in the
+    # portal.
+    question_id: UUID | None
 
 
 class ThingOut(Schema):
@@ -190,6 +197,7 @@ class Target:
     round_id: UUID | None = None
     photograph_id: UUID | None = None
     violation_id: UUID | None = None
+    question_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -415,6 +423,17 @@ def _read_owner_emails(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     }
 
 
+def _read_owner_questions(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The home's label, by a join, and the day it was asked; nothing of the
+    # question's text, of a reply or of who asked.
+    return {
+        row[0]: row
+        for row in OwnerQuestion.objects.filter(pk__in=ids).values_list(
+            "id", "unit__label", "asked_on"
+        )
+    }
+
+
 def _read_packets(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     # The month's first day is read here, by a join.
     return {
@@ -525,6 +544,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "photograph": _read_photographs,
     "violation": _read_violations,
     "owner_email": _read_owner_emails,
+    "owner_question": _read_owner_questions,
 }
 
 
@@ -900,6 +920,35 @@ def _an_owner_email(call: Call, rows: _Rows) -> Thing:
     )
 
 
+def _ask_owner_question(call: Call, rows: _Rows) -> Thing:
+    """A question an owner asked: the home the payload names, read, and the
+    question's day and its own address where the call stored one. Nothing
+    of its text or of the login that asked."""
+    question_id = _id(call.result, "question_id")
+    question = rows.row("owner_question", question_id)
+    if question is not None:
+        return _question_thing(question)
+    unit = rows.row("unit", _id(call.payload, "unit_id"))
+    return Thing("owner_question", home=None if unit is None else unit[1])
+
+
+def _an_owner_question(call: Call, rows: _Rows) -> Thing:
+    """The question the payload names, read: its home and its day. A
+    reply's text is in the payload and is not named."""
+    question = rows.row("owner_question", _id(call.payload, "question_id"))
+    return Thing("owner_question") if question is None else _question_thing(question)
+
+
+def _question_thing(question: tuple[Any, ...]) -> Thing:
+    question_id, home, asked_on = question
+    return Thing(
+        "owner_question",
+        home=home,
+        day=asked_on,
+        target=Target("owner_question", question_id=question_id),
+    )
+
+
 def _create_vendor(call: Call, rows: _Rows) -> Thing:
     vendor_id = _id(call.result, "vendor_id")
     return Thing(
@@ -1258,6 +1307,9 @@ RULES: dict[str, Rule] = {
     "finalize_owner_reply": _an_owner_email,
     "set_owner_email_aside": _an_owner_email,
     "log_owner_reply_draft": _an_owner_email,
+    "ask_owner_question": _ask_owner_question,
+    "reply_to_owner_question": _an_owner_question,
+    "close_owner_question": _an_owner_question,
 }
 
 # The commands whose call names nothing: a row of such a call shows its

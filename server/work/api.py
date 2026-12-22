@@ -19,7 +19,7 @@ header above its tabs, and every association of the company for their
 list. Each reads, every role may read both, and no figure or order of
 either comes from a time a row was written or from the day's date.
 
-And one reading for the shell: how many things wait beside three of its
+And one reading for the shell: how many things wait beside five of its
 links, each the number its own page counts
 (docs/specs/u5-rows-that-name-the-thing.md).
 """
@@ -36,6 +36,8 @@ from ninja import Query, Router, Schema, Status
 from accounts.auth import StaffRequest, StaffSessionAuth
 from agents.api import emails_not_finished, questionnaires_not_finished
 from agents.models import InboundEmail, LenderQuestionnaire
+from assistant.models import OwnerQuestion
+from assistant.status import owner_questions_not_finished
 from audit.things import ThingOut
 from correspondence.models import OwnerEmail
 from correspondence.status import owner_emails_not_finished
@@ -71,6 +73,7 @@ WorkKind = Literal[
     "violation_to_notice",
     "photograph_to_look_at",
     "owner_email",
+    "owner_question",
 ]
 TargetPage = Literal[
     "invoices",
@@ -84,10 +87,11 @@ TargetPage = Literal[
     "close",
     "inspections",
     "owner_email",
+    "owner_question",
 ]
 # The pages of an association: a target of one of these names it. A
 # questionnaire's page is a page of the company, as the inbox is, and so is
-# an owner's email's.
+# an owner's email's and an owner's question's.
 _ASSOCIATION_PAGES = (
     "bills",
     "bank",
@@ -172,6 +176,8 @@ class TargetOut(Schema):
     round_id: UUID | None
     photograph_id: UUID | None
     violation_id: UUID | None
+    # The owner's question it opens, for the page `owner_question`.
+    question_id: UUID | None
 
 
 class WorkItemOut(Schema):
@@ -234,7 +240,7 @@ class QueueOut(Schema):
     scope: ScopeName
     # The association that was asked for, or null.
     association: WorkAssociationOut | None
-    # The ten kinds, in order.
+    # The eleven kinds, in order.
     kinds: list[WorkKindOut]
 
 
@@ -331,6 +337,7 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
             "round_id": item.round_id,
             "photograph_id": item.photograph_id,
             "violation_id": item.violation_id,
+            "question_id": item.question_id,
         },
         "thing": None if item.thing is None else item.thing.out(),
         "total_cents": item.total_cents,
@@ -448,7 +455,7 @@ def work_queue(
 
 
 class WaitingOut(Schema):
-    """How many things wait beside four links of the side navigation.
+    """How many things wait beside five links of the side navigation.
     Each is the number its own page counts, and has no rule of its own."""
 
     # The items of the scope the Work page opens with for the person who
@@ -461,14 +468,17 @@ class WaitingOut(Schema):
     # The owners' emails that page opens on: those that are not finished
     # (docs/specs/m4-2-1-owner-emails.md).
     owner_emails: int
+    # The questions of owners that page opens on: those that are not finished
+    # (docs/specs/m4-3-homeowner-assistant.md).
+    owner_questions: int
 
 
 @router.get("/work/waiting", auth=StaffSessionAuth(), response=WaitingOut)
 def waiting(request: StaffRequest) -> dict[str, Any]:
-    """The four counts of the shell. `work` is a whole count of the
+    """The five counts of the shell. `work` is a whole count of the
     board, by `tally`: the sum of the queue's counts under no scope, and
-    the sum of the board's `totals`. The three lists are counted by the
-    condition each gives `status=waiting`. The four rules are read by
+    the sum of the board's `totals`. The four lists are counted by the
+    condition each gives `status=waiting`. The five rules are read by
     their names when this is asked. It reads, and it reads no name."""
     _, scope = _scope(None, _mine(request))
     counted = tally(scope)
@@ -480,6 +490,9 @@ def waiting(request: StaffRequest) -> dict[str, Any]:
             questionnaires_not_finished()
         ).count(),
         "owner_emails": OwnerEmail.objects.filter(owner_emails_not_finished()).count(),
+        "owner_questions": OwnerQuestion.objects.filter(
+            owner_questions_not_finished()
+        ).count(),
     }
 
 

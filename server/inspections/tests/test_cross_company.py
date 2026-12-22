@@ -26,6 +26,7 @@ from uuid import UUID
 
 from actions.registry import registered_commands
 from actions.tests.world import World, post_command, table_counts, table_rows
+from assistant.tests.raw_rows import one_of_each as one_of_each_of_questions
 from audit.models import AuditEntry
 from conftest import CompanyData, TwoCompanies
 from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
@@ -317,6 +318,9 @@ def test_no_command_of_the_inspections_reaches_another_company(
     # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of
     # each, so that every fenced table holds a row of B.
     one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of owners' questions
+    # (docs/specs/m4-3-homeowner-assistant.md): B is given one of each.
+    one_of_each_of_questions(b.id, b.association_ids[0], b.unit_ids[0])
     # Nor of the two tables of the vendor's portal
     # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): B is given one of
     # each, for its own vendor.

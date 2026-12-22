@@ -62,6 +62,7 @@ function shownAt(
     round_id: null,
     photograph_id: null,
     violation_id: null,
+    question_id: null,
     ...fields,
   };
 }
@@ -391,6 +392,7 @@ test("thingAddress gives the nine addresses, and those of Work for the six pages
       round_id: target.round_id,
       photograph_id: target.photograph_id,
       violation_id: target.violation_id,
+      question_id: target.question_id,
     };
     expect(addressOf(onWork), target.page).toBe(address);
     expect(addressOf(onWork), target.page).toBe(thingAddress(target));

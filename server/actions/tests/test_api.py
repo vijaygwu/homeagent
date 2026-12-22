@@ -14,6 +14,7 @@ from actions.tests.world import (
     table_counts,
     table_rows,
 )
+from assistant.tests.raw_rows import one_of_each as one_of_each_of_questions
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
 from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
@@ -175,6 +176,9 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     # Nor of the three tables of owners' emails
     # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of each.
     one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of owners' questions
+    # (docs/specs/m4-3-homeowner-assistant.md): B is given one of each.
+    one_of_each_of_questions(b.id, b.association_ids[0], b.unit_ids[0])
     # Nor of the two tables of the vendor's portal
     # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): B is given one of
     # each, for its own vendor.

@@ -16,6 +16,7 @@
 // and the 7 commands of inspections by hand, with the endpoint that takes
 // a photograph's file in the place of its command
 // and the 3 commands of owners' emails
+// and the 3 commands of the questions owners ask in the portal
 // and the 2 commands of a vendor's portal login (M3 piece 5)
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
@@ -1709,6 +1710,58 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // ask_owner_question: the login that asks, the home and the text. Only
+  // the portal's own endpoint sends it: no staff role holds it.
+  const asked = await api.POST("/api/commands/ask_owner_question", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        portal_user_id: id,
+        unit_id: id,
+        text: "May I keep a second cat?",
+      },
+    },
+  });
+  const askedQuestionId: string | undefined = asked.data?.result.question_id;
+  await api.POST("/api/commands/ask_owner_question", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error text is required
+      payload: { portal_user_id: id, unit_id: id },
+    },
+  });
+
+  // reply_to_owner_question: the question and the reply.
+  const repliedTo = await api.POST("/api/commands/reply_to_owner_question", {
+    body: {
+      idempotency_key: key,
+      payload: { question_id: id, reply: "Yes, two cats are allowed." },
+    },
+  });
+  const questionReplyId: string | undefined =
+    repliedTo.data?.result.handling_id;
+  await api.POST("/api/commands/reply_to_owner_question", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error reply is required
+      payload: { question_id: id },
+    },
+  });
+
+  // close_owner_question: the question alone.
+  const closedOne = await api.POST("/api/commands/close_owner_question", {
+    body: { idempotency_key: key, payload: { question_id: id } },
+  });
+  const questionClosingId: string | undefined =
+    closedOne.data?.result.handling_id;
+  await api.POST("/api/commands/close_owner_question", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error question_id is required
+      payload: {},
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1772,5 +1825,8 @@ export async function commandBodiesTypeCheck() {
     ownerReplyId,
     ownerLetterSha256,
     ownerAsideId,
+    askedQuestionId,
+    questionReplyId,
+    questionClosingId,
   };
 }

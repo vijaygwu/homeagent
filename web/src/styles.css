@@ -5426,6 +5426,165 @@ h1 + .list-note {
   font-size: 14px;
 }
 
+/* --- Owner questions: the list, and beside it the question that is open
+   (docs/specs/m4-3-homeowner-assistant.md) -------------------------------- */
+
+/* Every rule of the page begins with the class of its section. The list
+   stands alone until a question is open at its own address, and its table
+   stands in the card every table stands in: nothing else scrolls. */
+.owner-questions .owner-question-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.owner-questions .owner-question-columns:has(> .owner-question-pane) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.owner-questions .owner-question-list {
+  min-width: 0;
+}
+
+.owner-questions .owner-question-list > .table-card {
+  margin-bottom: 0;
+}
+
+.owner-questions .owner-question-list > .load-more {
+  margin: 14px 0 0;
+}
+
+/* The day a question was asked stays on one line. */
+.owner-questions .owner-question-day {
+  white-space: nowrap;
+}
+
+/* Who asked and, under it, the home and its association: each a block of
+   its own in the cell. */
+.owner-questions .owner-question-asker,
+.owner-questions .owner-question-home {
+  display: block;
+  min-width: 9em;
+  overflow-wrap: anywhere;
+}
+
+.owner-questions .owner-question-home {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A row shows the first two lines of a question. The rest is in the page
+   and is read in the pane. */
+.owner-questions .owner-question-words {
+  display: -webkit-box;
+  min-width: 11em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The row of the question that is open beside the list. */
+.owner-questions .owner-question-table tbody tr.chosen td {
+  background: var(--primary-tint);
+}
+
+.owner-questions .owner-question-table tbody tr.chosen td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* The question that is open: a card that does not scroll. A text a person
+   typed wraps anywhere in it, so that a long word widens nothing. */
+.owner-questions .owner-question-pane {
+  min-width: 0;
+  padding: 14px 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.owner-questions .owner-question-pane p {
+  margin: 0;
+}
+
+/* "Close": the link the pane begins with, which leads back to the list. */
+.owner-questions .owner-question-pane .owner-question-back {
+  margin-bottom: 6px;
+  font-size: 13px;
+  text-align: right;
+}
+
+/* The facts of the question, as names and values. */
+.owner-questions .owner-question-head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 12px 0 14px;
+}
+
+.owner-questions .owner-question-head dt {
+  color: var(--muted);
+}
+
+.owner-questions .owner-question-head dd {
+  margin: 0;
+}
+
+/* The question's text and a reply are shown as they were written, their
+   line breaks kept. */
+.owner-questions .owner-question-text,
+.owner-questions .owner-question-reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.owner-questions .owner-question-text {
+  margin-bottom: 14px;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.owner-questions .owner-question-reply {
+  margin-top: 8px;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+.owner-questions .owner-question-pane .owner-question-former,
+.owner-questions .owner-question-pane > .error {
+  margin-bottom: 12px;
+}
+
+.owner-questions .owner-question-nobody,
+.owner-questions .owner-question-by,
+.owner-questions .owner-question-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The form of a question that waits, what it asks before it closes one,
+   and a typed reply that was not saved. */
+.owner-questions .owner-question-answer,
+.owner-questions .owner-question-confirm {
+  display: grid;
+  gap: 12px;
+}
+
+.owner-questions .owner-question-answer,
+.owner-questions .owner-question-unsent {
+  margin-top: 16px;
+}
+
+.owner-questions .owner-question-field {
+  width: 100%;
+}
+
 /* --- Where the assessments go, for an owner -------------------------------
    (docs/specs/m3-4-where-the-assessments-go.md). Every rule of the page
    begins with the class of its `main`, so that none reaches the owner's
@@ -5512,6 +5671,84 @@ h1 + .list-note {
   margin: 22px 0 0;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* --- A question to the staff, for an owner --------------------------------
+   (docs/specs/m4-3-homeowner-assistant.md). Every rule of the page begins
+   with the class of its `main`, so that none reaches the owner's home or a
+   page of the staff. Nothing here is a card, so paper needs no rule. */
+
+.portal-ask .ask-line {
+  margin: 0 0 12px;
+}
+
+.portal-ask .ask-heading {
+  margin: 30px 0 4px;
+}
+
+/* The form: each part under the one before, the field as wide as a line
+   that is easy to read, and never wider than the page. */
+.portal-ask .ask-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  max-width: 640px;
+  margin-top: 20px;
+}
+
+.portal-ask .ask-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-ask .ask-home {
+  max-width: 100%;
+}
+
+.portal-ask .ask-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* A quiet line: the limit, and whose words follow and of what day. */
+.portal-ask .ask-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The questions: one under another, with a line between them. */
+.portal-ask .ask-list {
+  max-width: 720px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-ask .ask-list li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.portal-ask .ask-list li:first-child {
+  border-top: 0;
+}
+
+.portal-ask .ask-list p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+/* What a person wrote: its own line breaks are kept. */
+.portal-ask .ask-list .ask-words {
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.portal-ask .ask-reply {
+  margin: 0 0 8px;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
 }
 
 /* --- A vendor's own view of its invoices ----------------------------------
@@ -5729,6 +5966,16 @@ h1 + .list-note {
   }
 
   .owner-emails-page .owner-email-pane {
+    order: -1;
+  }
+
+  /* The owners' questions, the same way. */
+  .owner-questions .owner-question-columns,
+  .owner-questions .owner-question-columns:has(> .owner-question-pane) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .owner-questions .owner-question-pane {
     order: -1;
   }
 }
@@ -6248,6 +6495,23 @@ h1 + .list-note {
   }
 
   .owner-emails-page .owner-email-pane {
+    padding-right: 0;
+    padding-left: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* Of the owners' questions the row of the choices, the link "Close" and
+     the form are not printed, and the pane is no card. */
+  .owner-questions > .filters,
+  .owner-questions .owner-question-pane .owner-question-back,
+  .owner-questions .owner-question-answer {
+    display: none;
+  }
+
+  .owner-questions .owner-question-pane {
     padding-right: 0;
     padding-left: 0;
     border: 0;

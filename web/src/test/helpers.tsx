@@ -87,6 +87,7 @@ export function stubFetch(
         invoice_emails: 0,
         questionnaires: 0,
         owner_emails: 0,
+        owner_questions: 0,
       });
     }
     throw new Error(`unexpected request: ${key}`);

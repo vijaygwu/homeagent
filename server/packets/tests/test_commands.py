@@ -28,6 +28,7 @@ from actions.tests.world import (
     post_command,
     table_counts,
 )
+from assistant.tests.raw_rows import one_of_each as one_of_each_of_questions
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
 from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
@@ -1433,6 +1434,13 @@ def test_making_a_packet_changes_no_books(
     # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): it is given one of
     # each.
     one_of_each_of_owner_mail(
+        world.company.id,
+        world.company.association_ids[0],
+        world.company.unit_ids[0],
+    )
+    # Nor of the two tables of owners' questions
+    # (docs/specs/m4-3-homeowner-assistant.md): it is given one of each.
+    one_of_each_of_questions(
         world.company.id,
         world.company.association_ids[0],
         world.company.unit_ids[0],

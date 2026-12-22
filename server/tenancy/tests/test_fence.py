@@ -225,6 +225,12 @@ FENCED_TABLES = {
     # holds a row for each of two companies and shows that neither reads
     # the other's.
     "owner_reply_draft": ("company_id", 0),
+    # Owners' questions asked in the portal. The fixture gains nothing: no
+    # command of the three is among its 57, so a company holds no row of
+    # the two tables. assistant/tests/test_tables.py holds a row of each for
+    # each of two companies and shows that neither reads the other's.
+    "owner_question": ("company_id", 0),
+    "owner_question_handling": ("company_id", 0),
     # A vendor's own view. The fixture gains nothing: neither command of
     # the two is among its 57, so a company holds no row of the two tables.
     # vendorportal/tests/test_tables.py holds rows of each for each of two
@@ -434,6 +440,13 @@ SAME_COMPANY_REFERENCES = {
     ("owner_reply_draft", "association_id", "association"),
     ("owner_reply_draft", "unit_id", "unit"),
     ("owner_reply_draft", "proposal_id", "proposal"),
+    # Owners' questions: every reference the two tables make. A question's
+    # home is held to its association by a third key.
+    ("owner_question", "portal_user_id", "portal_user"),
+    ("owner_question", "association_id", "association"),
+    ("owner_question", "unit_id", "unit"),
+    ("owner_question_handling", "question_id", "owner_question"),
+    ("owner_question_handling", "staff_user_id", "staff_user"),
     # A vendor's own view: every reference the two tables of the vendor's
     # portal make, as the owner's portal's two make them, with a vendor in
     # a person's place.

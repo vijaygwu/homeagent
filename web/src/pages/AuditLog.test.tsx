@@ -65,6 +65,7 @@ const VENDOR_CREATED: AuditEntry = {
       round_id: null,
       photograph_id: null,
       violation_id: null,
+      question_id: null,
     },
   },
 };
@@ -695,6 +696,7 @@ function shownAt(
     round_id: null,
     photograph_id: null,
     violation_id: null,
+    question_id: null,
     ...fields,
   };
 }
