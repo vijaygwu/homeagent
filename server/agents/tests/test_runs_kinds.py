@@ -387,7 +387,9 @@ def test_the_three_kinds_and_what_is_no_run(
     # `test_assistant_runs.py`. The seventh is an owner's request to change
     # a home (docs/specs/m4-8-architectural-request-agent.md): no world of
     # this file holds one, and `test_architectural_runs.py` holds it in the
-    # list beside the others.
+    # list beside the others. The eighth is an association's documents the
+    # Onboarding agent read (docs/specs/m5-1-association-onboarding.md): the
+    # same, in `test_sheet_runs.py`.
     assert RUN_KINDS == (
         "invoice_coding",
         "questionnaire_draft",
@@ -396,9 +398,10 @@ def test_the_three_kinds_and_what_is_no_run(
         "owner_reply_draft",
         "assistant_reading",
         "architectural_reading",
+        "sheet_reading",
     )
     assert set(get_args(RunKind)) == set(RUN_KINDS)
-    assert len(get_args(RunKind)) == 7
+    assert len(get_args(RunKind)) == 8
     coding_id = InvoiceCoding.objects.values_list("id", flat=True).get(
         email_id=a.email_id
     )
@@ -864,7 +867,7 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
 
     two_of_each, few = asked(12)
     six_of_each, many = asked(36)
-    # Of every kind but the last: this world holds six runs of each of the
+    # Of every kind but the last two: this world holds six runs of each of the
     # first six.
     assert two_of_each == dict.fromkeys(RUN_KINDS[:6], 2)
     assert six_of_each == dict.fromkeys(RUN_KINDS[:6], 6)

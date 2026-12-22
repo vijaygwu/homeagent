@@ -19,6 +19,8 @@ import {
 } from "./pages/inspections/reading";
 import { ownerEmailAddress } from "./pages/owner-emails/reading";
 import { ownerQuestionAddress } from "./pages/owner-questions/reading";
+import { ruleSheetAddress } from "./pages/rule-sheet/reading";
+import { groupWords } from "./pages/rule-sheet/words";
 import { submissionAddress } from "./pages/vendor-submissions/reading";
 import { RULE_KIND } from "./states";
 
@@ -60,7 +62,12 @@ function partsOf(thing: Thing): Part[] {
     add("rule_kind", RULE_KIND[thing.rule_kind].name);
   }
   if (thing.name !== null) {
-    add("name", thing.name);
+    // A group of an association's rules is sent by its key, and the rule
+    // sheet's own words name it (docs/specs/m5-1-association-onboarding.md).
+    add(
+      "name",
+      thing.kind === "rule_sheet" ? groupWords(thing.name) : thing.name,
+    );
   } else if (thing.kind === "email" || thing.kind === "owner_email") {
     // The words the pages have for an email with no subject, an invoice
     // email and an owner's alike (docs/specs/m4-2-1-owner-emails.md). An
@@ -202,5 +209,9 @@ export function thingAddress(target: ThingTarget): string {
       // An architectural request's own address, which the page's own file
       // writes (docs/specs/m2-3-architectural-requests.md).
       return architecturalRequestAddress(target.architectural_request_id);
+    case "rule_sheet":
+      // The association's rule sheet, whose address the page's own file
+      // writes (docs/specs/m5-1-association-onboarding.md).
+      return ruleSheetAddress(String(target.association_id));
   }
 }

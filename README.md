@@ -55,7 +55,7 @@ The side navigation has twelve places ([`web/src/shell/Shell.tsx`](web/src/shell
 | Audit log | Every command call that reached the action layer |
 | Staff | The people who sign in, with name, email and role |
 
-Inside an association there are nine tabs: Trial balance, Bills, Bank, Close, Statements, Board packets, Owners, Documents and Inspections.
+Inside an association there are ten tabs: Trial balance, Bills, Bank, Close, Statements, Board packets, Owners, Documents, Rule sheet and Inspections.
 
 </details>
 
@@ -69,7 +69,7 @@ An owner signs in under `/portal` ([`web/src/portal`](web/src/portal)) and sees 
 <details>
 <summary><b>The main workflows</b></summary>
 
-The agents are the seven rows of `AGENTS` in [`server/agents/work.py`](server/agents/work.py), and an eighth, the Architectural request agent, which no worker runs yet: code reads a request to change a home as it is stored.
+The agents are the seven rows of `AGENTS` in [`server/agents/work.py`](server/agents/work.py), and two that no worker runs yet, the Architectural request agent and the Onboarding agent: code reads a request to change a home as it is stored, and an association's documents when a person asks.
 
 | Workflow | What a person does | What an agent does |
 | --- | --- | --- |
@@ -81,6 +81,7 @@ The agents are the seven rows of `AGENTS` in [`server/agents/work.py`](server/ag
 | Owner email | Finalizes the reply the owner is told, or sets the email aside | The Owner reply agent drafts a reply |
 | Owner questions | Approves the drafted answer, replies, or closes the question | The Homeowner assistant proposes an answer where a section of the documents or a figure of the home's account states it. Otherwise a person replies |
 | Architectural requests | Records the day to decide by, and what the association's committee or board decided, on a section of its documents | The Architectural request agent shows what the association's documents say of the request, each part with its sentence, and proposes the day to decide by. It is code that knows the made-up documents' wording alone, and calls no model. No agent may decide a request, and no day that passes decides one |
+| Rule sheet | Adds an association and its documents, asks for them to be read, and confirms, changes or settles each of 32 rules | The Onboarding agent proposes the value of each rule with the sentence it rests on. It is code that knows the made-up documents' wording alone, and calls no model. Where two sections differ or nothing was found, a person says |
 
 No agent can carry out the commands that finalize a lender's answers or an owner's reply, at any setting. A person signs those.
 
@@ -166,7 +167,7 @@ From [`server/uv.lock`](server/uv.lock), [`web/package-lock.json`](web/package-l
 │   ├── actions/              the action layer: execute()
 │   ├── audit/                the append-only audit log
 │   ├── ledger/               funds, journal, bills, bank
-│   ├── agents/               the eight agents and worker
+│   ├── agents/               the nine agents and worker
 │   ├── packets/              board packets
 │   ├── documents/            association documents, in sections
 │   ├── vendors/              vendor tax, insurance, license records
@@ -175,6 +176,7 @@ From [`server/uv.lock`](server/uv.lock), [`web/package-lock.json`](web/package-l
 │   ├── correspondence/       owner emails and replies
 │   ├── assistant/            owners' questions, answers and replies
 │   ├── architectural/        requests to change a home, readings, decisions
+│   ├── onboarding/           an association's rule sheet, readings, rules
 │   ├── work/                 what waits for a person
 │   ├── portal/               owner logins and endpoints
 │   ├── vendorportal/         vendor logins and endpoints
@@ -269,8 +271,8 @@ A level is set per command, for one association or the whole company; `autonomy_
 
 Two lists in the code limit agents whatever level is set.
 
-- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 45 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
-- **Never.** The 19 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the ones by which the system speaks for a signed-in owner or vendor, `ask_owner_question`, `submit_architectural_request` and `submit_vendor_invoice` among them.
+- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 48 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
+- **Never.** The 21 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the ones by which the system speaks for a signed-in owner or vendor, `ask_owner_question`, `submit_architectural_request` and `submit_vendor_invoice` among them.
 
 </details>
 
@@ -394,6 +396,8 @@ The table `AGENTS` in [`server/agents/work.py`](server/agents/work.py) lists sev
 An eighth piece of work, the violation follower in [`server/agents/follow.py`](server/agents/follow.py), is plain code. It calls no model and proposes the next notice under the Inspection agent's name.
 
 The Architectural request agent, in [`server/agents/architectural_request.py`](server/agents/architectural_request.py), has no row there yet. While `HA_ARCHITECTURAL_STAND_IN` is 1, as it is by default and on the hosted demo, code reads each request to change a home inside the request that stores it, and proposes `record_architectural_decide_by_day`. A model is its second build ([`docs/specs/m4-8-architectural-request-agent.md`](docs/specs/m4-8-architectural-request-agent.md)).
+
+The Onboarding agent, in [`server/agents/onboarding.py`](server/agents/onboarding.py), has no row there either. While `HA_ONBOARDING_STAND_IN` is 1, as it is by default and on the hosted demo, code reads an association's documents inside the request that asks for it, and proposes `record_association_rules`, one call for each group of rules. A model is a later build ([`docs/specs/m5-1-association-onboarding.md`](docs/specs/m5-1-association-onboarding.md)).
 
 <details>
 <summary><b>Identity and memory: database rows, and nothing else</b></summary>
@@ -550,7 +554,8 @@ The production image sets `HA_HTTPS=1`. Under it, [`server/homeagent/settings.py
 - `ANTHROPIC_API_KEY`, the model key, or `BRAINTRUST_API_KEY`, the tracing key;
 - `HA_TESTING=1`, the switch that is for tests alone;
 - `HA_PHOTOGRAPH_UPLOADS=1`, the switch that lets staff add an inspection photograph;
-- `HA_ASSISTANT_STAND_IN=0` or `HA_ARCHITECTURAL_STAND_IN=0`, which leave an owner's question or request for a model to read.
+- `HA_DOCUMENT_ENTRY=1`, the switch that lets staff add a document;
+- `HA_ASSISTANT_STAND_IN=0`, `HA_ARCHITECTURAL_STAND_IN=0` or `HA_ONBOARDING_STAND_IN=0`, which leave an owner's question or request, or an association's documents, for a model to read.
 
 [`manage.py work`](server/agents/management/commands/work.py) also exits there, with "a hosted copy runs no work by itself", and the production image leaves out the `graph` (LangGraph) and `tune` dependency groups.
 
@@ -614,11 +619,11 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-22) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 458 `test_*.py` files in 19 `tests/` folders, holding 3,634 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 477 `test_*.py` files in 20 `tests/` folders, holding 3,855 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
-| Screens tests | Vitest | 133 `*.test.ts(x)` files under `web/src` |
-| Browser tests | Playwright, 12 configs: one main (`web/e2e`) and eleven that each run one folder alone | 41 `*.spec.ts` files, 30 of them in `web/e2e` |
-| End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 22 scripts; `make check` runs 20 |
+| Screens tests | Vitest | 142 `*.test.ts(x)` files under `web/src` |
+| Browser tests | Playwright, 13 configs: one main (`web/e2e`) and twelve that each run one folder alone | 42 `*.spec.ts` files, 30 of them in `web/e2e` |
+| End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 23 scripts; `make check` runs 21 |
 | Production image | `scripts/check_prod.sh`, by `make check-prod` | 1 script, outside `make check` |
 | All 24 months | `scripts/check_all_months.sh`, by `make check-years` | 1 script, outside `make check` |
 
@@ -638,7 +643,7 @@ The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimi
 ## Where to read next
 
 - [`docs/plans/2026-11-23-agent-first-hoa-platform.md`](docs/plans/2026-11-23-agent-first-hoa-platform.md): the approved plan for the whole product.
-- [`docs/specs/`](docs/specs/): 60 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/specs/`](docs/specs/): 61 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
 - [`docs/decision-logs/`](docs/decision-logs/): 89 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](CLAUDE.md): the working rules, written for coding agents; long, so search it.
 

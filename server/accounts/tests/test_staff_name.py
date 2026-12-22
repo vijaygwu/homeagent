@@ -163,7 +163,7 @@ def row_of(staff_id: UUID) -> dict[str, Any]:
 def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
     """protects=N1-1 and name rule 6: the database itself holds what a
     constraint can of a name, for every role and for a row written around
-    the command: its form, the characters that are never stored, the fourteen
+    the command: its form, the characters that are never stored, the fifteen
     words on the folded column and one holder of a folded name in a
     company;
     fails_when=a staff member made by `create_staff` has a name or a folded
@@ -171,7 +171,7 @@ def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
     a space at an end or two together, one that holds `@`, one that is not
     in NFKC, one that holds a character the class lists alone, an end of
     one of its ranges or one of the ten characters the criterion names, a
-    name that folds to one of the fourteen words, a name with no folded name
+    name that folds to one of the fifteen words, a name with no folded name
     or a folded name with no name, a folded name that is one of those words
     under a name that is not, or a second staff member of one company under
     a folded name another holds, in another case too; refuses one of them
@@ -243,7 +243,7 @@ def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
     )
     assert otherwise == []
 
-    # --- The fourteen words, on the folded column -------------------------------
+    # --- The fifteen words, on the folded column --------------------------------
     for name in (
         "System",
         "the system",
@@ -256,9 +256,9 @@ def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
     ):
         raw_name_refused(FOLDED_CHECK, first, name)
     kept_words = [*ACTOR_WORDS, *(fold_name(name) for name in RUNNER_AGENT_NAMES)]
-    assert len(kept_words) == 14
+    assert len(kept_words) == 15
     for word in kept_words:
-        # One of the fourteen words under a name that is not.
+        # One of the fifteen words under a name that is not.
         raw_refused(FOLDED_CHECK, first, NAME, word)
     # The folded name stands exactly where a name does, and is not empty.
     raw_refused(FOLDED_CHECK, first, NAME, None)

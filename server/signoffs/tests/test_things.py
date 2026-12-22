@@ -103,6 +103,8 @@ KINDS = (
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    # The one an association's rule sheet added.
+    "rule_sheet",
 )
 PAGES = (
     "bank",
@@ -122,6 +124,8 @@ PAGES = (
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    # The one an association's rule sheet added.
+    "rule_sheet",
 )
 
 

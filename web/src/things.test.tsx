@@ -779,3 +779,31 @@ test("a request to change a home reads by its home and its day and leads to its 
     "/architectural-requests",
   );
 });
+
+// --- The rule sheet (docs/specs/m5-1-association-onboarding.md) -------------
+
+// protects=M5-1, check 21: a group of an association's rules is named by the group's words, never by its key as stored, and leads to the association's rule sheet, the same from the log and from Work; a call that names no group has no name;
+// fails_when=a key is shown, the address is another's or differs between Work and the log, or a group this page does not know is dropped;
+// no_claim=the thing is written by the test; that the server sends no value and no sentence is held by the server's tests.
+test("a group of rules reads by its words and leads to the rule sheet", () => {
+  for (const [group, words] of [
+    ["money", "Money owed"],
+    ["meetings", "Meetings and the board"],
+    ["pets_and_leasing", "Pets and leasing"],
+    ["fines_and_approvals", "Fines and approvals"],
+    ["upkeep", "Who looks after what"],
+    ["another", "another"],
+  ]) {
+    expect(thingText(thing("rule_sheet", { name: group }))).toBe(words);
+  }
+  expect(thingText(thing("rule_sheet"))).toBe("");
+  // The name of any other thing is shown as it is stored.
+  expect(thingText(thing("named", { name: "money" }))).toBe("money");
+  const ASSOCIATION = "01960000-0000-7000-8000-0000000000f8";
+  const target = shownAt("rule_sheet", { association_id: ASSOCIATION });
+  const address = `/associations/${ASSOCIATION}/rule-sheet`;
+  expect(thingAddress(target)).toBe(address);
+  expect(addressOf({ ...target, page: "rule_sheet", status: null })).toBe(
+    address,
+  );
+});

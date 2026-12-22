@@ -136,15 +136,25 @@ test("the associations page says what the association in view gives it", async (
   const note =
     "Operating cash and reserve cash are the balances at the end of the month the books are closed through.";
   expect(mainText()).toBe(
-    ["Associations", "Search associations", ...headings, ...rows, note].join(
-      "",
-    ),
+    [
+      "Associations",
+      "Add an association",
+      "Search associations",
+      ...headings,
+      ...rows,
+      note,
+    ].join(""),
   );
 
   // With a search that finds nothing.
   await userEvent.type(screen.getByLabelText("Search associations"), "zzz");
   expect(mainText()).toBe(
-    ["Associations", "Search associations", "No association matches."].join(""),
+    [
+      "Associations",
+      "Add an association",
+      "Search associations",
+      "No association matches.",
+    ].join(""),
   );
   page.unmount();
 
@@ -154,6 +164,7 @@ test("the associations page says what the association in view gives it", async (
   expect(mainText()).toBe(
     [
       "Associations",
+      "Add an association",
       "Choose an association to open its Bank page.",
       "Search associations",
       ...headings,

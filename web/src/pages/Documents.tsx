@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   Link,
   useLocation,
@@ -10,31 +10,25 @@ import {
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { dayInWords } from "../dates";
+import { useSession } from "../session";
 import { pillClass, SECTION } from "../states";
+import { AddDocument } from "./add-document/AddDocument";
+import { useDocumentEntry } from "./add-document/entry";
+import {
+  ADD_A_DOCUMENT,
+  ENTRY_NOT_KNOWN,
+  ENTRY_OFF,
+} from "./add-document/words";
+import { KINDS, kindLabel } from "./documentKinds";
 
 type DocumentList = components["schemas"]["DocumentListOut"];
 type DocumentItem = components["schemas"]["DocumentItemOut"];
 type DocumentData = components["schemas"]["DocumentOut"];
 type DocumentSection = components["schemas"]["DocumentSectionOut"];
 type Hit = components["schemas"]["DocumentHitOut"];
-type Kind = DocumentItem["kind"];
 
 /** The longest text the search box takes, which is the server's limit. */
 const MAX_QUERY_LENGTH = 200;
-
-/** The six kinds in the order of the list, each with its heading. */
-const KINDS: { kind: Kind; label: string }[] = [
-  { kind: "declaration", label: "Declaration" },
-  { kind: "bylaws", label: "Bylaws" },
-  { kind: "rules", label: "Rules and regulations" },
-  { kind: "insurance_summary", label: "Insurance summary" },
-  { kind: "reserve_study", label: "Reserve study" },
-  { kind: "amendment", label: "Amendments" },
-];
-
-function kindLabel(kind: Kind): string {
-  return KINDS.find((entry) => entry.kind === kind)?.label ?? kind;
-}
 
 /** The markers the server puts around each matched word of a snippet. */
 const MARK_START = "[[";
@@ -127,8 +121,28 @@ export function Documents() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   // The search the address asks for. Spaces only is no search.
   const asked = (searchParams.get("q") ?? "").trim();
+  const { data: user } = useSession();
+  // The form that adds a document is open where the address says so, so that
+  // the rule sheet can lead to it.
+  const adding = searchParams.get("add") === "document";
+  // Another form for each document that is added.
+  const [form, setForm] = useState(0);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    // The keyboard's place goes back to the button once the form is gone.
+    if (wasAdding.current && !adding) {
+      opener.current?.focus();
+    }
+    wasAdding.current = adding;
+  }, [adding]);
+
+  // Whether this copy takes a document from a person: a hosted copy does
+  // not, and says so to everyone.
+  const entry = useDocumentEntry(user ? associationId : undefined);
 
   const list = useQuery({
     queryKey: ["documents", associationId],
@@ -215,6 +229,17 @@ export function Documents() {
     });
   }
 
+  /** Opens the form or closes it: the address alone says which. */
+  function show(shown: boolean) {
+    const after = new URLSearchParams(searchParams);
+    if (shown) {
+      after.set("add", "document");
+    } else {
+      after.delete("add");
+    }
+    navigate({ search: after.toString() }, { replace: true });
+  }
+
   return (
     <section>
       <h1>Documents</h1>
@@ -245,12 +270,70 @@ export function Documents() {
         {/* Made anew when the address asks for another search, so that the
             box always starts with what the address holds. */}
         <SearchBox key={asked} asked={asked} onSearch={search} />
+        {add(items)}
         <div className="documents-layout">
           <nav className="documents-list" aria-label="Documents">
             {asked === "" ? documentList(items) : searchResults()}
           </nav>
           <div className="document-shown">{shownDocument()}</div>
         </div>
+      </>
+    );
+  }
+
+  /** The button that opens the form, or what stands in its place. */
+  function add(items: DocumentItem[]) {
+    if (!user || entry.data === null) {
+      return null;
+    }
+    if (entry.data === undefined) {
+      return entry.isError && !entry.isFetching ? (
+        <p className="error" role="alert">
+          {ENTRY_NOT_KNOWN}{" "}
+          <button type="button" onClick={() => entry.refetch()}>
+            Try again
+          </button>
+        </p>
+      ) : null;
+    }
+    if (!entry.data.open) {
+      return <p className="add-document-off">{ENTRY_OFF}</p>;
+    }
+    if (user.role !== "admin" && user.role !== "manager") {
+      return null;
+    }
+    return (
+      <>
+        {!adding && (
+          <p className="add-document-open">
+            <button type="button" ref={opener} onClick={() => show(true)}>
+              {ADD_A_DOCUMENT}
+            </button>
+          </p>
+        )}
+        <AddDocument
+          key={`${associationId} ${form}`}
+          user={user}
+          associationId={associationId}
+          documents={items}
+          open={adding}
+          onReadList={async () => {
+            const read = await list.refetch();
+            return read.isError
+              ? null
+              : (read.data?.items.map((one) => one.title) ?? null);
+          }}
+          onClose={() => show(false)}
+          onAdded={(id) => {
+            setForm((now) => now + 1);
+            void list.refetch();
+            // A document says by which others it is amended, and the rule
+            // sheet that one was added.
+            void queryClient.invalidateQueries({ queryKey: ["document"] });
+            void queryClient.invalidateQueries({ queryKey: ["rule-sheet"] });
+            navigate(documentPath(associationId, id));
+          }}
+        />
       </>
     );
   }

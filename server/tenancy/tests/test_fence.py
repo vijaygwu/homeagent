@@ -261,6 +261,13 @@ FENCED_TABLES = {
     # of two companies and shows that neither reads the other's.
     "liability_requirement": ("company_id", 0),
     "vendor_insurance_detail": ("company_id", 0),
+    # An association's rule sheet. The fixture gains nothing: no command of
+    # the three is among its 57. onboarding/tests/test_tables.py holds a row
+    # of each for each of two companies and shows that neither reads the
+    # other's.
+    "sheet_request": ("company_id", 0),
+    "sheet_reading": ("company_id", 0),
+    "association_rule": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -512,6 +519,15 @@ SAME_COMPANY_REFERENCES = {
     # What stands on a certificate names its certificate, and what is
     # required names nothing but its company.
     ("vendor_insurance_detail", "certificate_id", "vendor_insurance_certificate"),
+    ("sheet_request", "association_id", "association"),
+    ("sheet_request", "staff_user_id", "staff_user"),
+    ("sheet_reading", "request_id", "sheet_request"),
+    ("sheet_reading", "association_id", "association"),
+    ("sheet_reading", "agent_id", "agent"),
+    ("association_rule", "association_id", "association"),
+    ("association_rule", "document_id", "document"),
+    ("association_rule", "reading_id", "sheet_reading"),
+    ("association_rule", "staff_user_id", "staff_user"),
 }
 
 

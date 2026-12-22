@@ -26,7 +26,7 @@ rest on, the status of its proposal, whether the month has a packet by
 now, and whether the month's figures have changed since the draft.
 
 And one read endpoint for each agent's record: what became of the
-proposals of each of the eight agents in the company, counted from the
+proposals of each of the nine agents in the company, counted from the
 rows its own table holds and from nothing else
 (docs/specs/n1-names-and-records.md). The fifth is the Inspection agent,
 whose table and whose state's rule stand in `inspections/`
@@ -48,6 +48,11 @@ The eighth is the Architectural request agent, whose table stands in
 of it is one row of `architectural_reading`, and its record counts the
 requests it read and what became of the days it proposed. Nothing of a
 request's text and no quotation is read into either.
+The ninth is the Onboarding agent, whose tables stand in `onboarding/`
+(docs/specs/m5-1-association-onboarding.md): a run of it is one row of
+`sheet_reading`, which names a proposal for each group of rules, and its
+record counts the requests it read and what became of those groups. No value
+and no sentence it read is read into either.
 """
 
 import base64
@@ -87,6 +92,8 @@ from agents.models import (
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
 )
+from agents.onboarding import AGENT_NAME as ONBOARDING_AGENT_NAME
+from agents.onboarding import FOUND, NO_RULE_SET, from_stored, group_key
 from agents.owner_reply import AGENT_NAME as OWNER_REPLY_AGENT_NAME
 from agents.questionnaire import AGENT_NAME as LENDER_AGENT_NAME
 from agents.report import AGENT_NAME as REPORT_AGENT_NAME
@@ -137,6 +144,8 @@ from inspections.status import (
 from ledger import due
 from ledger.api import AssociationRef, DetailOut, VendorStandingOut, standing_out
 from ledger.models import Account, Fund, Period, VendorBill
+from onboarding.models import SheetReading
+from onboarding.rules import GROUPS, SHEET_RULE_NAMES
 from packets.content import PacketContentError
 from packets.models import BoardPacket
 from signoffs import reading as signoffs_reading
@@ -1506,10 +1515,13 @@ def questionnaire_options(
 # `architectural_reading` is one ArchitecturalReading, what the
 # Architectural request agent found for one owner's request to change a
 # home (docs/specs/m4-8-architectural-request-agent.md). A
+# `sheet_reading` is one SheetReading, what the Onboarding agent made of one
+# association's documents (docs/specs/m5-1-association-onboarding.md). A
 # run's id is its kind, written with hyphens, a colon and the id of the
 # row it is read from: `invoice-coding:`, `questionnaire-draft:`,
 # `board-report-draft:`, `photograph-reading:`, `owner-reply-draft:`,
-# `assistant-reading:` or `architectural-reading:`, and the row's id.
+# `assistant-reading:`, `architectural-reading:` or `sheet-reading:`, and the
+# row's id.
 RUN_KINDS = (
     "invoice_coding",
     "questionnaire_draft",
@@ -1518,6 +1530,7 @@ RUN_KINDS = (
     "owner_reply_draft",
     "assistant_reading",
     "architectural_reading",
+    "sheet_reading",
 )
 # The kinds of record, one for each agent, in the order of the cards of the
 # Agents page (docs/specs/n1-names-and-records.md, part 10), written out,
@@ -1525,8 +1538,8 @@ RUN_KINDS = (
 # close agent's, which has no run on that page: its work is shown on the
 # close desk. A `close_preparation` is one ClosePreparation. The fifth is
 # the Inspection agent's, the sixth the Owner reply agent's, the seventh
-# the Homeowner assistant's and the eighth the Architectural request
-# agent's. A new agent's record is one name more here, with the rule of its counts in
+# the Homeowner assistant's, the eighth the Architectural request agent's
+# and the ninth the Onboarding agent's. A new agent's record is one name more here, with the rule of its counts in
 # `agent_records` below.
 RECORD_KINDS = (
     "invoice_coding",
@@ -1537,6 +1550,7 @@ RECORD_KINDS = (
     "owner_reply_draft",
     "assistant_reading",
     "architectural_reading",
+    "sheet_reading",
 )
 
 RunKind = Literal[
@@ -1547,6 +1561,7 @@ RunKind = Literal[
     "owner_reply_draft",
     "assistant_reading",
     "architectural_reading",
+    "sheet_reading",
 ]
 # What a run came to, in the words its agent's own endpoint has for that
 # state. A coding: the status of a coded email, every status but `new`,
@@ -1562,7 +1577,9 @@ RunKind = Literal[
 # `new`, by `assistant/status.py`: `needs_person`, `replied` and the three
 # names after it. An owner's request the Architectural request agent read:
 # `needs_person`, `read` where no day was proposed, or the status of the
-# proposal of the day.
+# proposal of the day. An association's documents the Onboarding agent read:
+# `needs_person` where they were not read, `pending` while a group of its
+# rules waits for a person, and `read` once none does.
 RunOutcome = Literal[
     "proposed",
     "needs_person",
@@ -1627,6 +1644,11 @@ RunTask = Literal[
     "leave_out",
     "work_out_day",
     "propose_day",
+    # Of an association's documents the Onboarding agent read, which has
+    # `read_documents` as well.
+    "find_rules",
+    "drop_entries",
+    "propose_rules",
 ]
 
 
@@ -1666,7 +1688,9 @@ class AgentRunOut(Schema):
     # written YYYY-MM-DD. A question the Homeowner assistant read: the
     # association's name, the home's label and the day it was asked,
     # written YYYY-MM-DD, and nothing of its text. An owner's request to
-    # change a home: the same three, with the day it was sent.
+    # change a home: the same three, with the day it was sent. An
+    # association's documents: its name and the day a person asked for them
+    # to be read, written YYYY-MM-DD.
     subject: str | list[str] | None
     outcome: RunOutcome
     # ISO 8601 in UTC with six microsecond digits.
@@ -1766,6 +1790,18 @@ class RunArchitecturalRequestTriggerOut(Schema):
     sent_on: datetime.date
 
 
+class RunRuleSheetTriggerOut(Schema):
+    """What set the Onboarding agent off: a person who asked for an
+    association's documents to be read. It holds what the rule sheet's own
+    address needs, the association, how many documents there were, and the
+    day in UTC."""
+
+    kind: Literal["rule_sheet"]
+    association: AssociationRef
+    documents: int
+    asked_on: datetime.date
+
+
 class RunTrailEntryOut(Schema):
     # ISO 8601 in UTC with six microsecond digits.
     occurred_at: str
@@ -1779,7 +1815,7 @@ class AgentRunDetailOut(Schema):
     kind: RunKind
     agent: RunAgentOut | None
     outcome: RunOutcome
-    # One of seven shapes, told apart by its `kind`.
+    # One of eight shapes, told apart by its `kind`.
     trigger: Annotated[
         RunEmailTriggerOut
         | RunQuestionnaireTriggerOut
@@ -1787,7 +1823,8 @@ class AgentRunDetailOut(Schema):
         | RunPhotographTriggerOut
         | RunOwnerEmailTriggerOut
         | RunOwnerQuestionTriggerOut
-        | RunArchitecturalRequestTriggerOut,
+        | RunArchitecturalRequestTriggerOut
+        | RunRuleSheetTriggerOut,
         Field(discriminator="kind"),
     ]
     model: str
@@ -1843,6 +1880,18 @@ def architectural_run_outcome(reading_outcome: str, proposal_status: str | None)
     return proposal_status
 
 
+def sheet_run_outcome(reading_outcome: str, statuses: Iterable[str]) -> str:
+    """What the reading of an association's documents has come to, as the
+    outcome of its run: `needs_person` where they were not read, `pending`
+    while the proposal of one of its groups waits, and `read` once none
+    does. What became of each group is a step of its own: the groups of one
+    reading can end each in its own way. Both endpoints for runs read it from
+    here."""
+    if reading_outcome == "needs_person":
+        return reading_outcome
+    return "pending" if "pending" in statuses else "read"
+
+
 # The rows a run is read from, one table for each kind.
 _RunRow = (
     InvoiceCoding
@@ -1852,9 +1901,11 @@ _RunRow = (
     | OwnerReplyDraft
     | AssistantReading
     | ArchitecturalReading
+    | SheetReading
 )
 # The rows that name one proposal each, in a column of their own. A
-# photograph's reading names several, in rows of a table of their own.
+# photograph's reading names several, in rows of a table of their own, and
+# so does an association's sheet, in its own row.
 _OneProposalRow = (
     InvoiceCoding
     | QuestionnaireDraft
@@ -1897,6 +1948,27 @@ def _architectural_runs() -> QuerySet[ArchitecturalReading]:
     return ArchitecturalReading.objects.select_related("request__unit").defer(
         "request__text"
     )
+
+
+def _sheet_runs() -> QuerySet[SheetReading]:
+    """The Onboarding agent's readings, each with its request, for the day
+    it was asked."""
+    return SheetReading.objects.select_related("request")
+
+
+def _groups_proposed(reading: SheetReading) -> list[UUID]:
+    """The proposals a reading of an association's documents names, in the
+    order of the sheet's groups."""
+    return [
+        UUID(reading.proposals[group.name])
+        for group in GROUPS
+        if group.name in reading.proposals
+    ]
+
+
+def _sheet_subject(reading: SheetReading, association_name: str) -> list[str]:
+    asked_on = reading.request.created_at.astimezone(datetime.UTC).date()
+    return [association_name, asked_on.isoformat()]
 
 
 def _reading_runs() -> QuerySet[PhotographReading]:
@@ -2016,8 +2088,20 @@ def list_agent_runs(
     changes, more_changes = page_newest_first(
         _architectural_runs(), "created_at", params.cursor, params.limit
     )
+    sheet_readings, more_sheets = page_newest_first(
+        _sheet_runs(), "created_at", params.cursor, params.limit
+    )
     newest: list[_RunRow] = sorted(
-        [*codings, *answers, *reports, *readings, *replies, *questions, *changes],
+        [
+            *codings,
+            *answers,
+            *reports,
+            *readings,
+            *replies,
+            *questions,
+            *changes,
+            *sheet_readings,
+        ],
         key=lambda row: (row.created_at, row.id),
         reverse=True,
     )
@@ -2034,6 +2118,7 @@ def list_agent_runs(
             more_replies,
             more_questions,
             more_changes,
+            more_sheets,
         )
     )
     next_cursor = (
@@ -2044,6 +2129,10 @@ def list_agent_runs(
     # statement, and what each one's run came to, with one more.
     read = [row for row in page if isinstance(row, PhotographReading)]
     proposed_by = _findings_proposed([row.id for row in read])
+    # And the groups of rules each sheet's reading of the page proposed.
+    for row in page:
+        if isinstance(row, SheetReading):
+            proposed_by[row.id] = _groups_proposed(row)
     reading_outcomes = reading_run_outcomes(read)
 
     # What each run of the page is shown with, each read by id. A
@@ -2056,7 +2145,8 @@ def list_agent_runs(
                 *(
                     row.proposal_id
                     for row in page
-                    if not isinstance(row, PhotographReading) and row.proposal_id
+                    if not isinstance(row, PhotographReading | SheetReading)
+                    and row.proposal_id
                 ),
                 *(proposal_id for ids in proposed_by.values() for proposal_id in ids),
             ]
@@ -2066,7 +2156,7 @@ def list_agent_runs(
     def proposal_of(row: _RunRow) -> Proposal | None:
         """A row's proposal, or None when it has none. A reading names
         its proposals elsewhere, and has none here."""
-        if isinstance(row, PhotographReading) or not row.proposal_id:
+        if isinstance(row, PhotographReading | SheetReading) or not row.proposal_id:
             return None
         return proposals.get(row.proposal_id)
 
@@ -2228,6 +2318,13 @@ def list_agent_runs(
                 row.request.sent_on.isoformat(),
             ]
             outcome = architectural_run_outcome(row.outcome, status_of(row))
+        elif isinstance(row, SheetReading):
+            kind = "sheet_reading"
+            subject = _sheet_subject(row, associations[row.association_id])
+            outcome = sheet_run_outcome(
+                row.outcome,
+                [proposals[one].status for one in proposed_by[row.id]],
+            )
         else:
             kind = "board_report_draft"
             subject = [associations[row.association_id], month_label(row.period)]
@@ -2785,6 +2882,63 @@ def _architectural_steps_from_the_reading(
     return steps
 
 
+def _sheet_steps_from_the_reading(
+    reading: SheetReading,
+    found: Sequence[Proposal],
+    staff_labels: dict[UUID, str] | None = None,
+) -> list[dict[str, Any]]:
+    """The steps of an association's documents the Onboarding agent read from
+    `find_rules` on, which need no row but the reading and its proposals.
+    `found` holds the proposals, in the order of the sheet's groups.
+
+    `find_rules` holds the disposition, a name the page words, and, where the
+    documents were read, how many of the sheet's rules were found and how
+    many a person is needed for by this reading alone; it is flagged where
+    the documents were not read. `drop_entries` stands where code dropped an
+    entry, and holds how many. Then one step for each group the reading
+    proposed, which holds the group's key and, once a person decided it, who
+    and on which day.
+
+    No step holds a value or a sentence."""
+    was_read = reading.outcome == "read"
+    result: list[str | int] = [reading.disposition]
+    if was_read:
+        answers = from_stored(
+            {
+                "stood": reading.stood,
+                "dropped": reading.dropped,
+                "other": reading.other,
+            }
+        ).answers
+        of_the_sheet = [one for one in answers if one.rule in SHEET_RULE_NAMES]
+        certain = sum(one.state in (FOUND, NO_RULE_SET) for one in of_the_sheet)
+        result += [certain, len(of_the_sheet) - certain]
+    steps: list[dict[str, Any]] = [
+        {
+            "task": "find_rules",
+            "result": result,
+            "state": "done" if was_read else "flagged",
+        }
+    ]
+    if reading.dropped:
+        steps.append(
+            {
+                "task": "drop_entries",
+                "result": len(reading.dropped),
+                "state": "flagged",
+            }
+        )
+    group_of = {proposal_id: group for group, proposal_id in reading.proposals.items()}
+    for proposal in found:
+        step = _proposal_step("propose_rules", proposal, staff_labels)
+        group: str = group_of[str(proposal.id)]
+        decided = step["result"]
+        steps.append(
+            {**step, "result": group if decided is None else [group, *decided]}
+        )
+    return steps
+
+
 def run_detail(
     row: _RunRow,
     proposal: Proposal | None,
@@ -2811,8 +2965,9 @@ def run_detail(
     of them is ever the last that holds one. Of a drafted reply the two
     steps before `draft_reply` are left out for the same reason: that step
     is always there and always holds a result. So is `read_documents` of a
-    question, before `find_answer`, and of an owner's request, before
-    `read_request`."""
+    question, before `find_answer`, of an owner's request, before
+    `read_request`, and of an association's documents, before
+    `find_rules`."""
     if isinstance(row, InvoiceCoding):
         steps = [
             _read_email_step(row.email),
@@ -2830,6 +2985,8 @@ def run_detail(
         )
     elif isinstance(row, ArchitecturalReading):
         steps = _architectural_steps_from_the_reading(row, proposal, staff_labels)
+    elif isinstance(row, SheetReading):
+        steps = _sheet_steps_from_the_reading(row, found, staff_labels)
     else:
         steps = _board_report_draft_steps(row, proposal, staff_labels)
     return next((step for step in reversed(steps) if step["result"] is not None), None)
@@ -3168,6 +3325,55 @@ def _architectural_run(reading: ArchitecturalReading) -> dict[str, Any]:
     }
 
 
+def _sheet_run(reading: SheetReading) -> dict[str, Any]:
+    """One association's documents the Onboarding agent read as a run. Its
+    runner's keys are those of `onboarding/reading_log.py`, for the reading,
+    and of `agents/onboarding.py`, for each group of rules, whether it
+    proposed that group or not. Its trail holds every entry that names one of
+    the proposals the reading names as well."""
+    asked = reading.request
+    ids = _groups_proposed(reading)
+    proposals = Proposal.objects.in_bulk(ids)
+    found = [proposals[proposal_id] for proposal_id in ids]
+    association = Association.objects.values("id", "name").get(
+        pk=reading.association_id
+    )
+    return {
+        "id": _run_id("sheet_reading", reading.id),
+        "kind": "sheet_reading",
+        "agent": Agent.objects.values("id", "name").get(pk=reading.agent_id),
+        "outcome": sheet_run_outcome(
+            reading.outcome, [proposal.status for proposal in found]
+        ),
+        "trigger": {
+            "kind": "rule_sheet",
+            "association": association,
+            "documents": len(asked.document_ids),
+            "asked_on": asked.created_at.astimezone(datetime.UTC).date(),
+        },
+        "model": reading.model,
+        "prompt_version": reading.prompt_version,
+        "started_at": iso_utc(reading.created_at),
+        "steps": [
+            # How many documents there were, and the association they are of.
+            {
+                "task": "read_documents",
+                "result": [len(asked.document_ids), association["name"]],
+                "state": "done",
+            },
+            *_sheet_steps_from_the_reading(reading, found),
+        ],
+        "trail": _trail(
+            [
+                f"sheet-reading:{asked.id}",
+                *(group_key(asked.id, group.name) for group in GROUPS),
+            ],
+            None,
+            ids,
+        ),
+    }
+
+
 @router.get(
     "/agent-runs/{run_id}",
     auth=StaffSessionAuth(),
@@ -3208,6 +3414,9 @@ def get_agent_run(request: StaffRequest, run_id: str) -> Status[dict[str, Any]]:
     elif kind == "architectural_reading":
         change = _architectural_runs().filter(pk=row_id).first()
         run = None if change is None else _architectural_run(change)
+    elif kind == "sheet_reading":
+        sheet = _sheet_runs().filter(pk=row_id).first()
+        run = None if sheet is None else _sheet_run(sheet)
     else:
         report = (
             BoardReportDraft.objects.filter(pk=row_id).select_related("period").first()
@@ -3239,6 +3448,7 @@ RecordKind = Literal[
     "owner_reply_draft",
     "assistant_reading",
     "architectural_reading",
+    "sheet_reading",
 ]
 
 # The name each runner gives its agent, by the kind of its record: a record
@@ -3252,6 +3462,7 @@ RECORD_AGENT_NAMES = {
     "owner_reply_draft": OWNER_REPLY_AGENT_NAME,
     "assistant_reading": HOMEOWNER_AGENT_NAME,
     "architectural_reading": ARCHITECTURAL_AGENT_NAME,
+    "sheet_reading": ONBOARDING_AGENT_NAME,
 }
 
 # The proposals that the steps of the close agent's preparations name, by
@@ -3264,6 +3475,17 @@ SELECT proposal.status, count(*)
   FROM close_preparation AS preparation
  CROSS JOIN LATERAL jsonb_array_elements(preparation.steps) AS step (named)
   JOIN proposal ON proposal.id = (step.named ->> 'proposal_id')::uuid
+ GROUP BY proposal.status
+"""
+
+# The proposals the Onboarding agent's readings name, by their status, read
+# from each row's own object inside the one statement, as the close agent's
+# are: a reading names one for each group.
+_SHEET_GROUPS_SQL = """
+SELECT proposal.status, count(*)
+  FROM sheet_reading AS reading
+ CROSS JOIN LATERAL jsonb_each_text(reading.proposals) AS named (grouping, id)
+  JOIN proposal ON proposal.id = named.id::uuid
  GROUP BY proposal.status
 """
 
@@ -3286,7 +3508,7 @@ class AgentRecordOut(Schema):
     # the lender questionnaire agent, whose draft and whose answer sheet
     # are both stored, and for the Owner reply agent, for which it counts
     # a rejected proposal whose email a person replied to: the record does
-    # not compare a reply with its draft. Null for the other six, whose
+    # not compare a reply with its draft. Null for the other seven, whose
     # record cannot tell a change from a rejection, or has no way to
     # change one.
     changed: int | None
@@ -3302,10 +3524,10 @@ class AgentRecordOut(Schema):
     # whose email a person then set aside. For the Owner reply agent, of
     # the drafts that needed a person: those whose email a person then
     # replied to, and those whose email a person then set aside. Null for
-    # the other six.
+    # the other seven.
     then_by_hand: int | None
     then_set_aside: int | None
-    # For the Inspection agent alone, and null for the other seven, but for
+    # For the Inspection agent alone, and null for the other eight, but for
     # `read` (docs/specs/m4-7-2-photograph-reading.md). The photographs it read,
     # one reading each, a withdrawn photograph's among them: the card
     # counts what the agent did. And of them, those on which it found
@@ -3314,7 +3536,9 @@ class AgentRecordOut(Schema):
     # its runner proposed.
     # `read` is the Architectural request agent's as well
     # (docs/specs/m4-8-architectural-request-agent.md): the owners' requests
-    # it read, which are none of those its `needs_person` counts.
+    # it read, which are none of those its `needs_person` counts. And it is
+    # the Onboarding agent's (docs/specs/m5-1-association-onboarding.md): the
+    # requests to read an association's documents that it read.
     read: int | None
     nothing_found: int | None
     # The closings its runner proposed, by what became of each: those that
@@ -3322,7 +3546,7 @@ class AgentRecordOut(Schema):
     closings_waiting: int | None
     closings_as_proposed: int | None
     closings_rejected: int | None
-    # For the Homeowner assistant alone, and null for the other seven
+    # For the Homeowner assistant alone, and null for the other eight
     # (docs/specs/m4-3-homeowner-assistant.md): the answers it posted with
     # no person between, and the questions it read whose owner asked for a
     # person after the answer. Such a question is counted under what became
@@ -3399,7 +3623,8 @@ def _record(
         "then_by_hand": then_by_hand,
         "then_set_aside": then_set_aside,
         # The five of the Inspection agent's card: null for every other, but
-        # for `read`, which the Architectural request agent has too.
+        # for `read`, which the Architectural request agent and the
+        # Onboarding agent have too.
         "read": None,
         "nothing_found": None,
         "closings_waiting": None,
@@ -3644,15 +3869,44 @@ def _architectural_record() -> dict[str, int | None]:
     }
 
 
+def _sheet_record() -> dict[str, int | None]:
+    """The Onboarding agent's record, with two statements: the groups of
+    rules its readings proposed, by the status of each proposal, and its
+    readings by their outcome (docs/specs/m5-1-association-onboarding.md).
+
+    A group that is pending waits, one a person approved was recorded as
+    proposed, and every other was rejected: also one a person recorded with a
+    value changed, since the page then rejects the proposal. The first three
+    counts are of groups, and `read` and `needs_person` of requests. No value
+    and no sentence is read."""
+    with connection.cursor() as cursor:
+        cursor.execute(_SHEET_GROUPS_SQL)
+        proposals = Counter(
+            {str(status): int(count) for status, count in cursor.fetchall()}
+        )
+    outcomes = Counter(
+        dict(
+            SheetReading.objects.order_by()
+            .values_list("outcome")
+            .annotate(count=Count("id"))
+        )
+    )
+    return {
+        **_record(proposals, outcomes["needs_person"]),
+        "read": outcomes["read"],
+    }
+
+
 def agent_records() -> list[dict[str, Any]]:
     """What became of each agent's proposals in the company: for each kind
     of RECORD_KINDS, in that order, the name its runner gives its agent
     and its counts. It is the one rule of an agent's record, and it is
-    counted from the stored rows and from nothing else: at most twelve
+    counted from the stored rows and from nothing else: at most fourteen
     statements name a table of an agent or `proposal`, whatever the
     associations and the rows. Six are the first four agents', three the
     Inspection agent's, one the Owner reply agent's, one the Homeowner
-    assistant's and one the Architectural request agent's."""
+    assistant's, one the Architectural request agent's and two the
+    Onboarding agent's."""
     counts = {
         "invoice_coding": _coding_record,
         "questionnaire_draft": _questionnaire_record,
@@ -3662,6 +3916,7 @@ def agent_records() -> list[dict[str, Any]]:
         "owner_reply_draft": _owner_reply_record,
         "assistant_reading": _assistant_record,
         "architectural_reading": _architectural_record,
+        "sheet_reading": _sheet_record,
     }
     return [
         {"kind": kind, "name": RECORD_AGENT_NAMES[kind], **counts[kind]()}

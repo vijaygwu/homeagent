@@ -98,7 +98,7 @@ MADE: dict[str, int | None] = {
 
 def records(client: ApiClient) -> list[dict[str, Any]]:
     """The reading, which must answer 200 with one item for each of the
-    eight kinds, each with its sixteen names in their order."""
+    nine kinds, each with its sixteen names in their order."""
     response = client.get(RECORDS)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -113,6 +113,7 @@ def records(client: ApiClient) -> list[dict[str, Any]]:
         "owner_reply_draft",
         "assistant_reading",
         "architectural_reading",
+        "sheet_reading",
     ]
     for item in items:
         assert list(item) == ITEM_NAMES, item
@@ -281,8 +282,8 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     assert card(client) == MADE
     after = records(client)
     assert after[5] == {"kind": KIND, "name": "Owner reply agent", **MADE}
-    assert len(after) == 8
-    # The seven other agents' cards are as they were.
+    assert len(after) == 9
+    # The eight other agents' cards are as they were.
     assert after[:5] == before[:5]
     assert after[6:] == before[6:]
     # The function is the endpoint's, with nothing between them.
@@ -347,7 +348,7 @@ def test_the_card_is_the_sixth_named_fenced_and_asks_once(
     world: World, two_companies: TwoCompanies, api_client: ApiClient
 ) -> None:
     """protects=acceptance criterion 17 and work rules 1, 3, 6 and 7: the
-    card stands in its place among the eight, the sixth, named by the
+    card stands in its place among the nine, the sixth, named by the
     runner's own name before the agent has run in a company; a company
     reads its own rows alone; every staff member reads the card and the
     reading writes nothing; and it asks the database a fixed number of
@@ -366,7 +367,7 @@ def test_the_card_is_the_sixth_named_fenced_and_asks_once(
     session's, takes a lock, or leaves another row or another audit entry
     behind;
     no_claim=how long a statement takes on more rows than these. That the
-    whole reading sends at most twelve statements that name a table of an
+    whole reading sends at most fourteen statements that name a table of an
     agent or `proposal` is held by `test_records_api.py`, with the other
     agents' rows.
     """
@@ -380,7 +381,7 @@ def test_the_card_is_the_sixth_named_fenced_and_asks_once(
 
     # The names and the place.
     assert RECORD_KINDS.index(KIND) == 5
-    assert len(RECORD_KINDS) == 8
+    assert len(RECORD_KINDS) == 9
     assert RECORD_AGENT_NAMES[KIND] == AGENT_NAME == "Owner reply agent"
     # A company made by `create_company` alone: the card is there, named,
     # with seven noughts and the seven nulls.

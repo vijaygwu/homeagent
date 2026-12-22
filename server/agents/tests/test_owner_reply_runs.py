@@ -184,10 +184,11 @@ def test_the_fifth_kind_of_run_and_the_names_it_gained() -> None:
     (docs/specs/m4-3-homeowner-assistant.md), stands after it with its
     four tasks, its three outcomes and its trigger: those are
     `test_assistant_runs.py`'s. So is the seventh, with its own four, one
-    and one, `test_architectural_runs.py`'s.
+    and one, `test_architectural_runs.py`'s, and the eighth, with three
+    tasks and a trigger, `test_sheet_runs.py`'s.
     """
     assert RUN_KINDS[4] == KIND
-    assert len(RUN_KINDS) == 7
+    assert len(RUN_KINDS) == 8
     assert get_args(RunKind) == RUN_KINDS
     tasks = get_args(RunTask)
     assert tasks[20:25] == (
@@ -197,7 +198,7 @@ def test_the_fifth_kind_of_run_and_the_names_it_gained() -> None:
         "propose_reply",
         "finalize_reply",
     )
-    assert len(tasks) == len(set(tasks)) == 33
+    assert len(tasks) == len(set(tasks)) == 36
     outcomes = get_args(RunOutcome)
     # A run is a draft, so its email is never `new`.
     assert OWNER_EMAIL_STATUSES == (
@@ -223,7 +224,7 @@ def test_the_fifth_kind_of_run_and_the_names_it_gained() -> None:
     )
     shapes = get_args(AgentRunDetailOut.model_fields["trigger"].annotation)
     assert RunOwnerEmailTriggerOut in shapes
-    assert len(shapes) == 7
+    assert len(shapes) == 8
 
 
 # --- A run of each outcome ----------------------------------------------------------
@@ -678,9 +679,10 @@ def test_the_list_holds_a_run_of_every_kind_newest_first(world: World) -> None:
     started = [item["started_at"] for item in items]
     assert started == sorted(started, reverse=True)
     # This world holds a run of each of the first five kinds; the sixth is a
-    # question the Homeowner assistant read and the seventh a request to
-    # change a home, and `test_assistant_runs.py` and
-    # `test_architectural_runs.py` give their worlds one.
+    # question the Homeowner assistant read, the seventh a request to change
+    # a home and the eighth an association's documents, and
+    # `test_assistant_runs.py`, `test_architectural_runs.py` and
+    # `test_sheet_runs.py` give their worlds one.
     assert {item["kind"] for item in items} == set(RUN_KINDS[:5])
     # Two to a page: every run once, in the order of the whole list.
     seen: list[str] = []

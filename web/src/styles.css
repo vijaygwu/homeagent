@@ -7098,11 +7098,363 @@ h1 + .list-note {
   white-space: pre-wrap;
 }
 
+/* --- The forms that add an association and a document --------------------
+   (docs/specs/m5-1-association-onboarding.md) ----------------------------- */
+
+.add-association,
+.add-document .add-document-form {
+  display: grid;
+  gap: 12px;
+  max-width: 60rem;
+  margin: 14px 0 20px;
+  padding: 18px 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.add-association {
+  max-width: 32rem;
+}
+
+.add-association .add-association-field,
+.add-document .add-document-field {
+  width: 100%;
+}
+
+.add-association-open,
+.add-document-open,
+.add-document-off {
+  margin: 12px 0;
+}
+
+.add-association .add-association-note,
+.add-document .add-document-note,
+.add-document-off {
+  color: var(--muted);
+}
+
+.add-association .add-association-note,
+.add-document .add-document-line,
+.add-document .add-document-note,
+.add-document .add-document-problem,
+.add-document .add-document-good {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A section, or text in no section: what will be saved, or not, in a box of
+   its own. A fieldset is as wide as its longest word unless it is told. */
+.add-document .add-document-section,
+.add-document .add-document-loose,
+.add-document .add-document-question {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.add-document .add-document-loose {
+  border-style: dashed;
+  background: var(--head);
+}
+
+.add-document .add-document-question {
+  background: var(--amber-tint);
+}
+
+.add-document .add-document-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.add-document .add-document-name {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* A text that was pasted, with its own lines. */
+.add-document .add-document-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What keeps the document from being saved. */
+.add-document .add-document-problem {
+  font-weight: 600;
+  color: var(--red);
+}
+
+.add-document .add-document-amends {
+  display: grid;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+}
+
+/* The section a tick would put out of force, above the box. */
+.add-document .add-document-replaced {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--head);
+}
+
+.add-document .add-document-closed {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.add-document .add-document-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.add-document .add-document-box {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.add-document .add-document-begin {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--head);
+}
+
+.add-document .add-document-good {
+  font-weight: 600;
+}
+
+/* --- The rule sheet of an association -----------------------------------
+   (docs/specs/m5-1-association-onboarding.md, "The rule sheet") ---------- */
+
+.rule-sheet .rule-sheet-note,
+.rule-sheet .rule-sheet-line,
+.rule-sheet .rule-sheet-caution,
+.rule-sheet .rule-sheet-value,
+.rule-sheet .rule-sheet-source,
+.rule-sheet .rule-sheet-rule {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rule-sheet .rule-sheet-note,
+.rule-sheet .rule-sheet-source {
+  color: var(--muted);
+}
+
+.rule-sheet .rule-sheet-caution {
+  font-weight: 600;
+}
+
+.rule-sheet .rule-sheet-state,
+.rule-sheet .rule-sheet-card {
+  display: grid;
+  gap: 12px;
+  max-width: 60rem;
+  margin: 14px 0 20px;
+  padding: 18px 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  justify-items: start;
+}
+
+.rule-sheet .rule-sheet-state,
+.rule-sheet .rule-sheet-earlier {
+  background: var(--amber-tint);
+}
+
+.rule-sheet .rule-sheet-title {
+  margin: 0;
+}
+
+.rule-sheet .rule-sheet-rows,
+.rule-sheet .rule-sheet-documents {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule-sheet .rule-sheet-documents {
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.rule-sheet .rule-sheet-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rule-sheet .rule-sheet-row:first-child {
+  border-top: 0;
+}
+
+/* A rule in three columns: its name with its value under it, the sentence
+   with its source, and what is pressed. The value is the strongest of the
+   row, so that the values are read down one column. Below 1100px the three
+   stand one under the other, in the same order. */
+.rule-sheet .rule-sheet-columns {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr) auto;
+  gap: 6px 24px;
+  align-items: start;
+  justify-items: stretch;
+}
+
+.rule-sheet .rule-sheet-lead,
+.rule-sheet .rule-sheet-middle {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rule-sheet .rule-sheet-rule {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.rule-sheet .rule-sheet-value {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* A sentence of a document, with its own lines, and its section. */
+.rule-sheet .rule-sheet-quoted {
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+}
+
+.rule-sheet .rule-sheet-quotation {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* One of the answers a person chooses between: all look alike. */
+.rule-sheet .rule-sheet-answer,
+.rule-sheet .rule-sheet-settled {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+}
+
+/* Its first column is as wide as a row's, less its own edge and ground. */
+.rule-sheet .rule-sheet-answer {
+  grid-template-columns: calc(13rem - 13px) minmax(0, 1fr) auto;
+  column-gap: 24px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.rule-sheet .rule-sheet-history {
+  overflow-wrap: anywhere;
+}
+
+.rule-sheet .rule-sheet-decide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.rule-sheet .rule-sheet-form {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 40rem;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--head);
+}
+
+.rule-sheet .rule-sheet-field {
+  width: 100%;
+  min-width: 0;
+}
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
    other: beside the navigation there is no room for both. */
 @media (max-width: 1100px) {
+  /* The forms that add an association and a document: what can be pressed or
+     filled in is as high as a finger needs. */
+  .add-association button,
+  .add-association .add-association-field,
+  .add-association-open button,
+  .add-association-open a,
+  .add-document-open button,
+  .add-document button,
+  .add-document .add-document-field,
+  .add-document .add-document-tick {
+    min-height: 44px;
+  }
+
+  .add-association-open a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* The rule sheet: what can be pressed or filled in is as high as a finger
+     needs, a link beside a sentence among it. */
+  .rule-sheet button,
+  .rule-sheet .rule-sheet-field,
+  .rule-sheet .rule-sheet-summary,
+  .rule-sheet .rule-sheet-link {
+    min-height: 44px;
+  }
+
+  .rule-sheet .rule-sheet-link {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .rule-sheet .rule-sheet-summary {
+    line-height: 44px;
+  }
+
+  .rule-sheet .rule-sheet-columns {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .rule-sheet .rule-sheet-middle:empty {
+    display: none;
+  }
+
+  .rule-sheet .rule-sheet-state,
+  .rule-sheet .rule-sheet-card {
+    padding: 14px 16px;
+  }
+
   /* Named with the pane as well, so that the rule that gives a list and
      its pane two columns does not outrank this one. */
   .inbox,
@@ -7407,6 +7759,20 @@ h1 + .list-note {
    the cover, and a table row is not cut in two. A table's heading row
    repeats on each page by the browser's own default. */
 @media print {
+  /* The rule sheet is printed with its values and sentences, and without
+     what is pressed. */
+  .rule-sheet button,
+  .rule-sheet .rule-sheet-form {
+    display: none;
+  }
+
+  .rule-sheet .rule-sheet-state,
+  .rule-sheet .rule-sheet-card {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
   body {
     background: none;
   }
@@ -7927,6 +8293,14 @@ h1 + .list-note {
   .vendor-submissions > .filters,
   .vendor-submissions .submission-next .form-buttons,
   .vendor-submissions .submission-next .row-form {
+    display: none;
+  }
+
+  /* The forms that add an association and a document are not printed. */
+  .add-association,
+  .add-association-open,
+  .add-document,
+  .add-document-open {
     display: none;
   }
 }

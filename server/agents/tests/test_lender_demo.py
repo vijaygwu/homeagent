@@ -69,7 +69,7 @@ FINALIZE = "finalize_lender_questionnaire"
 # of three more kinds (docs/specs/m4-7-3-three-more-kinds.md).
 BEFORE = 52
 PLACE = 53
-ALL = 79
+ALL = 80
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and

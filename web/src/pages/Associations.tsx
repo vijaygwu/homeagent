@@ -5,7 +5,7 @@
 // holds every association, so neither asks the server anything. The search,
 // the order and the tab a person came from are kept in the address.
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   useLocation,
@@ -14,9 +14,12 @@ import {
 } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { useSession } from "../session";
 import { SortArrow } from "../shell/marks";
 import { TABS } from "../shell/Shell";
 import { ASSOCIATION_KIND, BOOKS, pillClass, pillOf } from "../states";
+import { ADD_AN_ASSOCIATION, AddAssociation } from "./AddAssociation";
+import { useDocumentEntry } from "./add-document/entry";
 import { amountText, monthInWords } from "./packetText";
 
 type Row = components["schemas"]["AssociationListItemOut"];
@@ -142,6 +145,21 @@ export function Associations() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigationType = useNavigationType();
+  const { data: user } = useSession();
+  // The form that adds an association, for an admin, and the one just added.
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<{ id: string; name: string } | null>(null);
+  // What the list told of one whose result was not known.
+  const [listed, setListed] = useState<string | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    // The keyboard's place goes back to the button once the form is gone.
+    if (wasAdding.current && !adding) {
+      opener.current?.focus();
+    }
+    wasAdding.current = adding;
+  }, [adding]);
 
   // The tab a person came from, by the header's link: a name then leads to
   // that tab of its association. Any other `tab` is read as none.
@@ -186,6 +204,14 @@ export function Associations() {
       return data.items;
     },
   });
+
+  // Whether this copy takes documents, which a hosted one does not. It is the
+  // copy's own setting, asked through any association there is.
+  const entry = useDocumentEntry(
+    user?.role === "admin" && (adding || added !== null)
+      ? (added?.id ?? associations.data?.[0]?.id)
+      : undefined,
+  );
 
   /** Change the address in place: the browser's Back leaves the list. */
   function inPlace(change: (address: URLSearchParams) => void) {
@@ -232,9 +258,71 @@ export function Associations() {
   return (
     <section className="associations-page">
       <h1>Associations</h1>
+      {add()}
       {content()}
     </section>
   );
+
+  /** Reads the list again, and gives its names, or null where it could not be
+   * read. */
+  async function readList(): Promise<string[] | null> {
+    const read = await associations.refetch();
+    return read.isError ? null : (read.data?.map((one) => one.name) ?? null);
+  }
+
+  /** The button, the form in its place, and what was just added. */
+  function add() {
+    if (user?.role !== "admin") {
+      return null;
+    }
+    if (adding) {
+      return (
+        <AddAssociation
+          user={user}
+          shared={entry.data?.open === false}
+          onReadList={readList}
+          onAdded={(one) => {
+            setAdded(one);
+            setAdding(false);
+            void associations.refetch();
+          }}
+          onCancel={(told) => {
+            setListed(told);
+            setAdding(false);
+          }}
+        />
+      );
+    }
+    return (
+      <div className="add-association-open">
+        <button
+          type="button"
+          ref={opener}
+          onClick={() => {
+            setAdded(null);
+            setListed(null);
+            setAdding(true);
+          }}
+        >
+          {ADD_AN_ASSOCIATION}
+        </button>
+        {listed !== null && <p role="status">{listed}</p>}
+        {added !== null && (
+          <p role="status">
+            {added.name} was added.
+            {entry.data?.open === true && (
+              <>
+                {" "}
+                <Link to={`/associations/${added.id}/documents`}>
+                  Add its documents
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   function content() {
     if (associations.isPending) {

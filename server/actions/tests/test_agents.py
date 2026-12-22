@@ -14,6 +14,7 @@ from architectural.tests.raw_rows import request_row
 from assistant.tests.raw_rows import a_login, question_row
 from conftest import TwoCompanies, agent_actor, executed, run_command, staff_actor
 from correspondence.tests.raw_rows import insert
+from onboarding.tests.raw_rows import sheet_request_row
 from tenancy.context import set_company
 from tenancy.models import Unit, Vendor
 
@@ -282,6 +283,8 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "log_assistant_reading",
         "submit_architectural_request",
         "log_architectural_reading",
+        "request_sheet_reading",
+        "log_sheet_reading",
     }
     # The payload validator refuses an autonomy row for a control command,
     # so the rows that try to open the door are inserted through the ORM.
@@ -307,7 +310,32 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
             world.company.id, login_id, world.company.association_ids[0], unit_id
         ),
     )
+    # And a request to read an association's documents.
+    to_read = insert(
+        "sheet_request",
+        sheet_request_row(
+            world.company.id,
+            world.company.association_ids[0],
+            world.staff_ids["manager"],
+            [world.company.document_id],
+        ),
+    )
     about_a_question = {
+        "request_sheet_reading": {
+            "association_id": str(world.company.association_ids[0])
+        },
+        "log_sheet_reading": {
+            "request_id": str(to_read),
+            "agent_id": str(world.company.agent_id),
+            "outcome": "needs_person",
+            "disposition": "level_off",
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
         "ask_owner_question": {
             "portal_user_id": str(login_id),
             "unit_id": str(unit_id),

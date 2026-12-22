@@ -96,6 +96,7 @@ TargetPage = Literal[
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "rule_sheet",
 ]
 # The pages of an association: a target of one of these names it. A
 # questionnaire's page is a page of the company, as the inbox is, and so is
@@ -109,6 +110,7 @@ _ASSOCIATION_PAGES = (
     "board-reports",
     "close",
     "inspections",
+    "rule_sheet",
 )
 
 

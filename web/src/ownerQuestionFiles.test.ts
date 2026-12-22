@@ -60,7 +60,7 @@ const ASKS = /\/portal\/ask|Send question|owner-question-/;
 // fails_when=a browser file of another folder names one of the three; the folder holds another file or none; the config sets anything but `testDir`; or `make check` runs the file twice, never, or in another place;
 // no_claim=the files are read as text: a file that came to the owner's page by the words of its link alone would not be seen. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of the owners' questions runs alone, after the violations' and before the vendors' invoices' and the inbox's", () => {
-  expect(others()).toHaveLength(11);
+  expect(others()).toHaveLength(12);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       expect(ASKS.test(read(`${folder}/${name}`)), `${folder}/${name}`).toBe(
@@ -126,7 +126,7 @@ test("the browser file of the owners' questions names its four photographs", () 
   const before = others().filter(
     (folder) => ![NEXT, LAST, INSURANCE].includes(folder),
   );
-  expect(before).toHaveLength(8);
+  expect(before).toHaveLength(9);
   expect(Math.max(...before.flatMap(numbersIn))).toBe(119);
   expect(numbersIn(NEXT)).toEqual([122, 123]);
   expect(numbersIn(LAST)).toEqual([126, 127, 128, 129]);

@@ -2,7 +2,7 @@
 
 Spec: `docs/specs/v3-insurance-required.md`, approved by the founder on 2026-12-22 with its ten decisions and its two rows in shared folders, `server/vendors/migrations/0002_…` and `server/tenancy/tests/test_fence.py`.
 
-The screens, the browser file and the documents were written apart from the server, against a schema made by hand from the spec. They were joined on the branch `v3-insurance-required` on 2026-12-22 with no conflict, and the screens compile against the exported schema. The two gates are not run yet and are marked TODO-RUN below.
+The screens, the browser file and the documents were written apart from the server, against a schema made by hand from the spec. They were joined on the branch `v3-insurance-required` on 2026-12-22 with no conflict, and the screens compile against the exported schema. The two gates were run on `ffaee3c` before the merge, and both passed.
 
 ## What it does
 
@@ -33,8 +33,8 @@ Page tests are under `web/src/`, and the server's under `server/` as named.
 
 | Gate | Result |
 |---|---|
-| `make check` | TODO-RUN |
-| `make check-prod` | TODO-RUN |
+| `make check` | Passed on `ffaee3c`: 6,334 server tests, 6,252 side by side and 82 one after another; 1,888 web tests; 116 tests of the main browser run, and each smaller browser file |
+| `make check-prod` | Passed on `ffaee3c` |
 
 ## What moved from the spec
 

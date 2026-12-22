@@ -106,7 +106,7 @@ from world.tests.upkeeping import (
 # and the list's length with this piece's four. Written out here, not
 # taken from the code.
 BEFORE = 72
-ALL = 79
+ALL = 80
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
@@ -179,7 +179,7 @@ READING_TABLES = (
 # The last line of a load, with what it says after the count where a line
 # of the second files was passed over.
 GAINED = re.compile(
-    r"^load_demo: the first 76 of 79 steps ran; the company gained (\d+) audit entries"
+    r"^load_demo: the first 76 of 80 steps ran; the company gained (\d+) audit entries"
     r"(?:; (\d+) lines of the world's second files were passed over, since a "
     r"visitor's row stands in their way, and (\d+) calls were refused: the "
     r"count holds an entry for each refused call)?$"
@@ -384,7 +384,7 @@ def test_the_four_steps_are_the_demos_73rd_to_76th() -> None:
     that holds what the first 72 steps loaded gains the three more kinds
     at its next load, and no step that exists loads anything it did not
     load;
-    fails_when=the list holds another number of steps than 79; one of the
+    fails_when=the list holds another number of steps than 80; one of the
     four is missing, stands twice or anywhere but as the 73rd to the 76th,
     in the order the files are written, the documents loaded, the
     inspections loaded and the round read; a load is given anything but

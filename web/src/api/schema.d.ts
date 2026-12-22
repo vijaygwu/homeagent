@@ -160,6 +160,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/amendment-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Amendment Sections
+         * @description What each section of an amendment replaces, asked again after a person
+         *     changed a number or a text by hand. Stores nothing.
+         */
+        post: operations["onboarding_api_amendment_sections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/balance-sheet": {
         parameters: {
             query?: never;
@@ -377,6 +398,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/document-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document Entry
+         * @description Whether the form **Add a document** is on in this copy.
+         */
+        get: operations["onboarding_api_document_entry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/document-search": {
         parameters: {
             query?: never;
@@ -392,6 +433,27 @@ export interface paths {
         get: operations["documents_api_search_documents"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/document-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Document Sections
+         * @description The numbered sections of a pasted text, by code, with what stands in
+         *     none and the one question a person has to answer. Stores nothing.
+         */
+        post: operations["onboarding_api_document_sections"];
         delete?: never;
         options?: never;
         head?: never;
@@ -627,6 +689,29 @@ export interface paths {
          *     ahead, as of the last day of one month.
          */
         get: operations["ledger_statements_api_receivables_aging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/rule-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rule Sheet
+         * @description The whole sheet: every rule with what was read, what stands and its
+         *     earlier values, and each group's proposal. A reading counts here only
+         *     while it is the last request's: a reading that a later request follows
+         *     can record nothing.
+         */
+        get: operations["onboarding_sheet_api_rule_sheet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1525,6 +1610,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/log_sheet_reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Sheet Reading
+         * @description Run the log_sheet_reading command as the signed-in staff user.
+         */
+        post: operations["command_log_sheet_reading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/make_board_packet": {
         parameters: {
             query?: never;
@@ -1885,6 +1990,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_association_rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Association Rules
+         * @description Run the record_association_rules command as the signed-in staff user.
+         */
+        post: operations["command_record_association_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_bank_item": {
         parameters: {
             query?: never;
@@ -2199,6 +2324,26 @@ export interface paths {
          * @description Run the reply_to_owner_question command as the signed-in staff user.
          */
         post: operations["command_reply_to_owner_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/request_sheet_reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Request Sheet Reading
+         * @description Run the request_sheet_reading command as the signed-in staff user.
+         */
+        post: operations["command_request_sheet_reading"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4022,7 +4167,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading" | "sheet_reading";
             /** Name */
             name: string;
             /** Needs Person */
@@ -4058,7 +4203,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading" | "sheet_reading";
             /** Model */
             model: string;
             /**
@@ -4075,7 +4220,7 @@ export interface components {
             /** Trail */
             trail: components["schemas"]["RunTrailEntryOut"][];
             /** Trigger */
-            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"] | components["schemas"]["RunOwnerEmailTriggerOut"] | components["schemas"]["RunOwnerQuestionTriggerOut"] | components["schemas"]["RunArchitecturalRequestTriggerOut"];
+            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"] | components["schemas"]["RunOwnerEmailTriggerOut"] | components["schemas"]["RunOwnerQuestionTriggerOut"] | components["schemas"]["RunArchitecturalRequestTriggerOut"] | components["schemas"]["RunRuleSheetTriggerOut"];
         };
         /** AgentRunListParams */
         AgentRunListParams: {
@@ -4097,7 +4242,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading" | "owner_reply_draft" | "assistant_reading" | "architectural_reading" | "sheet_reading";
             /**
              * Outcome
              * @enum {string}
@@ -4114,6 +4259,48 @@ export interface components {
             items: components["schemas"]["AgentRunOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** AmendedDocumentOut */
+        AmendedDocumentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** AmendingIn */
+        AmendingIn: {
+            /**
+             * Amends Document Id
+             * Format: uuid
+             */
+            amends_document_id: string;
+            /** Sections */
+            sections: components["schemas"]["AmendingSectionIn"][];
+        };
+        /** AmendingOut */
+        AmendingOut: {
+            document: components["schemas"]["AmendedDocumentOut"];
+            /** Items */
+            items: components["schemas"]["AmendsOut"][];
+        };
+        /** AmendingSectionIn */
+        AmendingSectionIn: {
+            /** Body */
+            body: string;
+            /** Number */
+            number: string;
+        };
+        /**
+         * AmendsOut
+         * @description What a section of an amendment does to the document it amends.
+         */
+        AmendsOut: {
+            /** Names */
+            names: components["schemas"]["NamedSectionOut"][];
+            replaces: components["schemas"]["ReplacedSectionOut"] | null;
         };
         /** AnswerFigureOut */
         AnswerFigureOut: {
@@ -4591,6 +4778,17 @@ export interface components {
              * @enum {string}
              */
             who: "association" | "owner" | "shared";
+        };
+        /**
+         * ArticleOut
+         * @description The article a section stands under, and its number there, where the
+         *     numbering begins again under each article.
+         */
+        ArticleOut: {
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
         };
         /** AskForAPersonPayload */
         AskForAPersonPayload: {
@@ -6401,6 +6599,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["LogQuestionnaireDraftResult"];
         };
+        /** Command_log_sheet_reading_Body */
+        Command_log_sheet_reading_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogSheetReadingPayload"];
+        };
+        /** Command_log_sheet_reading_Response */
+        Command_log_sheet_reading_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogSheetReadingResult"];
+        };
         /** Command_make_board_packet_Body */
         Command_make_board_packet_Body: {
             /** Idempotency Key */
@@ -6761,6 +6979,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["RecordArchitecturalDecideByDayResult"];
         };
+        /** Command_record_association_rules_Body */
+        Command_record_association_rules_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordAssociationRulesPayload"];
+        };
+        /** Command_record_association_rules_Response */
+        Command_record_association_rules_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordAssociationRulesResult"];
+        };
         /** Command_record_bank_item_Body */
         Command_record_bank_item_Body: {
             /** Idempotency Key */
@@ -7080,6 +7318,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["ReplyToOwnerQuestionResult"];
+        };
+        /** Command_request_sheet_reading_Body */
+        Command_request_sheet_reading_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RequestSheetReadingPayload"];
+        };
+        /** Command_request_sheet_reading_Response */
+        Command_request_sheet_reading_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RequestSheetReadingResult"];
         };
         /** Command_return_vendor_submission_Body */
         Command_return_vendor_submission_Body: {
@@ -7491,6 +7749,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ContentsQuestionOut */
+        ContentsQuestionOut: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "contents";
+            /** Until Line */
+            until_line: number;
+        };
         /** CreateAgentPayload */
         CreateAgentPayload: {
             /** Name */
@@ -7629,6 +7897,11 @@ export interface components {
         DetailOut: {
             /** Detail */
             detail: string;
+        };
+        /** DocumentEntryOut */
+        DocumentEntryOut: {
+            /** Open */
+            open: boolean;
         };
         /** DocumentHitOut */
         DocumentHitOut: {
@@ -7805,6 +8078,20 @@ export interface components {
             title: string;
         };
         /**
+         * DroppedEntryPayload
+         * @description An entry code dropped, by the first rule it broke.
+         */
+        DroppedEntryPayload: {
+            /**
+             * Broke
+             * @enum {string}
+             */
+            broke: "unknown_rule" | "unknown_source" | "false_quotation" | "wrong_kind" | "value_not_quoted" | "denial_not_quoted";
+            /** Rule */
+            rule: string | null;
+            source: components["schemas"]["SheetSourcePayload"] | null;
+        };
+        /**
          * DroppedPartPayload
          * @description A part code dropped, and the first rule it broke.
          */
@@ -7828,6 +8115,25 @@ export interface components {
             bill: components["schemas"]["InvoiceBillOut"] | null;
             email: components["schemas"]["PossibleDuplicateOut"];
         };
+        /**
+         * EarlierProposalOut
+         * @description A proposal of an earlier reading that still waits. It can be
+         *     dismissed, and nothing else.
+         */
+        EarlierProposalOut: {
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "money" | "meetings" | "pets_and_leasing" | "fines_and_approvals" | "upkeep";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Read At */
+            read_at: string;
+        };
         /** EntryListParams */
         EntryListParams: {
             /** Cursor */
@@ -7844,6 +8150,13 @@ export interface components {
         ErrorOut: {
             /** Error */
             error: string;
+        };
+        /** FactValueOut */
+        FactValueOut: {
+            /** Choice */
+            choice: string | null;
+            /** Number */
+            number: number | null;
         };
         /**
          * FigureSourcePayload
@@ -7996,6 +8309,29 @@ export interface components {
             /** Max Lines */
             max_lines: number;
             period: components["schemas"]["PeriodOut"];
+        };
+        /** GroupProposalOut */
+        GroupProposalOut: {
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Confirm */
+            may_confirm: boolean;
+            /** Rules */
+            rules: components["schemas"]["ProposedRuleOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /** Why Not */
+            why_not: ("documents_changed" | "rule_recorded") | null;
         };
         /** HomeFigureOut */
         HomeFigureOut: {
@@ -8727,6 +9063,13 @@ export interface components {
             set_at: string;
             set_by: components["schemas"]["ActorOut"];
         };
+        /** LineNumberOut */
+        LineNumberOut: {
+            /** Line */
+            line: number;
+            /** Number */
+            number: string;
+        };
         /** LinkOut */
         LinkOut: {
             /** Path */
@@ -9192,6 +9535,59 @@ export interface components {
              */
             draft_id: string;
         };
+        /** LogSheetReadingPayload */
+        LogSheetReadingPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "usable" | "level_off" | "tag_in_text" | "too_large" | "call_failed" | "refused" | "truncated" | "invalid_answer" | "documents_changed" | "level_changed" | "superseded";
+            /** Dropped */
+            dropped?: components["schemas"]["DroppedEntryPayload"][];
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /** Other */
+            other?: components["schemas"]["OtherEntryPayload"][];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "read" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposals */
+            proposals?: {
+                [key: string]: string;
+            };
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Stood */
+            stood?: components["schemas"]["StoodEntryPayload"][];
+        };
+        /** LogSheetReadingResult */
+        LogSheetReadingResult: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */
@@ -9347,6 +9743,17 @@ export interface components {
             unmatched: number;
         };
         /**
+         * NamedSectionOut
+         * @description A section a text says it changes, and the first sentence that says so,
+         *     as it stands in the text.
+         */
+        NamedSectionOut: {
+            /** Number */
+            number: string;
+            /** Sentence */
+            sentence: string;
+        };
+        /**
          * NotReadAgainstOut
          * @description A kind in force and how many of a round's photographs have a
          *     reading that read them, nothing found or proposed, and was not held
@@ -9442,6 +9849,32 @@ export interface components {
             first_period_id: string;
             /** Periods Created */
             periods_created: number;
+        };
+        /**
+         * OtherEntryPayload
+         * @description A sentence that states a rule in a form no kind holds.
+         */
+        OtherEntryPayload: {
+            /** Rule */
+            rule: string;
+            source: components["schemas"]["SheetSourcePayload"];
+        };
+        /**
+         * OutsideOut
+         * @description Text that stands in no section and will not be saved.
+         */
+        OutsideOut: {
+            /** Before Section */
+            before_section: number;
+            /** Line */
+            line: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "before" | "article" | "contents";
+            /** Text */
+            text: string;
         };
         /**
          * OwnerDraftProposalOut
@@ -10778,6 +11211,20 @@ export interface components {
              */
             entry_id: string;
         };
+        /**
+         * ProductLineOut
+         * @description What the documents say beside what the product has.
+         */
+        ProductLineOut: {
+            /**
+             * Fact
+             * @enum {string}
+             */
+            fact: "unit_count" | "state" | "fiscal_year_start_month";
+            read: components["schemas"]["FactValueOut"];
+            recorded: components["schemas"]["FactValueOut"];
+            source: components["schemas"]["RuleSourceOut"];
+        };
         /** ProposalListParams */
         ProposalListParams: {
             /** Cursor */
@@ -10921,6 +11368,24 @@ export interface components {
             proposed_by: string;
             /** Refusal */
             refusal: string | null;
+        };
+        /**
+         * ProposedRuleOut
+         * @description One rule of a proposal, exactly as `record_association_rules` takes
+         *     it.
+         */
+        ProposedRuleOut: {
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "assessment_frequency" | "late_fee" | "late_fee_grace_days" | "overdue_interest_percent" | "special_assessment_board_limit_percent" | "annual_meeting_month" | "fiscal_year_start_month" | "meeting_notice_days" | "quorum_percent" | "amendment_vote_percent" | "board_size" | "board_term_years" | "pet_limit" | "pet_weight_limit_lbs" | "rental_cap_percent" | "minimum_lease_months" | "short_term_rentals" | "fine_first_cents" | "fine_second_cents" | "fine_later_cents" | "hearing_notice_days" | "architectural_response_days" | "architectural_no_response" | "maintenance_roofs" | "maintenance_exterior_walls" | "maintenance_windows_and_doors" | "maintenance_balconies_and_patios" | "maintenance_plumbing_within_a_home" | "maintenance_plumbing_serving_several_homes" | "maintenance_heating_and_cooling" | "maintenance_lot_landscaping" | "maintenance_common_areas";
+            /** Sheet Request Id */
+            sheet_request_id: string | null;
+            source: components["schemas"]["RuleSourceIn"] | null;
+            /** Stands Id */
+            stands_id: string | null;
+            value: components["schemas"]["RuleValueOut"];
         };
         /**
          * QuestionnaireContactOut
@@ -11163,6 +11628,24 @@ export interface components {
              * @enum {string}
              */
             who: "association" | "owner" | "shared";
+        };
+        /**
+         * ReadValuePayload
+         * @description A value that was read. It is never a text: a person alone gives
+         *     one.
+         */
+        ReadValuePayload: {
+            /** Choice */
+            choice: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cents" | "percent" | "days" | "months" | "years" | "month" | "count" | "pounds" | "choice" | "no_rule" | "text";
+            /** Number */
+            number: number | null;
+            /** Text */
+            text?: null;
         };
         /**
          * ReadingProposalPayload
@@ -11467,6 +11950,21 @@ export interface components {
              * Format: uuid
              */
             decide_by_id: string;
+        };
+        /** RecordAssociationRulesPayload */
+        RecordAssociationRulesPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Rules */
+            rules: components["schemas"]["RecordedRulePayload"][];
+        };
+        /** RecordAssociationRulesResult */
+        RecordAssociationRulesResult: {
+            /** Rule Ids */
+            rule_ids: string[];
         };
         /** RecordBankItemPayload */
         RecordBankItemPayload: {
@@ -11865,6 +12363,33 @@ export interface components {
              */
             tax_form_id: string;
         };
+        /** RecordedRuleOut */
+        RecordedRuleOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /** From Reading */
+            from_reading: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            source: components["schemas"]["RuleSourceOut"] | null;
+            value: components["schemas"]["RuleValueOut"];
+        };
+        /** RecordedRulePayload */
+        RecordedRulePayload: {
+            /** Rule */
+            rule: string;
+            /** Sheet Request Id */
+            sheet_request_id: string | null;
+            source: components["schemas"]["RuleSourcePayload"] | null;
+            /** Stands Id */
+            stands_id: string | null;
+            value: components["schemas"]["RuleValuePayload"];
+        };
         /** RejectProposalPayload */
         RejectProposalPayload: {
             /**
@@ -11912,6 +12437,21 @@ export interface components {
             document_id: string;
             /** Title */
             title: string;
+        };
+        /**
+         * ReplacedSectionOut
+         * @description The section of the amended document that one of an amendment would
+         *     replace, whole, as that document has it.
+         */
+        ReplacedSectionOut: {
+            /** Body */
+            body: string;
+            /** Heading */
+            heading: string;
+            /** Number */
+            number: string;
+            /** Replaced By */
+            replaced_by: string | null;
         };
         /** ReplyFigureSourceOut */
         ReplyFigureSourceOut: {
@@ -12123,6 +12663,22 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RequestSheetReadingPayload */
+        RequestSheetReadingPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+        };
+        /** RequestSheetReadingResult */
+        RequestSheetReadingResult: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
         /** ReturnVendorSubmissionPayload */
         ReturnVendorSubmissionPayload: {
             /** Reason */
@@ -12260,6 +12816,131 @@ export interface components {
             number_seen: string | null;
             /** Reason */
             reason: string | null;
+        };
+        /** RuleAnswerOut */
+        RuleAnswerOut: {
+            /** Sources */
+            sources: components["schemas"]["RuleSourceOut"][];
+            value: components["schemas"]["RuleValueOut"];
+        };
+        /** RuleSheetOut */
+        RuleSheetOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Documents */
+            documents: components["schemas"]["SheetDocumentOut"][];
+            /** Documents Changed */
+            documents_changed: boolean;
+            /** Earlier Proposals */
+            earlier_proposals: components["schemas"]["EarlierProposalOut"][];
+            /** Groups */
+            groups: components["schemas"]["SheetGroupOut"][];
+            /** Missing Kinds */
+            missing_kinds: ("declaration" | "bylaws" | "rules" | "insurance_summary" | "reserve_study" | "amendment")[];
+            /** Product */
+            product: components["schemas"]["ProductLineOut"][];
+            /** Read At */
+            read_at: string | null;
+            /** Read By */
+            read_by: ("stand_in" | "model") | null;
+            /**
+             * Reader
+             * @enum {string}
+             */
+            reader: "stand_in" | "model" | "none";
+            request: components["schemas"]["SheetRequestOut"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_documents" | "not_asked" | "asked" | "overdue" | "read" | "not_read" | "too_large" | "by_hand" | "documents_changed" | "level_changed";
+        };
+        /** RuleSourceIn */
+        RuleSourceIn: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Quotation */
+            quotation: string;
+            /** Section Number */
+            section_number: string;
+        };
+        /** RuleSourceOut */
+        RuleSourceOut: {
+            /** Amendment */
+            amendment: boolean;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Document Kind
+             * @enum {string}
+             */
+            document_kind: "declaration" | "bylaws" | "rules" | "insurance_summary" | "reserve_study" | "amendment";
+            /** Heading */
+            heading: string;
+            /** Quotation */
+            quotation: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Section Number */
+            section_number: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * RuleSourcePayload
+         * @description The sentence a value rests on, and the section it stands in.
+         */
+        RuleSourcePayload: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Quotation */
+            quotation: string;
+            /** Section Number */
+            section_number: string;
+        };
+        /**
+         * RuleValueOut
+         * @description A value: a number, a choice or a person's own text, by its kind, and
+         *     none of the three where no rule is set.
+         */
+        RuleValueOut: {
+            /** Choice */
+            choice: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cents" | "percent" | "days" | "months" | "years" | "month" | "count" | "pounds" | "choice" | "no_rule" | "text";
+            /** Number */
+            number: number | null;
+            /** Text */
+            text: string | null;
+        };
+        /**
+         * RuleValuePayload
+         * @description A value as its kind has it: a number, a choice, a person's own text,
+         *     or none of the three where no rule is set.
+         */
+        RuleValuePayload: {
+            /** Choice */
+            choice?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cents" | "percent" | "days" | "months" | "years" | "month" | "count" | "pounds" | "choice" | "no_rule" | "text";
+            /** Number */
+            number?: number | null;
+            /** Text */
+            text?: string | null;
         };
         /** RunAgentOut */
         RunAgentOut: {
@@ -12435,6 +13116,28 @@ export interface components {
             received_date: string;
             unit: components["schemas"]["QuestionnaireUnitOut"];
         };
+        /**
+         * RunRuleSheetTriggerOut
+         * @description What set the Onboarding agent off: a person who asked for an
+         *     association's documents to be read. It holds what the rule sheet's own
+         *     address needs, the association, how many documents there were, and the
+         *     day in UTC.
+         */
+        RunRuleSheetTriggerOut: {
+            /**
+             * Asked On
+             * Format: date
+             */
+            asked_on: string;
+            association: components["schemas"]["AssociationRef"];
+            /** Documents */
+            documents: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule_sheet";
+        };
         /** RunStepOut */
         RunStepOut: {
             /** Result */
@@ -12448,7 +13151,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding" | "read_documents" | "read_account" | "draft_reply" | "propose_reply" | "finalize_reply" | "find_answer" | "leave_to_person" | "propose_answer" | "post_answer" | "read_request" | "leave_out" | "work_out_day" | "propose_day";
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding" | "read_documents" | "read_account" | "draft_reply" | "propose_reply" | "finalize_reply" | "find_answer" | "leave_to_person" | "propose_answer" | "post_answer" | "read_request" | "leave_out" | "work_out_day" | "propose_day" | "find_rules" | "drop_entries" | "propose_rules";
         };
         /** RunTrailEntryOut */
         RunTrailEntryOut: {
@@ -12749,6 +13452,13 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /** SettledOut */
+        SettledOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+        };
         /** SheetAnswerOut */
         SheetAnswerOut: {
             /** Answer */
@@ -12764,6 +13474,23 @@ export interface components {
             sources: (components["schemas"]["SheetSectionSourceOut"] | components["schemas"]["SheetFigureSourceOut"])[];
             /** Value */
             value: string | null;
+        };
+        /** SheetDocumentOut */
+        SheetDocumentOut: {
+            /** Effective Date */
+            effective_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "declaration" | "bylaws" | "rules" | "insurance_summary" | "reserve_study" | "amendment";
+            /** Title */
+            title: string;
         };
         /**
          * SheetFigureSourceOut
@@ -12782,6 +13509,56 @@ export interface components {
             text: string;
             /** Value */
             value: string;
+        };
+        /** SheetGroupOut */
+        SheetGroupOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "money" | "meetings" | "pets_and_leasing" | "fines_and_approvals" | "upkeep";
+            proposal: components["schemas"]["GroupProposalOut"] | null;
+            /** Rules */
+            rules: components["schemas"]["SheetRowOut"][];
+        };
+        /** SheetRequestOut */
+        SheetRequestOut: {
+            /** Asked At */
+            asked_at: string;
+            /** Asked By */
+            asked_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** SheetRowOut */
+        SheetRowOut: {
+            /** Answers */
+            answers: components["schemas"]["RuleAnswerOut"][];
+            /** Choices */
+            choices: string[];
+            /** History */
+            history: components["schemas"]["RecordedRuleOut"][];
+            /** Kinds */
+            kinds: ("cents" | "percent" | "days" | "months" | "years" | "month" | "count" | "pounds" | "choice" | "no_rule" | "text")[];
+            /** Open */
+            open: components["schemas"]["RuleSourceOut"][];
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "group" | "person";
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "assessment_frequency" | "late_fee" | "late_fee_grace_days" | "overdue_interest_percent" | "special_assessment_board_limit_percent" | "annual_meeting_month" | "fiscal_year_start_month" | "meeting_notice_days" | "quorum_percent" | "amendment_vote_percent" | "board_size" | "board_term_years" | "pet_limit" | "pet_weight_limit_lbs" | "rental_cap_percent" | "minimum_lease_months" | "short_term_rentals" | "fine_first_cents" | "fine_second_cents" | "fine_later_cents" | "hearing_notice_days" | "architectural_response_days" | "architectural_no_response" | "maintenance_roofs" | "maintenance_exterior_walls" | "maintenance_windows_and_doors" | "maintenance_balconies_and_patios" | "maintenance_plumbing_within_a_home" | "maintenance_plumbing_serving_several_homes" | "maintenance_heating_and_cooling" | "maintenance_lot_landscaping" | "maintenance_common_areas";
+            settled: components["schemas"]["SettledOut"] | null;
+            standing: components["schemas"]["RecordedRuleOut"] | null;
+            /** State */
+            state: ("found" | "no_rule" | "two_answers" | "recorded_otherwise" | "not_certain" | "nothing_found") | null;
         };
         /**
          * SheetSectionSourceOut
@@ -12805,6 +13582,58 @@ export interface components {
             number: string;
             /** Title */
             title: string;
+        };
+        /**
+         * SheetSourcePayload
+         * @description A sentence, and the section it stands in.
+         */
+        SheetSourcePayload: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Quotation */
+            quotation: string;
+            /** Section Number */
+            section_number: string;
+        };
+        /** SplitIn */
+        SplitIn: {
+            /** Amends Document Id */
+            amends_document_id: string | null;
+            /** Contents */
+            contents?: boolean | null;
+            /** Text */
+            text: string;
+            /** Twice */
+            twice?: components["schemas"]["TwiceAnswerIn"][];
+        };
+        /** SplitOut */
+        SplitOut: {
+            /** Outside */
+            outside: components["schemas"]["OutsideOut"][];
+            /** Question */
+            question: components["schemas"]["ContentsQuestionOut"] | components["schemas"]["TwiceQuestionOut"] | null;
+            /** Sections */
+            sections: components["schemas"]["SplitSectionOut"][];
+        };
+        /** SplitSectionOut */
+        SplitSectionOut: {
+            amends: components["schemas"]["AmendsOut"] | null;
+            article: components["schemas"]["ArticleOut"] | null;
+            /** Body */
+            body: string;
+            /** Heading */
+            heading: string;
+            /** Line */
+            line: number;
+            /** Missing */
+            missing: string[];
+            /** Number */
+            number: string;
+            /** Numbers In Text */
+            numbers_in_text: components["schemas"]["LineNumberOut"][];
         };
         /** StaffListOut */
         StaffListOut: {
@@ -12898,6 +13727,13 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** StoodEntryPayload */
+        StoodEntryPayload: {
+            /** Rule */
+            rule: string;
+            source: components["schemas"]["SheetSourcePayload"];
+            value: components["schemas"]["ReadValuePayload"];
         };
         /** SubmitArchitecturalIn */
         SubmitArchitecturalIn: {
@@ -13000,7 +13836,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -13038,7 +13874,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
+            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet";
             /** Name */
             name: string | null;
             /** Name Set */
@@ -13073,7 +13909,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
+            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -13193,6 +14029,35 @@ export interface components {
         TrialBalanceParams: {
             /** Period */
             period: string;
+        };
+        /**
+         * TwiceAnswerIn
+         * @description The answer to one question of a number that stands twice: the first
+         *     of its two lines, and the line that is the section.
+         */
+        TwiceAnswerIn: {
+            /** First Line */
+            first_line: number;
+            /** Line */
+            line: number;
+        };
+        /** TwiceQuestionOut */
+        TwiceQuestionOut: {
+            /** First Heading */
+            first_heading: string;
+            /** First Line */
+            first_line: number;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "twice";
+            /** Later Heading */
+            later_heading: string;
+            /** Later Line */
+            later_line: number;
+            /** Number */
+            number: string;
         };
         /** UnaccountedItemOut */
         UnaccountedItemOut: {
@@ -14457,6 +15322,50 @@ export interface operations {
             };
         };
     };
+    onboarding_api_amendment_sections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmendingIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmendingOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     ledger_statements_api_balance_sheet: {
         parameters: {
             query: {
@@ -14794,6 +15703,37 @@ export interface operations {
             };
         };
     };
+    onboarding_api_document_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentEntryOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     documents_api_search_documents: {
         parameters: {
             query: {
@@ -14814,6 +15754,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentSearchOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    onboarding_api_document_sections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
             /** @description Not Found */
@@ -15206,6 +16190,37 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    onboarding_sheet_api_rule_sheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSheetOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17752,6 +18767,75 @@ export interface operations {
             };
         };
     };
+    command_log_sheet_reading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_sheet_reading_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_sheet_reading_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_make_board_packet: {
         parameters: {
             query?: never;
@@ -18994,6 +20078,75 @@ export interface operations {
             };
         };
     };
+    command_record_association_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_association_rules_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_association_rules_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_record_bank_item: {
         parameters: {
             query?: never;
@@ -20049,6 +21202,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_reply_to_owner_question_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_request_sheet_reading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_request_sheet_reading_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_request_sheet_reading_Response"];
                 };
             };
             /** @description Forbidden */

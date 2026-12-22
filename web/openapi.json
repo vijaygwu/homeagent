@@ -470,7 +470,8 @@
               "photograph_reading",
               "owner_reply_draft",
               "assistant_reading",
-              "architectural_reading"
+              "architectural_reading",
+              "sheet_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -619,7 +620,8 @@
               "photograph_reading",
               "owner_reply_draft",
               "assistant_reading",
-              "architectural_reading"
+              "architectural_reading",
+              "sheet_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -683,7 +685,8 @@
                 "invoice_email": "#/components/schemas/RunEmailTriggerOut",
                 "lender_questionnaire": "#/components/schemas/RunQuestionnaireTriggerOut",
                 "owner_email": "#/components/schemas/RunOwnerEmailTriggerOut",
-                "owner_question": "#/components/schemas/RunOwnerQuestionTriggerOut"
+                "owner_question": "#/components/schemas/RunOwnerQuestionTriggerOut",
+                "rule_sheet": "#/components/schemas/RunRuleSheetTriggerOut"
               },
               "propertyName": "kind"
             },
@@ -708,6 +711,9 @@
               },
               {
                 "$ref": "#/components/schemas/RunArchitecturalRequestTriggerOut"
+              },
+              {
+                "$ref": "#/components/schemas/RunRuleSheetTriggerOut"
               }
             ],
             "title": "Trigger"
@@ -786,7 +792,8 @@
               "photograph_reading",
               "owner_reply_draft",
               "assistant_reading",
-              "architectural_reading"
+              "architectural_reading",
+              "sheet_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -875,6 +882,118 @@
           "next_cursor"
         ],
         "title": "AgentRunPage",
+        "type": "object"
+      },
+      "AmendedDocumentOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "AmendedDocumentOut",
+        "type": "object"
+      },
+      "AmendingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amends_document_id": {
+            "format": "uuid",
+            "title": "Amends Document Id",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/AmendingSectionIn"
+            },
+            "maxItems": 200,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "amends_document_id",
+          "sections"
+        ],
+        "title": "AmendingIn",
+        "type": "object"
+      },
+      "AmendingOut": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/AmendedDocumentOut"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AmendsOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document",
+          "items"
+        ],
+        "title": "AmendingOut",
+        "type": "object"
+      },
+      "AmendingSectionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 500000,
+            "title": "Body",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 200,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "body"
+        ],
+        "title": "AmendingSectionIn",
+        "type": "object"
+      },
+      "AmendsOut": {
+        "description": "What a section of an amendment does to the document it amends.",
+        "properties": {
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/NamedSectionOut"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplacedSectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "replaces",
+          "names"
+        ],
+        "title": "AmendsOut",
         "type": "object"
       },
       "AnswerFigureOut": {
@@ -2077,6 +2196,25 @@
           "who"
         ],
         "title": "ArchitecturalUpkeepOut",
+        "type": "object"
+      },
+      "ArticleOut": {
+        "description": "The article a section stands under, and its number there, where the\nnumbering begins again under each article.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "number"
+        ],
+        "title": "ArticleOut",
         "type": "object"
       },
       "AskForAPersonPayload": {
@@ -6639,6 +6777,49 @@
         "title": "Command_log_questionnaire_draft_Response",
         "type": "object"
       },
+      "Command_log_sheet_reading_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogSheetReadingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_sheet_reading_Body",
+        "type": "object"
+      },
+      "Command_log_sheet_reading_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogSheetReadingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_sheet_reading_Response",
+        "type": "object"
+      },
       "Command_make_board_packet_Body": {
         "properties": {
           "idempotency_key": {
@@ -7413,6 +7594,49 @@
         "title": "Command_record_architectural_decide_by_day_Response",
         "type": "object"
       },
+      "Command_record_association_rules_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordAssociationRulesPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_association_rules_Body",
+        "type": "object"
+      },
+      "Command_record_association_rules_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordAssociationRulesResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_association_rules_Response",
+        "type": "object"
+      },
       "Command_record_bank_item_Body": {
         "properties": {
           "idempotency_key": {
@@ -8099,6 +8323,49 @@
           "result"
         ],
         "title": "Command_reply_to_owner_question_Response",
+        "type": "object"
+      },
+      "Command_request_sheet_reading_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RequestSheetReadingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_request_sheet_reading_Body",
+        "type": "object"
+      },
+      "Command_request_sheet_reading_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RequestSheetReadingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_request_sheet_reading_Response",
         "type": "object"
       },
       "Command_return_vendor_submission_Body": {
@@ -8980,6 +9247,25 @@
         "title": "CompanyOut",
         "type": "object"
       },
+      "ContentsQuestionOut": {
+        "properties": {
+          "kind": {
+            "const": "contents",
+            "title": "Kind",
+            "type": "string"
+          },
+          "until_line": {
+            "title": "Until Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "until_line"
+        ],
+        "title": "ContentsQuestionOut",
+        "type": "object"
+      },
       "CreateAgentPayload": {
         "additionalProperties": false,
         "properties": {
@@ -9382,6 +9668,19 @@
           "detail"
         ],
         "title": "DetailOut",
+        "type": "object"
+      },
+      "DocumentEntryOut": {
+        "properties": {
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open"
+        ],
+        "title": "DocumentEntryOut",
         "type": "object"
       },
       "DocumentHitOut": {
@@ -9813,6 +10112,52 @@
         "title": "DraftSectionSourceOut",
         "type": "object"
       },
+      "DroppedEntryPayload": {
+        "additionalProperties": false,
+        "description": "An entry code dropped, by the first rule it broke.",
+        "properties": {
+          "broke": {
+            "enum": [
+              "unknown_rule",
+              "unknown_source",
+              "false_quotation",
+              "wrong_kind",
+              "value_not_quoted",
+              "denial_not_quoted"
+            ],
+            "title": "Broke",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetSourcePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rule",
+          "broke",
+          "source"
+        ],
+        "title": "DroppedEntryPayload",
+        "type": "object"
+      },
       "DroppedPartPayload": {
         "additionalProperties": false,
         "description": "A part code dropped, and the first rule it broke.",
@@ -9871,6 +10216,38 @@
         "title": "DuplicateDetailOut",
         "type": "object"
       },
+      "EarlierProposalOut": {
+        "description": "A proposal of an earlier reading that still waits. It can be\ndismissed, and nothing else.",
+        "properties": {
+          "group": {
+            "enum": [
+              "money",
+              "meetings",
+              "pets_and_leasing",
+              "fines_and_approvals",
+              "upkeep"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "read_at": {
+            "title": "Read At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "group",
+          "read_at"
+        ],
+        "title": "EarlierProposalOut",
+        "type": "object"
+      },
       "EntryListParams": {
         "properties": {
           "cursor": {
@@ -9914,6 +10291,38 @@
           "error"
         ],
         "title": "ErrorOut",
+        "type": "object"
+      },
+      "FactValueOut": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "required": [
+          "number",
+          "choice"
+        ],
+        "title": "FactValueOut",
         "type": "object"
       },
       "FigureSourcePayload": {
@@ -10315,6 +10724,83 @@
           "funds"
         ],
         "title": "GeneralLedgerOut",
+        "type": "object"
+      },
+      "GroupProposalOut": {
+        "properties": {
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_confirm": {
+            "title": "May Confirm",
+            "type": "boolean"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedRuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "enum": [
+                  "documents_changed",
+                  "rule_recorded"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "may_confirm",
+          "why_not",
+          "rules",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "GroupProposalOut",
         "type": "object"
       },
       "HomeFigureOut": {
@@ -12141,6 +12627,24 @@
         "title": "LiabilityRequirementSetOut",
         "type": "object"
       },
+      "LineNumberOut": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "line"
+        ],
+        "title": "LineNumberOut",
+        "type": "object"
+      },
       "LinkOut": {
         "properties": {
           "path": {
@@ -13449,6 +13953,142 @@
         "title": "LogQuestionnaireDraftResult",
         "type": "object"
       },
+      "LogSheetReadingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "cache_read_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "disposition": {
+            "enum": [
+              "usable",
+              "level_off",
+              "tag_in_text",
+              "too_large",
+              "call_failed",
+              "refused",
+              "truncated",
+              "invalid_answer",
+              "documents_changed",
+              "level_changed",
+              "superseded"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedEntryPayload"
+            },
+            "maxItems": 100,
+            "title": "Dropped",
+            "type": "array"
+          },
+          "input_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "other": {
+            "items": {
+              "$ref": "#/components/schemas/OtherEntryPayload"
+            },
+            "maxItems": 100,
+            "title": "Other",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "read",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposals": {
+            "additionalProperties": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Proposals",
+            "type": "object"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "stood": {
+            "items": {
+              "$ref": "#/components/schemas/StoodEntryPayload"
+            },
+            "maxItems": 100,
+            "title": "Stood",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request_id",
+          "agent_id",
+          "outcome",
+          "disposition",
+          "model",
+          "prompt_version",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "title": "LogSheetReadingPayload",
+        "type": "object"
+      },
+      "LogSheetReadingResult": {
+        "properties": {
+          "reading_id": {
+            "format": "uuid",
+            "title": "Reading Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reading_id"
+        ],
+        "title": "LogSheetReadingResult",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -13773,6 +14413,25 @@
         "title": "MatchBankStatementResult",
         "type": "object"
       },
+      "NamedSectionOut": {
+        "description": "A section a text says it changes, and the first sentence that says so,\nas it stands in the text.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "sentence"
+        ],
+        "title": "NamedSectionOut",
+        "type": "object"
+      },
       "NotReadAgainstOut": {
         "description": "A kind in force and how many of a round's photographs have a\nreading that read them, nothing found or proposed, and was not held\nagainst that kind's rule line and words as they stand.",
         "properties": {
@@ -13958,6 +14617,59 @@
           "periods_created"
         ],
         "title": "OpenNextYearResult",
+        "type": "object"
+      },
+      "OtherEntryPayload": {
+        "additionalProperties": false,
+        "description": "A sentence that states a rule in a form no kind holds.",
+        "properties": {
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SheetSourcePayload"
+          }
+        },
+        "required": [
+          "rule",
+          "source"
+        ],
+        "title": "OtherEntryPayload",
+        "type": "object"
+      },
+      "OutsideOut": {
+        "description": "Text that stands in no section and will not be saved.",
+        "properties": {
+          "before_section": {
+            "title": "Before Section",
+            "type": "integer"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "before",
+              "article",
+              "contents"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "text",
+          "reason",
+          "before_section"
+        ],
+        "title": "OutsideOut",
         "type": "object"
       },
       "OwnerDraftProposalOut": {
@@ -17456,6 +18168,37 @@
         "title": "PostJournalEntryResult",
         "type": "object"
       },
+      "ProductLineOut": {
+        "description": "What the documents say beside what the product has.",
+        "properties": {
+          "fact": {
+            "enum": [
+              "unit_count",
+              "state",
+              "fiscal_year_start_month"
+            ],
+            "title": "Fact",
+            "type": "string"
+          },
+          "read": {
+            "$ref": "#/components/schemas/FactValueOut"
+          },
+          "recorded": {
+            "$ref": "#/components/schemas/FactValueOut"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RuleSourceOut"
+          }
+        },
+        "required": [
+          "fact",
+          "read",
+          "source",
+          "recorded"
+        ],
+        "title": "ProductLineOut",
+        "type": "object"
+      },
       "ProposalListParams": {
         "properties": {
           "cursor": {
@@ -17787,6 +18530,95 @@
           "refusal"
         ],
         "title": "ProposedNoticeOut",
+        "type": "object"
+      },
+      "ProposedRuleOut": {
+        "description": "One rule of a proposal, exactly as `record_association_rules` takes\nit.",
+        "properties": {
+          "rule": {
+            "enum": [
+              "assessment_frequency",
+              "late_fee",
+              "late_fee_grace_days",
+              "overdue_interest_percent",
+              "special_assessment_board_limit_percent",
+              "annual_meeting_month",
+              "fiscal_year_start_month",
+              "meeting_notice_days",
+              "quorum_percent",
+              "amendment_vote_percent",
+              "board_size",
+              "board_term_years",
+              "pet_limit",
+              "pet_weight_limit_lbs",
+              "rental_cap_percent",
+              "minimum_lease_months",
+              "short_term_rentals",
+              "fine_first_cents",
+              "fine_second_cents",
+              "fine_later_cents",
+              "hearing_notice_days",
+              "architectural_response_days",
+              "architectural_no_response",
+              "maintenance_roofs",
+              "maintenance_exterior_walls",
+              "maintenance_windows_and_doors",
+              "maintenance_balconies_and_patios",
+              "maintenance_plumbing_within_a_home",
+              "maintenance_plumbing_serving_several_homes",
+              "maintenance_heating_and_cooling",
+              "maintenance_lot_landscaping",
+              "maintenance_common_areas"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "sheet_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Request Id"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleSourceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stands_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stands Id"
+          },
+          "value": {
+            "$ref": "#/components/schemas/RuleValueOut"
+          }
+        },
+        "required": [
+          "rule",
+          "value",
+          "source",
+          "sheet_request_id",
+          "stands_id"
+        ],
+        "title": "ProposedRuleOut",
         "type": "object"
       },
       "QuestionnaireContactOut": {
@@ -18495,6 +19327,66 @@
           "who"
         ],
         "title": "ReadUpkeepPayload",
+        "type": "object"
+      },
+      "ReadValuePayload": {
+        "additionalProperties": false,
+        "description": "A value that was read. It is never a text: a person alone gives\none.",
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "kind": {
+            "enum": [
+              "cents",
+              "percent",
+              "days",
+              "months",
+              "years",
+              "month",
+              "count",
+              "pounds",
+              "choice",
+              "no_rule",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "maximum": 2000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "null"
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "choice"
+        ],
+        "title": "ReadValuePayload",
         "type": "object"
       },
       "ReadingProposalPayload": {
@@ -19258,6 +20150,48 @@
           "decide_by_id"
         ],
         "title": "RecordArchitecturalDecideByDayResult",
+        "type": "object"
+      },
+      "RecordAssociationRulesPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedRulePayload"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association_id",
+          "rules"
+        ],
+        "title": "RecordAssociationRulesPayload",
+        "type": "object"
+      },
+      "RecordAssociationRulesResult": {
+        "properties": {
+          "rule_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Rule Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_ids"
+        ],
+        "title": "RecordAssociationRulesResult",
         "type": "object"
       },
       "RecordBankItemPayload": {
@@ -20067,6 +21001,105 @@
         "title": "RecordVendorTaxFormResult",
         "type": "object"
       },
+      "RecordedRuleOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "from_reading": {
+            "title": "From Reading",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleSourceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "$ref": "#/components/schemas/RuleValueOut"
+          }
+        },
+        "required": [
+          "id",
+          "value",
+          "source",
+          "by",
+          "at",
+          "from_reading"
+        ],
+        "title": "RecordedRuleOut",
+        "type": "object"
+      },
+      "RecordedRulePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "sheet_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Request Id"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleSourcePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stands_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stands Id"
+          },
+          "value": {
+            "$ref": "#/components/schemas/RuleValuePayload"
+          }
+        },
+        "required": [
+          "rule",
+          "value",
+          "source",
+          "sheet_request_id",
+          "stands_id"
+        ],
+        "title": "RecordedRulePayload",
+        "type": "object"
+      },
       "RejectProposalPayload": {
         "additionalProperties": false,
         "properties": {
@@ -20163,6 +21196,42 @@
           "title"
         ],
         "title": "ReplacedByOut",
+        "type": "object"
+      },
+      "ReplacedSectionOut": {
+        "description": "The section of the amended document that one of an amendment would\nreplace, whole, as that document has it.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "replaced_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaced By"
+          }
+        },
+        "required": [
+          "number",
+          "heading",
+          "body",
+          "replaced_by"
+        ],
+        "title": "ReplacedSectionOut",
         "type": "object"
       },
       "ReplyFigureSourceOut": {
@@ -20672,6 +21741,35 @@
         "title": "ReportStatementPayload",
         "type": "object"
       },
+      "RequestSheetReadingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id"
+        ],
+        "title": "RequestSheetReadingPayload",
+        "type": "object"
+      },
+      "RequestSheetReadingResult": {
+        "properties": {
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "RequestSheetReadingResult",
+        "type": "object"
+      },
       "ReturnVendorSubmissionPayload": {
         "additionalProperties": false,
         "properties": {
@@ -21016,6 +22114,398 @@
         "title": "RoundReadingOut",
         "type": "object"
       },
+      "RuleAnswerOut": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/RuleSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "$ref": "#/components/schemas/RuleValueOut"
+          }
+        },
+        "required": [
+          "value",
+          "sources"
+        ],
+        "title": "RuleAnswerOut",
+        "type": "object"
+      },
+      "RuleSheetOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/SheetDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "documents_changed": {
+            "title": "Documents Changed",
+            "type": "boolean"
+          },
+          "earlier_proposals": {
+            "items": {
+              "$ref": "#/components/schemas/EarlierProposalOut"
+            },
+            "title": "Earlier Proposals",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SheetGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "missing_kinds": {
+            "items": {
+              "enum": [
+                "declaration",
+                "bylaws",
+                "rules",
+                "insurance_summary",
+                "reserve_study",
+                "amendment"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Kinds",
+            "type": "array"
+          },
+          "product": {
+            "items": {
+              "$ref": "#/components/schemas/ProductLineOut"
+            },
+            "title": "Product",
+            "type": "array"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "read_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stand_in",
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By"
+          },
+          "reader": {
+            "enum": [
+              "stand_in",
+              "model",
+              "none"
+            ],
+            "title": "Reader",
+            "type": "string"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "no_documents",
+              "not_asked",
+              "asked",
+              "overdue",
+              "read",
+              "not_read",
+              "too_large",
+              "by_hand",
+              "documents_changed",
+              "level_changed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association",
+          "documents",
+          "missing_kinds",
+          "state",
+          "documents_changed",
+          "request",
+          "reader",
+          "read_by",
+          "read_at",
+          "product",
+          "groups",
+          "earlier_proposals"
+        ],
+        "title": "RuleSheetOut",
+        "type": "object"
+      },
+      "RuleSourceIn": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "quotation": {
+            "title": "Quotation",
+            "type": "string"
+          },
+          "section_number": {
+            "title": "Section Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "section_number",
+          "quotation"
+        ],
+        "title": "RuleSourceIn",
+        "type": "object"
+      },
+      "RuleSourceOut": {
+        "properties": {
+          "amendment": {
+            "title": "Amendment",
+            "type": "boolean"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_kind": {
+            "enum": [
+              "declaration",
+              "bylaws",
+              "rules",
+              "insurance_summary",
+              "reserve_study",
+              "amendment"
+            ],
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "quotation": {
+            "title": "Quotation",
+            "type": "string"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "section_number": {
+            "title": "Section Number",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "document_kind",
+          "title",
+          "section_number",
+          "heading",
+          "quotation",
+          "replaced",
+          "amendment"
+        ],
+        "title": "RuleSourceOut",
+        "type": "object"
+      },
+      "RuleSourcePayload": {
+        "additionalProperties": false,
+        "description": "The sentence a value rests on, and the section it stands in.",
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "quotation": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Quotation",
+            "type": "string"
+          },
+          "section_number": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Section Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "section_number",
+          "quotation"
+        ],
+        "title": "RuleSourcePayload",
+        "type": "object"
+      },
+      "RuleValueOut": {
+        "description": "A value: a number, a choice or a person's own text, by its kind, and\nnone of the three where no rule is set.",
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "kind": {
+            "enum": [
+              "cents",
+              "percent",
+              "days",
+              "months",
+              "years",
+              "month",
+              "count",
+              "pounds",
+              "choice",
+              "no_rule",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "choice",
+          "text"
+        ],
+        "title": "RuleValueOut",
+        "type": "object"
+      },
+      "RuleValuePayload": {
+        "additionalProperties": false,
+        "description": "A value as its kind has it: a number, a choice, a person's own text,\nor none of the three where no rule is set.",
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "kind": {
+            "enum": [
+              "cents",
+              "percent",
+              "days",
+              "months",
+              "years",
+              "month",
+              "count",
+              "pounds",
+              "choice",
+              "no_rule",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "maximum": 2000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "RuleValuePayload",
+        "type": "object"
+      },
       "RunAgentOut": {
         "properties": {
           "id": {
@@ -21285,6 +22775,36 @@
         "title": "RunQuestionnaireTriggerOut",
         "type": "object"
       },
+      "RunRuleSheetTriggerOut": {
+        "description": "What set the Onboarding agent off: a person who asked for an\nassociation's documents to be read. It holds what the rule sheet's own\naddress needs, the association, how many documents there were, and the\nday in UTC.",
+        "properties": {
+          "asked_on": {
+            "format": "date",
+            "title": "Asked On",
+            "type": "string"
+          },
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "rule_sheet",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "association",
+          "documents",
+          "asked_on"
+        ],
+        "title": "RunRuleSheetTriggerOut",
+        "type": "object"
+      },
       "RunStepOut": {
         "properties": {
           "result": {
@@ -21357,7 +22877,10 @@
               "read_request",
               "leave_out",
               "work_out_day",
-              "propose_day"
+              "propose_day",
+              "find_rules",
+              "drop_entries",
+              "propose_rules"
             ],
             "title": "Task",
             "type": "string"
@@ -22081,6 +23604,24 @@
         "title": "SetVendorPortalAccessResult",
         "type": "object"
       },
+      "SettledOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at"
+        ],
+        "title": "SettledOut",
+        "type": "object"
+      },
       "SheetAnswerOut": {
         "properties": {
           "answer": {
@@ -22143,6 +23684,43 @@
         "title": "SheetAnswerOut",
         "type": "object"
       },
+      "SheetDocumentOut": {
+        "properties": {
+          "effective_date": {
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "declaration",
+              "bylaws",
+              "rules",
+              "insurance_summary",
+              "reserve_study",
+              "amendment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "effective_date"
+        ],
+        "title": "SheetDocumentOut",
+        "type": "object"
+      },
       "SheetFigureSourceOut": {
         "description": "A figure an answer of a finalized sheet cites, with the text and\nthe value stored when the sheet was finalized.",
         "properties": {
@@ -22171,6 +23749,220 @@
           "value"
         ],
         "title": "SheetFigureSourceOut",
+        "type": "object"
+      },
+      "SheetGroupOut": {
+        "properties": {
+          "key": {
+            "enum": [
+              "money",
+              "meetings",
+              "pets_and_leasing",
+              "fines_and_approvals",
+              "upkeep"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/SheetRowOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "rules",
+          "proposal"
+        ],
+        "title": "SheetGroupOut",
+        "type": "object"
+      },
+      "SheetRequestOut": {
+        "properties": {
+          "asked_at": {
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "title": "Asked By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asked_at",
+          "asked_by"
+        ],
+        "title": "SheetRequestOut",
+        "type": "object"
+      },
+      "SheetRowOut": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/RuleAnswerOut"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedRuleOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "enum": [
+                "cents",
+                "percent",
+                "days",
+                "months",
+                "years",
+                "month",
+                "count",
+                "pounds",
+                "choice",
+                "no_rule",
+                "text"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "$ref": "#/components/schemas/RuleSourceOut"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "place": {
+            "enum": [
+              "group",
+              "person"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "assessment_frequency",
+              "late_fee",
+              "late_fee_grace_days",
+              "overdue_interest_percent",
+              "special_assessment_board_limit_percent",
+              "annual_meeting_month",
+              "fiscal_year_start_month",
+              "meeting_notice_days",
+              "quorum_percent",
+              "amendment_vote_percent",
+              "board_size",
+              "board_term_years",
+              "pet_limit",
+              "pet_weight_limit_lbs",
+              "rental_cap_percent",
+              "minimum_lease_months",
+              "short_term_rentals",
+              "fine_first_cents",
+              "fine_second_cents",
+              "fine_later_cents",
+              "hearing_notice_days",
+              "architectural_response_days",
+              "architectural_no_response",
+              "maintenance_roofs",
+              "maintenance_exterior_walls",
+              "maintenance_windows_and_doors",
+              "maintenance_balconies_and_patios",
+              "maintenance_plumbing_within_a_home",
+              "maintenance_plumbing_serving_several_homes",
+              "maintenance_heating_and_cooling",
+              "maintenance_lot_landscaping",
+              "maintenance_common_areas"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "settled": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettledOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedRuleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "found",
+                  "no_rule",
+                  "two_answers",
+                  "recorded_otherwise",
+                  "not_certain",
+                  "nothing_found"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "rule",
+          "kinds",
+          "choices",
+          "place",
+          "state",
+          "answers",
+          "open",
+          "standing",
+          "history",
+          "settled"
+        ],
+        "title": "SheetRowOut",
         "type": "object"
       },
       "SheetSectionSourceOut": {
@@ -22207,6 +23999,188 @@
           "heading"
         ],
         "title": "SheetSectionSourceOut",
+        "type": "object"
+      },
+      "SheetSourcePayload": {
+        "additionalProperties": false,
+        "description": "A sentence, and the section it stands in.",
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "quotation": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Quotation",
+            "type": "string"
+          },
+          "section_number": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Section Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "section_number",
+          "quotation"
+        ],
+        "title": "SheetSourcePayload",
+        "type": "object"
+      },
+      "SplitIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amends_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amends Document Id"
+          },
+          "contents": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contents"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "twice": {
+            "items": {
+              "$ref": "#/components/schemas/TwiceAnswerIn"
+            },
+            "maxItems": 200,
+            "title": "Twice",
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "amends_document_id"
+        ],
+        "title": "SplitIn",
+        "type": "object"
+      },
+      "SplitOut": {
+        "properties": {
+          "outside": {
+            "items": {
+              "$ref": "#/components/schemas/OutsideOut"
+            },
+            "title": "Outside",
+            "type": "array"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentsQuestionOut"
+              },
+              {
+                "$ref": "#/components/schemas/TwiceQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SplitSectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections",
+          "outside",
+          "question"
+        ],
+        "title": "SplitOut",
+        "type": "object"
+      },
+      "SplitSectionOut": {
+        "properties": {
+          "amends": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AmendsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "article": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArticleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "numbers_in_text": {
+            "items": {
+              "$ref": "#/components/schemas/LineNumberOut"
+            },
+            "title": "Numbers In Text",
+            "type": "array"
+          }
+        },
+        "required": [
+          "number",
+          "heading",
+          "body",
+          "line",
+          "missing",
+          "article",
+          "numbers_in_text",
+          "amends"
+        ],
+        "title": "SplitSectionOut",
         "type": "object"
       },
       "StaffListOut": {
@@ -22409,6 +24383,28 @@
           "name"
         ],
         "title": "StatementVendorOut",
+        "type": "object"
+      },
+      "StoodEntryPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SheetSourcePayload"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ReadValuePayload"
+          }
+        },
+        "required": [
+          "rule",
+          "value",
+          "source"
+        ],
+        "title": "StoodEntryPayload",
         "type": "object"
       },
       "SubmitArchitecturalIn": {
@@ -22683,7 +24679,8 @@
               "owner_email",
               "owner_question",
               "vendor_submission",
-              "architectural_request"
+              "architectural_request",
+              "rule_sheet"
             ],
             "title": "Page",
             "type": "string"
@@ -22890,7 +24887,8 @@
               "owner_email",
               "owner_question",
               "vendor_submission",
-              "architectural_request"
+              "architectural_request",
+              "rule_sheet"
             ],
             "title": "Kind",
             "type": "string"
@@ -23074,7 +25072,8 @@
               "owner_email",
               "owner_question",
               "vendor_submission",
-              "architectural_request"
+              "architectural_request",
+              "rule_sheet"
             ],
             "title": "Page",
             "type": "string"
@@ -23450,6 +25449,65 @@
           "period"
         ],
         "title": "TrialBalanceParams",
+        "type": "object"
+      },
+      "TwiceAnswerIn": {
+        "additionalProperties": false,
+        "description": "The answer to one question of a number that stands twice: the first\nof its two lines, and the line that is the section.",
+        "properties": {
+          "first_line": {
+            "title": "First Line",
+            "type": "integer"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_line",
+          "line"
+        ],
+        "title": "TwiceAnswerIn",
+        "type": "object"
+      },
+      "TwiceQuestionOut": {
+        "properties": {
+          "first_heading": {
+            "title": "First Heading",
+            "type": "string"
+          },
+          "first_line": {
+            "title": "First Line",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "twice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "later_heading": {
+            "title": "Later Heading",
+            "type": "string"
+          },
+          "later_line": {
+            "title": "Later Line",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "first_line",
+          "first_heading",
+          "later_line",
+          "later_heading"
+        ],
+        "title": "TwiceQuestionOut",
         "type": "object"
       },
       "UnaccountedItemOut": {
@@ -26888,6 +28946,72 @@
         "summary": "Account Entries"
       }
     },
+    "/api/associations/{association_id}/amendment-sections": {
+      "post": {
+        "description": "What each section of an amendment replaces, asked again after a person\nchanged a number or a text by hand. Stores nothing.",
+        "operationId": "onboarding_api_amendment_sections",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmendingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Amendment Sections"
+      }
+    },
     "/api/associations/{association_id}/balance-sheet": {
       "get": {
         "description": "The balance sheet by fund of one association as of the last day of\none month.",
@@ -27466,6 +29590,52 @@
         "summary": "Close Desk"
       }
     },
+    "/api/associations/{association_id}/document-entry": {
+      "get": {
+        "description": "Whether the form **Add a document** is on in this copy.",
+        "operationId": "onboarding_api_document_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentEntryOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Document Entry"
+      }
+    },
     "/api/associations/{association_id}/document-search": {
       "get": {
         "description": "Up to twenty sections of one association's documents that match the\ntext asked for, best first, each with a part of its body.",
@@ -27521,6 +29691,72 @@
           }
         ],
         "summary": "Search Documents"
+      }
+    },
+    "/api/associations/{association_id}/document-sections": {
+      "post": {
+        "description": "The numbered sections of a pasted text, by code, with what stands in\nnone and the one question a person has to answer. Stores nothing.",
+        "operationId": "onboarding_api_document_sections",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Document Sections"
       }
     },
     "/api/associations/{association_id}/documents": {
@@ -28135,6 +30371,52 @@
           }
         ],
         "summary": "Receivables Aging"
+      }
+    },
+    "/api/associations/{association_id}/rule-sheet": {
+      "get": {
+        "description": "The whole sheet: every rule with what was read, what stands and its\nearlier values, and each group's proposal. A reading counts here only\nwhile it is the last request's: a reading that a later request follows\ncan record nothing.",
+        "operationId": "onboarding_sheet_api_rule_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSheetOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Rule Sheet"
       }
     },
     "/api/associations/{association_id}/trial-balance": {
@@ -31494,6 +33776,91 @@
         "summary": "Command Log Questionnaire Draft"
       }
     },
+    "/api/commands/log_sheet_reading": {
+      "post": {
+        "description": "Run the log_sheet_reading command as the signed-in staff user.",
+        "operationId": "command_log_sheet_reading",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_sheet_reading_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_sheet_reading_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Sheet Reading"
+      }
+    },
     "/api/commands/make_board_packet": {
       "post": {
         "description": "Run the make_board_packet command as the signed-in staff user.",
@@ -33024,6 +35391,91 @@
         "summary": "Command Record Architectural Decide By Day"
       }
     },
+    "/api/commands/record_association_rules": {
+      "post": {
+        "description": "Run the record_association_rules command as the signed-in staff user.",
+        "operationId": "command_record_association_rules",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_association_rules_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_association_rules_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Association Rules"
+      }
+    },
     "/api/commands/record_bank_item": {
       "post": {
         "description": "Run the record_bank_item command as the signed-in staff user.",
@@ -34382,6 +36834,91 @@
           }
         ],
         "summary": "Command Reply To Owner Question"
+      }
+    },
+    "/api/commands/request_sheet_reading": {
+      "post": {
+        "description": "Run the request_sheet_reading command as the signed-in staff user.",
+        "operationId": "command_request_sheet_reading",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_request_sheet_reading_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_request_sheet_reading_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Request Sheet Reading"
       }
     },
     "/api/commands/return_vendor_submission": {

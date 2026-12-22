@@ -871,7 +871,7 @@ test("a press on Download CSV saves the manager's entries of the log, made in th
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
-// The eight cards, as the files before this one leave the world: a card's
+// The nine cards, as the files before this one leave the world: a card's
 // name, its rows in order, each a label and a whole number, and the line
 // under its counts where it has one. The fifth is the Inspection agent's
 // (docs/specs/m4-7-2-photograph-reading.md), which reads nothing before
@@ -885,7 +885,9 @@ test("a press on Download CSV saves the manager's entries of the log, made in th
 // eighth is the Architectural request agent's
 // (docs/specs/m4-8-architectural-request-agent.md), which is sent nothing
 // before the architectural requests' own script runs: its six rows hold
-// nothing.
+// nothing. The ninth is the Onboarding agent's
+// (docs/specs/m5-1-association-onboarding.md), which is asked for nothing
+// before the last browser file of all: its six rows hold nothing.
 const CARDS: { name: string; rows: [string, string][]; note: string | null }[] =
   [
     {
@@ -985,6 +987,18 @@ const CARDS: { name: string; rows: [string, string][]; note: string | null }[] =
       ],
       note: "A proposed day that a person did not use, since they recorded another or the request was decided first, is counted under Rejected.",
     },
+    {
+      name: "Onboarding agent",
+      rows: [
+        ["Requests read", "0"],
+        ["Groups of rules proposed", "0"],
+        ["To decide", "0"],
+        ["Carried out as proposed", "0"],
+        ["Rejected", "0"],
+        ["Stopped: a person was needed", "0"],
+      ],
+      note: "A group that a person recorded with a rule changed is counted under Rejected, and so is one that a later reading replaced. The first and the last row count requests.",
+    },
   ];
 
 /** A card of the Agents page, by its agent's name. */
@@ -992,9 +1006,9 @@ function card(page: Page, name: string): Locator {
   return page.getByRole("main").getByRole("region", { name, exact: true });
 }
 
-// protects=N1-43: above the runs the Agents page shows, for each of the eight agents, what became of its proposals in the world as the earlier browser files leave it: the invoice agent's one coding carried out as proposed and two emails it stopped on, with nothing a person did after; the lender questionnaire agent's one draft carried out after a change; the board report agent's one draft rejected, with the line that says a changed report is counted so; the fourth agent's card with four zeros, since no month is prepared yet; the fifth agent's card, the Inspection agent's, with eleven zeros, since no photograph is read yet; the sixth agent's card, the Owner reply agent's, with seven zeros and its line on a draft that cites a figure, since no reply is drafted yet; the seventh agent's card, the Homeowner assistant's, with six zeros and its line on what is counted under Rejected, since no owner has asked yet; and the eighth agent's card, the Architectural request agent's, with six zeros and its line on what is counted under Rejected, since no owner has asked to change a home yet;
+// protects=N1-43: above the runs the Agents page shows, for each of the nine agents, what became of its proposals in the world as the earlier browser files leave it: the invoice agent's one coding carried out as proposed and two emails it stopped on, with nothing a person did after; the lender questionnaire agent's one draft carried out after a change; the board report agent's one draft rejected, with the line that says a changed report is counted so; the fourth agent's card with four zeros, since no month is prepared yet; the fifth agent's card, the Inspection agent's, with eleven zeros, since no photograph is read yet; the sixth agent's card, the Owner reply agent's, with seven zeros and its line on a draft that cites a figure, since no reply is drafted yet; the seventh agent's card, the Homeowner assistant's, with six zeros and its line on what is counted under Rejected, since no owner has asked yet; the eighth agent's card, the Architectural request agent's, with six zeros and its line on what is counted under Rejected, since no owner has asked to change a home yet; and the ninth agent's card, the Onboarding agent's, with six zeros and its line on what is counted under Rejected, since no documents were asked for yet;
 // fails_when=the heading, a card, its name, a row, its label or its number is missing, out of order or another than written here, a count the record cannot establish has a row, a card holds a rate, a percentage or a pill, the line under the cards or the heading "Runs" is missing, the runs' table is not under it, a card is drawn on a run's own page, or the page sends anything but the sign-in;
-// no_claim=Chromium only; the numbers are what the scripts and the browser files before this one leave, written out here, so a change of what those files do moves them; the card of the fourth agent after its month is carried out, the invoice agent's last two rows after a person finished its emails, the fifth agent's card once it has read a round, the sixth agent's card once it has drafted, the seventh agent's once an owner has asked, and the eighth's once it has read a request, are not read here: those presses, that reading and those drafts come after this file, and the fifth card's and the sixth card's counts are then read by each agent's own browser file, which runs alone.
+// no_claim=Chromium only; the numbers are what the scripts and the browser files before this one leave, written out here, so a change of what those files do moves them; the card of the fourth agent after its month is carried out, the invoice agent's last two rows after a person finished its emails, the fifth agent's card once it has read a round, the sixth agent's card once it has drafted, the seventh agent's once an owner has asked, the eighth's once it has read a request, and the ninth's once it has read an association's documents, are not read here: those presses, that reading and those drafts come after this file, and the fifth card's and the sixth card's counts are then read by each agent's own browser file, which runs alone.
 test("the Agents page shows what became of each agent's proposals, above the runs", async ({
   page,
 }) => {
@@ -1007,7 +1021,7 @@ test("the Agents page shows what became of each agent's proposals, above the run
     heading(page, "What became of each agent's proposals", 2),
   ).toBeVisible();
 
-  // Eight cards, in the reading's order.
+  // Nine cards, in the reading's order.
   const cards = main.locator("section.agent-card");
   await expect(cards).toHaveCount(CARDS.length);
   expect(await texts(cards.locator("h3"))).toEqual(

@@ -50,11 +50,11 @@ function others(): string[] {
 const SENDS =
   /Set what is required|Record certificate|set_liability_requirement|record_insurance_certificate|record_vendor_insurance/;
 
-// protects=every other browser file meets a company that requires nothing and the certificates that were loaded: none names a button that sends a requirement or a certificate, or one of their commands; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the architectural requests' run and directly before the inbox's, the last browser run;
+// protects=every other browser file meets a company that requires nothing and the certificates that were loaded: none names a button that sends a requirement or a certificate, or one of their commands; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after the architectural requests' run and directly before the inbox's, the last browser run but the onboarding's;
 // fails_when=a browser file of another folder names one of them; the folder holds another file or none; the file no longer reads its vendor from the Bills page, keeps the world's first vendor and the one with no tax form out of it, records a certificate below what is required and then one that is enough, or holds who is marked to what it was; the config sets anything but `testDir`; or `make check` runs the file twice, never, or in another place;
 // no_claim=the files are read as text: a press written another way would not be seen, and a file that opens the form and presses nothing in it is allowed. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of the insurance a vendor must carry runs alone, directly before the inbox's", () => {
-  expect(others()).toHaveLength(11);
+  expect(others()).toHaveLength(12);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       expect(SENDS.test(read(`${folder}/${name}`)), `${folder}/${name}`).toBe(
@@ -107,9 +107,11 @@ test("the browser file of the insurance a vendor must carry runs alone, directly
     `${RUN_WITH} playwright.architectural-requests.config.ts`,
   );
   expect(lines[place + 1]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
-  // Twelve runs of the browser in all, and this file's is the eleventh.
+  // Thirteen runs of the browser in all, and this file's is the eleventh:
+  // the inbox's and the onboarding's (docs/specs/m5-1-association-onboarding.md)
+  // come after it.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(12);
+  expect(runs).toHaveLength(13);
   expect(runs.indexOf(run)).toBe(10);
 });
 

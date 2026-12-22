@@ -1,11 +1,18 @@
 """record_document: record a document of an association, whole, as numbered
 sections of plain text. A document is recorded once and never changed: a
 change to the rules is another document, an amendment, that names the one
-it amends."""
+it amends.
+
+A copy where HA_DOCUMENT_ENTRY is off, as a hosted one always is, takes in no
+document from a person: a visitor could paste a real association's, and this
+project holds made-up data alone. The refusal stands in the command, so that
+a call that goes round the page meets it, and so does the approval of a
+document an agent proposed. The system's own load goes on."""
 
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
+from django.conf import settings
 from django.db import models
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -139,6 +146,11 @@ class RecordDocument(Command):
     def handle(
         payload: RecordDocumentPayload, ctx: CommandContext
     ) -> RecordDocumentResult:
+        # 0. A person's document, on a copy that takes in none: before
+        # anything is read or locked. An approved proposal is the approving
+        # person's call.
+        if ctx.actor.type != "system" and not settings.DOCUMENT_ENTRY:
+            raise CommandError("document_entry_off")
         association_id = payload.association_id
         # 1. Two recordings for one association take turns: the second waits
         # here, then finds the first one's title. The lock is the no-key

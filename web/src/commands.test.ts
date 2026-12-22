@@ -232,6 +232,13 @@ const TABLE: [string, string, string][] = [
     "Record a drafted questionnaire",
     "Recorded a drafted questionnaire",
   ],
+  // The three of the rule sheet (docs/specs/m5-1-association-onboarding.md):
+  // this one, the one that records rules and the one that asks for a reading.
+  [
+    "log_sheet_reading",
+    "Record the reading of an association's documents",
+    "Recorded the reading of an association's documents",
+  ],
   ["make_board_packet", "Make a board packet", "Made a board packet"],
   [
     "make_violation_notice",
@@ -303,6 +310,11 @@ const TABLE: [string, string, string][] = [
     "Recorded an answer sheet sent",
   ],
   [
+    "record_association_rules",
+    "Record an association's rules",
+    "Recorded an association's rules",
+  ],
+  [
     "record_bank_item",
     "Record a bank fee or interest",
     "Recorded a bank fee or interest",
@@ -368,6 +380,11 @@ const TABLE: [string, string, string][] = [
     "Recorded a vendor's tax form",
   ],
   ["reject_proposal", "Reject a proposal", "Rejected a proposal"],
+  [
+    "request_sheet_reading",
+    "Ask for an association's documents to be read",
+    "Asked for an association's documents to be read",
+  ],
   // The two of the invoices vendors send
   // (docs/specs/m3-6-a-vendor-sends-an-invoice.md): this one and the one that
   // sends an invoice, which is a vendor's own.
@@ -482,7 +499,7 @@ const TABLE: [string, string, string][] = [
 ];
 
 // protects=every command a person can meet on a screen has a phrase: the table's names are exactly the commands the action layer registers, read from the generated schema, and the six names the server writes to the audit log outside it, read from the server's own files, so that a seventh cannot be written unseen;
-// fails_when=a command is left out of the table, the table holds a name no command has, one of the six names of the bootstrap, of an owner's login and of a vendor's login is left out, a third call of `_audit` is added to one of the three files or a call names a name the table lacks, or another file of the server comes to write an audit entry of its own;
+// fails_when=a command is left out of the table, the table holds a name no command has, one of the six names of the bootstrap, of an owner's login and of a vendor's login is left out, a third call of `_audit` is added to one of the three files or a call names a name the table lacks, the fourth file, which refuses a pasted document before it is read, writes another name than that command's, or another file of the server comes to write an audit entry of its own;
 // no_claim=the server's files are read as text: a name handed to `_audit` in a variable fails here and is not followed, and an entry written by another spelling than `AuditEntry.objects.create` is not seen. `test_spend`, registered only under `HA_TESTING`, is in no schema and has no phrase.
 test("the table holds every command of the product, and no other", () => {
   const schema = JSON.parse(read("openapi.json")) as {
@@ -491,7 +508,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(86);
+  expect(registered).toHaveLength(89);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -528,12 +545,22 @@ test("the table holds every command of the product, and no other", () => {
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 86 and those six, none missing and none more.
+  // The table: those 89 and those six, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(92);
+  expect(COMMAND_NAMES).toHaveLength(95);
+
+  // A fourth file writes outside the action layer, and has no name of its
+  // own: a copy that takes in no document refuses one before its text is
+  // read, since the action layer would keep it, and logs the attempt under
+  // the command's name.
+  const refusal = python("../server/homeagent/middleware.py");
+  expect(
+    [...refusal.matchAll(/command_name\s*=\s*"([^"]*)"/g)].map((one) => one[1]),
+  ).toEqual(["record_document"]);
+  expect(registered).toContain("record_document");
 
   // No other file of the server writes an audit entry: the action layer's
-  // own, the approval's second entry, and the three files above.
+  // own, the approval's second entry, and the four files above.
   const all = pythonFilesUnder("../server");
   expect(all.length).toBeGreaterThan(100);
   const writers = all.filter((path) =>
@@ -543,6 +570,7 @@ test("the table holds every command of the product, and no other", () => {
     "../server/accounts/bootstrap.py",
     "../server/actions/commands/approve_proposal.py",
     "../server/actions/execute.py",
+    "../server/homeagent/middleware.py",
     "../server/portal/logins.py",
     "../server/vendorportal/logins.py",
   ]);
@@ -559,7 +587,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(92);
+  expect(TABLE).toHaveLength(95);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -590,9 +618,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(92);
-  expect(new Set(done).size).toBe(92);
-  expect(new Set([...proposed, ...done]).size).toBe(184);
+  expect(new Set(proposed).size).toBe(95);
+  expect(new Set(done).size).toBe(95);
+  expect(new Set([...proposed, ...done]).size).toBe(190);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");

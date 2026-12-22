@@ -22,6 +22,7 @@ from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
 from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
 from inspections.tests.raw_rows import one_of_each
+from onboarding.tests.raw_rows import one_of_each as one_of_each_of_rule_sheet
 from tenancy.context import set_company
 from tenancy.models import Vendor
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
@@ -194,6 +195,9 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     # Nor of the two tables of what insurance a vendor must carry
     # (docs/specs/v3-insurance-required.md): B is given one of each.
     one_of_each_of_insurance(b.id)
+    # Nor of the three tables of an association's rule sheet
+    # (docs/specs/m5-1-association-onboarding.md): B is given one of each.
+    one_of_each_of_rule_sheet(b.id, b.association_ids[0], b.document_id)
     b_before = table_rows()
     assert all(b_before.values())
 

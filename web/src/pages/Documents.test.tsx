@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient } from "../api/client";
 import type { components } from "../api/schema";
+import { SESSION_KEY } from "../session";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Documents, snippetParts } from "./Documents";
 
@@ -190,6 +191,8 @@ function routes(
   > = {
     [LIST]: () => json(200, LISTED),
     [SEARCH]: () => json(200, { items: HITS }),
+    [`GET /api/associations/${ASSOCIATION_ID}/document-entry`]: () =>
+      json(200, { open: true }),
   };
   for (const [documentId, body] of Object.entries(DOCUMENTS)) {
     answers[`GET /api/documents/${documentId}`] = () => json(200, body);
@@ -207,6 +210,8 @@ function address(): string {
 }
 
 function renderPage(path = PAGE) {
+  // An admin is signed in, so the button that adds one stands beside it all.
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
   return renderAt(
     path,
     <>
@@ -418,6 +423,7 @@ test("a failed read shows its text with a button that reads again", async () => 
   await shown(DECLARATION.title);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/document-entry`,
     `GET /api/associations/${ASSOCIATION_ID}/documents`,
     `GET /api/associations/${ASSOCIATION_ID}/documents`,
     `GET /api/documents/${id(1)}`,
@@ -461,6 +467,7 @@ test("with no document chosen the first of the list is shown", async () => {
       .map((link) => link.textContent),
   ).toEqual([DECLARATION.title]);
   expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/document-entry`,
     `GET /api/associations/${ASSOCIATION_ID}/documents`,
     `GET /api/documents/${id(1)}`,
   ]);
@@ -632,6 +639,7 @@ test("a search shows the hits and marks the matched words, with the document sti
     (screen.getByLabelText("Search the documents") as HTMLInputElement).value,
   ).toBe("late fee");
   expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/document-entry`,
     `GET /api/associations/${ASSOCIATION_ID}/documents`,
     `GET /api/documents/${id(2)}`,
     `GET /api/associations/${ASSOCIATION_ID}/document-search?q=late%20fee`,
@@ -781,6 +789,7 @@ test("shows No documents yet, Nothing found and No such association or document 
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(document.querySelector("p.page-links")).toBeNull();
   expect(stub.seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/document-entry`,
     `GET /api/associations/${ASSOCIATION_ID}/documents`,
   ]);
   leave(page);
@@ -876,6 +885,8 @@ test("the app shows the page at both of its routes", async () => {
     ...routes(),
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
+    [`GET /api/associations/${ASSOCIATION_ID}/document-entry`]: () =>
+      json(200, { open: true }),
   });
   let page = renderAt(PAGE, <App />);
   expect(

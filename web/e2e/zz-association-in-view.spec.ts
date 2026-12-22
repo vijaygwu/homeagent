@@ -20,7 +20,7 @@ const ASSOCIATION_KEY = "assoc-001";
 // The second association of the world, which has no books.
 const OTHER_NAME = "Boone Townhomes";
 
-// The nine tabs, in order: the words of each and the end of its address.
+// The ten tabs, in order: the words of each and the end of its address.
 // The fourth is read here and nothing is pressed on its page: this file
 // issues no command, and that page's own browser file stands apart.
 const TABS: [string, string][] = [
@@ -32,6 +32,7 @@ const TABS: [string, string][] = [
   ["Board packets", "board-packets"],
   ["Owners", "owners"],
   ["Documents", "documents"],
+  ["Rule sheet", "rule-sheet"],
   ["Inspections", "inspections"],
 ];
 
@@ -228,7 +229,7 @@ test("the list of the associations says what waits and how the books stand, and 
 });
 
 // protects=U1-17: on every page of an association a person sees which association it is and how its books stand, the header asks for it once however many tabs are opened and again when the association is entered again, and Change association leads to another association on the same tab;
-// fails_when=on one of the nine tabs of `assoc-001` the header does not show its name, HOA, the world's number of units, "Closed through February 2025" or "Open from March 2025", the header's reading is asked more than once across the tabs or not again on entering again, Change association followed with Enter from Bank does not lead to the list with `tab=bank` and its sentence, the name of Boone Townhomes there does not lead to its Bank page with "No books yet" in its header, or the link from a packet or a document carries anything but the tab of its list;
+// fails_when=on one of the ten tabs of `assoc-001` the header does not show its name, HOA, the world's number of units, "Closed through February 2025" or "Open from March 2025", the header's reading is asked more than once across the tabs or not again on entering again, Change association followed with Enter from Bank does not lead to the list with `tab=bank` and its sentence, the name of Boone Townhomes there does not lead to its Bank page with "No books yet" in its header, or the link from a packet or a document carries anything but the tab of its list;
 // no_claim=Chromium only; the admin; two associations, one with books and one without.
 test("the header says which association a person is in, asks once, and leads to another on the same tab", async ({
   page,
@@ -250,7 +251,7 @@ test("the header says which association a person is in, asks once, and leads to 
   const units = `${unitCount()} units`;
   expect(unitCount()).toBeGreaterThan(1);
 
-  // Into the association by its name, and through its nine tabs: the
+  // Into the association by its name, and through its ten tabs: the
   // same header on each.
   await rowOf(page, name).getByRole("link", { name, exact: true }).click();
   for (const [words, end] of TABS) {

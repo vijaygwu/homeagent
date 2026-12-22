@@ -49,9 +49,12 @@ from world.tests.owner_mailing import MANAGER, person
 from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, the last of them the
-# owners' questions, and the list with this piece's own.
+# owners' questions, the steps with this piece's own, which is where every
+# load here stops, and the list. The step after it, one association more
+# (docs/specs/m5-1-association-onboarding.md), is another piece's.
 BEFORE = 78
-ALL = 79
+THROUGH = ("--steps", "79")
+ALL = 80
 SEED = "seed_architectural_requests"
 SUBMIT = "submit_architectural_request"
 DAY = "record_architectural_decide_by_day"
@@ -142,10 +145,10 @@ def by_text() -> dict[str, ArchitecturalReading]:
     }
 
 
-def test_the_step_is_the_demos_last() -> None:
+def test_the_step_is_the_demos_79th() -> None:
     """protects=hosting rule 4: `load_demo` holds its new step after every
     step a hosted copy holds, and no step that exists is changed;
-    fails_when=the list holds another number of steps than 79; the step is
+    fails_when=the list holds another number of steps than 80; the step is
     missing, stands twice or anywhere but as the 79th; it is given anything
     but the folder, writes a report or is handed `--expect-replay`; one of
     the 78 before it is changed or moved; or the help or the docstring of
@@ -166,7 +169,7 @@ def test_the_step_is_the_demos_last() -> None:
         for one in demo.DEMO_STEPS[:BEFORE]
     ] == expected_steps(folder)[:BEFORE]
     assert get_commands()[SEED] == "agents"
-    said = "--steps 78 what it held before an owner asked to change their home."
+    said = "--steps 78 what it held before an owner asked to change their home,"
     assert said in " ".join(command.Command.help.split())
     assert "`--steps 78` what it held before an owner asked to change" in " ".join(
         (command.__doc__ or "").split()
@@ -181,7 +184,7 @@ def test_the_next_release_gains_the_requests_and_a_later_one_gains_nothing(
     gains the two requests at its next load, once, and a release after
     that, on a copy a visitor has used, executes nothing and changes
     nothing the visitor did;
-    fails_when=the whole list on that database gains other entries than the
+    fails_when=the first 79 steps on that database gain other entries than the
     28 matchings and the 9 of this step; the requests are not the roof of an
     owner of assoc-003 and the pergola of the owner of assoc-001 whose login
     the 78th step made; either is not read, once, by the stand-in, with the
@@ -190,7 +193,7 @@ def test_the_next_release_gains_the_requests_and_a_later_one_gains_nothing(
     reading does not call the colors and the materials missing, or the
     roof's calls anything so; the step prints more than its one line; or,
     after a visitor approved one day, dismissed the other and closed that
-    request, the whole list exits other than 0 or gains an entry;
+    request, those steps exit other than 0 or gain an entry;
     no_claim=seed 1 at the small scale, in one process; the full world and
     a new process are scripts/check_prod.sh's.
     """
@@ -200,13 +203,16 @@ def test_the_next_release_gains_the_requests_and_a_later_one_gains_nothing(
     first_login = PortalUser.objects.get()
     capsys.readouterr()
 
-    ran = run("load_demo", folder, "--expect-replay")
+    ran = run("load_demo", folder, *THROUGH, "--expect-replay")
     assert ran.exit_code == 0, ran.output
     total = MATCHINGS + sum(BY_COMMAND.values())
     assert total == 37
     assert ran.output.splitlines()[-2:] == [
-        f"load_demo: step {ALL} ({SEED}) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained {total} audit entries",
+        f"load_demo: step {BEFORE + 1} ({SEED}) of {ALL}: --dir {folder}",
+        (
+            f"load_demo: the first {BEFORE + 1} of {ALL} steps ran; the company "
+            f"gained {total} audit entries"
+        ),
     ]
     said = [
         line
@@ -268,7 +274,9 @@ def test_the_next_release_gains_the_requests_and_a_later_one_gains_nothing(
         },
         manager,
     )
-    again = run("load_demo", folder, "--expect-replay", "--expect-entries", "0")
+    again = run(
+        "load_demo", folder, *THROUGH, "--expect-replay", "--expect-entries", "0"
+    )
     assert again.exit_code == 0, again.output
     set_company(company_id)
     assert len(texts()) == 2

@@ -276,6 +276,13 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     approved: ["Approved", "green"],
     rejected: ["Rejected", "grey"],
   },
+  // What became of a request to read an association's documents
+  // (docs/specs/m5-1-association-onboarding.md).
+  sheetReading: {
+    needs_person: ["Needs a person", "amber"],
+    pending: ["To decide", "amber"],
+    read: ["Read", "green"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -309,7 +316,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(114);
+  expect(all).toHaveLength(117);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -348,6 +355,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "ownerEmail.drafted",
     "ownerQuestion.to_approve",
     "architecturalReading.pending",
+    "sheetReading.pending",
   ]);
   expect(placesOf("Needs a person")).toEqual([
     "email.needs_person",
@@ -359,6 +367,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "ownerEmail.needs_person",
     "ownerQuestion.needs_person",
     "architecturalReading.needs_person",
+    "sheetReading.needs_person",
   ]);
   expect(placesOf("Rejected")).toEqual([
     "email.rejected",
@@ -414,7 +423,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
 
 // protects=a pill's class is made in one place from a state's colour, and a run's state on the Agents page is the state of the thing it worked on, by the same table;
 // fails_when=a pill's class is not `pill` and its colour, a run of a kind reads another kind's words, or a state a kind does not have is printed in a colour or fails the page;
-// no_claim=the eighteen pairs are drawn on the Agents page by that page's own test.
+// no_claim=the twenty-one pairs are drawn on the Agents page by that page's own test.
 test("a pill's class is its colour's, and a run's state is its thing's", () => {
   expect(
     (["amber", "blue", "green", "grey", "red"] as const).map(pillOf),
@@ -441,6 +450,9 @@ test("a pill's class is its colour's, and a run's state is its thing's", () => {
     ["architectural_reading", "pending", "To decide", "amber"],
     ["architectural_reading", "approved", "Approved", "green"],
     ["architectural_reading", "rejected", "Rejected", "grey"],
+    ["sheet_reading", "needs_person", "Needs a person", "amber"],
+    ["sheet_reading", "pending", "To decide", "amber"],
+    ["sheet_reading", "read", "Read", "green"],
   ];
   for (const [kind, outcome, text, colour] of pairs) {
     expect(runState(kind, outcome), `${kind} ${outcome}`).toEqual({
@@ -746,6 +758,7 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "architecturalRequest",
     "silenceApproves",
     "architecturalReading",
+    "sheetReading",
   ]);
   const tables: unknown[] = Object.values(STATES);
   for (const words of [AGENT_RECORD, STAFF_ROLE]) {
@@ -896,7 +909,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(114);
+  expect(ofTheTable).toHaveLength(117);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

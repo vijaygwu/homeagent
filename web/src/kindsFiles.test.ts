@@ -8,7 +8,7 @@
 // that reads that round and approves its proposals must never be among
 // them. It runs alone, after the script that loads the world's second
 // files and has the agent read their round, and before the inbox's own
-// file, which stays the last and opens no inspection.
+// file, which stays the last but the onboarding's and opens no inspection.
 import { expect, test } from "vitest";
 
 /**
@@ -119,7 +119,7 @@ const PHOTOGRAPHS = [
 ];
 
 // protects=the browser files that were there meet the inspections they have always met, with three rule lines, two rounds of the world and no line of a new kind: the first run of `make check` reads `web/e2e/`, where no file but the helper of the rows names one of the world's second files, the day of their round, a new kind or the helper's reading of that round, nor does the close desk's file, the Inspection agent's, the owners' emails' or the inbox's, which runs after this piece's and opens no inspection; no browser file imports from this piece's folder; and this piece's own file runs alone, by the sixth config, which changes the folder and nothing else, directly after the script that loads the world's second files, which stands directly after the owners' emails' run, and directly before the script and the browser run of the agent that drafts replies, with the inbox's run the last;
-// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/` but the helper of the rows, or a file of `web/e2e-close/`, `web/e2e-inspections/`, `web/e2e-owner-emails/` or `web/e2e-inbox/`, names `inspections-2.jsonl`, `documents-2.jsonl`, the day 2025-05-12, a new kind as a text of its own or as a key, a name of the helper's reading of the second file's round, or this folder; a file of one of the five folders imports from this folder; the helper does not name this piece's file, names this folder outside a comment, or does not read the two second files; the folder `web/e2e-kinds/` holds another file or none; the file there no longer reads the round by the helper, decides a proposal or makes a notice; `playwright.kinds.config.ts` sets anything but `testDir` or does not take the first config's settings; `web/` holds another number of Playwright configurations than twelve, or `make check` does not run each of them exactly once; `make check` does not end with the twenty-two lines written here, runs the browser another number of times than twelve, runs the script or this file twice, or runs this file anywhere but fifth of the twelve, directly after `scripts/check_more_kinds.sh`, which stands directly after the owners' emails' run, and directly before `scripts/check_owner_reply_drafts.sh`, whose own browser run stands directly before `scripts/check_violation_follow.sh`, whose own browser run stands directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before `scripts/check_architectural_requests.sh`, whose own browser run stands directly before the inbox's run, with `scripts/check_return_by.sh` the last line;
+// fails_when=this piece's browser file is put under `web/e2e/`; a file of `web/e2e/` but the helper of the rows, or a file of `web/e2e-close/`, `web/e2e-inspections/`, `web/e2e-owner-emails/` or `web/e2e-inbox/`, names `inspections-2.jsonl`, `documents-2.jsonl`, the day 2025-05-12, a new kind as a text of its own or as a key, a name of the helper's reading of the second file's round, or this folder; a file of one of the five folders imports from this folder; the helper does not name this piece's file, names this folder outside a comment, or does not read the two second files; the folder `web/e2e-kinds/` holds another file or none; the file there no longer reads the round by the helper, decides a proposal or makes a notice; `playwright.kinds.config.ts` sets anything but `testDir` or does not take the first config's settings; `web/` holds another number of Playwright configurations than thirteen, or `make check` does not run each of them exactly once; `make check` does not end with the twenty-four lines written here, runs the browser another number of times than thirteen, runs the script or this file twice, or runs this file anywhere but fifth of the thirteen, directly after `scripts/check_more_kinds.sh`, which stands directly after the owners' emails' run, and directly before `scripts/check_owner_reply_drafts.sh`, whose own browser run stands directly before `scripts/check_violation_follow.sh`, whose own browser run stands directly before the run of the owners' questions, which stands directly before the run of the vendors' invoices, which stands directly before `scripts/check_architectural_requests.sh`, whose own browser run stands directly before the run of the insurance a vendor must carry, which stands directly before the inbox's run, with `scripts/check_return_by.sh` the last line but the onboarding's two;
 // no_claim=the files are read as text, with their comments: a press written another way would not be seen, as a file that came to the round of the second file by the rounds' table and its first row, and named no kind. A later file that reads the six cards of the Rules view by the names of the new kinds, where they hold no rule, would be named here as the helper is. That Playwright then runs what the files say is `make check`'s own run, whose counts the progress file records.
 test("the browser file of the three more kinds stands outside the first run, and runs alone, after its script and before the inbox's", () => {
   // The first run reads `e2e`, and nothing there is this piece's file.
@@ -201,7 +201,7 @@ test("the browser file of the three more kinds stands outside the first run, and
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  expect(lines.slice(-22)).toEqual([
+  expect(lines.slice(-24)).toEqual([
     "$(COMPOSE) --profile e2e run --rm e2e",
     "scripts/check_close_desk.sh",
     "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
@@ -224,18 +224,20 @@ test("the browser file of the three more kinds stands outside the first run, and
     INSURANCE_RUN,
     INBOX_RUN,
     "scripts/check_return_by.sh",
+    "scripts/check_onboarding.sh",
+    "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.onboarding.config.ts",
   ]);
-  // Twelve runs of the browser in all, and this file's is the fifth:
+  // Thirteen runs of the browser in all, and this file's is the fifth:
   // directly after its script, which stands directly after the owners'
   // emails' run, and directly before the script of the agent that drafts
   // replies, whose own run stands directly before the script of a
   // violation that is followed, whose own run stands before the runs of the
   // owners' questions, of the vendors' invoices, of the architectural requests and then the inbox's,
-  // which is the last of the twelve.
+  // which is the last but one of the thirteen.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(12);
+  expect(runs).toHaveLength(13);
   expect(runs.indexOf(RUN)).toBe(4);
-  expect(runs.at(-1)).toBe(INBOX_RUN);
+  expect(runs.at(-2)).toBe(INBOX_RUN);
   expect(lines.filter((line) => line === RUN)).toHaveLength(1);
   expect(lines.filter((line) => line === SCRIPT)).toHaveLength(1);
   const place = lines.indexOf(RUN);
@@ -257,11 +259,11 @@ test("the browser file of the three more kinds stands outside the first run, and
   expect(lines[place + 9]).toBe(ARCHITECTURAL_RUN);
   expect(lines[place + 10]).toBe(INSURANCE_RUN);
   expect(lines[place + 11]).toBe(INBOX_RUN);
-  expect(lines.at(-1)).toBe("scripts/check_return_by.sh");
+  expect(lines.at(-3)).toBe("scripts/check_return_by.sh");
 
-  // Twelve Playwright configurations, and each is run exactly once: the
+  // Thirteen Playwright configurations, and each is run exactly once: the
   // first by the `e2e` service's own command, with no config named, and
-  // each of the eleven others by its name.
+  // each of the twelve others by its name.
   const configs = files
     .readdirSync(WEB)
     .filter((name) => /^playwright(\.[a-z-]+)?\.config\.ts$/.test(name))
@@ -274,6 +276,7 @@ test("the browser file of the three more kinds stands outside the first run, and
     "playwright.inspections.config.ts",
     "playwright.insurance.config.ts",
     "playwright.kinds.config.ts",
+    "playwright.onboarding.config.ts",
     "playwright.owner-emails.config.ts",
     "playwright.owner-questions.config.ts",
     "playwright.owner-replies.config.ts",

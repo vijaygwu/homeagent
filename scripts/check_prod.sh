@@ -123,8 +123,10 @@
 # waiting as a proposal, and no day and no decision recorded;
 # the settings a host's services load take in no photograph
 # from a person; the probe asks the
-# running app as a host's edge would; and a person signs in through a real
-# browser and opens one photograph. `KEEP=1` leaves the stack up at
+# running app as a host's edge would; a person signs in through a real
+# browser and opens one photograph; and the demo's admin sends eleven
+# documents by hand, each refused with its text unread and logged without
+# it. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
 # `docker compose -p <name>-prod -f docker-compose.prod.yml --profile release --profile e2e down -v`
 # removes it.
@@ -153,7 +155,8 @@
 # waiting, and none carried out,
 # serves the
 # screens, lets
-# a person sign in through a browser, lets a sign-in sent from a listed
+# a person sign in through a browser, refuses a document sent by hand and
+# keeps none of its text, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
 # check cannot touch the development stack;
 # fails_when=any line of H1-8 or H1-9 fails, or of H2-1 to H2-3, or the
@@ -211,8 +214,15 @@
 # than one, of requests or of the logins they are of than two, another
 # number of readings than two or one by anything but the stand-in, a
 # proposed day that is not that agent's or does not wait, or a day or a
-# decision recorded; or another number of proposals that wait than 49;
-# no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
+# decision recorded; or the association of its 80th is not there once,
+# with 82 homes, six documents and nothing asked for, read or recorded;
+# or another number of proposals that wait than 49; or a small document
+# sent by hand is not answered 409 `document_entry_off`, a large one is
+# answered anything else and its connection is not dropped, or one of them
+# leaves no audit entry of its own, or one with a payload, or its marker
+# stands in an answer;
+# no_claim=how many large documents get an answer is printed and not held;
+# the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
 # database that holds the first twelve steps is
@@ -266,7 +276,9 @@
 # dismissed a proposed day or decided a request, and which day each
 # request's reading proposes, is
 # server/world/tests/test_architectural_requests_demo.py's, at the small
-# scale;
+# scale; that of one that holds the first 79, and of one where a visitor
+# used the name of the 80th step's association, is
+# server/world/tests/test_onboarding_demo.py's;
 # the 49 proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
@@ -319,8 +331,10 @@ $C run --rm --no-deps prod-app python -c 'import importlib.util, sys; sys.exit(0
 # nothing: `check` opens no connection. Each service's settings, loaded
 # so, take in no photograph from a person
 # (docs/specs/m4-7-1-inspections.md): a host is given no
-# HA_PHOTOGRAPH_UPLOADS, and the settings refuse to load with it set.
-UPLOADS_OFF='import sys; from django.conf import settings; sys.exit(0 if settings.PHOTOGRAPH_UPLOADS is False else 1)'
+# HA_PHOTOGRAPH_UPLOADS, and the settings refuse to load with it set. Nor
+# a document (docs/specs/m5-1-association-onboarding.md): a host is given
+# no HA_DOCUMENT_ENTRY, and the settings refuse that one too.
+UPLOADS_OFF='import sys; from django.conf import settings; sys.exit(0 if settings.PHOTOGRAPH_UPLOADS is False and settings.DOCUMENT_ENTRY is False else 1)'
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=demo.example.com,healthcheck.railway.app -e HA_PUBLIC_ORIGINS=https://demo.example.com prod-app python manage.py check
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=demo.example.com,healthcheck.railway.app -e HA_PUBLIC_ORIGINS=https://demo.example.com prod-app python manage.py shell -c "$UPLOADS_OFF"
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=healthcheck.railway.app -e HA_PUBLIC_ORIGINS= prod-app python manage.py check
@@ -545,6 +559,13 @@ $C up -d --wait prod-app
 # The step leaves 9 audit entries at the first load, one for the invite, one
 # for the login, one for the agent, two requests, two proposals and two
 # readings, and none after it, so the 28 and the 0 are what they were.
+# And one association more, as the 80th step leaves it
+# (docs/specs/m5-1-association-onboarding.md): Quillmere Commons, with 82
+# homes, five documents and an amendment, and nothing asked for, read or
+# recorded, so the 49 stay 49. Of all associations none holds a rule. The
+# step leaves 89 audit entries at the first load, one for the association,
+# one for each home and one for each document, and none after it, so the 28
+# and the 0 are what they were.
 # And the
 # inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
@@ -599,6 +620,9 @@ from correspondence.status import OWNER_EMAIL_STATUSES, owner_emails_not_finishe
 from inspections.models import InspectionFinding, InspectionPhotograph, InspectionPhotographImage, InspectionPhotographWithdrawal, InspectionRound, InspectionRule, PhotographLook, PhotographReading, PhotographReadingProposal, Violation, ViolationClosing, ViolationClosingProposal, ViolationNotice
 from inspections.status import VIOLATION_STATUS_JOINS, VIOLATION_WAITING_SQL
 from ledger.models import BankMatch, BankReconciliation, Budget, JournalEntry, Period
+from documents.models import Document
+from onboarding.models import AssociationRule, SheetReading, SheetRequest
+from tenancy.models import Association, Unit
 from packets.models import BoardPacket
 from portal.models import PortalUser
 from signoffs.models import AnswerSheetDelivery, PacketDelivery, PacketRatification, ReconciliationReview
@@ -706,9 +730,11 @@ with transaction.atomic():
     request_days = sorted(Counter((status, by in request_agents) for status, by in Proposal.objects.filter(command_name='record_architectural_decide_by_day').values_list('status', 'proposed_by_agent_id')).items())
     requests_handled = (ArchitecturalDecideBy.objects.count(), ArchitecturalDecision.objects.count())
     budgets = sorted((str(of), str(first_month), str(adopted_on), by) for of, first_month, adopted_on, by in Budget.objects.values_list('association_id', 'first_month', 'adopted_on', 'adopted_by_type'))
+    added = [(Unit.objects.filter(association_id=one).count(), Document.objects.filter(association_id=one).count()) for one in Association.objects.filter(name='Quillmere Commons').values_list('id', flat=True)]
+    rule_sheets = (Association.objects.count(), SheetRequest.objects.count(), SheetReading.objects.count(), AssociationRule.objects.count())
 made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'agents named Owner reply agent': len(reply_agents), 'its drafts by outcome, disposition and model': reply_drafts, 'the replies it proposed, each with its state and whether it is that agent own': drafted_replies, 'the proposals of the Owner reply agent': of_the_reply_agent, 'the calls of the Owner reply agent': reply_agent_calls, 'emails of owners by status': owner_email_statuses, 'replies and settings aside carried out for an agent or the system': replies_not_a_persons, 'agents named Homeowner assistant': len(assistants), 'questions of owners, the logins they are of, the logins there are and the owners who asked for a person': questions, 'its readings of them by outcome, disposition and model': question_readings, 'the answers it proposed, by state and whether they are that agent own': question_proposals, 'answers posted, and by whom': question_answers, 'what a person did with a question': question_replies, 'questions of owners by status': question_statuses, 'agents named Architectural request agent': len(request_agents), 'requests to change a home': requests, 'the logins they are of, and those of them that wait': requests_of, 'the readings of them by outcome, disposition and model': request_readings, 'the days proposed, by state and whether they are that agent own': request_days, 'days and decisions recorded for them': requests_handled, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets}
+found = {'the homes and the documents of the association added last': added, 'associations, and what of their documents was asked for, read and recorded': rule_sheets, 'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'agents named Owner reply agent': len(reply_agents), 'its drafts by outcome, disposition and model': reply_drafts, 'the replies it proposed, each with its state and whether it is that agent own': drafted_replies, 'the proposals of the Owner reply agent': of_the_reply_agent, 'the calls of the Owner reply agent': reply_agent_calls, 'emails of owners by status': owner_email_statuses, 'replies and settings aside carried out for an agent or the system': replies_not_a_persons, 'agents named Homeowner assistant': len(assistants), 'questions of owners, the logins they are of, the logins there are and the owners who asked for a person': questions, 'its readings of them by outcome, disposition and model': question_readings, 'the answers it proposed, by state and whether they are that agent own': question_proposals, 'answers posted, and by whom': question_answers, 'what a person did with a question': question_replies, 'questions of owners by status': question_statuses, 'agents named Architectural request agent': len(request_agents), 'requests to change a home': requests, 'the logins they are of, and those of them that wait': requests_of, 'the readings of them by outcome, disposition and model': request_readings, 'the days proposed, by state and whether they are that agent own': request_days, 'days and decisions recorded for them': requests_handled, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -720,6 +746,8 @@ wanted = {
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
     'pending proposals': 49,
+    'the homes and the documents of the association added last': [(82, 6)],
+    'associations, and what of their documents was asked for, read and recorded': (51, 0, 0, 0),
     'lender questionnaires': [
         (association, homes[0], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
         (second, homes[1], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
@@ -786,7 +814,99 @@ sys.exit(0 if len(assigned) == 1 and made is not None and len(operating) > 0 and
 $C exec -T prod-app sh -c '[ "$(id -u)" = 10001 ] && [ -z "${HA_DB_OWNER_PASSWORD:-}" ] && [ -z "${HA_STAFF_PASSWORD:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && python manage.py shell -c "from django.conf import settings; import sys; sys.exit(0 if \"owner\" not in settings.DATABASES and settings.DEBUG is False and settings.TESTING is False and settings.PHOTOGRAPH_UPLOADS is False else 1)" && python -m homeagent.probe --port 8080 --closed-port 8000 --host prod-app --origin https://prod-app'
 
 # A person signs in through a real browser.
-$C --profile e2e run --rm prod-e2e
+$C --profile e2e run --rm -e E2E_ASSOCIATIONS=51 prod-e2e
+
+# A document sent by hand is refused before its text is read
+# (docs/specs/m5-1-association-onboarding.md, criterion 6), asked of the
+# running server, since a test inside the app has no web server before it. As
+# the demo's admin, from inside the app's container: a small document must get
+# the 409; ten of about 1 MB get the 409 or a dropped connection, since the
+# server closes with the text unread, and how many of each is printed. After
+# each the newest audit entry is a new one, with the payload {}, and the
+# marker stands in no answer. The app is not given the staff password: the
+# release's container hands it over a pipe, so that it stands in no command
+# line and in no output.
+REFUSED_UNREAD='
+import http.client
+import json
+import sys
+from http.cookies import SimpleCookie
+from uuid import uuid4
+
+ADMIN = "admin@example.com"
+password = sys.stdin.read()
+cookies = {}
+
+
+def ask(method, path, body=None):
+    connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=30)
+    headers = {
+        "Host": "prod-app",
+        "Cookie": "; ".join(f"{name}={value}" for name, value in cookies.items()),
+        "X-CSRFToken": cookies.get("csrftoken", ""),
+        "Content-Type": "application/json",
+    }
+    try:
+        connection.request(method, path, body=body, headers=headers)
+        response = connection.getresponse()
+        answer = response.read()
+        for line in response.headers.get_all("Set-Cookie") or []:
+            for name, one in SimpleCookie(line).items():
+                cookies[name] = one.value
+        return response.status, answer
+    finally:
+        connection.close()
+
+
+def hold(true, text):
+    if not true:
+        sys.exit(f"check_prod: FAILED: a document sent by hand: {text}")
+
+
+def newest():
+    status, answer = ask("GET", "/api/audit?limit=1")
+    hold(status == 200, f"the audit log answered {status}")
+    return json.loads(answer)["items"][0], answer
+
+
+hold(password != "", "no password came over the pipe")
+ask("GET", "/api/auth/csrf")
+status, _ = ask("POST", "/api/auth/login", json.dumps({"email": ADMIN, "password": password}).encode())
+hold(status == 200, f"the sign-in answered {status}")
+marker = "marigold" + uuid4().hex
+seen = {newest()[0]["id"]}
+refused = dropped = 0
+for size in [100] + [1_000_000] * 10:
+    body = json.dumps({
+        "idempotency_key": uuid4().hex,
+        "payload": {
+            "association_id": str(uuid4()),
+            "kind": "rules",
+            "title": marker,
+            "effective_date": "2024-01-01",
+            "amends_document_id": None,
+            "sections": [{"number": "1", "heading": marker, "body": (marker + " ") * (size // (len(marker) + 1))}],
+        },
+    }).encode()
+    try:
+        status, answer = ask("POST", "/api/commands/record_document", body)
+    except (ConnectionError, http.client.IncompleteRead) as exc:
+        hold(size > 100, f"the small one got no answer: {type(exc).__name__}")
+        dropped += 1
+    else:
+        hold(status == 409, f"answered {status}, not 409")
+        hold(marker.encode() not in answer, "the answer holds the text")
+        hold(json.loads(answer)["error_code"] == "document_entry_off", "409 with another code")
+        refused += size > 100
+    entry, page = newest()
+    hold(entry["id"] not in seen, "no audit entry was added")
+    seen.add(entry["id"])
+    found = [entry[name] for name in ("command_name", "error_code", "payload", "association_id", "actor_email")]
+    hold(found == ["record_document", "document_entry_off", {}, None, ADMIN], "the newest audit entry is another")
+    hold(marker.encode() not in page, "the audit log holds the text")
+print(f"check_prod: a small document got the 409; of ten of about 1 MB {refused} got the 409 and {dropped} a dropped connection; each left one audit entry with nothing of its text")
+'
+$C run --rm --no-deps -T prod-release sh -c 'printf %s "$HA_STAFF_PASSWORD"' </dev/null | $C exec -T prod-app python -c "$REFUSED_UNREAD"
 
 # The development project was not touched.
 [ "$(docker compose ps -aq | sort)" = "$dev_containers" ]
