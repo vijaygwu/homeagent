@@ -57,7 +57,8 @@ What the README gained from the run: the refusal of a second load and how to sta
 
 The stack was left as it was found: db, server and web up, with a fresh load of seed 1 at full scale, and no worker or Temporal server running.
 
+Merged into `main` on 2026-12-21 at the founder's request (`3dcefa5`), directly and without a pull request.
+
 ## Still open
 
 - The README is rendered through GitHub's markdown API and looked at in both themes, as the plan asks, once it is pushed.
-- The founder's review of the pull request.
