@@ -61,14 +61,14 @@ Inside an association there are nine tabs: Trial balance, Bills, Bank, Close, St
 <details>
 <summary><b>The owner portal and the vendor portal</b></summary>
 
-An owner signs in under `/portal` ([`web/src/portal`](web/src/portal)) and sees the homes they own today, what each owes, a home's charges and payments, and where the association's assessments go (an assessment is the regular amount an association bills each home). A vendor signs in under `/vendor-portal` ([`web/src/vendor-portal`](web/src/vendor-portal)) and sees where each of its own invoices stands, and sends new ones, which a person of the staff records or returns. Both get in through an invite link that staff issue.
+An owner signs in under `/portal` ([`web/src/portal`](web/src/portal)) and sees the homes they own today, what each owes, a home's charges and payments, and where the association's assessments go (an assessment is the regular amount an association bills each home). An owner can also ask a question about a home and read the answer there. A vendor signs in under `/vendor-portal` ([`web/src/vendor-portal`](web/src/vendor-portal)) and sees where each of its own invoices stands, and sends new ones, which a person of the staff records or returns. Both get in through an invite link that staff issue.
 
 </details>
 
 <details>
 <summary><b>The main workflows</b></summary>
 
-The agents are the six rows of `AGENTS` in [`server/agents/work.py`](server/agents/work.py).
+The agents are the seven rows of `AGENTS` in [`server/agents/work.py`](server/agents/work.py).
 
 | Workflow | What a person does | What an agent does |
 | --- | --- | --- |
@@ -78,6 +78,7 @@ The agents are the six rows of `AGENTS` in [`server/agents/work.py`](server/agen
 | Lender questionnaires | Finalizes the answer sheet the lender is told | The Lender questionnaire agent drafts an answer to each question, citing the association's documents |
 | Inspections and violations | Starts a round, decides on findings, notices and closings | The Inspection agent reads each photograph against the association's rules, and proposes findings, later notices and closings |
 | Owner email | Finalizes the reply the owner is told, or sets the email aside | The Owner reply agent drafts a reply |
+| Owner questions | Approves the drafted answer, replies, or closes the question | The Homeowner assistant proposes an answer where a section of the documents or a figure of the home's account states it. Otherwise a person replies |
 
 No agent can carry out the commands that finalize a lender's answers or an owner's reply, at any setting. A person signs those.
 
@@ -113,11 +114,11 @@ The models are in [`server/accounts/models.py`](server/accounts/models.py), [`se
 
 ## Architecture
 
-One React app with three sign-ins (staff, owner, vendor) talks to one Django server. Every write, from a screen or from an agent, goes through the action layer into Postgres, where each company sees only its own rows. On the laptop only, a schedule in Temporal (a service that starts work on a schedule and keeps timers) starts each pass, and one worker process carries it out. The worker has six agents, five of which call the model API through a spend guard, which reserves each call's cost before the call is sent.
+One React app with three sign-ins (staff, owner, vendor) talks to one Django server. Every write, from a screen or from an agent, goes through the action layer into Postgres, where each company sees only its own rows. On the laptop only, a schedule in Temporal (a service that starts work on a schedule and keeps timers) starts each pass, and one worker process carries it out. The worker has seven agents, six of which call the model API through a spend guard, which reserves each call's cost before the call is sent.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/03-system-overview.dark.svg">
-  <img src="docs/images/03-system-overview.light.svg" alt="One React app with three sign-ins talks to a Django server. Every write, from a screen or an agent, goes through one action layer into Postgres. On the laptop only, Temporal starts each pass of a worker whose six agents reach the model API through a spend guard." width="100%">
+  <img src="docs/images/03-system-overview.light.svg" alt="One React app with three sign-ins talks to a Django server. Every write, from a screen or an agent, goes through one action layer into Postgres. On the laptop only, Temporal starts each pass of a worker whose seven agents reach the model API through a spend guard." width="100%">
 </picture>
 
 <details>
@@ -163,14 +164,14 @@ From [`server/uv.lock`](server/uv.lock), [`web/package-lock.json`](web/package-l
 │   ├── actions/              the action layer: execute()
 │   ├── audit/                the append-only audit log
 │   ├── ledger/               funds, journal, bills, bank
-│   ├── agents/               the six agents and worker
+│   ├── agents/               the seven agents and worker
 │   ├── packets/              board packets
 │   ├── documents/            association documents, in sections
 │   ├── vendors/              vendor tax, insurance, license records
 │   ├── signoffs/             who checked, what was sent
 │   ├── inspections/          rounds, photographs, violations, notices
 │   ├── correspondence/       owner emails and replies
-│   ├── assistant/            owners' questions and replies
+│   ├── assistant/            owners' questions, answers and replies
 │   ├── work/                 what waits for a person
 │   ├── portal/               owner logins and endpoints
 │   ├── vendorportal/         vendor logins and endpoints
@@ -266,7 +267,7 @@ A level is set per command, for one association or the whole company; `autonomy_
 Two lists in the code limit agents whatever level is set.
 
 - **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 36 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
-- **Never.** The 15 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the two by which the system speaks for a signed-in owner or vendor, `ask_owner_question` and `submit_vendor_invoice`.
+- **Never.** The 17 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the two by which the system speaks for a signed-in owner or vendor, `ask_owner_question` and `submit_vendor_invoice`.
 
 </details>
 
@@ -312,7 +313,7 @@ The three kinds share one session cookie, and each auth class accepts only its o
 | Session | Auth class | What it may see |
 |---|---|---|
 | Staff | `StaffSessionAuth` | The company's data, through the staff endpoints and commands, limited by role |
-| Owner | `PortalSessionAuth` | Eight endpoints: who they are, their homes, one home's account, where the assessments go, and sign-out ([`server/portal/api.py`](server/portal/api.py)); and their questions, one of them, and asking one ([`server/assistant/api.py`](server/assistant/api.py)) |
+| Owner | `PortalSessionAuth` | Nine endpoints: who they are, their homes, one home's account, where the assessments go, and sign-out ([`server/portal/api.py`](server/portal/api.py)); and their questions, one of them, asking one, and asking for a person after an answer ([`server/assistant/api.py`](server/assistant/api.py)) |
 | Vendor | `VendorSessionAuth` | Six endpoints: who it is, its own invoices, what the form that sends one offers, what it sent, the sending of one, and sign-out ([`server/vendorportal/api.py`](server/vendorportal/api.py)) |
 
 The fence limits every session to its company. The portals' own queries narrow an owner to their homes and a vendor to its invoices.
@@ -375,10 +376,11 @@ The agents are scheduled background jobs, not chat assistants. Each is a Django 
   <img src="docs/images/08-agent-run.light.svg" alt="One agent run: code picks the work, the model makes one call with a fixed answer shape, code checks the answer, and execute() stores a proposal for a person to approve" width="100%">
 </picture>
 
-The table `AGENTS` in [`server/agents/work.py`](server/agents/work.py) lists six, in the order a worker calls them.
+The table `AGENTS` in [`server/agents/work.py`](server/agents/work.py) lists seven, in the order a worker calls them.
 
 | Agent | Command | Calls the model? | What it produces |
 |---|---|---|---|
+| `homeowner_assistant` | `answer_owner_questions` | Yes | An answer to a question an owner asked in the portal, made of quotations and figures that code checks, as `post_assistant_answer`. By default, and on the hosted demo, code answers six suggested questions inside the request and no model is called |
 | `close` | `prepare_closes` | No | The steps of a month's close, each proposed: `match_bank_statement`, `record_bank_item`, `reconcile_bank_account`, `close_period` |
 | `invoice` | `code_invoice_emails` | Yes | A coded vendor bill from an email, as `record_vendor_invoice` |
 | `lender` | `draft_lender_questionnaires` | Yes | Draft answers to a lender's questionnaire, as `finalize_lender_questionnaire` |
@@ -386,7 +388,7 @@ The table `AGENTS` in [`server/agents/work.py`](server/agents/work.py) lists six
 | `inspection` | `read_inspection_photographs` | Yes | A proposed finding for each condition a photograph shows (a photograph it cannot read goes to a person), and a proposal to close a violation that a later round shows put right |
 | `owner_reply` | `draft_owner_replies` | Yes | A draft reply to an owner's email, as `finalize_owner_reply` |
 
-A seventh piece of work, the violation follower in [`server/agents/follow.py`](server/agents/follow.py), is plain code. It calls no model and proposes the next notice under the Inspection agent's name.
+An eighth piece of work, the violation follower in [`server/agents/follow.py`](server/agents/follow.py), is plain code. It calls no model and proposes the next notice under the Inspection agent's name.
 
 <details>
 <summary><b>Identity and memory: database rows, and nothing else</b></summary>
@@ -456,7 +458,7 @@ homeagent uses Temporal to decide when the agents run. It is a development featu
 <details>
 <summary><b>The schedule, the worker and the pass</b></summary>
 
-`make work` starts the Compose profile `work`: Temporal's development server and a worker, `manage.py work`, which serves one company. By default the worker uses the stand-in, which calls nothing, and then skips the Owner reply agent, so it runs five of the six. It creates a schedule that starts a pass every 15 seconds by default, and skips a pass while one runs ([`server/agents/management/commands/work.py`](server/agents/management/commands/work.py)).
+`make work` starts the Compose profile `work`: Temporal's development server and a worker, `manage.py work`, which serves one company. By default the worker uses the stand-in, which calls nothing, and then skips the Owner reply agent and the Homeowner assistant, so it runs five of the seven. It creates a schedule that starts a pass every 15 seconds by default, and skips a pass while one runs ([`server/agents/management/commands/work.py`](server/agents/management/commands/work.py)).
 
 A pass is the workflow `AgentsPass` in [`server/agents/work_pass.py`](server/agents/work_pass.py). It runs one activity per agent, in order. Each activity calls that agent's command, is tried once, and has a two-hour timeout. If the activity fails or times out, the agent's code for that pass is `lost` and the pass moves on. An agent whose command met trouble rests: 60 seconds, then twice as long each time, up to an hour.
 
@@ -606,11 +608,11 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-21) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 412 `test_*.py` files in 18 `tests/` folders, holding 3,284 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 431 `test_*.py` files in 18 `tests/` folders, holding 3,434 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
-| Screens tests | Vitest | 118 `*.test.ts(x)` files under `web/src` |
+| Screens tests | Vitest | 120 `*.test.ts(x)` files under `web/src` |
 | Browser tests | Playwright, 10 configs: one main (`web/e2e`) and nine that each run one folder alone | 39 `*.spec.ts` files, 30 of them in `web/e2e` |
-| End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 20 scripts; `make check` runs 18 |
+| End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 21 scripts; `make check` runs 19 |
 | Production image | `scripts/check_prod.sh`, by `make check-prod` | 1 script, outside `make check` |
 | All 24 months | `scripts/check_all_months.sh`, by `make check-years` | 1 script, outside `make check` |
 
@@ -621,7 +623,7 @@ The side-by-side run is described in [`docs/specs/g1-server-tests-side-by-side.m
 <details>
 <summary><b>Evals and the tuning harness</b></summary>
 
-An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The five agents that call a model each have one, and the owner-reply repair loop has its own: six `eval_*` commands in [`server/agents/management/commands/`](server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](docs/evals/).
+An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The six agents that call a model each have one, and the owner-reply repair loop has its own: seven `eval_*` commands in [`server/agents/management/commands/`](server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](docs/evals/). The Homeowner assistant's has not been run yet.
 
 The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimizer to search for a better fixed prompt for the Inspection agent. It runs only in the `tools` image, writes a candidate to `var/tune/` for a person to read, and changes nothing the product runs.
 
@@ -631,7 +633,7 @@ The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimi
 
 - [`docs/plans/2026-11-23-agent-first-hoa-platform.md`](docs/plans/2026-11-23-agent-first-hoa-platform.md): the approved plan for the whole product.
 - [`docs/specs/`](docs/specs/): 57 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
-- [`docs/decision-logs/`](docs/decision-logs/): 86 numbered entries, each a choice and its reasons.
+- [`docs/decision-logs/`](docs/decision-logs/): 87 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](CLAUDE.md): the working rules, written for coding agents; long, so search it.
 
 Four files to start with:
