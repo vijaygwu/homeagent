@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">System overview</title>
+  <desc id="d">Three browser apps talk to a Django server. Every write, from a screen or from an agent, goes through one action layer into Postgres. On the laptop only, Temporal starts a worker whose six agents call the model API through a spend guard.</desc>
+  <!-- Traced to: docker-compose.yml (db, server, web, temporal, worker), server/actions/execute.py,
+       server/actions/api.py, server/agents/work.py (AGENTS), server/agents/spend.py,
+       server/agents/work_temporal.py, server/tenancy/rls.py, server/homeagent/settings.py. -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1F1E1D; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: #63625D; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: #63625D; text-anchor: middle; }
+    .tag { font-size: 17px; fill: #63625D; }
+    .on-accent { font-size: 17px; fill: #B5532F; font-weight: 600; }
+    .box { fill: #FFFFFF; stroke: #1F1E1D; stroke-width: 1.5; }
+    .group { fill: none; stroke: #B9B7AE; stroke-width: 1.5; }
+    .band { fill: none; stroke: #B9B7AE; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: #E6EEF3; stroke: #34617F; stroke-width: 1.5; }
+    .agent { fill: #F7E9E2; stroke: #B5532F; stroke-width: 1.5; }
+    .stored { fill: #E8EEE3; stroke: #4F6B3F; stroke-width: 1.5; }
+    .key { fill: #FFFFFF; stroke: #B5532F; stroke-width: 3; }
+    .flow { fill: none; stroke: #63625D; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: #B5532F; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#63625D"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#B5532F"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#FAF9F5"/>
+
+  <text class="title" x="60" y="72">System overview</text>
+  <text class="sub" x="60" y="104">Every write, from a screen or an agent, goes through one action layer.</text>
+
+  <!-- Legend -->
+  <g transform="translate(1000 52)">
+    <rect class="person" x="0" y="0" width="44" height="24" rx="12"/>
+    <text class="tag" x="54" y="18">Person</text>
+    <rect class="box" x="140" y="0" width="44" height="24" rx="6"/>
+    <text class="tag" x="194" y="18">Code</text>
+    <path class="agent" d="M276 0 h32 l6 6 v12 l-6 6 h-32 l-6 -6 v-12 z"/>
+    <text class="tag" x="324" y="18">Agent</text>
+    <path class="stored" d="M410 5 a22 5 0 0 1 44 0 v14 a22 5 0 0 1 -44 0 z M410 5 a22 5 0 0 0 44 0"/>
+    <text class="tag" x="464" y="18">Stored data</text>
+  </g>
+
+  <!-- People, in the browser -->
+  <rect class="person" x="60" y="140" width="280" height="56" rx="28"/>
+  <text class="label" x="200" y="176">Staff app</text>
+  <rect class="person" x="60" y="212" width="280" height="56" rx="28"/>
+  <text class="label" x="200" y="248">Owner portal</text>
+  <rect class="person" x="60" y="284" width="280" height="56" rx="28"/>
+  <text class="label" x="200" y="320">Vendor portal</text>
+  <text class="note" x="200" y="372">One React app, three sign-ins</text>
+
+  <path class="flow" d="M340 168 H418"/>
+  <path class="flow" d="M340 240 H418"/>
+  <path class="flow" d="M340 312 H418"/>
+
+  <!-- Server -->
+  <rect class="group" x="420" y="130" width="380" height="220" rx="16"/>
+  <text class="tag" x="440" y="162">Server · Django</text>
+  <rect class="box" x="450" y="184" width="320" height="72" rx="10"/>
+  <text class="label" x="610" y="228">API</text>
+  <text class="note" x="610" y="296">Session sign-in, reads,</text>
+  <text class="note" x="610" y="320">and one address per command</text>
+
+  <!-- Reads -->
+  <path class="flow" d="M770 204 H1420 V326"/>
+  <text class="tag" x="1040" y="192" text-anchor="middle">reads</text>
+
+  <!-- Commands from the screens -->
+  <path class="main" d="M610 350 V410 H876"/>
+  <text class="on-accent" x="632" y="398">commands</text>
+
+  <!-- Action layer -->
+  <rect class="key" x="880" y="330" width="320" height="160" rx="12"/>
+  <text class="label" x="1040" y="372">Action layer</text>
+  <text class="note" x="1040" y="406">permission · idempotency</text>
+  <text class="note" x="1040" y="432">autonomy level · spend cap</text>
+  <text class="note" x="1040" y="458">audit entry</text>
+
+  <path class="main" d="M1200 410 H1296"/>
+
+  <!-- Postgres -->
+  <path class="stored" d="M1300 350 a120 20 0 0 1 240 0 v120 a120 20 0 0 1 -240 0 z M1300 350 a120 20 0 0 0 240 0"/>
+  <text class="label" x="1420" y="408">Postgres</text>
+  <text class="note" x="1420" y="438">Each company sees</text>
+  <text class="note" x="1420" y="462">only its own rows</text>
+
+  <!-- Laptop only -->
+  <rect class="band" x="60" y="560" width="1200" height="290" rx="16"/>
+  <text class="tag" x="80" y="592">Runs on the laptop only</text>
+
+  <rect class="box" x="90" y="640" width="280" height="80" rx="10"/>
+  <text class="label" x="230" y="688">Temporal</text>
+  <text class="note" x="230" y="752">Starts each pass,</text>
+  <text class="note" x="230" y="776">and keeps the timers</text>
+  <path class="flow" d="M370 680 H448"/>
+
+  <rect class="group" x="450" y="612" width="780" height="200" rx="16"/>
+  <text class="tag" x="470" y="790">Worker</text>
+
+  <path class="agent" d="M496 640 h258 l16 16 v48 l-16 16 h-258 l-16 -16 v-48 z"/>
+  <text class="label" x="625" y="688">Six agents</text>
+
+  <path class="flow" d="M770 680 H876"/>
+  <rect class="box" x="880" y="640" width="320" height="80" rx="10"/>
+  <text class="label" x="1040" y="688">Spend guard</text>
+  <text class="note" x="1040" y="752">Reserves each call's cost first</text>
+
+  <path class="flow" d="M1200 680 H1296"/>
+  <rect class="box" x="1300" y="640" width="240" height="80" rx="10"/>
+  <text class="label" x="1420" y="688">Model API</text>
+  <text class="note" x="1420" y="752">One call for each item</text>
+
+  <!-- Proposals from the agents -->
+  <path class="main" d="M700 640 V526 H1040 V494"/>
+  <text class="on-accent" x="722" y="516">proposals</text>
+</svg>
