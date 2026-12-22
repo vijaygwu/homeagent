@@ -90,12 +90,15 @@ Json = dict[str, Any]
 
 GOLDEN_FILE = "homeowner-assistant-golden.jsonl"
 
-# NOT PINNED YET. None is no pin: the founder reads the wordings and the
-# forty cases of `dev` first (docs/evals/homeowner-assistant-wordings.md),
-# and until then the command says that no hash is pinned. To pin the file,
-# put here the hash the command prints for seed 1 at full scale, and the
-# same in `PINNED_SHA256` of tests/test_question_cases.py.
-HOMEOWNER_ASSISTANT_GOLDEN_SHA256: str | None = None
+# The hash of the file for seed 1 at full scale, pinned on 2026-12-21 once
+# the founder had said yes to the wordings
+# (docs/evals/homeowner-assistant-wordings.md). A changed file is a changed
+# measurement: the hash stands here and in `PINNED_SHA256` of
+# tests/test_question_cases.py. None would be no pin, and the eval would
+# refuse every run.
+HOMEOWNER_ASSISTANT_GOLDEN_SHA256: str | None = (
+    "3417e4fcc52831539f746741df28ac32169b85c0487aa026f541f244242e1a06"
+)
 PINNED_SEED = 1
 PINNED_SCALE = "full"
 

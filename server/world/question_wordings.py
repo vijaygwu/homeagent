@@ -97,7 +97,7 @@ FACT_WORDINGS: dict[str, Wordings] = {
         TEST_SET: (
             "minimum lease length",
             "Is there a shortest term for a lease?",
-            "can i do a lease for just a few months",
+            "how few months can a lease be for",
         ),
         HOLDOUT_SET: (
             "min lease term",
@@ -191,7 +191,7 @@ FACT_WORDINGS: dict[str, Wordings] = {
             "Is the plumbing inside my house up to me?",
         ),
         TEST_SET: (
-            "who pays for a leak under my kitchen sink",
+            "who looks after the pipes under my sink",
             "Am I responsible for the plumbing inside my own home?",
             "plumbing inside the house - who maintains it",
         ),

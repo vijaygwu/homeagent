@@ -61,11 +61,12 @@ PAGE = SERVER_DIR.parent / "docs" / "evals" / "homeowner-assistant-wordings.md"
 COMMAND = "build_homeowner_assistant_golden_set"
 TREE = ast.parse(Path(question_cases.__file__).read_text(encoding="utf-8"))
 
-# NOT PINNED YET. When the founder has read the wordings and the cases of
-# `dev`, the hash of the file goes here and into
-# HOMEOWNER_ASSISTANT_GOLDEN_SHA256 of world/question_cases.py. It is
-# written out twice so that a pin moved in the code alone fails.
-PINNED_SHA256: str | None = None
+# The hash of the file for seed 1 at full scale. It is written out here and
+# in HOMEOWNER_ASSISTANT_GOLDEN_SHA256 of world/question_cases.py, so that a
+# pin moved in the code alone fails.
+PINNED_SHA256: str | None = (
+    "3417e4fcc52831539f746741df28ac32169b85c0487aa026f541f244242e1a06"
+)
 
 SEED_OFFSET = 20_000_003
 

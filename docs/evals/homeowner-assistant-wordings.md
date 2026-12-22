@@ -1,6 +1,6 @@
 # Homeowner assistant: the wordings and the cases of `dev`
 
-**Status: waiting for the founder's reading.** The golden file is not pinned, and it is not measured on until it is.
+**Status: read.** The golden file is pinned as it stands here.
 
 Written by `manage.py build_homeowner_assistant_golden_set --page` from the wordings and the golden file. Do not edit it by hand: change `server/world/question_wordings.py` and write it again.
 
@@ -82,13 +82,13 @@ No set shares a wording with another. `dev` is for tuning; `test` and `holdout-a
 | How heavy a pet may be | weight limit for dogs<br>Do pets have to be under a certain weight?<br>my dog is pretty heavy, is that allowed |
 | The late fee | latefee?<br>If a payment is late, how much is the fee?<br>what is the late fee these days |
 | The grace period | grace period<br>How long after the due date can I still pay on time?<br>how far past the due date before im late |
-| The shortest lease | minimum lease length<br>Is there a shortest term for a lease?<br>can i do a lease for just a few months |
+| The shortest lease | minimum lease length<br>Is there a shortest term for a lease?<br>how few months can a lease be for |
 | Short stays | short term rentals allowed?<br>Can I rent my home out by the night?<br>can i do holiday lets |
 | How long a decision on an outside change takes | how many days for an architectural decision<br>If I ask to paint my house a new color, how soon is it decided?<br>architectural request turnaround |
 | The month of the annual meeting | anual meeting month<br>Which month is the yearly owners meeting in?<br>when do we have the big yearly meeting |
 | Who maintains the roofs | roof repairs - me or the association<br>Who takes care of the roofs here?<br>do i have to replace my own roof |
 | Who maintains windows and doors | who fixes a cracked window<br>Are windows and doors the owner's job?<br>who pays for a new front door |
-| Who maintains plumbing inside a home | who pays for a leak under my kitchen sink<br>Am I responsible for the plumbing inside my own home?<br>plumbing inside the house - who maintains it |
+| Who maintains plumbing inside a home | who looks after the pipes under my sink<br>Am I responsible for the plumbing inside my own home?<br>plumbing inside the house - who maintains it |
 | The fine for a first violation | first fine amount<br>What is the penalty for a first violation?<br>how much do u get fined the first time |
 
 **Answered by the account**
