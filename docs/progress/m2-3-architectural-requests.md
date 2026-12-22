@@ -43,7 +43,14 @@ Server tests are under `server/architectural/tests/`. Page tests are under `web/
 
 ## The gates
 
-To be written here once both have run.
+Both ran on `2af84a3`, on 2026-12-22, on the founder's laptop. The commit after it changes this file alone.
+
+| Gate | Result |
+|---|---|
+| `make check JOBS=8` | Exit 0 in 30m07s: 5,882 server tests, 5,806 side by side and 76 one after another; 1,796 web tests in 128 files; 116 browser tests and the ten later browser files |
+| `make check-prod`, alone | Exit 0 in 2m52s |
+
+Three runs of `make check` before it stopped. The first, on `3a4ca50`, stopped at a browser test that looked for a home by its earlier heading; the stages after it, run by hand, found a second browser file that did the same. The spec names a home by its street without the zeros at its front, so both files were brought to that, and the gate was run again from its start. The two runs after that stopped where Docker could not reach the registries for the base images, with no test failed. The base images were then pulled to the laptop, after which a build asks no registry for them. Nothing in the repository was changed for it.
 
 ## What moved from the spec
 
