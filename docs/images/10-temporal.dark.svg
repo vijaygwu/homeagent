@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">What Temporal runs</title>
+  <desc id="d">Two halves. The pass: a schedule starts the AgentsPass workflow every 15 seconds, and the workflow calls six agents in order, close, invoice, lender, report, inspection and owner_reply, each as one activity that is tried once. A violation's course: a workflow looks at one violation, proposes the next notice when one is due, waits on a durable timer for up to seven days and looks again, until a look finds the violation closed, gone or without a notice. Temporal's history holds only names and codes; the facts stay in Postgres.</desc>
+  <!-- Traced to: server/agents/work_pass.py (AgentsPass, call_agent, maximum_attempts=1, ACTIVITY_TIMEOUT),
+       server/agents/work_temporal.py (schedule: interval, overlap SKIP), server/agents/management/commands/work.py
+       (DEFAULT_INTERVAL), server/agents/work.py (AGENTS), server/agents/violation_course.py (ViolationCourse,
+       look, propose, sleep, ENDS, LONGEST_WAIT), server/agents/follow_temporal.py, server/agents/follow.py
+       (LONGEST_WAIT, _look_at, seconds_to_wait). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #F0EEE6; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: #ABA9A1; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: #ABA9A1; text-anchor: middle; }
+    .tag { font-size: 17px; fill: #ABA9A1; }
+    .on-accent { font-size: 17px; fill: #E58F6C; font-weight: 600; }
+    .box { fill: #2A2927; stroke: #F0EEE6; stroke-width: 1.5; }
+    .group { fill: none; stroke: #5C5A55; stroke-width: 1.5; }
+    .band { fill: none; stroke: #5C5A55; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: #25313A; stroke: #94BBD6; stroke-width: 1.5; }
+    .agent { fill: #3A2A23; stroke: #E58F6C; stroke-width: 1.5; }
+    .stored { fill: #2A3325; stroke: #A9C398; stroke-width: 1.5; }
+    .key { fill: #2A2927; stroke: #E58F6C; stroke-width: 3; }
+    .flow { fill: none; stroke: #ABA9A1; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: #E58F6C; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ABA9A1"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#E58F6C"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#1F1E1D"/>
+
+  <text class="title" x="60" y="72">What Temporal runs</text>
+  <text class="sub" x="60" y="104">A schedule starts each pass of the agents, and a durable timer waits for days on a violation.</text>
+
+  <!-- The pass -->
+  <rect class="group" x="60" y="130" width="1480" height="300" rx="16"/>
+  <text class="tag" x="80" y="162">The pass</text>
+
+  <rect class="box" x="90" y="180" width="320" height="80" rx="10"/>
+  <text class="label" x="250" y="214">Schedule</text>
+  <text class="note" x="250" y="242">every 15 seconds</text>
+  <path class="main" d="M410 220 H476"/>
+
+  <rect class="box" x="480" y="180" width="320" height="80" rx="10"/>
+  <text class="label" x="640" y="214">AgentsPass</text>
+  <text class="note" x="640" y="242">a Temporal workflow</text>
+
+  <text class="note" x="1170" y="212">Each step is one activity, tried once,</text>
+  <text class="note" x="1170" y="238">with two hours at most.</text>
+
+  <path class="main" d="M640 260 V290 H190 V316"/>
+  <path class="agent" d="M106 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
+  <text class="label" x="190" y="368">close</text>
+  <path class="agent" d="M350 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
+  <text class="label" x="434" y="368">invoice</text>
+  <path class="main" d="M290 360 H330"/>
+  <path class="agent" d="M594 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
+  <text class="label" x="678" y="368">lender</text>
+  <path class="main" d="M534 360 H574"/>
+  <path class="agent" d="M838 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
+  <text class="label" x="922" y="368">report</text>
+  <path class="main" d="M778 360 H818"/>
+  <path class="agent" d="M1082 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
+  <text class="label" x="1166" y="368">inspection</text>
+  <path class="main" d="M1022 360 H1062"/>
+  <path class="agent" d="M1326 320 h168 l16 16 v48 l-16 16 h-168 l-16 -16 v-48 z"/>
+  <text class="label" x="1410" y="368">owner_reply</text>
+  <path class="main" d="M1266 360 H1306"/>
+
+  <!-- A violation's course -->
+  <rect class="group" x="60" y="470" width="1160" height="350" rx="16"/>
+  <text class="tag" x="80" y="502">A violation's course · one workflow for each open violation</text>
+
+  <rect class="box" x="90" y="590" width="320" height="90" rx="10"/>
+  <text class="label" x="250" y="628">Look</text>
+  <text class="note" x="250" y="656">reads the violation</text>
+  <path class="flow" d="M410 635 H476"/>
+
+  <path class="agent" d="M496 590 h288 l16 16 v58 l-16 16 h-288 l-16 -16 v-58 z"/>
+  <text class="label" x="640" y="628">Propose a notice</text>
+  <text class="note" x="640" y="656">when one is due</text>
+  <path class="flow" d="M800 635 H866"/>
+
+  <rect class="box" x="870" y="590" width="320" height="90" rx="10"/>
+  <text class="label" x="1030" y="628">Wait</text>
+  <text class="note" x="1030" y="656">a durable timer, up to 7 days</text>
+
+  <path class="flow" d="M1030 590 V546 H250 V586"/>
+
+  <path class="flow" d="M250 680 V746"/>
+  <text class="note" x="250" y="778">Ends when it is closed or gone</text>
+
+  <text class="note" x="1380" y="622">Temporal's history holds</text>
+  <text class="note" x="1380" y="648">only names and codes.</text>
+  <text class="note" x="1380" y="674">The facts stay in Postgres.</text>
+</svg>

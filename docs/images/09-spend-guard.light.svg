@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">The spend guard</title>
+  <desc id="d">A timeline of one model call. The guard reserves the call's worst-case cost and appends a reserved line to the spend ledger; where that would exceed a limit the call is refused and nothing is sent. The request is sent to the model API. A reply is settled at its real cost, with a settled line. An API error writes a failed line and the reservation stays as spent. With no answer the attempt is left open and blocks every call for 15 minutes. The ledger is one file, only appended to; a person adds its opening and cleared lines. The hard limit is the one set on the API key at the provider.</desc>
+  <!-- Traced to: server/agents/spend.py (docstring, OPEN_ATTEMPT_WAIT, SpendGuard.reserve, settle, fail,
+       _usable, start_ledger, clear_halt, SpendRefused), server/agents/model.py (_GuardHooks.before_request and
+       after_response), server/agents/work.py (the day's limit, handed on as the run's limit),
+       server/agents/management/commands/work.py (the option max-usd-a-day). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1F1E1D; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: #63625D; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: #63625D; text-anchor: middle; }
+    .tag { font-size: 17px; fill: #63625D; }
+    .on-accent { font-size: 17px; fill: #B5532F; font-weight: 600; }
+    .box { fill: #FFFFFF; stroke: #1F1E1D; stroke-width: 1.5; }
+    .group { fill: none; stroke: #B9B7AE; stroke-width: 1.5; }
+    .band { fill: none; stroke: #B9B7AE; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: #E6EEF3; stroke: #34617F; stroke-width: 1.5; }
+    .agent { fill: #F7E9E2; stroke: #B5532F; stroke-width: 1.5; }
+    .stored { fill: #E8EEE3; stroke: #4F6B3F; stroke-width: 1.5; }
+    .key { fill: #FFFFFF; stroke: #B5532F; stroke-width: 3; }
+    .flow { fill: none; stroke: #63625D; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: #B5532F; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#63625D"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#B5532F"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#FAF9F5"/>
+
+  <text class="title" x="60" y="72">The spend guard</text>
+  <text class="sub" x="60" y="104">Every model call is reserved before it is sent and settled after it is answered.</text>
+
+  <!-- Refused before anything is sent -->
+  <rect class="box" x="60" y="150" width="240" height="100" rx="10"/>
+  <text class="label" x="180" y="194">Refused</text>
+  <text class="note" x="180" y="226">Nothing is sent</text>
+  <path class="flow" d="M180 380 V254"/>
+  <text class="tag" x="196" y="324">would exceed a limit</text>
+
+  <!-- One call: reserve, send, settle -->
+  <rect class="key" x="60" y="380" width="240" height="120" rx="12"/>
+  <text class="label" x="180" y="434">Reserve</text>
+  <text class="note" x="180" y="466">The worst-case cost</text>
+
+  <path class="main" d="M300 440 H366"/>
+  <text class="on-accent" x="333" y="426" text-anchor="middle">send</text>
+
+  <rect class="box" x="370" y="380" width="240" height="120" rx="10"/>
+  <text class="label" x="490" y="448">Model API</text>
+
+  <path class="main" d="M610 440 H676"/>
+  <text class="on-accent" x="643" y="426" text-anchor="middle">reply</text>
+
+  <rect class="box" x="680" y="380" width="240" height="120" rx="10"/>
+  <text class="label" x="800" y="434">Settle</text>
+  <text class="note" x="800" y="466">The real cost</text>
+
+  <!-- The two other endings -->
+  <path class="flow" d="M490 380 V300 H1110 V376"/>
+  <path class="flow" d="M1110 300 H1420 V376"/>
+  <text class="tag" x="1124" y="344">API error</text>
+  <text class="tag" x="1434" y="344">no answer</text>
+
+  <rect class="box" x="990" y="380" width="240" height="120" rx="10"/>
+  <text class="label" x="1110" y="424">Failed</text>
+  <text class="note" x="1110" y="456">Reservation stays</text>
+  <text class="note" x="1110" y="480">as spent</text>
+
+  <rect class="box" x="1300" y="380" width="240" height="120" rx="10"/>
+  <text class="label" x="1420" y="424">Left open</text>
+  <text class="note" x="1420" y="456">Blocks every call</text>
+  <text class="note" x="1420" y="480">for 15 minutes</text>
+
+  <!-- The ledger -->
+  <path class="flow" d="M180 500 V628"/>
+  <text class="tag" x="196" y="566">reserved</text>
+  <path class="flow" d="M800 500 V620"/>
+  <text class="tag" x="816" y="566">settled</text>
+  <path class="flow" d="M1110 500 V622"/>
+  <text class="tag" x="1126" y="566">failed</text>
+
+  <path class="stored" d="M60 640 a740 16 0 0 1 1480 0 v100 a740 16 0 0 1 -1480 0 z M60 640 a740 16 0 0 0 1480 0"/>
+  <text class="label" x="800" y="700">Spend ledger</text>
+  <text class="note" x="800" y="732">One file, only appended to · a halt is cleared only by a person</text>
+
+  <text class="note" x="800" y="820">The hard limit is the one set on the API key at the provider.</text>
+</svg>

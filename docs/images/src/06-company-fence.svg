@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">The company fence</title>
+  <desc id="d">A staff, owner or vendor session names one company. The auth class sets that company inside the request transaction with set_company. In Postgres, row-level security on every table lets the request reach only that company's rows, and foreign keys must match the company too. Another company's rows are filtered out.</desc>
+  <!-- Traced to: docs/decision-logs/0004-company-fence.md, server/tenancy/context.py (set_company),
+       server/tenancy/rls.py (enable_rls, company_unique, same_company_fk), server/tenancy/migrations/0001_initial.py,
+       server/accounts/auth.py (StaffSessionAuth), server/portal/auth.py (PortalSessionAuth),
+       server/vendorportal/auth.py (VendorSessionAuth), server/homeagent/settings.py (ATOMIC_REQUESTS),
+       db/init/00-roles.sh (NOBYPASSRLS). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: {{ink}}; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: {{muted}}; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: {{muted}}; text-anchor: middle; }
+    .tag { font-size: 17px; fill: {{muted}}; }
+    .on-accent { font-size: 17px; fill: {{accent}}; font-weight: 600; }
+    .box { fill: {{surface}}; stroke: {{ink}}; stroke-width: 1.5; }
+    .group { fill: none; stroke: {{line}}; stroke-width: 1.5; }
+    .band { fill: none; stroke: {{line}}; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: {{person-tint}}; stroke: {{person}}; stroke-width: 1.5; }
+    .agent { fill: {{accent-tint}}; stroke: {{accent}}; stroke-width: 1.5; }
+    .stored { fill: {{stored-tint}}; stroke: {{stored}}; stroke-width: 1.5; }
+    .key { fill: {{surface}}; stroke: {{accent}}; stroke-width: 3; }
+    .flow { fill: none; stroke: {{muted}}; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: {{accent}}; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{muted}}"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{accent}}"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="{{ground}}"/>
+
+  <text class="title" x="60" y="72">The company fence</text>
+  <text class="sub" x="60" y="104">A request can reach one company's rows, because the database itself filters every table.</text>
+
+  <!-- Sessions -->
+  <rect class="person" x="60" y="302" width="280" height="56" rx="28"/>
+  <text class="label" x="200" y="338">Staff session</text>
+  <rect class="person" x="60" y="374" width="280" height="56" rx="28"/>
+  <text class="label" x="200" y="410">Owner session</text>
+  <rect class="person" x="60" y="446" width="280" height="56" rx="28"/>
+  <text class="label" x="200" y="482">Vendor session</text>
+  <text class="note" x="200" y="540">Each is checked:</text>
+  <text class="note" x="200" y="564">type, active, company</text>
+
+  <path class="flow" d="M340 330 H418"/>
+  <path class="flow" d="M340 402 H418"/>
+  <path class="flow" d="M340 474 H418"/>
+
+  <!-- Request transaction -->
+  <rect class="group" x="420" y="270" width="360" height="300" rx="16"/>
+  <text class="tag" x="440" y="302">Server · request transaction</text>
+  <rect class="box" x="450" y="362" width="300" height="80" rx="10"/>
+  <text class="label" x="600" y="410">set_company</text>
+  <text class="note" x="600" y="484">Sets app.company_id</text>
+  <text class="note" x="600" y="508">for this transaction</text>
+
+  <path class="main" d="M750 402 H896"/>
+
+  <!-- Postgres -->
+  <rect class="group" x="860" y="270" width="680" height="500" rx="16"/>
+  <text class="tag" x="880" y="302">Postgres</text>
+
+  <rect class="key" x="900" y="352" width="280" height="100" rx="12"/>
+  <text class="label" x="1040" y="410">Row-level security</text>
+  <text class="note" x="1040" y="494">Every table: company_id</text>
+  <text class="note" x="1040" y="518">must equal app.company_id</text>
+
+  <path class="main" d="M1180 402 H1286"/>
+
+  <path class="stored" d="M1290 352 a110 18 0 0 1 220 0 v100 a110 18 0 0 1 -220 0 z M1290 352 a110 18 0 0 0 220 0"/>
+  <text class="label" x="1400" y="408">Company A</text>
+  <text class="note" x="1400" y="436">rows visible</text>
+  <text class="note" x="1400" y="512">Foreign keys must</text>
+  <text class="note" x="1400" y="536">match the company</text>
+
+  <path class="band" d="M1290 622 a110 18 0 0 1 220 0 v100 a110 18 0 0 1 -220 0 z M1290 622 a110 18 0 0 0 220 0"/>
+  <text class="label" x="1400" y="678" style="fill: {{muted}};">Company B</text>
+  <text class="note" x="1400" y="706">rows filtered out</text>
+</svg>

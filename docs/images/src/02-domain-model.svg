@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">Domain model</title>
+  <desc id="d">A company has many staff users, associations and vendors. An association has many units, and a unit has many people through ownership. An association also has funds, each with accounts, and periods, each with journal entries. A vendor has many vendor bills.</desc>
+  <!-- Traced to: server/accounts/models.py (Company, StaffUser), server/tenancy/models.py (Association, Unit,
+       Person, Ownership, Vendor), server/ledger/models.py (Fund, Account, Period, JournalEntry, VendorBill). -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: {{ink}}; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: {{muted}}; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: {{muted}}; text-anchor: middle; }
+    .tag { font-size: 17px; fill: {{muted}}; }
+    .on-accent { font-size: 17px; fill: {{accent}}; font-weight: 600; }
+    .box { fill: {{surface}}; stroke: {{ink}}; stroke-width: 1.5; }
+    .group { fill: none; stroke: {{line}}; stroke-width: 1.5; }
+    .band { fill: none; stroke: {{line}}; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: {{person-tint}}; stroke: {{person}}; stroke-width: 1.5; }
+    .agent { fill: {{accent-tint}}; stroke: {{accent}}; stroke-width: 1.5; }
+    .stored { fill: {{stored-tint}}; stroke: {{stored}}; stroke-width: 1.5; }
+    .key { fill: {{surface}}; stroke: {{accent}}; stroke-width: 3; }
+    .flow { fill: none; stroke: {{muted}}; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: {{accent}}; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{muted}}"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="{{accent}}"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="{{ground}}"/>
+
+  <text class="title" x="60" y="72">Domain model</text>
+  <text class="sub" x="60" y="104">A management company runs associations; each has its homes and owners, and its own books.</text>
+
+  <path class="stored" d="M60 315 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M60 315 a125 14 0 0 0 250 0"/>
+  <text class="label" x="185" y="370">Company</text>
+  <path class="stored" d="M470 175 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M470 175 a125 14 0 0 0 250 0"/>
+  <text class="label" x="595" y="230">Staff user</text>
+  <path class="stored" d="M470 315 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M470 315 a125 14 0 0 0 250 0"/>
+  <text class="label" x="595" y="370">Association</text>
+  <path class="stored" d="M470 735 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M470 735 a125 14 0 0 0 250 0"/>
+  <text class="label" x="595" y="790">Vendor</text>
+  <path class="stored" d="M880 315 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M880 315 a125 14 0 0 0 250 0"/>
+  <text class="label" x="1005" y="370">Unit</text>
+  <path class="stored" d="M880 455 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M880 455 a125 14 0 0 0 250 0"/>
+  <text class="label" x="1005" y="510">Fund</text>
+  <path class="stored" d="M880 595 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M880 595 a125 14 0 0 0 250 0"/>
+  <text class="label" x="1005" y="650">Period</text>
+  <path class="stored" d="M880 735 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M880 735 a125 14 0 0 0 250 0"/>
+  <text class="label" x="1005" y="790">Vendor bill</text>
+  <path class="stored" d="M1290 315 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M1290 315 a125 14 0 0 0 250 0"/>
+  <text class="label" x="1415" y="370">Person</text>
+  <path class="stored" d="M1290 455 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M1290 455 a125 14 0 0 0 250 0"/>
+  <text class="label" x="1415" y="510">Account</text>
+  <path class="stored" d="M1290 595 a125 14 0 0 1 250 0 v70 a125 14 0 0 1 -250 0 z M1290 595 a125 14 0 0 0 250 0"/>
+  <text class="label" x="1415" y="650">Journal entry</text>
+
+  <text class="note" x="1005" y="421">A home or lot</text>
+  <text class="note" x="1415" y="421">An owner or a resident</text>
+  <text class="note" x="1005" y="701">One month of the books</text>
+
+  <!-- Main path -->
+  <path class="main" d="M310 350 H466"/>
+  <path class="main" d="M720 350 H876"/>
+  <path class="main" d="M1130 350 H1286"/>
+  <text class="on-accent" x="1208" y="336" text-anchor="middle">Ownership</text>
+
+  <!-- Has many -->
+  <path class="flow" d="M185 301 V210 H466"/>
+  <path class="flow" d="M185 399 V770 H466"/>
+  <path class="flow" d="M595 399 V630 H876"/>
+  <path class="flow" d="M595 490 H876"/>
+  <path class="flow" d="M1130 490 H1286"/>
+  <path class="flow" d="M1130 630 H1286"/>
+  <path class="flow" d="M720 770 H876"/>
+</svg>

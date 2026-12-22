@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">Laptop and hosted demo</title>
+  <desc id="d">Two columns of equal width. On the laptop, Docker Compose runs a web dev server, the server, Postgres, tools and tests and, under the profile named work, Temporal and a worker with six agents and a model key if one is set. The hosted demo runs one production image, the server with the built screens inside, and Postgres; the slots for tools and tests, Temporal and the agents are empty, and it refuses a model key and dev-only secrets.</desc>
+  <!-- Traced to: docker-compose.yml (db, server, tools, temporal, worker, web, e2e and their profiles),
+       docker-compose.prod.yml (prod-db, prod-app), Dockerfile (screens stage, no dev group, HA_HTTPS=1),
+       db/Dockerfile, docs/hosting/railway.md (the three services), server/homeagent/settings.py
+       (_refuse_on_a_host), server/homeagent/urls.py (screens.serve), server/agents/management/commands/work.py
+       (HOSTED), server/agents/work.py (AGENTS), web/vite.config.ts (proxy), CLAUDE.md "Hosting rules". -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1F1E1D; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: #63625D; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: #63625D; text-anchor: middle; }
+    .tag { font-size: 17px; fill: #63625D; }
+    .on-accent { font-size: 17px; fill: #B5532F; font-weight: 600; }
+    .box { fill: #FFFFFF; stroke: #1F1E1D; stroke-width: 1.5; }
+    .group { fill: none; stroke: #B9B7AE; stroke-width: 1.5; }
+    .band { fill: none; stroke: #B9B7AE; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: #E6EEF3; stroke: #34617F; stroke-width: 1.5; }
+    .agent { fill: #F7E9E2; stroke: #B5532F; stroke-width: 1.5; }
+    .stored { fill: #E8EEE3; stroke: #4F6B3F; stroke-width: 1.5; }
+    .key { fill: #FFFFFF; stroke: #B5532F; stroke-width: 3; }
+    .flow { fill: none; stroke: #63625D; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: #B5532F; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#63625D"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#B5532F"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#FAF9F5"/>
+
+  <text class="title" x="60" y="72">Laptop and hosted demo</text>
+  <text class="sub" x="60" y="104">The laptop runs every piece; the hosted demo runs only the server and the database.</text>
+
+  <!-- Laptop -->
+  <rect class="group" x="60" y="130" width="720" height="720" rx="16"/>
+  <text class="tag" x="80" y="164">Laptop · Docker Compose</text>
+  <rect class="person" x="100" y="190" width="300" height="48" rx="24"/>
+  <text class="label" x="250" y="222">Browser</text>
+  <path class="flow" d="M250 238 V288"/>
+  <rect class="box" x="100" y="290" width="300" height="80" rx="10"/>
+  <text class="label" x="250" y="338">Web dev server</text>
+  <path class="flow" d="M400 330 H438"/>
+  <rect class="box" x="440" y="290" width="300" height="80" rx="10"/>
+  <text class="label" x="590" y="338">Server</text>
+  <path class="flow" d="M590 370 V418"/>
+  <path class="stored" d="M440 440 a150 20 0 0 1 300 0 v70 a150 20 0 0 1 -300 0 z M440 440 a150 20 0 0 0 300 0"/>
+  <text class="label" x="590" y="496">Postgres</text>
+  <rect class="box" x="100" y="440" width="300" height="70" rx="10"/>
+  <text class="label" x="250" y="483">Tools and tests</text>
+  <rect class="band" x="80" y="600" width="680" height="220" rx="16"/>
+  <text class="tag" x="100" y="634">Profile “work”</text>
+  <rect class="box" x="100" y="660" width="300" height="70" rx="10"/>
+  <text class="label" x="250" y="703">Temporal</text>
+  <path class="flow" d="M400 695 H438"/>
+  <path class="agent" d="M456 660 h268 l16 16 v38 l-16 16 h-268 l-16 -16 v-38 z"/>
+  <text class="label" x="590" y="703">Six agents</text>
+  <text class="note" x="590" y="770">Worker, optional model key</text>
+
+  <!-- Hosted demo: the same rows, with dashed outlines where a piece is left out -->
+  <rect class="group" x="820" y="130" width="720" height="720" rx="16"/>
+  <text class="tag" x="840" y="164">Hosted demo</text>
+  <rect class="person" x="860" y="190" width="300" height="48" rx="24"/>
+  <text class="label" x="1010" y="222">Browser</text>
+  <path class="main" d="M1010 238 V286"/>
+  <rect class="box" x="860" y="290" width="640" height="80" rx="10"/>
+  <text class="label" x="1180" y="326">Server</text>
+  <text class="note" x="1180" y="353">One image, built screens inside</text>
+  <path class="main" d="M1350 370 V416"/>
+  <path class="stored" d="M1200 440 a150 20 0 0 1 300 0 v70 a150 20 0 0 1 -300 0 z M1200 440 a150 20 0 0 0 300 0"/>
+  <text class="label" x="1350" y="496">Postgres</text>
+  <rect class="band" x="860" y="440" width="300" height="70" rx="10"/>
+  <text class="note" x="1010" y="481">Tools and tests</text>
+  <rect class="band" x="840" y="600" width="680" height="220" rx="16"/>
+  <text class="tag" x="860" y="634">Not on a host</text>
+  <rect class="band" x="860" y="660" width="300" height="70" rx="10"/>
+  <text class="note" x="1010" y="701">Temporal</text>
+  <path class="band" d="M1216 660 h268 l16 16 v38 l-16 16 h-268 l-16 -16 v-38 z"/>
+  <text class="note" x="1350" y="701">Six agents</text>
+  <text class="note" x="1180" y="770">Refuses a model key and dev-only secrets</text>
+</svg>

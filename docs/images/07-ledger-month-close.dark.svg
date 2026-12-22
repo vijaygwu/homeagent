@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">Ledger and month close</title>
+  <desc id="d">Left: one journal entry that moves 500.00 between funds. In the operating fund and in the reserve fund, debits equal credits; rows are never changed. Right: a month's chain: import the bank statement, reconcile, close the month, then the next month. Months close in order and a closed month takes no entry.</desc>
+  <!-- Traced to: docs/decision-logs/0011-m1-ledger-design.md, server/ledger/posting.py (check_lines, post_entry),
+       server/ledger/migrations/0001_initial.py (journal_line_balanced, journal_entry_period_open,
+       ledger_period_only_closes, ledger_append_only), server/ledger/chart.py (funds and account names),
+       server/ledger/commands/transfer_between_funds.py (the entry drawn), import_bank_statement.py,
+       reconcile_bank_account.py, close_period.py (close_conditions), server/ledger/models.py. -->
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #F0EEE6; }
+    .title { font-size: 34px; font-weight: 600; }
+    .sub { font-size: 20px; fill: #ABA9A1; }
+    .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .note { font-size: 17px; fill: #ABA9A1; text-anchor: middle; }
+    .tag { font-size: 17px; fill: #ABA9A1; }
+    .on-accent { font-size: 17px; fill: #E58F6C; font-weight: 600; }
+    .box { fill: #2A2927; stroke: #F0EEE6; stroke-width: 1.5; }
+    .group { fill: none; stroke: #5C5A55; stroke-width: 1.5; }
+    .band { fill: none; stroke: #5C5A55; stroke-width: 1.5; stroke-dasharray: 6 8; }
+    .person { fill: #25313A; stroke: #94BBD6; stroke-width: 1.5; }
+    .agent { fill: #3A2A23; stroke: #E58F6C; stroke-width: 1.5; }
+    .stored { fill: #2A3325; stroke: #A9C398; stroke-width: 1.5; }
+    .key { fill: #2A2927; stroke: #E58F6C; stroke-width: 3; }
+    .flow { fill: none; stroke: #ABA9A1; stroke-width: 1.5; marker-end: url(#head); }
+    .main { fill: none; stroke: #E58F6C; stroke-width: 2.5; marker-end: url(#head-main); }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ABA9A1"/>
+    </marker>
+    <marker id="head-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#E58F6C"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#1F1E1D"/>
+
+  <text class="title" x="60" y="72">Ledger and month close</text>
+  <text class="sub" x="60" y="104">Every entry balances inside each fund, and a closed month can no longer change.</text>
+
+  <!-- One journal entry -->
+  <rect class="group" x="60" y="180" width="700" height="590" rx="16"/>
+  <text class="tag" x="80" y="216">One journal entry</text>
+  <text class="tag" x="570" y="216" text-anchor="end">Debit</text>
+  <text class="tag" x="700" y="216" text-anchor="end">Credit</text>
+
+  <rect class="box" x="90" y="236" width="640" height="200" rx="10"/>
+  <text class="tag" x="114" y="274">Operating fund</text>
+  <text class="tag" x="114" y="336">Due to reserve fund</text>
+  <text class="label" style="text-anchor: end;" x="570" y="338">500.00</text>
+  <text class="tag" x="114" y="392">Operating cash</text>
+  <text class="label" style="text-anchor: end;" x="700" y="394">500.00</text>
+
+  <rect class="box" x="90" y="466" width="640" height="200" rx="10"/>
+  <text class="tag" x="114" y="504">Reserve fund</text>
+  <text class="tag" x="114" y="566">Reserve cash</text>
+  <text class="label" style="text-anchor: end;" x="570" y="568">500.00</text>
+  <text class="tag" x="114" y="622">Due from operating fund</text>
+  <text class="label" style="text-anchor: end;" x="700" y="624">500.00</text>
+
+  <text class="note" x="410" y="726">Balanced in every fund · rows are never changed</text>
+
+  <!-- The month's chain -->
+  <rect class="box" x="1000" y="180" width="360" height="80" rx="10"/>
+  <text class="label" x="1180" y="228">Import bank statement</text>
+  <path class="main" d="M1180 260 V306"/>
+  <rect class="box" x="1000" y="310" width="360" height="80" rx="10"/>
+  <text class="label" x="1180" y="358">Reconcile</text>
+  <path class="main" d="M1180 390 V436"/>
+  <rect class="key" x="1000" y="440" width="360" height="80" rx="12"/>
+  <text class="label" x="1180" y="488">Close the month</text>
+  <path class="main" d="M1180 520 V566"/>
+  <rect class="box" x="1000" y="570" width="360" height="80" rx="10"/>
+  <text class="label" x="1180" y="618">Next month</text>
+
+  <text class="note" x="1180" y="712">Months close in order.</text>
+  <text class="note" x="1180" y="738">A closed month takes no entry.</text>
+</svg>
