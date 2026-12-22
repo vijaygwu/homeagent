@@ -57,6 +57,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     done: "Approved a proposal",
   },
   approve_vendor_bill: { proposed: "Approve a bill", done: "Approved a bill" },
+  ask_owner_question: {
+    proposed: "Ask the staff a question in the portal",
+    done: "Asked the staff a question in the portal",
+  },
   assign_staff: {
     proposed: "Assign a staff member to an association",
     done: "Assigned a staff member to an association",
@@ -68,6 +72,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   close_fiscal_year: {
     proposed: "Close a fiscal year",
     done: "Closed a fiscal year",
+  },
+  close_owner_question: {
+    proposed: "Close an owner's question without a reply",
+    done: "Closed an owner's question without a reply",
   },
   close_period: { proposed: "Close a month", done: "Closed a month" },
   close_violation: {
@@ -244,9 +252,17 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Reject a proposal",
     done: "Rejected a proposal",
   },
+  return_vendor_submission: {
+    proposed: "Return an invoice to a vendor",
+    done: "Returned an invoice to a vendor",
+  },
   reverse_journal_entry: {
     proposed: "Reverse a journal entry",
     done: "Reversed a journal entry",
+  },
+  reply_to_owner_question: {
+    proposed: "Reply to an owner's question",
+    done: "Replied to an owner's question",
   },
   review_bank_reconciliation: {
     proposed: "Review a bank reconciliation",
@@ -292,6 +308,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   start_inspection_round: {
     proposed: "Start an inspection round",
     done: "Started an inspection round",
+  },
+  submit_vendor_invoice: {
+    proposed: "Send an invoice in the vendor portal",
+    done: "Sent an invoice in the vendor portal",
   },
   transfer_between_funds: {
     proposed: "Transfer between funds",

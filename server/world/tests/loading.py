@@ -232,6 +232,12 @@ def expected_counts(world: Json) -> dict[str, int]:
         # vendor: both are a person's to do.
         "vendor_portal_invite": 0,
         "vendor_portal_user": 0,
+        # The loader asks no question in an owner's name.
+        "owner_question": 0,
+        "owner_question_handling": 0,
+        # Nor sends an invoice in a vendor's.
+        "vendor_submission": 0,
+        "vendor_submission_return": 0,
     }
 
 

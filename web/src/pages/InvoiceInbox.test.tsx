@@ -996,7 +996,13 @@ test("an email is open at its own address, and its row is marked", async () => {
     [APPROVED.subject, `/invoices/${APPROVED.id}?status=approved`, "", null],
   ]);
   expect(document.querySelectorAll("tr.chosen")).toHaveLength(0);
-  expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  // The one mark left is the tab's: Email is the page a person is on.
+  expect(
+    Array.from(
+      document.querySelectorAll('[aria-current="page"]'),
+      (one) => one.textContent,
+    ),
+  ).toEqual(["Email"]);
   second.unmount();
   queryClient.clear();
 

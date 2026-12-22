@@ -302,6 +302,8 @@ def test_a_readings_record_a_proposed_closing_and_a_look_name_their_thing(
             "round_id": str(march),
             "photograph_id": str(put_right),
             "violation_id": None,
+            "question_id": None,
+            "submission_id": None,
         },
     }
     assert named(logged)["target"]["violation_id"] == violation_id
@@ -338,6 +340,8 @@ def test_a_readings_record_a_proposed_closing_and_a_look_name_their_thing(
                 payload={
                     "photograph_id": str(their_photograph),
                     "violation_id": their_violation,
+                    "question_id": None,
+                    "submission_id": None,
                 },
                 outcome="executed",
                 idempotency_key=None,
@@ -362,6 +366,8 @@ def test_a_readings_record_a_proposed_closing_and_a_look_name_their_thing(
                 payload={
                     "photograph_id": str(their_photograph),
                     "violation_id": their_violation,
+                    "question_id": None,
+                    "submission_id": None,
                 },
                 outcome="executed",
                 idempotency_key=None,

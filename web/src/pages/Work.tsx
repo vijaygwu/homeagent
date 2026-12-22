@@ -29,7 +29,9 @@ import {
   violationsAddress,
 } from "./inspections/reading";
 import { ownerEmailAddress } from "./owner-emails/reading";
+import { ownerQuestionAddress } from "./owner-questions/reading";
 import { ScopeLinks, scopeOf } from "./Today";
+import { submissionAddress } from "./vendor-submissions/reading";
 
 type Queue = components["schemas"]["QueueOut"];
 type KindOfWork = components["schemas"]["WorkKindOut"];
@@ -105,6 +107,15 @@ export function addressOf(target: Target): string | null {
       // aside (docs/specs/m4-2-1-owner-emails.md). It is written in the
       // page's own file.
       return ownerEmailAddress(target.email_id);
+    case "owner_question":
+      // An owner's question's own address, where a person replies to it or
+      // closes it (docs/specs/m4-3-homeowner-assistant.md).
+      return ownerQuestionAddress(target.question_id);
+    case "vendor_submission":
+      // The own address of an invoice a vendor sent, where a person records
+      // its bill or returns it
+      // (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+      return submissionAddress(target.submission_id);
   }
 }
 
@@ -145,6 +156,11 @@ function what(kind: Kind, item: Item): string {
     // An email is named by its subject, an owner's as an invoice's, and
     // by the words the pages have for an email with none.
     return item.title ?? "(no subject)";
+  }
+  if (kind === "owner_question") {
+    // A question is named by the home it is about: nothing of its text is
+    // sent here.
+    return `Home ${item.title ?? ""}`;
   }
   if (kind === "proposal") {
     // A proposal's title is its command's name: the page writes the
@@ -197,7 +213,10 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
       );
     case "bill_to_approve":
     case "bill_to_pay":
+    case "vendor_submission":
       // The line's total, which the server summed: the page adds nothing.
+      // An invoice a vendor sent is named by the vendor, and holds its
+      // amount there.
       return item.total_cents === null ? null : (
         <span className="nowrap">{amountInWords(item.total_cents)}</span>
       );
@@ -225,6 +244,9 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
     case "owner_email":
       // An owner's email holds its subject, which names it, and the day
       // it was received: nothing more is to be known of it here.
+      return null;
+    case "owner_question":
+      // A question holds its home, which names it, and the day it was asked.
       return null;
   }
 }

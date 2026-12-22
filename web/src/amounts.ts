@@ -1,6 +1,7 @@
 // An amount a person typed, read into whole cents
-// (docs/specs/i2-a-next-step-in-the-inbox.md). The form that records a bill
-// by hand reads its field Amount here, and nothing else does.
+// (docs/specs/i2-a-next-step-in-the-inbox.md). The forms
+// that record a bill and the page a vendor sends an invoice from read their
+// field Amount here, and nothing else does.
 //
 // The amount has one form: an optional dollar sign, digits with or without
 // a comma between each group of three, and either no cents or a point and

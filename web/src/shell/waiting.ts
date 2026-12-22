@@ -1,8 +1,12 @@
-// How many things wait beside four links of the side navigation
+// How many things wait beside five links of the side navigation
 // (docs/specs/u5-rows-that-name-the-thing.md): the one reading the shell
 // asks for them, its key and when it is asked. The fourth count is the
 // owners' emails that are not finished
-// (docs/specs/m4-2-1-owner-emails.md).
+// (docs/specs/m4-2-1-owner-emails.md), and the fifth the owners' questions
+// that are not (docs/specs/m4-3-homeowner-assistant.md). A sixth figure,
+// the invoices vendors sent that wait to be recorded
+// (docs/specs/m3-6-a-vendor-sends-an-invoice.md), is added to the invoice
+// emails beside the one link of the two, and stands alone on its tab.
 //
 // It is asked once, when the shell is first drawn, and once more whenever
 // a page invalidates `WAITING_KEY`, which a page does after a command of
@@ -17,14 +21,25 @@ import type { components } from "../api/schema";
 
 export type Waiting = components["schemas"]["WaitingOut"];
 
-/** The key the four counts are kept under. A page whose command changes
+/** The key the six counts are kept under. A page whose command changes
  * what waits invalidates it. */
 export const WAITING_KEY = ["work-waiting"] as const;
 
-/** The four counts, or nothing while the reading is on its way and when
- * it failed: the links work without them. */
+/** The six counts, or nothing while the reading is on its way and when it
+ * failed: the links work without them. This is the shell's, which asks. */
 export function useWaiting(): Waiting | undefined {
+  return useCounts(true);
+}
+
+/** The same six, for a page inside the shell: what the shell's reading
+ * holds, and never a request of the page's own. */
+export function useWaitingHeld(): Waiting | undefined {
+  return useCounts(false);
+}
+
+function useCounts(asks: boolean): Waiting | undefined {
   const waiting = useQuery({
+    enabled: asks,
     queryKey: WAITING_KEY,
     queryFn: async (): Promise<Waiting> => {
       const { data, response } = await api.GET("/api/work/waiting");

@@ -1457,8 +1457,10 @@ test("on the owner's home each home's section holds the link under its associati
       ),
     ).toBe(true);
   }
-  // A link for each home, and no other link in `main`.
+  // Over the homes the one link to ask a question, then a link for each
+  // home, and no other link in `main`.
   expect(links(screen.getByRole("main"))).toEqual([
+    ["Ask a question", "/portal/ask"],
     [TITLE, PAGE],
     [TITLE, pageOf(OTHER_ASSOCIATION)],
     [TITLE, PAGE],

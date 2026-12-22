@@ -44,6 +44,12 @@ import { WAITING_KEY } from "../shell/waiting";
 import { EMAIL, pillClass, standingState } from "../states";
 import { Time } from "../times";
 import { today } from "../today";
+import {
+  AMOUNT_NOT_READ,
+  billRefusal,
+  NOT_ALLOWED,
+  NOT_SAVED,
+} from "./billRefusals";
 
 type Schemas = components["schemas"];
 type Email = Schemas["InvoiceEmailOut"];
@@ -66,10 +72,6 @@ export const UNKNOWN =
   "The result is not known. The email has been fetched again.";
 export const UNKNOWN_NOT_FETCHED =
   "The result is not known. The email could not be fetched again.";
-export const NOT_ALLOWED = "Your role cannot do this.";
-export const NOT_SAVED = "Could not save. Try again.";
-const AMOUNT_NOT_READ =
-  "Write the amount as dollars and cents, as in 1,250.00.";
 const KEY_HELD =
   "Something was already sent for this email. The email has been fetched again.";
 /** What the pane says when a bill is in the books and its email does not
@@ -104,23 +106,6 @@ function emptyDueText(days: number): string {
 function dueNotRecordedText(days: number): string {
   return `The due day was not recorded. The bill reads as due ${daysText(days)} after its invoice date.`;
 }
-
-// What the form says to each refusal of the ledger's command, by its
-// status and its code. The table of the approval's refusals is the inbox
-// page's own, and is not this one.
-const BILL_REFUSALS: Record<string, string> = {
-  duplicate: "This vendor already has an invoice with that number.",
-  no_period: "The books have no month for that date.",
-  period_closed: "That month is closed.",
-  vendor_inactive: "That vendor is inactive.",
-  wrong_association: "That account is not this association's.",
-  not_expense_account: "That account is not an expense account.",
-  key_reuse_mismatch: KEY_HELD,
-};
-const BILL_NOT_FOUND =
-  "The association, the vendor or the account was not found.";
-const BILL_NOT_VALID =
-  "The bill is not valid. Check the number, the day, the amount and the description.";
 
 // What the page says to each refusal of a setting aside.
 const SET_ASIDE_REFUSALS: Record<string, string> = {
@@ -233,23 +218,6 @@ function postDifferent(
       body: { idempotency_key: key, payload },
     }),
   );
-}
-
-/** What the form says to a refusal of the ledger's command. */
-function billRefusal(status: number, errorCode: string | undefined): string {
-  if (status === 403) {
-    return NOT_ALLOWED;
-  }
-  if (status === 404 && errorCode === "not_found") {
-    return BILL_NOT_FOUND;
-  }
-  if (status === 422 && errorCode === "validation_error") {
-    return BILL_NOT_VALID;
-  }
-  if (status === 409 && errorCode !== undefined) {
-    return BILL_REFUSALS[errorCode] ?? NOT_SAVED;
-  }
-  return NOT_SAVED;
 }
 
 /** Whether a refusal says that the email's key holds another call: most

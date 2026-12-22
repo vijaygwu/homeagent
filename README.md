@@ -38,7 +38,7 @@ One React app serves three audiences, each with its own sign-in: staff of the ma
 <details>
 <summary><b>The staff app</b></summary>
 
-The side navigation has ten places ([`web/src/shell/Shell.tsx`](web/src/shell/Shell.tsx)):
+The side navigation has eleven places ([`web/src/shell/Shell.tsx`](web/src/shell/Shell.tsx)):
 
 | Place | What it shows |
 | --- | --- |
@@ -49,6 +49,7 @@ The side navigation has ten places ([`web/src/shell/Shell.tsx`](web/src/shell/Sh
 | Invoice inbox | Invoice emails and what the agent made of each |
 | Lender questionnaires | Questionnaires with their drafts and answer sheets |
 | Owner emails | Owners' emails and their replies |
+| Owner questions | What owners asked in the portal, and the staff's replies |
 | Agents | The runs of the agents |
 | Audit log | Every command call that reached the action layer |
 | Staff | The people who sign in, with name, email and role |
@@ -60,7 +61,7 @@ Inside an association there are nine tabs: Trial balance, Bills, Bank, Close, St
 <details>
 <summary><b>The owner portal and the vendor portal</b></summary>
 
-An owner signs in under `/portal` ([`web/src/portal`](web/src/portal)) and sees the homes they own today, what each owes, a home's charges and payments, and where the association's assessments go (an assessment is the regular amount an association bills each home). A vendor signs in under `/vendor-portal` ([`web/src/vendor-portal`](web/src/vendor-portal)) and sees where each of its own invoices stands. Both get in through an invite link that staff issue.
+An owner signs in under `/portal` ([`web/src/portal`](web/src/portal)) and sees the homes they own today, what each owes, a home's charges and payments, and where the association's assessments go (an assessment is the regular amount an association bills each home). A vendor signs in under `/vendor-portal` ([`web/src/vendor-portal`](web/src/vendor-portal)) and sees where each of its own invoices stands, and sends new ones, which a person of the staff records or returns. Both get in through an invite link that staff issue.
 
 </details>
 
@@ -169,6 +170,7 @@ From [`server/uv.lock`](server/uv.lock), [`web/package-lock.json`](web/package-l
 │   ├── signoffs/             who checked, what was sent
 │   ├── inspections/          rounds, photographs, violations, notices
 │   ├── correspondence/       owner emails and replies
+│   ├── assistant/            owners' questions and replies
 │   ├── work/                 what waits for a person
 │   ├── portal/               owner logins and endpoints
 │   ├── vendorportal/         vendor logins and endpoints
@@ -263,8 +265,8 @@ A level is set per command, for one association or the whole company; `autonomy_
 
 Two lists in the code limit agents whatever level is set.
 
-- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 31 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
-- **Never.** The 13 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold.
+- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 36 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
+- **Never.** The 15 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the two by which the system speaks for a signed-in owner or vendor, `ask_owner_question` and `submit_vendor_invoice`.
 
 </details>
 
@@ -310,8 +312,8 @@ The three kinds share one session cookie, and each auth class accepts only its o
 | Session | Auth class | What it may see |
 |---|---|---|
 | Staff | `StaffSessionAuth` | The company's data, through the staff endpoints and commands, limited by role |
-| Owner | `PortalSessionAuth` | Five endpoints: who they are, their homes, one home's account, where the assessments go, and sign-out ([`server/portal/api.py`](server/portal/api.py)) |
-| Vendor | `VendorSessionAuth` | Three endpoints: who it is, its own invoices, and sign-out ([`server/vendorportal/api.py`](server/vendorportal/api.py)) |
+| Owner | `PortalSessionAuth` | Eight endpoints: who they are, their homes, one home's account, where the assessments go, and sign-out ([`server/portal/api.py`](server/portal/api.py)); and their questions, one of them, and asking one ([`server/assistant/api.py`](server/assistant/api.py)) |
+| Vendor | `VendorSessionAuth` | Six endpoints: who it is, its own invoices, what the form that sends one offers, what it sent, the sending of one, and sign-out ([`server/vendorportal/api.py`](server/vendorportal/api.py)) |
 
 The fence limits every session to its company. The portals' own queries narrow an owner to their homes and a vendor to its invoices.
 
@@ -604,10 +606,10 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-21) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 400 `test_*.py` files in 17 `tests/` folders, holding 3,186 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 412 `test_*.py` files in 18 `tests/` folders, holding 3,284 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
-| Screens tests | Vitest | 106 `*.test.ts(x)` files under `web/src` |
-| Browser tests | Playwright, 8 configs: one main (`web/e2e`) and seven that each run one folder alone | 37 `*.spec.ts` files, 30 of them in `web/e2e` |
+| Screens tests | Vitest | 118 `*.test.ts(x)` files under `web/src` |
+| Browser tests | Playwright, 10 configs: one main (`web/e2e`) and nine that each run one folder alone | 39 `*.spec.ts` files, 30 of them in `web/e2e` |
 | End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 20 scripts; `make check` runs 18 |
 | Production image | `scripts/check_prod.sh`, by `make check-prod` | 1 script, outside `make check` |
 | All 24 months | `scripts/check_all_months.sh`, by `make check-years` | 1 script, outside `make check` |
@@ -628,8 +630,8 @@ The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimi
 ## Where to read next
 
 - [`docs/plans/2026-11-23-agent-first-hoa-platform.md`](docs/plans/2026-11-23-agent-first-hoa-platform.md): the approved plan for the whole product.
-- [`docs/specs/`](docs/specs/): 55 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
-- [`docs/decision-logs/`](docs/decision-logs/): 84 numbered entries, each a choice and its reasons.
+- [`docs/specs/`](docs/specs/): 57 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/decision-logs/`](docs/decision-logs/): 86 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](CLAUDE.md): the working rules, written for coding agents; long, so search it.
 
 Four files to start with:

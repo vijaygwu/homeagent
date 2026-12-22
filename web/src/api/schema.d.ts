@@ -917,6 +917,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/ask_owner_question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Ask Owner Question
+         * @description Run the ask_owner_question command as the signed-in staff user.
+         */
+        post: operations["command_ask_owner_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/assign_staff": {
         parameters: {
             query?: never;
@@ -971,6 +991,26 @@ export interface paths {
          * @description Run the close_fiscal_year command as the signed-in staff user.
          */
         post: operations["command_close_fiscal_year"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/close_owner_question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Close Owner Question
+         * @description Run the close_owner_question command as the signed-in staff user.
+         */
+        post: operations["command_close_owner_question"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1957,6 +1997,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/reply_to_owner_question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Reply To Owner Question
+         * @description Run the reply_to_owner_question command as the signed-in staff user.
+         */
+        post: operations["command_reply_to_owner_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/return_vendor_submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Return Vendor Submission
+         * @description Run the return_vendor_submission command as the signed-in staff user.
+         */
+        post: operations["command_return_vendor_submission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/reverse_journal_entry": {
         parameters: {
             query?: never;
@@ -2211,6 +2291,26 @@ export interface paths {
          * @description Run the start_inspection_round command as the signed-in staff user.
          */
         post: operations["command_start_inspection_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/submit_vendor_invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Submit Vendor Invoice
+         * @description Run the submit_vendor_invoice command as the signed-in staff user.
+         */
+        post: operations["command_submit_vendor_invoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2608,6 +2708,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/owner-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Owner Questions
+         * @description The company's owners' questions, newest first, one page at a time:
+         *     all of them, those of one status, or with `waiting` those that are not
+         *     finished, and of one association where one is given. Two statements for
+         *     a page of any size: the page, and what a person did with each.
+         */
+        get: operations["assistant_api_list_owner_questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/owner-questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Owner Question
+         * @description One question: its text, who asked it, of which home, and what a
+         *     person did with it.
+         */
+        get: operations["assistant_api_owner_question"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal-invites/{invite_id}/link": {
         parameters: {
             query?: never;
@@ -2748,6 +2892,52 @@ export interface paths {
          * @description The signed-in owner and the company that manages their home.
          */
         get: operations["portal_api_portal_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Own Questions
+         * @description The signed-in owner's own questions, newest first, a page at a
+         *     time.
+         */
+        get: operations["assistant_api_list_own_questions"];
+        put?: never;
+        /**
+         * Ask A Question
+         * @description Ask the staff a question about a home the owner owns today. A home
+         *     that is not theirs answers 404, whether or not it exists.
+         */
+        post: operations["assistant_api_ask_a_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Question
+         * @description One of the signed-in owner's own questions.
+         */
+        get: operations["assistant_api_own_question"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2991,6 +3181,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendor-portal/submission-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Submission Form
+         * @description What the form that sends an invoice offers: the names of the
+         *     associations the signed-in vendor has a bill of, and whether it may
+         *     send one at all. Whether the company has another association is not
+         *     said.
+         */
+        get: operations["vendorportal_api_vendor_submission_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-portal/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Submissions
+         * @description What the signed-in vendor sent that is no bill yet, sent last first.
+         *     It holds no id, no name of a person and nothing of another vendor.
+         */
+        get: operations["vendorportal_api_vendor_submissions"];
+        put?: never;
+        /**
+         * Send Vendor Invoice
+         * @description Send an invoice to the company's staff. It is a claim and no bill
+         *     until one of them records it. The vendor is the session's.
+         */
+        post: operations["vendorportal_api_send_vendor_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Vendor Submissions
+         * @description The invoices vendors sent, one page at a time: those that wait in
+         *     the order they were sent, and any other choice sent last first. The
+         *     order is the id's, which is given as a row is written. Each statement
+         *     is one for a page of any size.
+         */
+        get: operations["vendorportal_api_list_vendor_submissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-submissions/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Submission
+         * @description One invoice a vendor sent: what it typed, what became of it, and
+         *     what the form that records its bill opens with.
+         */
+        get: operations["vendorportal_api_vendor_submission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors": {
         parameters: {
             query?: never;
@@ -3225,10 +3508,10 @@ export interface paths {
         };
         /**
          * Waiting
-         * @description The four counts of the shell. `work` is a whole count of the
+         * @description The six counts of the shell. `work` is a whole count of the
          *     board, by `tally`: the sum of the queue's counts under no scope, and
-         *     the sum of the board's `totals`. The three lists are counted by the
-         *     condition each gives `status=waiting`. The four rules are read by
+         *     the sum of the board's `totals`. The five lists are counted by the
+         *     condition each gives `status=waiting`. The six rules are read by
          *     their names when this is asked. It reads, and it reads no name.
          */
         get: operations["work_api_waiting"];
@@ -3597,6 +3880,44 @@ export interface components {
              * Format: date
              */
             approved_on: string;
+        };
+        /** AskIn */
+        AskIn: {
+            /**
+             * Press Id
+             * Format: uuid
+             */
+            press_id: string;
+            /** Text */
+            text: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** AskOwnerQuestionPayload */
+        AskOwnerQuestionPayload: {
+            /**
+             * Portal User Id
+             * Format: uuid
+             */
+            portal_user_id: string;
+            /** Text */
+            text: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** AskOwnerQuestionResult */
+        AskOwnerQuestionResult: {
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
         };
         /** AssignStaffPayload */
         AssignStaffPayload: {
@@ -4514,6 +4835,22 @@ export interface components {
              */
             readiness: "not_ended" | "no_statement" | "prior_year_open" | "not_tied" | "unplaced_line" | "out_of_balance" | "ready";
         };
+        /** CloseOwnerQuestionPayload */
+        CloseOwnerQuestionPayload: {
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+        };
+        /** CloseOwnerQuestionResult */
+        CloseOwnerQuestionResult: {
+            /**
+             * Handling Id
+             * Format: uuid
+             */
+            handling_id: string;
+        };
         /** ClosePeriodPayload */
         ClosePeriodPayload: {
             /**
@@ -4767,6 +5104,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["ApproveVendorBillResult"];
         };
+        /** Command_ask_owner_question_Body */
+        Command_ask_owner_question_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["AskOwnerQuestionPayload"];
+        };
+        /** Command_ask_owner_question_Response */
+        Command_ask_owner_question_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["AskOwnerQuestionResult"];
+        };
         /** Command_assign_staff_Body */
         Command_assign_staff_Body: {
             /** Idempotency Key */
@@ -4826,6 +5183,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["CloseFiscalYearResult"];
+        };
+        /** Command_close_owner_question_Body */
+        Command_close_owner_question_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["CloseOwnerQuestionPayload"];
+        };
+        /** Command_close_owner_question_Response */
+        Command_close_owner_question_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["CloseOwnerQuestionResult"];
         };
         /** Command_close_period_Body */
         Command_close_period_Body: {
@@ -5807,6 +6184,46 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["RejectProposalResult"];
         };
+        /** Command_reply_to_owner_question_Body */
+        Command_reply_to_owner_question_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReplyToOwnerQuestionPayload"];
+        };
+        /** Command_reply_to_owner_question_Response */
+        Command_reply_to_owner_question_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReplyToOwnerQuestionResult"];
+        };
+        /** Command_return_vendor_submission_Body */
+        Command_return_vendor_submission_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReturnVendorSubmissionPayload"];
+        };
+        /** Command_return_vendor_submission_Response */
+        Command_return_vendor_submission_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReturnVendorSubmissionResult"];
+        };
         /** Command_reverse_journal_entry_Body */
         Command_reverse_journal_entry_Body: {
             /** Idempotency Key */
@@ -6066,6 +6483,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["StartInspectionRoundResult"];
+        };
+        /** Command_submit_vendor_invoice_Body */
+        Command_submit_vendor_invoice_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SubmitVendorInvoicePayload"];
+        };
+        /** Command_submit_vendor_invoice_Response */
+        Command_submit_vendor_invoice_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SubmitVendorInvoiceResult"];
         };
         /** Command_transfer_between_funds_Body */
         Command_transfer_between_funds_Body: {
@@ -8031,6 +8468,118 @@ export interface components {
              */
             id: string;
         };
+        /** OwnerQuestionDetailOut */
+        OwnerQuestionDetailOut: {
+            /** Asked At */
+            asked_at: string;
+            /** Asked By */
+            asked_by: string;
+            /**
+             * Asked On
+             * Format: date
+             */
+            asked_on: string;
+            /** Asker Owns Home */
+            asker_owns_home: boolean;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Association Name */
+            association_name: string;
+            handling: components["schemas"]["OwnerQuestionHandlingOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "replied" | "closed";
+            /** Text */
+            text: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Label */
+            unit_label: string;
+        };
+        /** OwnerQuestionHandlingOut */
+        OwnerQuestionHandlingOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "replied" | "closed";
+            /** Reply */
+            reply: string | null;
+        };
+        /** OwnerQuestionListParams */
+        OwnerQuestionListParams: {
+            /** Association Id */
+            association_id?: string | null;
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("new" | "replied" | "closed" | "waiting") | null;
+        };
+        /** OwnerQuestionOut */
+        OwnerQuestionOut: {
+            /** Asked By */
+            asked_by: string;
+            /**
+             * Asked On
+             * Format: date
+             */
+            asked_on: string;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Association Name */
+            association_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "replied" | "closed";
+            /** Text */
+            text: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Label */
+            unit_label: string;
+        };
+        /** OwnerQuestionPage */
+        OwnerQuestionPage: {
+            /** Items */
+            items: components["schemas"]["OwnerQuestionOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /**
          * OwnerReplyDraftOut
          * @description What the Owner reply agent made of the email.
@@ -8732,6 +9281,63 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * PortalQuestionOut
+         * @description One of the owner's own questions, as their page shows it.
+         */
+        PortalQuestionOut: {
+            /**
+             * Asked On
+             * Format: date
+             */
+            asked_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            reply: components["schemas"]["PortalQuestionReplyOut"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "with_staff" | "answered" | "closed";
+            /** Text */
+            text: string;
+            unit: components["schemas"]["PortalQuestionUnitOut"];
+        };
+        /** PortalQuestionPage */
+        PortalQuestionPage: {
+            /** Items */
+            items: components["schemas"]["PortalQuestionOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** PortalQuestionRefusedOut */
+        PortalQuestionRefusedOut: {
+            /** Error */
+            error: string;
+        };
+        /** PortalQuestionReplyOut */
+        PortalQuestionReplyOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Text */
+            text: string;
+        };
+        /** PortalQuestionUnitOut */
+        PortalQuestionUnitOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** PortalUnitOut */
         PortalUnitOut: {
@@ -9981,6 +10587,24 @@ export interface components {
             /** Section */
             section: string;
         };
+        /** ReplyToOwnerQuestionPayload */
+        ReplyToOwnerQuestionPayload: {
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /** Reply */
+            reply: string;
+        };
+        /** ReplyToOwnerQuestionResult */
+        ReplyToOwnerQuestionResult: {
+            /**
+             * Handling Id
+             * Format: uuid
+             */
+            handling_id: string;
+        };
         /**
          * ReportBillOut
          * @description One bill a statement rests on.
@@ -10080,6 +10704,24 @@ export interface components {
             kind: "cash" | "result" | "over_budget" | "owners" | "bills_waiting";
             /** Text */
             text: string;
+        };
+        /** ReturnVendorSubmissionPayload */
+        ReturnVendorSubmissionPayload: {
+            /** Reason */
+            reason: string;
+            /**
+             * Submission Id
+             * Format: uuid
+             */
+            submission_id: string;
+        };
+        /** ReturnVendorSubmissionResult */
+        ReturnVendorSubmissionResult: {
+            /**
+             * Return Id
+             * Format: uuid
+             */
+            return_id: string;
         };
         /** ReverseJournalEntryPayload */
         ReverseJournalEntryPayload: {
@@ -10770,6 +11412,37 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SubmitVendorInvoicePayload */
+        SubmitVendorInvoicePayload: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Association Name */
+            association_name?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Login Id
+             * Format: uuid
+             */
+            login_id: string;
+            /** Other Association */
+            other_association?: string | null;
+        };
+        /** SubmitVendorInvoiceResult */
+        SubmitVendorInvoiceResult: {
+            /**
+             * Submission Id
+             * Format: uuid
+             */
+            submission_id: string;
+        };
         /**
          * TargetOut
          * @description Where an item is worked: a page, and what its address needs. Null
@@ -10786,17 +11459,21 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email" | "owner_question" | "vendor_submission";
             /** Period */
             period: string | null;
             /** Photograph Id */
             photograph_id: string | null;
+            /** Question Id */
+            question_id: string | null;
             /** Questionnaire Id */
             questionnaire_id: string | null;
             /** Round Id */
             round_id: string | null;
             /** Status */
             status: ("open" | "approved" | "to_notice" | "needs_person") | null;
+            /** Submission Id */
+            submission_id: string | null;
             /** Violation Id */
             violation_id: string | null;
         };
@@ -10820,7 +11497,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email";
+            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email" | "owner_question" | "vendor_submission";
             /** Name */
             name: string | null;
             /** Name Set */
@@ -10853,15 +11530,19 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email";
+            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email" | "owner_question" | "vendor_submission";
             /** Period */
             period: string | null;
             /** Photograph Id */
             photograph_id: string | null;
+            /** Question Id */
+            question_id: string | null;
             /** Questionnaire Id */
             questionnaire_id: string | null;
             /** Round Id */
             round_id: string | null;
+            /** Submission Id */
+            submission_id: string | null;
             /** Vendor Id */
             vendor_id: string | null;
             /** Violation Id */
@@ -11380,6 +12061,74 @@ export interface components {
             /** Reference */
             reference: string | null;
         };
+        /** VendorPortalSubmissionFormOut */
+        VendorPortalSubmissionFormOut: {
+            /** Associations */
+            associations: string[];
+            /** Can Send */
+            can_send: boolean;
+        };
+        /** VendorPortalSubmissionIn */
+        VendorPortalSubmissionIn: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Association Name */
+            association_name?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Other Association */
+            other_association?: string | null;
+            /**
+             * Press Id
+             * Format: uuid
+             */
+            press_id: string;
+        };
+        /** VendorPortalSubmissionList */
+        VendorPortalSubmissionList: {
+            /** Items */
+            items: components["schemas"]["VendorPortalSubmissionOut"][];
+            /** More */
+            more: boolean;
+        };
+        /**
+         * VendorPortalSubmissionOut
+         * @description What a vendor sent, as its page shows it.
+         */
+        VendorPortalSubmissionOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Association Name */
+            association_name: string;
+            /** Description */
+            description: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "sent" | "returned" | "recorded";
+        };
+        /** VendorPortalSubmissionRefusedOut */
+        VendorPortalSubmissionRefusedOut: {
+            /** Error */
+            error: string;
+        };
         /** VendorPortalSummaryOut */
         VendorPortalSummaryOut: {
             approved: components["schemas"]["VendorPortalCountOut"];
@@ -11438,6 +12187,155 @@ export interface components {
              * @enum {string}
              */
             state: "no_tax_form" | "insurance_expired" | "license_expired" | "insurance_expiring" | "license_expiring" | "good";
+        };
+        /** VendorSubmissionAssociationOut */
+        VendorSubmissionAssociationOut: {
+            /** Id */
+            id: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * VendorSubmissionBillOut
+         * @description The bill that finished a submission.
+         */
+        VendorSubmissionBillOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Association Name */
+            association_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+        };
+        /** VendorSubmissionDetailOut */
+        VendorSubmissionDetailOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            association: components["schemas"]["VendorSubmissionAssociationOut"];
+            bill: components["schemas"]["VendorSubmissionBillOut"] | null;
+            /** Bill Key */
+            bill_key: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Proposed Email Id */
+            proposed_email_id: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Returned By */
+            returned_by: string | null;
+            /** Returned On */
+            returned_on: string | null;
+            /** Sent Again As */
+            sent_again_as: string | null;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "returned" | "recorded";
+            /** Suggested Account Code */
+            suggested_account_code: string | null;
+            vendor: components["schemas"]["VendorSubmissionVendorOut"];
+        };
+        /** VendorSubmissionDetailParams */
+        VendorSubmissionDetailParams: {
+            /** On */
+            on?: string | null;
+        };
+        /**
+         * VendorSubmissionOut
+         * @description An invoice a vendor sent, as a row of the staff's list.
+         */
+        VendorSubmissionOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            association: components["schemas"]["VendorSubmissionAssociationOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "returned" | "recorded";
+            vendor: components["schemas"]["VendorSubmissionVendorOut"];
+        };
+        /** VendorSubmissionPage */
+        VendorSubmissionPage: {
+            /** Items */
+            items: components["schemas"]["VendorSubmissionOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** VendorSubmissionParams */
+        VendorSubmissionParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** On */
+            on?: string | null;
+            /** Status */
+            status?: ("waiting" | "returned" | "recorded") | null;
+        };
+        /** VendorSubmissionVendorOut */
+        VendorSubmissionVendorOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            standing: components["schemas"]["VendorStandingOut"] | null;
         };
         /** VendorTaxFormOut */
         VendorTaxFormOut: {
@@ -11695,7 +12593,7 @@ export interface components {
         };
         /**
          * WaitingOut
-         * @description How many things wait beside four links of the side navigation.
+         * @description How many things wait beside five links of the side navigation.
          *     Each is the number its own page counts, and has no rule of its own.
          */
         WaitingOut: {
@@ -11703,8 +12601,12 @@ export interface components {
             invoice_emails: number;
             /** Owner Emails */
             owner_emails: number;
+            /** Owner Questions */
+            owner_questions: number;
             /** Questionnaires */
             questionnaires: number;
+            /** Vendor Submissions */
+            vendor_submissions: number;
             /** Work */
             work: number;
         };
@@ -11784,7 +12686,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email";
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email" | "owner_question" | "vendor_submission";
         };
     };
     responses: never;
@@ -13300,6 +14202,75 @@ export interface operations {
             };
         };
     };
+    command_ask_owner_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_ask_owner_question_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_ask_owner_question_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_assign_staff: {
         parameters: {
             query?: never;
@@ -13458,6 +14429,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_close_fiscal_year_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_close_owner_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_close_owner_question_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_close_owner_question_Response"];
                 };
             };
             /** @description Forbidden */
@@ -16888,6 +17928,144 @@ export interface operations {
             };
         };
     };
+    command_reply_to_owner_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_reply_to_owner_question_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_reply_to_owner_question_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_return_vendor_submission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_return_vendor_submission_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_return_vendor_submission_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_reverse_journal_entry: {
         parameters: {
             query?: never;
@@ -17785,6 +18963,75 @@ export interface operations {
             };
         };
     };
+    command_submit_vendor_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_submit_vendor_invoice_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_submit_vendor_invoice_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_transfer_between_funds: {
         parameters: {
             query?: never;
@@ -18451,6 +19698,62 @@ export interface operations {
             };
         };
     };
+    assistant_api_list_owner_questions: {
+        parameters: {
+            query?: {
+                status?: ("new" | "replied" | "closed" | "waiting") | null;
+                association_id?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerQuestionPage"];
+                };
+            };
+        };
+    };
+    assistant_api_owner_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerQuestionDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     portal_api_take_invite_link: {
         parameters: {
             query?: never;
@@ -18693,6 +19996,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalMeOut"];
+                };
+            };
+        };
+    };
+    assistant_api_list_own_questions: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalQuestionPage"];
+                };
+            };
+        };
+    };
+    assistant_api_ask_a_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalQuestionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalQuestionRefusedOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    assistant_api_own_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalQuestionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };
@@ -19037,6 +20445,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorPortalMeOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_submission_form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalSubmissionFormOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_submissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalSubmissionList"];
+                };
+            };
+        };
+    };
+    vendorportal_api_send_vendor_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorPortalSubmissionIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalSubmissionOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPortalSubmissionRefusedOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    vendorportal_api_list_vendor_submissions: {
+        parameters: {
+            query?: {
+                status?: ("waiting" | "returned" | "recorded") | null;
+                on?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorSubmissionPage"];
+                };
+            };
+        };
+    };
+    vendorportal_api_vendor_submission: {
+        parameters: {
+            query?: {
+                on?: string | null;
+            };
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorSubmissionDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

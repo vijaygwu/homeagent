@@ -79,10 +79,21 @@ LOGIN = "/api/vendor-portal/login"
 LOGOUT = "/api/vendor-portal/logout"
 INVITE = "/api/vendor-portal/invite"
 ACTIVATE = "/api/vendor-portal/activate"
+FORM = "/api/vendor-portal/submission-form"
+SENT = "/api/vendor-portal/submissions"
 LINK = "/api/vendor-invites/{invite_id}/link"
 
-# The three endpoints under /api/vendor-portal/ that need a vendor's session.
-VENDOR_ENDPOINTS = (("post", LOGOUT), ("get", ME), ("get", INVOICES))
+# The six endpoints under /api/vendor-portal/ that need a vendor's session,
+# the last three of them the sending of an invoice
+# (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+VENDOR_ENDPOINTS = (
+    ("post", LOGOUT),
+    ("get", ME),
+    ("get", INVOICES),
+    ("get", FORM),
+    ("get", SENT),
+    ("post", SENT),
+)
 # The three under it that need no session at all.
 VENDOR_OPEN = (("post", INVITE), ("post", ACTIVATE), ("post", LOGIN))
 # The two for staff, which stand outside it.
@@ -1014,7 +1025,7 @@ def test_sessions_do_not_cross(world: World) -> None:
     staff_side = [found for found in other_sides if needed[found] == STAFF_SESSION]
     owner_side = [found for found in other_sides if needed[found] == OWNER_SESSION]
     # The lists are the committed schema's, and its `security` says what
-    # the paths say: under /api/vendor-portal/ three need a vendor's session
+    # the paths say: under /api/vendor-portal/ six need a vendor's session
     # and three none, and nothing outside it needs a vendor's.
     assert sorted(vendor_side) == sorted(VENDOR_ENDPOINTS)
     assert [found for found in operations if found[1].startswith(UNDER)] == sorted(
@@ -1080,7 +1091,7 @@ def test_sessions_do_not_cross(world: World) -> None:
         response = _call(owner_client, method, path, ids)
         assert response.status_code != 401, (method, path)
 
-    # With a staff session, and with an owner's: the three vendor endpoints
+    # With a staff session, and with an owner's: the six vendor endpoints
     # answer 401, and the session is still good for its own side.
     others = {
         "admin": (world.client("admin"), "/api/me"),
@@ -1094,11 +1105,14 @@ def test_sessions_do_not_cross(world: World) -> None:
             assert response.json() == UNAUTHORIZED, (who, method, path)
             assert NO_STORE in response.headers["Cache-Control"], (who, path)
         assert client.get(own).status_code == 200, who
-    # And a vendor's session gets 200 from each.
+    # And a vendor's session gets 200 from each, but for an invoice of no
+    # fields, which is refused for its shape.
     for method, path in VENDOR_ENDPOINTS:
         if path == LOGOUT:
             continue
-        assert _call(vendor_client, method, path, ids).status_code == 200, path
+        expected = 422 if (method, path) == ("post", SENT) else 200
+        response = _call(vendor_client, method, path, ids)
+        assert response.status_code == expected, (method, path)
 
     # No session at all: 401 from every operation that needs one.
     nobody = ApiClient()
@@ -1434,7 +1448,7 @@ def test_every_vendor_portal_answer_is_marked_not_to_be_stored(
         ACTIVATE,
         LOGIN,
     }
-    assert len(marked) == 6
+    assert len(marked) == 9
     assert ("post", LINK) in _operations()
     marked.append(("post", LINK))
 

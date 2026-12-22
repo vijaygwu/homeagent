@@ -45,9 +45,14 @@ SENDS_OF_THIS_PROJECT = (
     # Django's own way to send an email.
     "django.core.mail",
     # Every module of the agents: each asks a model, sends what one was
-    # asked, or is a runner's. The vendor's portal takes nothing of them.
+    # asked, or is a runner's. The vendor's portal takes one table of them
+    # and nothing else.
     "agents",
 )
+# The one import of the agents there is: the staff's page of a submission
+# names the email of a waiting proposal of the same invoice, which the table
+# of the codings says. A table is read; nothing is sent and no model asked.
+READS_A_TABLE = [("api.py", "agents.models", ("InvoiceCoding",))]
 
 # The files of the app that are neither a test nor a migration, written
 # out: a file that is added is read against this test by whoever adds it.
@@ -59,10 +64,14 @@ FILES = (
     "backends.py",
     "commands/__init__.py",
     "commands/invite_vendor.py",
+    "commands/return_vendor_submission.py",
     "commands/set_vendor_portal_access.py",
+    "commands/submit_vendor_invoice.py",
     "invoices.py",
     "logins.py",
     "models.py",
+    "submissions.py",
+    "submitting.py",
 )
 
 
@@ -109,8 +118,9 @@ def test_no_file_of_the_app_imports_what_sends() -> None:
     fails_when=a file of the app that is no test and no migration imports
     a module that sends something out of the process or asks a model, of
     those written out here, as `smtplib`, `requests`, `django.core.mail`
-    or any module of the agents; or the app gains or loses a file and the
-    list here is not brought to it;
+    or any module of the agents but the one table `READS_A_TABLE` names;
+    or the app gains or loses a file and the list here is not brought to
+    it;
     no_claim=imports are read and none is followed: a helper of another
     app that the app calls is not read here. A module that sends and is
     not in the lists is not seen. `importlib` with a name worked out at
@@ -120,18 +130,18 @@ def test_no_file_of_the_app_imports_what_sends() -> None:
     files = _files()
     assert [str(path.relative_to(APP)) for path in files] == sorted(FILES)
     senders = [
-        (str(path.relative_to(APP)), module)
+        (str(path.relative_to(APP)), module, names)
         for path in files
         for module, names in _imports(ast.parse(path.read_text()))
         if _sends(module, names)
     ]
-    assert senders == []
+    assert senders == READS_A_TABLE
 
 
 def test_the_app_imports_by_name_only_its_own_commands() -> None:
     """protects=the first test reads every import the app makes: the only
     modules the app imports by a name worked out when it runs are its own
-    commands' package and its two commands;
+    commands' package and its four commands;
     fails_when=a file of the app calls `import_module` or `__import__`
     anywhere but in `apps.py` and `commands/__init__.py`, or one of those
     two imports another name than the package's own;
@@ -153,6 +163,16 @@ def test_the_app_imports_by_name_only_its_own_commands() -> None:
         "apps.py": ["import_module('vendorportal.commands')"],
         "commands/__init__.py": ["import_module(f'{__name__}.{_module}')"],
     }
-    # The two names the second call is made with are the two commands'.
+    # The four names the second call is made with are the four commands'.
     source = (APP / "commands" / "__init__.py").read_text()
-    assert 'for _module in ("invite_vendor", "set_vendor_portal_access"):' in source
+    (named,) = [
+        ast.literal_eval(node.iter)
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.For)
+    ]
+    assert named == (
+        "invite_vendor",
+        "set_vendor_portal_access",
+        "submit_vendor_invoice",
+        "return_vendor_submission",
+    )

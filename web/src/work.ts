@@ -75,9 +75,24 @@ export const KIND_WORDS: Record<Kind, KindWords> = {
     one: "owner email to answer",
     several: "owner emails to answer",
   },
+  // A question an owner asked in the portal that is not finished: a person
+  // replies to it or closes it (docs/specs/m4-3-homeowner-assistant.md).
+  owner_question: {
+    heading: "Owner questions to answer",
+    one: "owner question to answer",
+    several: "owner questions to answer",
+  },
+  // An invoice a vendor sent that is no bill and was not returned: a person
+  // records it or returns it
+  // (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+  vendor_submission: {
+    heading: "Vendor invoices to record",
+    one: "vendor invoice to record",
+    several: "vendor invoices to record",
+  },
 };
 
-/** The ten kinds, in the order the queue gives them. */
+/** The twelve kinds, in the order the queue gives them. */
 export const KINDS = Object.keys(KIND_WORDS) as Kind[];
 
 /** The kind an address names; undefined when it names none, or one there

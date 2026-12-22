@@ -332,8 +332,8 @@ function fileOf(rows: string[][]): Buffer {
   return Buffer.from(lines.map((line) => `${line}\r\n`).join(""), "utf8");
 }
 
-// protects=N1-43: every staff member of the world is shown by name, and the one who has none by the email address: the foot of the side navigation holds the signed-in person's label, the side navigation has a tenth link, Staff, with no count, and the Staff page lists the ten people in the order of their labels, with a button on every row for an admin and a form that opens behind it and is cancelled;
-// fails_when=the foot holds an email address for a person with a name, the tenth link is missing, is not marked on /staff, carries a count or a description, the Staff page's rows are not the world's ten in the order of the helper's labels, a named person's cell does not hold the name of the world's file, the read-only member's does not hold "No name set", a row lacks its email, its role in words or its button, the form does not open under the table with the person's address and an empty field in the keyboard's place, Cancel leaves the form or sends anything, or the page sends anything but the sign-in;
+// protects=N1-43: every staff member of the world is shown by name, and the one who has none by the email address: the foot of the side navigation holds the signed-in person's label, the side navigation has an eleventh link, Staff, with no count, and the Staff page lists the ten people in the order of their labels, with a button on every row for an admin and a form that opens behind it and is cancelled;
+// fails_when=the foot holds an email address for a person with a name, the eleventh link is missing, is not marked on /staff, carries a count or a description, the Staff page's rows are not the world's ten in the order of the helper's labels, a named person's cell does not hold the name of the world's file, the read-only member's does not hold "No name set", a row lacks its email, its role in words or its button, the form does not open under the table with the person's address and an empty field in the keyboard's place, Cancel leaves the form or sends anything, or the page sends anything but the sign-in;
 // no_claim=Chromium only, at one size of window; no name is set, changed or removed here, so the form's three ways of sending and every refusal's words are the page tests'; the order is compared for the world's names, which are letters of ASCII.
 test("the staff of the world are read by their names, and one by an email address", async ({
   page,
@@ -368,14 +368,14 @@ test("the staff of the world are read by their names, and one by an email addres
   await expect(who).toHaveText(labelOf(ADMIN_EMAIL));
   expect(labelOf(ADMIN_EMAIL)).not.toContain("@");
 
-  // The tenth link, after the Audit log's, with no count.
-  await expect(nav.getByRole("link")).toHaveCount(10);
+  // The eleventh link, after the Audit log's, with no count.
+  await expect(nav.getByRole("link")).toHaveCount(11);
   const link = nav.getByRole("link", { name: "Staff", exact: true });
-  await expect(nav.getByRole("link").nth(9)).toHaveText("Staff");
-  await expect(nav.getByRole("link").nth(8)).toContainText("Audit log");
+  await expect(nav.getByRole("link").nth(10)).toHaveText("Staff");
+  await expect(nav.getByRole("link").nth(9)).toContainText("Audit log");
   await expect(link).toHaveAttribute("href", "/staff");
   await expect(link.locator(".place-label")).toHaveText("Staff");
-  // The three counts have arrived, and none is the tenth link's.
+  // The three counts have arrived, and none is the eleventh link's.
   await expect(nav.locator(".place-count")).toHaveCount(3);
   await expect(link.locator(".place-count")).toHaveCount(0);
   expect(await link.getAttribute("aria-describedby")).toBeNull();
@@ -1091,8 +1091,8 @@ const NO_CARD: CardStyle = {
   radius: "0px",
 };
 
-// protects=N1-45: on a telephone the Staff page, also with its form open, the Audit log with its five filters, its two lines and the row of its button, and the Agents page with its cards are no wider than the window: the Staff page's table scrolls inside its card, the cards stand one under another, and on /staff the tenth link stands wholly in the row of links; and on paper an agent's card is no card, and the Staff page's buttons, its form and the row of "Download CSV" are not printed;
-// fails_when=at 390 by 844 the document is wider than the window on one of the three pages, the Staff page's table does not scroll inside its card, the form is not in the page, a card stands beside another, the tenth link is cut off on /staff; under print media a card keeps its ground, border, corners or shadow, a button of a row or the form of the Staff page shows, the row of "Download CSV" shows, or what is printed is gone with them; or the page sends anything but the sign-in;
+// protects=N1-45: on a telephone the Staff page, also with its form open, the Audit log with its five filters, its two lines and the row of its button, and the Agents page with its cards are no wider than the window: the Staff page's table scrolls inside its card, the cards stand one under another, and on /staff the eleventh link stands wholly in the row of links; and on paper an agent's card is no card, and the Staff page's buttons, its form and the row of "Download CSV" are not printed;
+// fails_when=at 390 by 844 the document is wider than the window on one of the three pages, the Staff page's table does not scroll inside its card, the form is not in the page, a card stands beside another, the eleventh link is cut off on /staff; under print media a card keeps its ground, border, corners or shadow, a button of a row or the form of the Staff page shows, the row of "Download CSV" shows, or what is printed is gone with them; or the page sends anything but the sign-in;
 // no_claim=Chromium only; one size of small window; print is checked by the styles a browser computes under print media, not on paper; how the pages look is judged from the photographs.
 test("the Staff page, the Audit log and the cards fit a telephone, and print without what is of the screen alone", async ({
   page,
@@ -1109,7 +1109,7 @@ test("the Staff page, the Audit log and the cards fit a telephone, and print wit
   const rows = main.locator("table.staff tbody tr");
   await expect(rows).toHaveCount(worldStaff().length);
   await expectNoSidewaysScroll(page, "the staff");
-  // The tenth link is marked and stands wholly in the row.
+  // The eleventh link is marked and stands wholly in the row.
   const link = nav.getByRole("link", { name: "Staff", exact: true });
   await expect(link).toHaveAttribute("aria-current", "page");
   await expect(link).toBeInViewport({ ratio: 1 });

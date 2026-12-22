@@ -34,6 +34,29 @@ export function useLeaveWhenSignedOut(
   }, [signedOut, onSignedOut]);
 }
 
+/** What a page says where the signed-in owner owns no home today. */
+export const NO_HOME = "No home is linked to this login.";
+
+/** The homes the owner owns today. The page an owner asks a question on
+ * reads them as the home does, by this. */
+export function usePortalUnits(onSignedOut: () => void) {
+  const units = useQuery({
+    queryKey: [PORTAL_DATA_KEY, "units"],
+    queryFn: async (): Promise<PortalUnits> => {
+      const { data, response } = await portalApi.GET("/api/portal/units");
+      if (data) {
+        return data;
+      }
+      if (response.status === 401) {
+        throw new SignedOut();
+      }
+      throw new Error(`GET /api/portal/units answered ${response.status}`);
+    },
+  });
+  useLeaveWhenSignedOut(units.error, onSignedOut);
+  return units;
+}
+
 /** The address of the page of where an association's assessments go: with
  * no year named it shows the latest budget that has begun. */
 export function duesPath(associationId: string): string {
@@ -194,20 +217,7 @@ export function PortalHome({
   /** A request answered 401: the session ended without the owner. */
   onSignedOut: () => void;
 }) {
-  const units = useQuery({
-    queryKey: [PORTAL_DATA_KEY, "units"],
-    queryFn: async (): Promise<PortalUnits> => {
-      const { data, response } = await portalApi.GET("/api/portal/units");
-      if (data) {
-        return data;
-      }
-      if (response.status === 401) {
-        throw new SignedOut();
-      }
-      throw new Error(`GET /api/portal/units answered ${response.status}`);
-    },
-  });
-  useLeaveWhenSignedOut(units.error, onSignedOut);
+  const units = usePortalUnits(onSignedOut);
 
   return (
     <>
@@ -230,8 +240,13 @@ export function PortalHome({
     const { as_of: asOf, items } = units.data;
     return (
       <>
-        {items.length === 0 && (
-          <p className="status">No home is linked to this login.</p>
+        {items.length === 0 && <p className="status">{NO_HOME}</p>}
+        {/* Once, over the homes: which home a question is about is chosen
+            on the page itself. */}
+        {items.length > 0 && (
+          <p>
+            <Link to="/portal/ask">Ask a question</Link>
+          </p>
         )}
         {items.map((unit) => (
           <section key={unit.unit.id} className="portal-unit">

@@ -9,6 +9,7 @@ import { FAILED, LOADING } from "./texts";
 import { VendorActivate } from "./VendorActivate";
 import type { SignOut } from "./VendorHeader";
 import { VendorHome } from "./VendorHome";
+import { VendorSend } from "./VendorSend";
 import { NoSignInAddress, VendorSignIn } from "./VendorSignIn";
 
 /**
@@ -200,6 +201,20 @@ function SignedPages() {
             // A request that answers 401 means the session ended on the
             // server: the vendor leaves as if they had signed out.
             <VendorHome
+              vendor={vendor}
+              signOut={signOutFacts}
+              onSignedOut={leave}
+            />
+          ) : (
+            <Navigate to={rememberedSignInPath()} replace />
+          )
+        }
+      />
+      <Route
+        path="send"
+        element={
+          vendor ? (
+            <VendorSend
               vendor={vendor}
               signOut={signOutFacts}
               onSignedOut={leave}

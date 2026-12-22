@@ -99,6 +99,9 @@ KINDS = (
     "violation",
     # The one owners' emails added (docs/specs/m4-2-1-owner-emails.md).
     "owner_email",
+    # The one owners' questions added (docs/specs/m4-3-homeowner-assistant.md).
+    "owner_question",
+    "vendor_submission",
 )
 PAGES = (
     "bank",
@@ -114,6 +117,9 @@ PAGES = (
     "inspections",
     # The one owners' emails added.
     "owner_email",
+    # The one owners' questions added.
+    "owner_question",
+    "vendor_submission",
 )
 
 
@@ -223,8 +229,9 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
     a rule of the four is the rule of the command its entry reads as,
     which names another id; the kinds, the pages or the names of a thing
     or of a target are others than the fifteen, the nine, the eleven and
-    the nine written out here, with what the inspections added to each
-    and owners' emails to the first two;
+    the nine written out here, with what the inspections added to each,
+    owners' emails to the first two and owners' questions to the kinds,
+    the pages and a target;
     no_claim=the table and the types are read, and no call is made: what a
     rule gives is in the tests below and in the test of every command's
     thing. That the table holds every registered command is that test
@@ -273,6 +280,8 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
         "round_id",
         "photograph_id",
         "violation_id",
+        "question_id",
+        "submission_id",
     ]
 
 
@@ -328,6 +337,8 @@ def test_an_entry_of_each_of_the_four_names_its_thing(world: World) -> None:
             "round_id": None,
             "photograph_id": None,
             "violation_id": None,
+            "question_id": None,
+            "submission_id": None,
         },
     }
 

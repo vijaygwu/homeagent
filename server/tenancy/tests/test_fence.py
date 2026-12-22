@@ -225,12 +225,24 @@ FENCED_TABLES = {
     # holds a row for each of two companies and shows that neither reads
     # the other's.
     "owner_reply_draft": ("company_id", 0),
+    # Owners' questions asked in the portal. The fixture gains nothing: no
+    # command of the three is among its 57, so a company holds no row of
+    # the two tables. assistant/tests/test_tables.py holds a row of each for
+    # each of two companies and shows that neither reads the other's.
+    "owner_question": ("company_id", 0),
+    "owner_question_handling": ("company_id", 0),
     # A vendor's own view. The fixture gains nothing: neither command of
     # the two is among its 57, so a company holds no row of the two tables.
     # vendorportal/tests/test_tables.py holds rows of each for each of two
     # companies and shows that neither reads the other's.
     "vendor_portal_invite": ("company_id", 0),
     "vendor_portal_user": ("company_id", 0),
+    # The invoices vendors send. The fixture gains nothing: neither command
+    # of the two is among its 57. vendorportal/tests/test_submission_tables.py
+    # holds a row of each for each of two companies and shows that neither
+    # reads the other's.
+    "vendor_submission": ("company_id", 0),
+    "vendor_submission_return": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -434,6 +446,13 @@ SAME_COMPANY_REFERENCES = {
     ("owner_reply_draft", "association_id", "association"),
     ("owner_reply_draft", "unit_id", "unit"),
     ("owner_reply_draft", "proposal_id", "proposal"),
+    # Owners' questions: every reference the two tables make. A question's
+    # home is held to its association by a third key.
+    ("owner_question", "portal_user_id", "portal_user"),
+    ("owner_question", "association_id", "association"),
+    ("owner_question", "unit_id", "unit"),
+    ("owner_question_handling", "question_id", "owner_question"),
+    ("owner_question_handling", "staff_user_id", "staff_user"),
     # A vendor's own view: every reference the two tables of the vendor's
     # portal make, as the owner's portal's two make them, with a vendor in
     # a person's place.
@@ -441,6 +460,12 @@ SAME_COMPANY_REFERENCES = {
     ("vendor_portal_invite", "invited_by_id", "staff_user"),
     ("vendor_portal_user", "vendor_id", "vendor"),
     ("vendor_portal_user", "password_invite_id", "vendor_portal_invite"),
+    # The invoices vendors send: every reference the two tables make.
+    ("vendor_submission", "login_id", "vendor_portal_user"),
+    ("vendor_submission", "vendor_id", "vendor"),
+    ("vendor_submission", "association_id", "association"),
+    ("vendor_submission_return", "submission_id", "vendor_submission"),
+    ("vendor_submission_return", "staff_user_id", "staff_user"),
 }
 
 

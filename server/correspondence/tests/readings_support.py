@@ -6,8 +6,8 @@ sends, and Work, the shell's count and the Audit log as a test reads them.
 
 Not a test module. Every name, address and text here is made up.
 
-The lists of Work written out here are this app's own: the ten kinds and
-the four counts as they stand with this piece. Nothing here is taken from
+The lists of Work written out here are this app's own: the eleven kinds and
+the five counts as they stand with this piece. Nothing here is taken from
 another app's test files but the portal's sign-in, which is its support's.
 """
 
@@ -49,8 +49,8 @@ MISSING = UUID("01960000-0000-7000-8000-00000000dead")
 NOT_FOUND = {"detail": "not found"}
 UNAUTHORIZED = {"detail": "Unauthorized"}
 
-# The ten kinds of work, in the order the queue gives them, written out
-# here and not imported: an owner's email is the last.
+# The eleven kinds of work, in the order the queue gives them, written out
+# here and not imported: a question an owner asked in the portal is the last.
 KINDS = [
     "proposal",
     "invoice_email",
@@ -62,6 +62,8 @@ KINDS = [
     "violation_to_notice",
     "photograph_to_look_at",
     "owner_email",
+    "owner_question",
+    "vendor_submission",
 ]
 
 # The words a statement that changes a row begins with, and those by which
@@ -288,7 +290,7 @@ def writes(sent: list[str]) -> list[str]:
 
 
 def queue_of(client: ApiClient, **query: Any) -> dict[str, Any]:
-    """The queue, which must answer 200 with the ten kinds in order."""
+    """The queue, which must answer 200 with the eleven kinds in order."""
     response = client.get(QUEUE, query)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -316,11 +318,18 @@ def board_of(client: ApiClient, **query: Any) -> dict[str, Any]:
 
 
 def waiting_of(client: ApiClient) -> dict[str, int]:
-    """The shell's counts, which must answer 200 with their four keys."""
+    """The shell's counts, which must answer 200 with their five keys."""
     response = client.get(WAITING)
     assert response.status_code == 200, response.content
     body: dict[str, int] = response.json()
-    assert set(body) == {"work", "invoice_emails", "questionnaires", "owner_emails"}
+    assert set(body) == {
+        "work",
+        "invoice_emails",
+        "questionnaires",
+        "owner_emails",
+        "owner_questions",
+        "vendor_submissions",
+    }
     return body
 
 
@@ -376,5 +385,7 @@ def email_thing(
             "round_id": None,
             "photograph_id": None,
             "violation_id": None,
+            "question_id": None,
+            "submission_id": None,
         },
     }

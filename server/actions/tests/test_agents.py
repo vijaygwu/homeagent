@@ -10,6 +10,7 @@ from actions.execute import autonomy_level, spend_cap_cents
 from actions.models import Agent, AutonomySetting, Proposal, SpendCap
 from actions.registry import CONTROL_COMMANDS
 from actions.tests.world import World, audit_entry_of, table_counts
+from assistant.tests.raw_rows import a_login
 from conftest import TwoCompanies, agent_actor, executed, run_command, staff_actor
 from tenancy.context import set_company
 from tenancy.models import Unit, Vendor
@@ -273,6 +274,8 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "log_photograph_reading",
         "log_closing_proposal",
         "log_owner_reply_draft",
+        "ask_owner_question",
+        "submit_vendor_invoice",
     }
     # The payload validator refuses an autonomy row for a control command,
     # so the rows that try to open the door are inserted through the ORM.
@@ -282,6 +285,13 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         )
         for name in CONTROL_COMMANDS
     }
+    # A question of an owner's login of this company, about a home of it: the
+    # agent is refused although every row the payload names is there.
+    question = {
+        "portal_user_id": str(a_login(world.company.id)),
+        "unit_id": str(world.company.unit_ids[0]),
+        "text": "May I keep a second cat?",
+    }
 
     for level in ("off", "suggest", "auto"):
         for name in sorted(CONTROL_COMMANDS):
@@ -290,7 +300,9 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
             setting.save(update_fields=["level"])
             # Valid references: for approval and rejection, a proposal that
             # really is pending.
-            payload = world.valid_payload(name)
+            payload = (
+                question if name == "ask_owner_question" else world.valid_payload(name)
+            )
             before = table_counts()
             outcome = run_command(name, payload, agent)
             assert (outcome.outcome, outcome.error_code, outcome.detail) == (

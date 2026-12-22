@@ -89,6 +89,8 @@ TARGET_NAMES = [
     "round_id",
     "photograph_id",
     "violation_id",
+    "question_id",
+    "submission_id",
 ]
 # The six kinds of rule, written out here.
 RULE_KINDS = ("lawn", "trash_containers", "vehicles", "weeds", "mildew", "mailbox")
@@ -148,6 +150,8 @@ def _inspections(association_id: UUID | str, **ids: UUID | str) -> dict[str, Any
         "round_id": None,
         "photograph_id": None,
         "violation_id": None,
+        "question_id": None,
+        "submission_id": None,
         **{name: str(value) for name, value in ids.items()},
     }
 
@@ -282,7 +286,7 @@ def test_the_table_holds_the_seven_rules_and_what_came_with_them() -> None:
     the nineteenth kinds of a thing are others than the four written out
     here, the tenth page is not `inspections`, a kind of rule is another
     than the six, or the names of a thing or of a target are others
-    than the twelve and the twelve written out here;
+    than the twelve and the thirteen written out here;
     no_claim=the table and the types are read, and no call is made: what
     each rule gives is in the tests below. That the table holds every
     registered command is held by server/work/tests/test_things.py.
@@ -496,6 +500,8 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "round_id": None,
                 "photograph_id": None,
                 "violation_id": None,
+                "question_id": None,
+                "submission_id": None,
             },
         },
         ROUND: {
@@ -524,6 +530,8 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "round_id": february,
                 "photograph_id": None,
                 "violation_id": None,
+                "question_id": None,
+                "submission_id": None,
             },
         },
         ADD: {
@@ -552,6 +560,8 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "round_id": february,
                 "photograph_id": photograph_id,
                 "violation_id": None,
+                "question_id": None,
+                "submission_id": None,
             },
         },
         WITHDRAW: {
@@ -596,6 +606,8 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "round_id": None,
                 "photograph_id": None,
                 "violation_id": violation_id,
+                "question_id": None,
+                "submission_id": None,
             },
         },
         NOTICE: {
@@ -624,6 +636,8 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "round_id": None,
                 "photograph_id": None,
                 "violation_id": violation_id,
+                "question_id": None,
+                "submission_id": None,
             },
         },
         CLOSE: {
@@ -652,6 +666,8 @@ def test_an_entry_of_each_of_the_seven_names_what_the_table_states(
                 "round_id": None,
                 "photograph_id": None,
                 "violation_id": violation_id,
+                "question_id": None,
+                "submission_id": None,
             },
         },
     }
@@ -978,6 +994,8 @@ def test_a_proposal_of_each_of_the_six_reads_as_its_entry_reads(world: World) ->
             "round_id": str(february),
             "photograph_id": second.result["photograph_id"],
             "violation_id": None,
+            "question_id": None,
+            "submission_id": None,
         },
     }
 

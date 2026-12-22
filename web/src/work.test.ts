@@ -76,12 +76,28 @@ const TABLE: [Kind, string, string, string][] = [
     "owner email to answer",
     "owner emails to answer",
   ],
+  // The eleventh, which the questions owners ask in the portal gave it
+  // (docs/specs/m4-3-homeowner-assistant.md).
+  [
+    "owner_question",
+    "Owner questions to answer",
+    "owner question to answer",
+    "owner questions to answer",
+  ],
+  // The twelfth, which the invoices vendors send from their portal gave it
+  // (docs/specs/m3-6-a-vendor-sends-an-invoice.md).
+  [
+    "vendor_submission",
+    "Vendor invoices to record",
+    "vendor invoice to record",
+    "vendor invoices to record",
+  ],
 ];
 
 // protects=U4-12: a kind of work reads the same on Today and on Work: its card's heading, and a count of its items with its noun, in the singular for one;
 // fails_when=the table lacks a kind or holds another, a heading or a count's words differ from the spec's, the kinds stand in another order than the queue gives them, a count of one reads with the plural or any other number with the singular, or a value that is no kind is read as one;
 // no_claim=the words alone; that the two pages draw them is held by the pages' own tests. That no kind is left out is also the type check's, which refuses a table that lacks a key.
-test("the words of the ten kinds are the spec's, and a count carries its noun", () => {
+test("the words of the twelve kinds are the spec's, and a count carries its noun", () => {
   expect(KINDS).toEqual(TABLE.map(([kind]) => kind));
   expect(Object.keys(KIND_WORDS)).toEqual(TABLE.map(([kind]) => kind));
   expect(KIND_WORDS).toEqual(
@@ -209,9 +225,11 @@ test("the generated schema holds the shapes this piece sends", () => {
     "page",
     "period",
     "photograph_id",
+    "question_id",
     "questionnaire_id",
     "round_id",
     "status",
+    "submission_id",
     "violation_id",
   ]);
   expect(valuesOf(of("TargetOut").properties.page)).toEqual([
@@ -226,6 +244,8 @@ test("the generated schema holds the shapes this piece sends", () => {
     "close",
     "inspections",
     "owner_email",
+    "owner_question",
+    "vendor_submission",
   ]);
   expect(Object.keys(of("BoardOut").properties).sort()).toEqual([
     "items",

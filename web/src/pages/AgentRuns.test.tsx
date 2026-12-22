@@ -606,7 +606,7 @@ test.each(["/agents", `/agents/${APPROVED_ID}`])(
         .filter((link) => link.getAttribute("aria-current") === "page")
         .map((link) => link.textContent),
     ).toEqual(["Agents"]);
-    expect(within(side).getAllByRole("link")).toHaveLength(10);
+    expect(within(side).getAllByRole("link")).toHaveLength(11);
     expect(
       screen.queryByRole("navigation", { name: "Association" }),
     ).toBeNull();
@@ -3249,6 +3249,8 @@ test("a reading's run shows its photograph as a link, its steps and its trail", 
       round_id: ROUND_ID,
       photograph_id: PHOTOGRAPH_ID,
       violation_id: null,
+      question_id: null,
+      submission_id: null,
       status: null,
       period: null,
       email_id: null,

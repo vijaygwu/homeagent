@@ -110,6 +110,14 @@ const TABLE: [string, string, string][] = [
   ["adopt_budget", "Adopt a budget", "Adopted a budget"],
   ["approve_proposal", "Approve a proposal", "Approved a proposal"],
   ["approve_vendor_bill", "Approve a bill", "Approved a bill"],
+  // The three commands of the questions owners ask in the portal
+  // (docs/specs/m4-3-homeowner-assistant.md): this one, the one that closes a
+  // question and the one that replies to it.
+  [
+    "ask_owner_question",
+    "Ask the staff a question in the portal",
+    "Asked the staff a question in the portal",
+  ],
   [
     "assign_staff",
     "Assign a staff member to an association",
@@ -117,6 +125,11 @@ const TABLE: [string, string, string][] = [
   ],
   ["bill_assessment", "Bill an assessment", "Billed an assessment"],
   ["close_fiscal_year", "Close a fiscal year", "Closed a fiscal year"],
+  [
+    "close_owner_question",
+    "Close an owner's question without a reply",
+    "Closed an owner's question without a reply",
+  ],
   ["close_period", "Close a month", "Closed a month"],
   ["close_violation", "Close a violation", "Closed a violation"],
   ["create_agent", "Add an agent", "Added an agent"],
@@ -313,10 +326,23 @@ const TABLE: [string, string, string][] = [
     "Recorded a vendor's tax form",
   ],
   ["reject_proposal", "Reject a proposal", "Rejected a proposal"],
+  // The two of the invoices vendors send
+  // (docs/specs/m3-6-a-vendor-sends-an-invoice.md): this one and the one that
+  // sends an invoice, which is a vendor's own.
+  [
+    "return_vendor_submission",
+    "Return an invoice to a vendor",
+    "Returned an invoice to a vendor",
+  ],
   [
     "reverse_journal_entry",
     "Reverse a journal entry",
     "Reversed a journal entry",
+  ],
+  [
+    "reply_to_owner_question",
+    "Reply to an owner's question",
+    "Replied to an owner's question",
   ],
   [
     "review_bank_reconciliation",
@@ -361,6 +387,11 @@ const TABLE: [string, string, string][] = [
     "start_inspection_round",
     "Start an inspection round",
     "Started an inspection round",
+  ],
+  [
+    "submit_vendor_invoice",
+    "Send an invoice in the vendor portal",
+    "Sent an invoice in the vendor portal",
   ],
   [
     "transfer_between_funds",
@@ -408,7 +439,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(72);
+  expect(registered).toHaveLength(77);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -445,9 +476,9 @@ test("the table holds every command of the product, and no other", () => {
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 72 and those six, none missing and none more.
+  // The table: those 77 and those six, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(78);
+  expect(COMMAND_NAMES).toHaveLength(83);
 
   // No other file of the server writes an audit entry: the action layer's
   // own, the approval's second entry, and the three files above.
@@ -476,7 +507,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(78);
+  expect(TABLE).toHaveLength(83);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -507,9 +538,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(78);
-  expect(new Set(done).size).toBe(78);
-  expect(new Set([...proposed, ...done]).size).toBe(156);
+  expect(new Set(proposed).size).toBe(83);
+  expect(new Set(done).size).toBe(83);
+  expect(new Set([...proposed, ...done]).size).toBe(166);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");
