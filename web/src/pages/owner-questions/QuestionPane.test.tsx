@@ -82,8 +82,8 @@ function server(
   return { ...stubbed, state };
 }
 
-// protects=M4-3, "What the staff see": a question shows its association, home, asker, time, state and whole text; a new one says "Nobody has replied yet."; a replied one shows the reply with who and when; a closed one who closed it and when; and a text that holds a tag is shown as those characters;
-// fails_when=a fact is missing, a text loses its line breaks or becomes markup, a finished question says that nobody replied or offers a form, or a state's pill is not the table's;
+// protects=M4-3, "What the staff see": a question shows its association, home, asker, time, state and whole text; a new one says "The assistant has not read this yet."; a replied one shows the reply with who and when; a closed one who closed it and when; and a text that holds a tag is shown as those characters;
+// fails_when=a fact is missing, a text loses its line breaks or becomes markup, a finished question says that nothing has read it or offers a form, or a state's pill is not the table's;
 // no_claim=the answers are stubbed; that line breaks are drawn is the style sheet's.
 test.each([
   [NEW, null],
@@ -109,14 +109,16 @@ test.each([
   expect(pane().querySelector("b, i")).toBeNull();
   expect(pane().textContent).not.toContain("no longer owns");
 
-  const nobody = within(pane()).queryByText("Nobody has replied yet.");
+  const unread = within(pane()).queryByText(
+    "The assistant has not read this yet.",
+  );
   const line = pane().querySelector(".owner-question-by");
   if (by === null) {
-    expect(nobody).not.toBeNull();
+    expect(unread).not.toBeNull();
     expect(line).toBeNull();
     expect(paneButtons()).toEqual(["Reply", "Close without a reply"]);
   } else {
-    expect(nobody).toBeNull();
+    expect(unread).toBeNull();
     expect(line?.textContent?.startsWith(by)).toBe(true);
     expect(line?.querySelector("time")?.dateTime).toBe(
       "2026-12-06T18:30:00.000000Z",
@@ -152,7 +154,9 @@ test("a reader who may not act is offered no form and no button", async () => {
       acts ? ["Reply", "Close without a reply"] : [],
     );
     expect(pane().querySelector("form") !== null).toBe(acts);
-    expect(within(pane()).getByText("Nobody has replied yet.")).toBeTruthy();
+    expect(
+      within(pane()).getByText("The assistant has not read this yet."),
+    ).toBeTruthy();
     expect([...seen()].sort()).toEqual([
       "GET /api/associations?limit=200",
       `GET ${LIST_PATH}/${NEW.id}`,

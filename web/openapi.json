@@ -468,7 +468,8 @@
               "board_report_draft",
               "close_preparation",
               "photograph_reading",
-              "owner_reply_draft"
+              "owner_reply_draft",
+              "assistant_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -491,6 +492,28 @@
               }
             ],
             "title": "Nothing Found"
+          },
+          "person_asked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Asked"
+          },
+          "posted_alone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Alone"
           },
           "read": {
             "anyOf": [
@@ -548,7 +571,9 @@
           "nothing_found",
           "closings_waiting",
           "closings_as_proposed",
-          "closings_rejected"
+          "closings_rejected",
+          "posted_alone",
+          "person_asked"
         ],
         "title": "AgentRecordOut",
         "type": "object"
@@ -591,7 +616,8 @@
               "questionnaire_draft",
               "board_report_draft",
               "photograph_reading",
-              "owner_reply_draft"
+              "owner_reply_draft",
+              "assistant_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -615,7 +641,10 @@
               "finding_recorded",
               "nothing_found",
               "not_read",
-              "replied"
+              "replied",
+              "to_approve",
+              "answered",
+              "closed"
             ],
             "title": "Outcome",
             "type": "string"
@@ -649,7 +678,8 @@
                 "inspection_photograph": "#/components/schemas/RunPhotographTriggerOut",
                 "invoice_email": "#/components/schemas/RunEmailTriggerOut",
                 "lender_questionnaire": "#/components/schemas/RunQuestionnaireTriggerOut",
-                "owner_email": "#/components/schemas/RunOwnerEmailTriggerOut"
+                "owner_email": "#/components/schemas/RunOwnerEmailTriggerOut",
+                "owner_question": "#/components/schemas/RunOwnerQuestionTriggerOut"
               },
               "propertyName": "kind"
             },
@@ -668,6 +698,9 @@
               },
               {
                 "$ref": "#/components/schemas/RunOwnerEmailTriggerOut"
+              },
+              {
+                "$ref": "#/components/schemas/RunOwnerQuestionTriggerOut"
               }
             ],
             "title": "Trigger"
@@ -744,7 +777,8 @@
               "questionnaire_draft",
               "board_report_draft",
               "photograph_reading",
-              "owner_reply_draft"
+              "owner_reply_draft",
+              "assistant_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -764,7 +798,10 @@
               "finding_recorded",
               "nothing_found",
               "not_read",
-              "replied"
+              "replied",
+              "to_approve",
+              "answered",
+              "closed"
             ],
             "title": "Outcome",
             "type": "string"
@@ -829,6 +866,168 @@
           "next_cursor"
         ],
         "title": "AgentRunPage",
+        "type": "object"
+      },
+      "AnswerFigureOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "value"
+        ],
+        "title": "AnswerFigureOut",
+        "type": "object"
+      },
+      "AnswerFiguresPartOut": {
+        "properties": {
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerFigureOut"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "kind": {
+            "const": "figures",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "figures"
+        ],
+        "title": "AnswerFiguresPartOut",
+        "type": "object"
+      },
+      "AnswerFiguresPickPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "enum": [
+              "balance",
+              "latest_payment",
+              "latest_charge"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "kind": {
+            "const": "figures",
+            "title": "Kind",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "group",
+          "values"
+        ],
+        "title": "AnswerFiguresPickPayload",
+        "type": "object"
+      },
+      "AnswerSectionPartOut": {
+        "description": "A section quoted. Everything but the last two is as it was posted.",
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "kind": {
+            "const": "section",
+            "title": "Kind",
+            "type": "string"
+          },
+          "quotation": {
+            "title": "Quotation",
+            "type": "string"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "section_number": {
+            "title": "Section Number",
+            "type": "string"
+          },
+          "section_text": {
+            "title": "Section Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "section_number",
+          "heading",
+          "quotation",
+          "section_text",
+          "replaced"
+        ],
+        "title": "AnswerSectionPartOut",
+        "type": "object"
+      },
+      "AnswerSectionPickPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "section",
+            "title": "Kind",
+            "type": "string"
+          },
+          "quotation": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Quotation",
+            "type": "string"
+          },
+          "section_number": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Section Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "document_id",
+          "section_number",
+          "quotation"
+        ],
+        "title": "AnswerSectionPickPayload",
         "type": "object"
       },
       "AnswerSheetDeliveryOut": {
@@ -962,6 +1161,41 @@
           "approved_on"
         ],
         "title": "ApproveVendorBillResult",
+        "type": "object"
+      },
+      "AskForAPersonPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "portal_user_id": {
+            "format": "uuid",
+            "title": "Portal User Id",
+            "type": "string"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portal_user_id",
+          "question_id"
+        ],
+        "title": "AskForAPersonPayload",
+        "type": "object"
+      },
+      "AskForAPersonResult": {
+        "properties": {
+          "person_asked_id": {
+            "format": "uuid",
+            "title": "Person Asked Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_asked_id"
+        ],
+        "title": "AskForAPersonResult",
         "type": "object"
       },
       "AskIn": {
@@ -3688,7 +3922,20 @@
       },
       "CloseOwnerQuestionPayload": {
         "additionalProperties": false,
+        "description": "The question alone, and the answer the page showed.",
         "properties": {
+          "answer_seen": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Seen"
+          },
           "question_id": {
             "format": "uuid",
             "title": "Question Id",
@@ -4268,6 +4515,49 @@
           "result"
         ],
         "title": "Command_approve_vendor_bill_Response",
+        "type": "object"
+      },
+      "Command_ask_for_a_person_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AskForAPersonPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_ask_for_a_person_Body",
+        "type": "object"
+      },
+      "Command_ask_for_a_person_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AskForAPersonResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_ask_for_a_person_Response",
         "type": "object"
       },
       "Command_ask_owner_question_Body": {
@@ -5001,6 +5291,49 @@
         "title": "Command_invite_vendor_Response",
         "type": "object"
       },
+      "Command_log_assistant_reading_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogAssistantReadingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_assistant_reading_Body",
+        "type": "object"
+      },
+      "Command_log_assistant_reading_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogAssistantReadingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_assistant_reading_Response",
+        "type": "object"
+      },
       "Command_log_board_report_draft_Body": {
         "properties": {
           "idempotency_key": {
@@ -5730,6 +6063,49 @@
           "result"
         ],
         "title": "Command_pay_vendor_bill_Response",
+        "type": "object"
+      },
+      "Command_post_assistant_answer_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PostAssistantAnswerPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_post_assistant_answer_Body",
+        "type": "object"
+      },
+      "Command_post_assistant_answer_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PostAssistantAnswerResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_post_assistant_answer_Response",
         "type": "object"
       },
       "Command_post_journal_entry_Body": {
@@ -10228,6 +10604,171 @@
         "title": "LinkOut",
         "type": "object"
       },
+      "LogAssistantReadingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "answer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Id"
+          },
+          "cache_read_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "codes": {
+            "items": {
+              "enum": [
+                "not_answered",
+                "report",
+                "complaint",
+                "request",
+                "other"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Codes",
+            "type": "array"
+          },
+          "disposition": {
+            "enum": [
+              "usable",
+              "level_off",
+              "nothing_to_send",
+              "tag_in_text",
+              "too_large",
+              "not_the_askers_home",
+              "not_cleared",
+              "call_failed",
+              "refused",
+              "truncated",
+              "unparsed",
+              "invalid_answer",
+              "nothing_usable",
+              "nothing_picked",
+              "blocked"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "input_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/PickLeftOutPayload"
+            },
+            "maxItems": 6,
+            "title": "Left Out",
+            "type": "array"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "answered",
+              "proposed",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "sections_sent": {
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Sections Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "agent_id",
+          "outcome",
+          "disposition",
+          "codes",
+          "left_out",
+          "sections_sent",
+          "model",
+          "prompt_version",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "title": "LogAssistantReadingPayload",
+        "type": "object"
+      },
+      "LogAssistantReadingResult": {
+        "properties": {
+          "reading_id": {
+            "format": "uuid",
+            "title": "Reading Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reading_id"
+        ],
+        "title": "LogAssistantReadingResult",
+        "type": "object"
+      },
       "LogBoardReportDraftPayload": {
         "additionalProperties": false,
         "properties": {
@@ -12185,8 +12726,63 @@
         "title": "OwnerPersonOut",
         "type": "object"
       },
+      "OwnerQuestionAnswerOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AnswerSectionPartOut"
+                },
+                {
+                  "$ref": "#/components/schemas/AnswerFiguresPartOut"
+                }
+              ]
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "parts",
+          "as_of",
+          "by",
+          "at"
+        ],
+        "title": "OwnerQuestionAnswerOut",
+        "type": "object"
+      },
       "OwnerQuestionDetailOut": {
         "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerQuestionAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "asked_at": {
             "title": "Asked At",
             "type": "string"
@@ -12213,6 +12809,16 @@
             "title": "Association Name",
             "type": "string"
           },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerQuestionDraftOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "handling": {
             "anyOf": [
               {
@@ -12231,6 +12837,9 @@
           "status": {
             "enum": [
               "new",
+              "to_approve",
+              "needs_person",
+              "answered",
               "replied",
               "closed"
             ],
@@ -12249,6 +12858,13 @@
           "unit_label": {
             "title": "Unit Label",
             "type": "string"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Why",
+            "type": "array"
           }
         },
         "required": [
@@ -12263,9 +12879,109 @@
           "text",
           "asked_at",
           "asker_owns_home",
+          "why",
+          "draft",
+          "answer",
           "handling"
         ],
         "title": "OwnerQuestionDetailOut",
+        "type": "object"
+      },
+      "OwnerQuestionDraftOut": {
+        "description": "An answer the assistant proposed, which waits for a person.",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "figures_changed": {
+            "title": "Figures Changed",
+            "type": "boolean"
+          },
+          "parts": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AnswerSectionPartOut"
+                },
+                {
+                  "$ref": "#/components/schemas/AnswerFiguresPartOut"
+                }
+              ]
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "parts_now": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AnswerSectionPartOut"
+                },
+                {
+                  "$ref": "#/components/schemas/AnswerFiguresPartOut"
+                }
+              ]
+            },
+            "title": "Parts Now",
+            "type": "array"
+          },
+          "picks_now": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "figures": "#/components/schemas/AnswerFiguresPickPayload",
+                  "section": "#/components/schemas/AnswerSectionPickPayload"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AnswerSectionPickPayload"
+                },
+                {
+                  "$ref": "#/components/schemas/AnswerFiguresPickPayload"
+                }
+              ]
+            },
+            "title": "Picks Now",
+            "type": "array"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "stopped_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "answered",
+                  "replied",
+                  "closed",
+                  "not_the_askers_home",
+                  "replaced_source"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped By"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "parts",
+          "parts_now",
+          "picks_now",
+          "figures_changed",
+          "as_of",
+          "stopped_by"
+        ],
+        "title": "OwnerQuestionDraftOut",
         "type": "object"
       },
       "OwnerQuestionHandlingOut": {
@@ -12344,6 +13060,9 @@
               {
                 "enum": [
                   "new",
+                  "to_approve",
+                  "needs_person",
+                  "answered",
                   "replied",
                   "closed",
                   "waiting"
@@ -12388,6 +13107,9 @@
           "status": {
             "enum": [
               "new",
+              "to_approve",
+              "needs_person",
+              "answered",
               "replied",
               "closed"
             ],
@@ -13815,6 +14537,63 @@
         "title": "PhotographReadingOut",
         "type": "object"
       },
+      "PickLeftOutPayload": {
+        "additionalProperties": false,
+        "description": "A pick code left out: its place among the reply's, from 1, and the\nfirst rule it broke.",
+        "properties": {
+          "pick": {
+            "maximum": 6,
+            "minimum": 1,
+            "title": "Pick",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "malformed",
+              "unknown_source",
+              "false_quotation",
+              "repeated"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pick",
+          "rule"
+        ],
+        "title": "PickLeftOutPayload",
+        "type": "object"
+      },
+      "PortalAnswerOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AnswerSectionPartOut"
+                },
+                {
+                  "$ref": "#/components/schemas/AnswerFiguresPartOut"
+                }
+              ]
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts",
+          "as_of"
+        ],
+        "title": "PortalAnswerOut",
+        "type": "object"
+      },
       "PortalAssociationRef": {
         "properties": {
           "id": {
@@ -14267,6 +15046,16 @@
       "PortalQuestionOut": {
         "description": "One of the owner's own questions, as their page shows it.",
         "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "asked_on": {
             "format": "date",
             "title": "Asked On",
@@ -14276,6 +15065,14 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "may_ask_for_a_person": {
+            "title": "May Ask For A Person",
+            "type": "boolean"
+          },
+          "person_asked": {
+            "title": "Person Asked",
+            "type": "boolean"
           },
           "reply": {
             "anyOf": [
@@ -14289,6 +15086,7 @@
           },
           "state": {
             "enum": [
+              "looking",
               "with_staff",
               "answered",
               "closed"
@@ -14310,6 +15108,9 @@
           "asked_on",
           "text",
           "state",
+          "answer",
+          "person_asked",
+          "may_ask_for_a_person",
           "reply"
         ],
         "title": "PortalQuestionOut",
@@ -14334,11 +15135,19 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "suggested": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested",
+            "type": "array"
           }
         },
         "required": [
           "items",
-          "next_cursor"
+          "next_cursor",
+          "suggested"
         ],
         "title": "PortalQuestionPage",
         "type": "object"
@@ -14525,6 +15334,71 @@
           "status"
         ],
         "title": "PossibleDuplicateOut",
+        "type": "object"
+      },
+      "PostAssistantAnswerPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "picks": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "figures": "#/components/schemas/AnswerFiguresPickPayload",
+                  "section": "#/components/schemas/AnswerSectionPickPayload"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AnswerSectionPickPayload"
+                },
+                {
+                  "$ref": "#/components/schemas/AnswerFiguresPickPayload"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Picks",
+            "type": "array"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "unit_id",
+          "association_id",
+          "picks"
+        ],
+        "title": "PostAssistantAnswerPayload",
+        "type": "object"
+      },
+      "PostAssistantAnswerResult": {
+        "properties": {
+          "answer_id": {
+            "format": "uuid",
+            "title": "Answer Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_id"
+        ],
+        "title": "PostAssistantAnswerResult",
         "type": "object"
       },
       "PostJournalEntryLinePayload": {
@@ -17296,6 +18170,18 @@
       "ReplyToOwnerQuestionPayload": {
         "additionalProperties": false,
         "properties": {
+          "answer_seen": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Seen"
+          },
           "question_id": {
             "format": "uuid",
             "title": "Question Id",
@@ -18026,6 +18912,41 @@
         "title": "RunOwnerEmailTriggerOut",
         "type": "object"
       },
+      "RunOwnerQuestionTriggerOut": {
+        "description": "What set the Homeowner assistant off: a question an owner asked in\nthe portal about one home. It holds what the question's own address\nneeds, the question, and names it by its home and its day. It holds\nnothing of the question's text and not who asked.",
+        "properties": {
+          "asked_on": {
+            "format": "date",
+            "title": "Asked On",
+            "type": "string"
+          },
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "kind": {
+            "const": "owner_question",
+            "title": "Kind",
+            "type": "string"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/QuestionnaireUnitOut"
+          }
+        },
+        "required": [
+          "kind",
+          "question_id",
+          "association",
+          "unit",
+          "asked_on"
+        ],
+        "title": "RunOwnerQuestionTriggerOut",
+        "type": "object"
+      },
       "RunPhotographTriggerOut": {
         "description": "What set a photograph's reading off: a photograph of one home,\ntaken in one round. It holds what the photograph's own address needs:\nthe association, the round and the photograph.",
         "properties": {
@@ -18165,7 +19086,11 @@
               "read_account",
               "draft_reply",
               "propose_reply",
-              "finalize_reply"
+              "finalize_reply",
+              "find_answer",
+              "leave_to_person",
+              "propose_answer",
+              "post_answer"
             ],
             "title": "Task",
             "type": "string"
@@ -25479,6 +26404,91 @@
         "summary": "Command Approve Vendor Bill"
       }
     },
+    "/api/commands/ask_for_a_person": {
+      "post": {
+        "description": "Run the ask_for_a_person command as the signed-in staff user.",
+        "operationId": "command_ask_for_a_person",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_ask_for_a_person_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_ask_for_a_person_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Ask For A Person"
+      }
+    },
     "/api/commands/ask_owner_question": {
       "post": {
         "description": "Run the ask_owner_question command as the signed-in staff user.",
@@ -26924,6 +27934,91 @@
         "summary": "Command Invite Vendor"
       }
     },
+    "/api/commands/log_assistant_reading": {
+      "post": {
+        "description": "Run the log_assistant_reading command as the signed-in staff user.",
+        "operationId": "command_log_assistant_reading",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_assistant_reading_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_assistant_reading_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Assistant Reading"
+      }
+    },
     "/api/commands/log_board_report_draft": {
       "post": {
         "description": "Run the log_board_report_draft command as the signed-in staff user.",
@@ -28367,6 +29462,91 @@
           }
         ],
         "summary": "Command Pay Vendor Bill"
+      }
+    },
+    "/api/commands/post_assistant_answer": {
+      "post": {
+        "description": "Run the post_assistant_answer command as the signed-in staff user.",
+        "operationId": "command_post_assistant_answer",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_post_assistant_answer_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_post_assistant_answer_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Post Assistant Answer"
       }
     },
     "/api/commands/post_journal_entry": {
@@ -32528,7 +33708,7 @@
     },
     "/api/owner-questions": {
       "get": {
-        "description": "The company's owners' questions, newest first, one page at a time:\nall of them, those of one status, or with `waiting` those that are not\nfinished, and of one association where one is given. Two statements for\na page of any size: the page, and what a person did with each.",
+        "description": "The company's owners' questions, newest first, one page at a time:\nall of them, those of one status, or with `waiting` those that are not\nfinished, and of one association where one is given. Five statements\nfor a page of any size: the page, and what stands beside its questions.",
         "operationId": "assistant_api_list_owner_questions",
         "parameters": [
           {
@@ -32540,6 +33720,9 @@
                 {
                   "enum": [
                     "new",
+                    "to_approve",
+                    "needs_person",
+                    "answered",
                     "replied",
                     "closed",
                     "waiting"
@@ -32621,7 +33804,7 @@
     },
     "/api/owner-questions/{question_id}": {
       "get": {
-        "description": "One question: its text, who asked it, of which home, and what a\nperson did with it.",
+        "description": "One question: its text, who asked it, of which home, what the\nassistant made of it, its answer, and what a person did with it.",
         "operationId": "assistant_api_owner_question",
         "parameters": [
           {
@@ -33041,7 +34224,7 @@
         "summary": "List Own Questions"
       },
       "post": {
-        "description": "Ask the staff a question about a home the owner owns today. A home\nthat is not theirs answers 404, whether or not it exists.",
+        "description": "Ask a question about a home the owner owns today. A home that is not\ntheirs answers 404, whether or not it exists. With the stand-in the\nquestion is read before this answers, and is stored also where that\nfails.",
         "operationId": "assistant_api_ask_a_question",
         "parameters": [],
         "requestBody": {
@@ -33148,6 +34331,72 @@
           }
         ],
         "summary": "Own Question"
+      }
+    },
+    "/api/portal/questions/{question_id}/person": {
+      "post": {
+        "description": "Send one of the owner's own answered questions to the staff. The\nanswer stays on the page. Pressed twice, it is sent once.",
+        "operationId": "assistant_api_ask_for_a_person_after_an_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalQuestionOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalQuestionRefusedOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "Ask For A Person After An Answer"
       }
     },
     "/api/portal/units": {

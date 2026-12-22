@@ -211,6 +211,9 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
   // (docs/specs/m4-3-homeowner-assistant.md).
   ownerQuestion: {
     new: ["To answer", "amber"],
+    to_approve: ["To decide", "amber"],
+    needs_person: ["Needs a person", "amber"],
+    answered: ["Answered", "green"],
     replied: ["Replied", "green"],
     closed: ["Closed", "grey"],
   },
@@ -267,7 +270,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(87);
+  expect(all).toHaveLength(90);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -304,6 +307,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "closeStep.pending",
     "runStep.waiting",
     "ownerEmail.drafted",
+    "ownerQuestion.to_approve",
   ]);
   expect(placesOf("Needs a person")).toEqual([
     "email.needs_person",
@@ -313,6 +317,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "runStep.flagged",
     "photograph.needs_person",
     "ownerEmail.needs_person",
+    "ownerQuestion.needs_person",
   ]);
   expect(placesOf("Rejected")).toEqual([
     "email.rejected",
@@ -836,7 +841,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(87);
+  expect(ofTheTable).toHaveLength(90);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

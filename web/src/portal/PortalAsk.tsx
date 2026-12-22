@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { AssistantAnswer } from "../assistantAnswer";
 import { dayInWords } from "../dates";
 import { randomKey } from "../idempotency";
 import {
@@ -23,6 +24,11 @@ import { FAILED, LOADING } from "./texts";
 const PAGE_SIZE = 50;
 // The most characters the server takes in a question.
 const MAX_LENGTH = 1000;
+
+// While a question is looked at, the page asks again every five seconds, and
+// for one question at most this many times, which is two minutes.
+const ASK_AGAIN_MS = 5_000;
+const ASK_AGAIN_TIMES = 24;
 
 const QUESTIONS_KEY = [PORTAL_DATA_KEY, "questions"];
 
@@ -63,6 +69,12 @@ function refusal(
   return UNKNOWN;
 }
 
+// What the page says where a press of "Ask a person" was not carried out.
+const PRESS_NOT_NEEDED =
+  "This question has changed since you opened the page. It is shown here as it is now.";
+const PRESS_UNKNOWN =
+  "We could not confirm that a person was asked. Try again: it will not be sent twice.";
+
 function homeName({ unit }: PortalUnit): string {
   return `${unit.label}, ${unit.street}`;
 }
@@ -70,11 +82,14 @@ function homeName({ unit }: PortalUnit): string {
 /** The form: which home, the question, and the button that sends it. */
 function AskForm({
   homes,
+  suggested,
   company,
   onSignedOut,
 }: {
   /** The homes the owner owns today: one at least. */
   homes: PortalUnit[];
+  /** The questions the page offers as buttons, in the server's order. */
+  suggested: string[];
   company: string;
   onSignedOut: () => void;
 }) {
@@ -82,7 +97,8 @@ function AskForm({
   const [chosen, setChosen] = useState("");
   const [text, setText] = useState("");
   const [away, setAway] = useState(false);
-  const [sent, setSent] = useState(false);
+  // What the page says of a question that was stored.
+  const [sent, setSent] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [signedOut, setSignedOut] = useState<SignedOut | null>(null);
   // Whether a question is away, for a second press that comes before the
@@ -104,7 +120,7 @@ function AskForm({
     if (sending.current) {
       return;
     }
-    setSent(false);
+    setSent(null);
     if (home === undefined) {
       setProblem({ text: "Choose a home.", field: "home" });
       homeField.current?.focus();
@@ -131,7 +147,12 @@ function AskForm({
       if (data) {
         presses.current.clear();
         setText("");
-        setSent(true);
+        // Whether it is with the staff is the server's to say.
+        setSent(
+          data.state === "with_staff" && data.answer === null
+            ? `Your question was sent to the staff of ${company}.`
+            : "Your question was sent.",
+        );
         void queryClient.invalidateQueries({ queryKey: QUESTIONS_KEY });
         return;
       }
@@ -157,6 +178,14 @@ function AskForm({
       sending.current = false;
       setAway(false);
     }
+  }
+
+  /** Puts a suggested question in the text box. Nothing is sent. */
+  function suggest(words: string) {
+    setText(words);
+    setProblem(null);
+    setSent(null);
+    textField.current?.focus();
   }
 
   return (
@@ -204,6 +233,22 @@ function AskForm({
       <p id="ask-limit" className="ask-note">
         At most 1,000 characters.
       </p>
+      {suggested.length > 0 && (
+        <fieldset className="ask-suggested">
+          <legend>Suggested questions</legend>
+          {suggested.map((words) => (
+            <button
+              key={words}
+              type="button"
+              className="quiet"
+              disabled={away}
+              onClick={() => suggest(words)}
+            >
+              {words}
+            </button>
+          ))}
+        </fieldset>
+      )}
       {problem && (
         <p id="ask-problem" className="error" role="alert">
           {problem.text}
@@ -211,7 +256,7 @@ function AskForm({
       )}
       {sent && (
         <p className="status" role="status">
-          Your question was sent to the staff of {company}.
+          {sent}
         </p>
       )}
       <button type="submit" disabled={away}>
@@ -221,28 +266,107 @@ function AskForm({
   );
 }
 
-/** One question: its home and day, its words, and what became of it. */
+/** Under an answer: the button that sends the question to a person. The
+ * server stores the press once, however often it is sent. */
+function AskPerson({
+  questionId,
+  onSignedOut,
+}: {
+  questionId: string;
+  onSignedOut: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [away, setAway] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState<SignedOut | null>(null);
+  const sending = useRef(false);
+  useLeaveWhenSignedOut(signedOut, onSignedOut);
+
+  async function press() {
+    if (sending.current) {
+      return;
+    }
+    sending.current = true;
+    setAway(true);
+    setProblem(null);
+    try {
+      const { data, response } = await portalApi.POST(
+        "/api/portal/questions/{question_id}/person",
+        { params: { path: { question_id: questionId } } },
+      );
+      if (response.status === 401) {
+        setSignedOut(new SignedOut());
+        return;
+      }
+      if (response.status === 403) {
+        await portalApi.GET("/api/auth/csrf").catch(() => undefined);
+      }
+      const changed = response.status === 409 || response.status === 404;
+      if (data === undefined) {
+        setProblem(changed ? PRESS_NOT_NEEDED : PRESS_UNKNOWN);
+      }
+      if (data !== undefined || changed) {
+        await queryClient.invalidateQueries({ queryKey: QUESTIONS_KEY });
+      }
+    } catch {
+      setProblem(PRESS_UNKNOWN);
+    } finally {
+      sending.current = false;
+      setAway(false);
+    }
+  }
+
+  return (
+    <div className="ask-person">
+      <p>Did this not answer your question?</p>
+      <button type="button" className="quiet" disabled={away} onClick={press}>
+        Ask a person
+      </button>
+      {problem !== null && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One question: its home and day, its words, and what became of it. An
+ * answer is shown whatever the state, and what is left of the question
+ * after it. */
 function Question({
   question,
   company,
+  onSignedOut,
 }: {
   question: PortalQuestion;
   company: string;
+  onSignedOut: () => void;
 }) {
-  const { state, reply } = question;
+  const { state, answer, reply } = question;
   return (
     <li>
       <p className="ask-note">
         Home {question.unit.label}, asked on {dayInWords(question.asked_on)}
       </p>
       <p className="ask-words">{question.text}</p>
-      {state === "with_staff" && (
-        <p>Sent to the staff of {company}. Their reply will be shown here.</p>
+      {state === "looking" && (
+        <p>Looking for an answer. You can leave this page and come back.</p>
+      )}
+      {answer && <AssistantAnswer parts={answer.parts} asOf={answer.as_of} />}
+      {state === "with_staff" &&
+        (answer && !question.person_asked ? (
+          <p>The rest of your question was sent to the staff of {company}.</p>
+        ) : (
+          <p>Sent to the staff of {company}. Their reply will be shown here.</p>
+        ))}
+      {question.may_ask_for_a_person && (
+        <AskPerson questionId={question.id} onSignedOut={onSignedOut} />
       )}
       {state === "closed" && (
         <p>Closed by the staff of {company} without a written reply.</p>
       )}
-      {state === "answered" && reply && (
+      {reply && (
         <div className="ask-reply">
           <p className="ask-note">
             Reply from the staff of {company}, {dayInWords(reply.day)}
@@ -250,21 +374,17 @@ function Question({
           <p className="ask-words">{reply.text}</p>
         </div>
       )}
-      {state !== "with_staff" && (
+      {(reply || state === "closed") && (
         <p className="ask-note">Still need help? Ask a new question.</p>
       )}
     </li>
   );
 }
 
-/** What this login has asked, newest first, a page at a time. */
-function Questions({
-  company,
-  onSignedOut,
-}: {
-  company: string;
-  onSignedOut: () => void;
-}) {
+/** What this login has asked, a page at a time, and the questions the page
+ * offers. The form and the list share the one reading. While a question is
+ * looked at it is asked again by itself, for so long. */
+function useOwnQuestions(onSignedOut: () => void) {
   const questions = useInfiniteQuery({
     queryKey: QUESTIONS_KEY,
     initialPageParam: undefined as string | undefined,
@@ -284,6 +404,47 @@ function Questions({
   });
   useLeaveWhenSignedOut(questions.error, onSignedOut);
 
+  const looking = (questions.data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .filter((question) => question.state === "looking")
+    .map((question) => question.id)
+    .join(" ");
+  // How often each question was asked for again since the page was opened.
+  const again = useRef(new Map<string, number>());
+  const { refetch } = questions;
+  useEffect(() => {
+    if (looking === "") {
+      return;
+    }
+    const timer = setInterval(() => {
+      const still = looking
+        .split(" ")
+        .filter((id) => (again.current.get(id) ?? 0) < ASK_AGAIN_TIMES);
+      if (still.length === 0) {
+        clearInterval(timer);
+        return;
+      }
+      for (const id of still) {
+        again.current.set(id, (again.current.get(id) ?? 0) + 1);
+      }
+      // One that is on its way is left to arrive.
+      void refetch({ cancelRefetch: false });
+    }, ASK_AGAIN_MS);
+    return () => clearInterval(timer);
+  }, [looking, refetch]);
+  return questions;
+}
+
+/** What this login has asked, newest first. */
+function Questions({
+  questions,
+  company,
+  onSignedOut,
+}: {
+  questions: ReturnType<typeof useOwnQuestions>;
+  company: string;
+  onSignedOut: () => void;
+}) {
   if (questions.isPending) {
     return <p className="status">{LOADING}</p>;
   }
@@ -302,7 +463,12 @@ function Questions({
       ) : (
         <ul className="ask-list">
           {items.map((question) => (
-            <Question key={question.id} question={question} company={company} />
+            <Question
+              key={question.id}
+              question={question}
+              company={company}
+              onSignedOut={onSignedOut}
+            />
           ))}
         </ul>
       )}
@@ -326,10 +492,11 @@ function Questions({
 }
 
 /**
- * Ask a question: the owner writes to the management company's staff about
- * a home they own today, and reads here what they asked before and what
- * the staff replied. A person answers, and the page says so. A question's
- * and a reply's words are drawn as text and never set as HTML.
+ * Ask a question: the owner asks about a home they own today, and reads
+ * here what they asked before, what the assistant answered and what the
+ * staff replied. The page says that an automated assistant answers, from
+ * what, and who has what it cannot answer. A question's, an answer's and a
+ * reply's words are drawn as text and never set as HTML.
  */
 export function PortalAsk({
   owner,
@@ -343,6 +510,7 @@ export function PortalAsk({
   onSignedOut: () => void;
 }) {
   const units = usePortalUnits(onSignedOut);
+  const questions = useOwnQuestions(onSignedOut);
   const company = owner.company.name;
 
   return (
@@ -354,7 +522,9 @@ export function PortalAsk({
           <Link to="/portal">Back to your homes</Link>
         </p>
         <p className="ask-line">
-          Ask the staff of {company}. Their reply will be shown on this page.
+          An automated assistant answers from your association's documents and
+          your account. It quotes them and adds nothing. What it cannot answer
+          goes to the staff of {company}.
         </p>
         <p className="ask-line">
           For anything urgent, contact {company} directly. Questions here may
@@ -362,7 +532,11 @@ export function PortalAsk({
         </p>
         {form()}
         <h2 className="ask-heading">Your questions</h2>
-        <Questions company={company} onSignedOut={onSignedOut} />
+        <Questions
+          questions={questions}
+          company={company}
+          onSignedOut={onSignedOut}
+        />
       </main>
     </>
   );
@@ -384,6 +558,7 @@ export function PortalAsk({
     return (
       <AskForm
         homes={units.data.items}
+        suggested={questions.data?.pages[0]?.suggested ?? []}
         company={company}
         onSignedOut={onSignedOut}
       />

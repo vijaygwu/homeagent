@@ -5740,7 +5740,29 @@ h1 + .list-note {
   margin-bottom: 12px;
 }
 
-.owner-questions .owner-question-nobody,
+/* Why a person is needed, a line for each reason. */
+.owner-questions .owner-question-pane .owner-question-why {
+  margin-bottom: 6px;
+}
+
+/* An answer of the assistant's: the one it drafted, with what a person can
+   do with it, and the one that was posted. */
+.owner-questions .owner-question-draft,
+.owner-questions .owner-question-posted {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.owner-questions .owner-question-draft h3,
+.owner-questions .owner-question-posted h3 {
+  margin: 0;
+}
+
+.owner-questions .owner-question-stopped {
+  font-weight: 600;
+}
+
 .owner-questions .owner-question-by,
 .owner-questions .owner-question-note {
   font-size: 13px;
@@ -5928,6 +5950,74 @@ h1 + .list-note {
   margin: 0 0 8px;
   padding-left: 14px;
   border-left: 3px solid var(--line);
+}
+
+/* The questions the page offers: buttons in rows, as wide as their words. */
+.portal-ask .ask-suggested {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.portal-ask .ask-suggested legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.portal-ask fieldset.ask-suggested button {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+/* Under an answer: what the owner can press where it did not answer. */
+.portal-ask .ask-person {
+  margin: 12px 0;
+}
+
+/* --- An answer of the homeowner assistant ---------------------------------
+   (docs/specs/m4-3-homeowner-assistant.md). The owner's page and the staff's
+   draw it alike: a quoted section behind a line, its whole text to open, and
+   figures one under another. What is quoted keeps its line breaks. */
+.assistant-answer {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.assistant-answer .assistant-answer-part {
+  min-width: 0;
+}
+
+.assistant-answer .assistant-answer-part p {
+  margin: 0 0 6px;
+}
+
+.assistant-answer .assistant-answer-words {
+  margin: 0 0 8px;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+  white-space: pre-wrap;
+}
+
+.assistant-answer summary {
+  width: fit-content;
+  margin-bottom: 8px;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.assistant-answer .assistant-answer-part .assistant-answer-replaced,
+.assistant-answer .assistant-answer-part .assistant-answer-day {
+  font-size: 13px;
+  color: var(--muted);
 }
 
 /* --- A vendor's own view of its invoices ----------------------------------
@@ -6739,7 +6829,8 @@ h1 + .list-note {
      the form are not printed, and the pane is no card. */
   .owner-questions > .filters,
   .owner-questions .owner-question-pane .owner-question-back,
-  .owner-questions .owner-question-answer {
+  .owner-questions .owner-question-answer,
+  .owner-questions .owner-question-draft > .form-buttons {
     display: none;
   }
 

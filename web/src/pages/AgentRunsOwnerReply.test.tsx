@@ -942,6 +942,8 @@ const NO_READINGS = {
   closings_waiting: null,
   closings_as_proposed: null,
   closings_rejected: null,
+  posted_alone: null,
+  person_asked: null,
 };
 
 /** A record of one of the first four agents, with nothing counted. */
@@ -988,6 +990,8 @@ const SIX: AgentRecord[] = [
     closings_waiting: 0,
     closings_as_proposed: 0,
     closings_rejected: 0,
+    posted_alone: null,
+    person_asked: null,
   },
   REPLY_RECORD,
 ];

@@ -14,7 +14,7 @@ import {
   type Stubs,
 } from "../owner-emails/support";
 import { OwnerQuestions } from "./OwnerQuestions";
-import type { Detail, Handling, Row, Status } from "./reading";
+import type { Detail, Draft, Handling, Row, Status } from "./reading";
 
 export {
   ABBOTT,
@@ -74,6 +74,9 @@ export function detail(of: Row, given: Partial<Detail> = {}): Detail {
     ...of,
     asked_at: "2026-12-05T17:03:11.000000Z",
     asker_owns_home: true,
+    why: of.status === "new" ? ["not_read"] : [],
+    draft: null,
+    answer: null,
     handling:
       of.status === "replied"
         ? handling()
@@ -81,6 +84,63 @@ export function detail(of: Row, given: Partial<Detail> = {}): Detail {
           ? handling({ kind: "closed", reply: null })
           : null,
     ...given,
+  };
+}
+
+export const DRAFT_ID = "01960000-0000-7000-8000-0000000000f1";
+export const ANSWER_ID = "01960000-0000-7000-8000-0000000000f2";
+export const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000f3";
+
+/** A section quoted in an answer. Its texts hold a tag and a line break. */
+export const SECTION: Draft["parts"][number] = {
+  kind: "section",
+  title: "Rules of Abbott",
+  section_number: "4.2",
+  heading: "Doors",
+  quotation: "Doors are <b>green</b>.\nAsk first.",
+  section_text: "Doors are <b>green</b>.\nAsk first. Gates are not doors.",
+  replaced: false,
+};
+
+/** What an owner owes, as an answer writes it. */
+export function owed(value: string): Draft["parts"][number] {
+  return {
+    kind: "figures",
+    figures: [{ name: "owed", text: "Amount owed", value }],
+  };
+}
+
+/** An answer that waits: a section, and what was owed when it was drafted. */
+export function draft(given: Partial<Draft> = {}): Draft {
+  const picks: Draft["picks_now"] = [
+    {
+      kind: "section",
+      document_id: DOCUMENT_ID,
+      section_number: "4.2",
+      quotation: "Doors are <b>green</b>.\nAsk first.",
+    },
+    { kind: "figures", group: "balance", values: ["$120.00", "$0.00"] },
+  ];
+  return {
+    proposal_id: DRAFT_ID,
+    parts: [SECTION, owed("$100.00")],
+    as_of: "2026-12-07",
+    figures_changed: false,
+    parts_now: [SECTION, owed("$120.00")],
+    picks_now: picks,
+    stopped_by: null,
+    ...given,
+  };
+}
+
+/** An answer that was posted. */
+export function posted(): NonNullable<Detail["answer"]> {
+  return {
+    id: ANSWER_ID,
+    parts: [SECTION],
+    as_of: "2026-12-07",
+    by: "Dana Whitcombe",
+    at: "2026-12-07T18:30:00.000000Z",
   };
 }
 

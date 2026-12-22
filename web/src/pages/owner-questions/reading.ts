@@ -1,11 +1,12 @@
 // What the files of the Owner questions page share that is neither drawn
 // nor worded (docs/specs/m4-3-homeowner-assistant.md, "What the staff see"
-// and "Endpoints"): the types of its two readings and of its two commands'
-// payloads, taken from the generated schema under short names; the choices
+// and "Endpoints"): the types of its two readings and of its three
+// commands' payloads, taken from the generated schema under short names; the choices
 // of its list; its two addresses, written here and nowhere else; and the
 // keys its readings are kept under.
 import type { StaffUser } from "../../api/client";
 import type { components } from "../../api/schema";
+import type { Sent } from "../owner-emails/calls";
 
 type Schemas = components["schemas"];
 
@@ -19,13 +20,33 @@ export type Status = Row["status"];
 export type Detail = Schemas["OwnerQuestionDetailOut"];
 export type Handling = Schemas["OwnerQuestionHandlingOut"];
 
-// The two commands' payloads.
+// The three commands' payloads.
 export type ReplyPayload = Schemas["ReplyToOwnerQuestionPayload"];
 export type ClosePayload = Schemas["CloseOwnerQuestionPayload"];
 
-/** Whether a question of a status still waits for a person. */
-export function notFinished(status: Status): boolean {
+export type PostPayload = Schemas["PostAssistantAnswerPayload"];
+
+/** An answer that waits for a person. */
+export type Draft = NonNullable<Detail["draft"]>;
+
+/** What a person's call would do, and the call: a reply, a closing, the
+ * posting of an answer, by an approval or by a post of their own, or the
+ * rejection of a draft. */
+export type Act = {
+  kind: "replied" | "closed" | "posted" | "rejected";
+  send: () => Promise<Sent<unknown>>;
+};
+
+/** Whether no person has handled a question yet, so that one may still
+ * reply to it: also to one the assistant's answer settled. */
+export function notHandled(status: Status): boolean {
   return status !== "replied" && status !== "closed";
+}
+
+/** Whether something of a question is left for a person, so that one may
+ * close it. While a draft waits it is decided or replied past. */
+export function mayClose(status: Status): boolean {
+  return status === "new" || status === "needs_person";
 }
 
 type Role = StaffUser["role"];
@@ -61,6 +82,9 @@ export type Filter = "waiting" | Status | "all";
 export const FILTERS: readonly Filter[] = [
   "waiting",
   "new",
+  "to_approve",
+  "needs_person",
+  "answered",
   "replied",
   "closed",
   "all",
