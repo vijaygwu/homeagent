@@ -20,7 +20,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 9. **Under `HA_TESTING` the agent's files are handed in, and a fixture run writes its record lines there.** A1-15a has runs on a fixture golden file write `measurement`, `rerun` and `inspected` lines; A1-17a has a fixture run write no line to `docs/evals/invoice-agent-runs.jsonl`. Both hold when "the tracked record" means the file in the repository: `agents/files.py` names the five files, and under `HA_TESTING` they cannot be reached at all unless a test hands in its own with `use_files`. A1-17a's test compares the repository's file before and after a fixture run on `test`.
 10. **`--finalize` and `show_invoice_eval_failures` take `--dir`.** Both read the golden file, and the spec's examples give them a run id alone. `--dir` defaults to `var/world/seed-1-full`, the world `make check` builds and the only one the pinned file belongs to. Under `HA_TESTING` both also take `--golden`.
 11. **Tests of existing code that changed, beyond what the spec's table names word for word.** `CompanyData` gained `email_id`, as children 6 and 7 added their ids. `actions/tests/world.py` gained a valid payload for `log_invoice_coding`, because `test_agent_cannot_call_control_commands` asks one of every control command. `test_control_commands_are_the_five_named` is now `..._six_named`, since its name held the count. Each is listed in `docs/progress/m1.md`.
-12. **A NUL character in an email makes `execute()` raise.** Found while testing, not changed: the audit entry of every call keeps the payload as JSON, and PostgreSQL's `jsonb` cannot hold `\u0000`. This is so for every command of the project, and over HTTP it is a 500 with nothing recorded. `server/actions/` is not this piece's to change. A validator on the email's fields would not help, because the refused payload is itself written to the audit log.
+12. **A NUL character in an email makes `execute()` raise.** Found while testing, not changed: the audit entry of every call keeps the payload as JSON, and PostgreSQL's `jsonb` cannot hold `\u0000`. This is so for every command of the project, and over HTTP it is a 500 with nothing recorded. `server/actions/` is not this piece's to change. A validator on the email's fields would not help, because the refused payload is itself written to the audit log. **Mended on 2026-12-22:** such a call is refused as `rejected_invalid`, `validation_error`, with one audit entry (`docs/decision-logs/0089-a-nul-character-is-refused.md`).
 
 ### Tables and commands
 
@@ -118,7 +118,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 - Items 2 and 4: the adapter depends on the HTTP library under the SDK, and on the SDK raising a hook's error as the cause of its own.
 - Item 7: one answer that was paid for is not used.
 - Item 8: the browser tests run one file at a time. They took under three seconds before.
-- Item 12: an email with a NUL character cannot be taken in, and fails loudly.
+- Item 12: an email with a NUL character cannot be taken in, and fails loudly. **Mended on 2026-12-22:** such a call is refused as `rejected_invalid`, `validation_error`, with one audit entry (`docs/decision-logs/0089-a-nul-character-is-refused.md`).
 - Item 20: the agent's account is right by construction wherever the vendor is right. The eval measures the vendor, not a reading of the description.
 - Item 23: a run can wait up to three minutes on one email.
 - Item 53: one test takes about twenty seconds.

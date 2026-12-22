@@ -408,7 +408,7 @@ The merge also brings look rule 4 to ten places and four counts, look rule 10 to
 - A person's address has no history. A reply made for a home stays that home's reply after the owner's address changes.
 - Nothing records that a reply was sent, and nothing in the product tells an owner anything.
 - A reply or a setting aside made by mistake is not undone. The email is added again through the form, which gives it another key, and answered there; the first stays as it was.
-- A call made by hand whose payload holds a NUL character raises and records nothing, as for every command of the product (decision log `0025`, item 12): the audit entry keeps a refused payload, and its column cannot hold that character. The forms take it out.
+- A call made by hand whose payload holds a NUL character raises and records nothing, as for every command of the product (decision log `0025`, item 12): the audit entry keeps a refused payload, and its column cannot hold that character. The forms take it out. **Mended on 2026-12-22:** such a call is refused as `rejected_invalid`, `validation_error`, with one audit entry (`docs/decision-logs/0089-a-nul-character-is-refused.md`).
 - An answer's own words are not read. A person can type a figure into an answer for any sender; what the command holds is what is cited as a source.
 - An answer can say something its cited section does not. A person reads the two before finalizing, and the second piece's agent is graded on it.
 - The form takes any text a visitor of a hosted copy types, as the lender's form does, up to 20,000 characters for one email.
@@ -453,8 +453,8 @@ Settled by the founder's session on 2026-12-01, when the piece was merged. The t
 6. **Known limits added to the list above**, from a fresh reading of the code and from the photographs, none with anything built for it:
    - A sender's line that holds two addresses in angle brackets is read as its last one, and figures are offered for that person's home. The page shows the line as written.
    - The refused entry a used copy gains at each release (point 2) holds, in its stored payload, the world's email whole, as every refused call's does. No page shows a payload.
-   - The letter's reading answers 200 with a digest for a body that holds a NUL character, where the command raises and records nothing. The forms take the character out.
-   - A text that holds a lone surrogate passes the payload's check and then cannot be encoded: the call raises and records nothing, as for a NUL, and no form takes it out. It needs a call made by hand or a paste of broken text.
+   - The letter's reading answers 200 with a digest for a body that holds a NUL character, where the command refuses it (it raised and recorded nothing until 2026-12-22). The forms take the character out.
+   - A text that holds a lone surrogate passes the payload's check and then cannot be encoded: the call raises and records nothing, as a NUL did until 2026-12-22, and no form takes it out. It needs a call made by hand or a paste of broken text.
    - A reply's form that was open while the sender's ownership ended can keep the home it chose and no longer draws the field **Home**: each review is refused `not_the_senders_home`, and the person gets on by changing the association or by **Cancel**.
    - A call made by hand can cite one source up to five times in a part, which the page stops and the command does not. The letter then holds the same source line that many times and states nothing false.
    - The list stands by the moment an email was taken in, so the days under **Received** are not in order on the world's emails, which are loaded in the order of the table and not of their days.

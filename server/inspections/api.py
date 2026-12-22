@@ -42,6 +42,7 @@ from actions.actor import Actor
 from actions.api import (
     CommandErrorOut,
     CommandSuccessOut,
+    IdempotencyKey,
     http_status,
     response_body,
 )
@@ -1856,7 +1857,7 @@ class InspectionPhotographUploadIn(Schema):
 
     model_config = ConfigDict(extra="forbid")
 
-    idempotency_key: Annotated[str, Field(min_length=1, max_length=200)]
+    idempotency_key: IdempotencyKey
     round_id: UUID
     unit_id: UUID
     # The file's bytes in standard base64.

@@ -63,7 +63,7 @@ One independent review was made before the gate, and found seven things. One was
 
 ## Known and left
 
-A NUL character in the text of a staff decision is refused by the payload's check. From reading the code, and not from a test, the page is expected to get a 500 and not a 422, since the audit entry of the refusal cannot store that character either. It looks the same for every command there is. Mending it means changing the action layer or the audit log, which waits for the founder.
+A NUL character in the text of a staff decision is refused by the payload's check. From reading the code, and not from a test, the page is expected to get a 500 and not a 422, since the audit entry of the refusal cannot store that character either. It looks the same for every command there is. Mending it means changing the action layer or the audit log, which waits for the founder. **Mended on 2026-12-22:** such a call is refused as `rejected_invalid`, `validation_error`, with one audit entry (`docs/decision-logs/0089-a-nul-character-is-refused.md`).
 
 ## For the founder to look at
 

@@ -611,7 +611,7 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-22) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 440 `test_*.py` files in 19 `tests/` folders, holding 3,501 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 441 `test_*.py` files in 19 `tests/` folders, holding 3,506 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
 | Screens tests | Vitest | 128 `*.test.ts(x)` files under `web/src` |
 | Browser tests | Playwright, 11 configs: one main (`web/e2e`) and ten that each run one folder alone | 40 `*.spec.ts` files, 30 of them in `web/e2e` |
@@ -636,7 +636,7 @@ The tuning harness in [`server/tuning/`](server/tuning/) uses DSPy's GEPA optimi
 
 - [`docs/plans/2026-11-23-agent-first-hoa-platform.md`](docs/plans/2026-11-23-agent-first-hoa-platform.md): the approved plan for the whole product.
 - [`docs/specs/`](docs/specs/): 58 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
-- [`docs/decision-logs/`](docs/decision-logs/): 88 numbered entries, each a choice and its reasons.
+- [`docs/decision-logs/`](docs/decision-logs/): 89 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](CLAUDE.md): the working rules, written for coding agents; long, so search it.
 
 Four files to start with:

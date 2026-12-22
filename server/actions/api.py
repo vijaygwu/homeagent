@@ -3,18 +3,19 @@ command request refused before it reached the action layer."""
 
 import json
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.http import HttpRequest, HttpResponse
 from ninja import Field, NinjaAPI, Query, Router, Schema, Status
 from ninja.errors import ValidationError
-from pydantic import create_model
+from pydantic import AfterValidator, create_model
+from pydantic_core import PydanticCustomError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
 from actions.actor import Actor
-from actions.execute import CommandOutcome, execute, record_rejected
+from actions.execute import NUL, CommandOutcome, execute, record_rejected
 from actions.models import Proposal
 from actions.registry import Command, registered_commands
 from audit.api import iso_utc, page_newest_first
@@ -36,6 +37,19 @@ OPERATIONS_FOR_A_COMMAND = {
 # rejected_invalid codes with a status of their own. Every other code a
 # handler raises is a conflict with the current state: 409.
 _REJECTED_STATUS = {"validation_error": 422, "not_found": 404}
+
+
+def _no_nul(value: str) -> str:
+    """The database cannot take a NUL character in a text."""
+    if NUL in value:
+        raise PydanticCustomError("nul_character", "must not hold a NUL character")
+    return value
+
+
+# The key of a command's request body, for every operation that takes one.
+IdempotencyKey = Annotated[
+    str, Field(min_length=1, max_length=200), AfterValidator(_no_nul)
+]
 
 
 class CommandErrorOut(Schema):
@@ -93,7 +107,7 @@ def _command_view(command: type[Command]) -> Callable[..., Status[dict[str, Any]
     # one body type in the exported schema.
     body_model = create_model(
         f"Command_{name}_Body",
-        idempotency_key=(str, Field(min_length=1, max_length=200)),
+        idempotency_key=(IdempotencyKey, ...),
         payload=(command.Payload, ...),
     )
 
@@ -149,7 +163,9 @@ def _rejected_request(request: HttpRequest) -> tuple[dict[str, Any], str | None]
     key = body.get("idempotency_key")
     return (
         payload if isinstance(payload, dict) else {},
-        key if isinstance(key, str) and 1 <= len(key) <= 200 else None,
+        key
+        if isinstance(key, str) and 1 <= len(key) <= 200 and NUL not in key
+        else None,
     )
 
 
