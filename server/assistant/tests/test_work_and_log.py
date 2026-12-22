@@ -17,6 +17,8 @@ from assistant.tests.support import (
     Asker,
     asked,
     close,
+    decide,
+    drafted,
     new_asker,
     reply,
 )
@@ -66,6 +68,59 @@ def test_a_question_nothing_has_read_waits_on_work(world: World, asker: Asker) -
     reply(world.actors["manager"], question_id)
     assert _kind(client, association_id=str(first))["count"] == 0
     assert client.get("/api/work/waiting").json() == before
+
+
+def test_an_answer_that_waits_stands_once_and_leads_to_its_question(
+    world: World, asker: Asker
+) -> None:
+    """protects="Work" and proposed rule 6: a question whose answer waits
+    for a person is on Work as that proposal, once, with a link to the
+    question, and counts once beside the side link; once the answer was
+    rejected the question itself is what waits;
+    fails_when=it stands as a question as well, counts twice on the queue,
+    on the board or in the shell's figure, leads anywhere but to its
+    question, or is gone after the rejection;
+    no_claim=what the item's title says is `work/tests/test_things.py`'s.
+    """
+    client = world.client("admin")
+    board = {"scope": "all"}
+    own = {"association_id": str(world.association_id)}
+    shell_before = client.get("/api/work/waiting").json()
+    totals_before = client.get("/api/work/board", board).json()["totals"]
+    question_id = asked(world, asker)
+    proposal_id = drafted(world, question_id)
+
+    assert _kind(client, **own)["count"] == 0
+    kinds = client.get("/api/work/queue", own).json()["kinds"]
+    leading = [
+        (kind["kind"], item["target"]["page"])
+        for kind in kinds
+        for item in kind["items"]
+        if item["target"].get("question_id") == str(question_id)
+    ]
+    assert leading == [("proposal", "owner_question")]
+    totals = client.get("/api/work/board", board).json()["totals"]
+    assert totals == {**totals_before, "proposal": totals_before["proposal"] + 1}
+    # The list of questions holds it as waiting; Work counts it once.
+    assert client.get("/api/work/waiting").json() == {
+        **shell_before,
+        "owner_questions": 1,
+        "work": shell_before["work"] + 1,
+    }
+
+    decide(world, "reject_proposal", proposal_id)
+    (item,) = _kind(client, **own)["items"]
+    assert item["target"]["question_id"] == str(question_id)
+    totals = client.get("/api/work/board", board).json()["totals"]
+    assert totals == {
+        **totals_before,
+        "owner_question": 1,
+    }
+    assert client.get("/api/work/waiting").json() == {
+        **shell_before,
+        "owner_questions": 1,
+        "work": shell_before["work"] + 1,
+    }
 
 
 def test_work_gives_the_oldest_first(world: World) -> None:

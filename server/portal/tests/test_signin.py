@@ -62,13 +62,14 @@ OWNER_ENDPOINTS = (
     ("get", "/api/portal/units/{unit_id}/activity"),
     ("get", "/api/portal/associations/{association_id}/assessments"),
 )
-# The three of the questions an owner asks
+# The four of the questions an owner asks
 # (docs/specs/m4-3-homeowner-assistant.md), which need that session too. What
 # each answers its owner is held in assistant/tests/.
 QUESTION_ENDPOINTS = (
     ("get", "/api/portal/questions"),
     ("post", "/api/portal/questions"),
     ("get", "/api/portal/questions/{question_id}"),
+    ("post", "/api/portal/questions/{question_id}/person"),
 )
 # The two operations outside /api/portal/ that need no session at all.
 OPEN_TO_ALL = {("get", "/api/auth/csrf"), ("post", "/api/auth/login")}

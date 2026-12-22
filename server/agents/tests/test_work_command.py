@@ -43,8 +43,8 @@ A_COMPANY = "00000000-0000-4000-8000-0000000000b2"
 
 # The ends of the refusals' lines, each written out once.
 NOT_OF_THE_TABLE = (
-    "is not an agent of the table: close, invoice, lender, report, inspection, "
-    "owner_reply"
+    "is not an agent of the table: homeowner_assistant, close, invoice, lender, "
+    "report, inspection, owner_reply"
 )
 NO_MODEL_BUT_THE_STAND_IN = (
     "is not taken: a model is named by its agent's own setting, and only "
@@ -77,7 +77,13 @@ NOT_WRITTEN_AS_AN_AMOUNT = (
 # How long a child process of a test may run, in seconds.
 CHILD_LIMIT = 120
 NOT_WITH_THE_STAND_IN = "it is not taken with --model stand-in, which calls no model"
-# What the worker says of the two agents the stand-in does not run.
+# What the worker says of the three agents the stand-in does not run, and of
+# the one a real model does not run while the stand-in answers in the request.
+NO_ASSISTANT = "work: homeowner_assistant is not run: its command refuses the stand-in"
+ANSWERED_IN_THE_REQUEST = (
+    "work: homeowner_assistant is not run: HA_ASSISTANT_STAND_IN is on, and the "
+    "stand-in reads each question as it is asked"
+)
 NO_INSPECTION = (
     "work: inspection is not run: the stand-in knows only a world's pictures, "
     "and no --dir was given"
@@ -279,6 +285,15 @@ def a_world_folder(folder: Path, company_id: UUID | str) -> Path:
             },
             "work: no agent is left to run",
         ),
+        # The homeowner assistant is run with neither while the stand-in
+        # answers inside the request, as it does where nothing is set.
+        *[
+            (
+                {"company": A_COMPANY, "agents": "homeowner_assistant", **how},
+                "work: no agent is left to run",
+            )
+            for how in ({"model": "stand-in"}, {"max_usd_a_day": "5"})
+        ],
     ],
 )
 def test_an_argument_that_is_not_as_the_command_takes_it_is_refused_with_one_line(
@@ -402,7 +417,7 @@ def test_a_real_model_needs_a_limit_for_the_day_its_own_setting_and_a_key(
 
 
 def test_what_is_asked_for_is_what_the_arguments_say(
-    marker_key: str, tmp_path: Path
+    marker_key: str, tmp_path: Path, settings: Any
 ) -> None:
     """protects=the worker runs what its arguments say and nothing they
     do not: the agents in the table's order, the interval and the batch
@@ -411,13 +426,15 @@ def test_what_is_asked_for_is_what_the_arguments_say(
     fails_when=the defaults are not every agent, 15 seconds and a batch of
     1; `--agents` in another order or with spaces gives another order
     than the table's; `--once` leaves an interval; with the stand-in and
-    `--company` the Inspection agent and the Owner reply agent are not
-    left out, each with its line, or with `--dir` the Inspection agent is;
-    a real model leaves an agent out; an amount is not read in millionths
+    `--company` the homeowner assistant, the Inspection agent and the
+    Owner reply agent are not left out, each with its line, or with `--dir` the Inspection agent is;
+    a real model leaves an agent out where the assistant's runner answers;
+    an amount is not read in millionths
     of a dollar; or the line the worker starts with is another;
     no_claim=nothing is asked of a database or of Temporal here.
     """
     company = UUID(A_COMPANY)
+    settings.ASSISTANT_STAND_IN = False
     real = asked_for(options(company=A_COMPANY, max_usd_a_day="12.50"))
     assert real == Asked(
         company_id=company,
@@ -430,13 +447,14 @@ def test_what_is_asked_for_is_what_the_arguments_say(
         day_limit_micro=12_500_000,
     )
     assert real.first_line() == (
-        f"work: company {company}; agents close, invoice, lender, report, "
-        "inspection, owner_reply; model each agent's own; every 15 seconds"
+        f"work: company {company}; agents homeowner_assistant, close, invoice, "
+        "lender, report, inspection, owner_reply; model each agent's own; every "
+        "15 seconds"
     )
 
     stand_in = asked_for(options(company=A_COMPANY, model="stand-in", batch="50"))
     assert stand_in.agents == ("close", "invoice", "lender", "report")
-    assert stand_in.left_out == (NO_INSPECTION, NO_OWNER_REPLY)
+    assert stand_in.left_out == (NO_ASSISTANT, NO_INSPECTION, NO_OWNER_REPLY)
     assert (stand_in.batch, stand_in.stand_in, stand_in.day_limit_micro) == (
         50,
         True,
@@ -805,6 +823,7 @@ def test_a_company_that_is_not_there_is_refused_and_one_that_is_starts_the_worke
     )
     assert ran.exit_code == 0, ran.output
     assert ran.output.splitlines() == [
+        NO_ASSISTANT,
         NO_INSPECTION,
         NO_OWNER_REPLY,
         (
@@ -839,6 +858,7 @@ def test_a_company_that_is_not_there_is_refused_and_one_that_is_starts_the_worke
     ran = manage("work", "--dir", str(folder), "--model", "stand-in", "--once")
     assert ran.exit_code == 0, ran.output
     assert ran.output.splitlines() == [
+        NO_ASSISTANT,
         NO_OWNER_REPLY,
         (
             f"work: company {company}; agents close, invoice, lender, report, "
@@ -869,7 +889,7 @@ def test_a_company_that_is_not_there_is_refused_and_one_that_is_starts_the_worke
 def test_with_a_real_model_the_owner_reply_agent_is_run_with_the_days_limit(
     companies: Companies, kept: list[Kept], marker_key: str, settings: Any
 ) -> None:
-    """protects=with a real model the worker runs all six agents, the
+    """protects=with a real model the worker runs all seven agents, the
     Owner reply agent among them, each under what is left of the day
     (criterion 11; worker rule 4);
     fails_when=with `--max-usd-a-day` and a key the Owner reply agent or
@@ -882,6 +902,7 @@ def test_with_a_real_model_the_owner_reply_agent_is_run_with_the_days_limit(
     called.
     """
     settings.TEMPORAL_ADDRESS = "a-server-of-its-own:7233"
+    settings.ASSISTANT_STAND_IN = False
     company = uuid4()
     companies.there.add(company)
     ran = manage(
@@ -890,8 +911,9 @@ def test_with_a_real_model_the_owner_reply_agent_is_run_with_the_days_limit(
     assert ran.exit_code == 0, ran.output
     assert ran.output.splitlines() == [
         (
-            f"work: company {company}; agents close, invoice, lender, report, "
-            "inspection, owner_reply; model each agent's own; every 60 seconds"
+            f"work: company {company}; agents homeowner_assistant, close, "
+            "invoice, lender, report, inspection, owner_reply; model each "
+            "agent's own; every 60 seconds"
         )
     ]
     (built,) = kept
@@ -915,6 +937,39 @@ def test_with_a_real_model_the_owner_reply_agent_is_run_with_the_days_limit(
         ("draft_owner_replies", {"company": company, "limit": 1, "max_usd": "5.00"}),
         ("read_inspection_photographs", {"company": company, "max_usd": "5.00"}),
     ]
+
+
+def test_the_assistant_is_left_out_while_the_stand_in_answers_in_the_request(
+    companies: Companies, kept: list[Kept], marker_key: str, settings: Any
+) -> None:
+    """protects="Which way it runs" of
+    docs/specs/m4-3-homeowner-assistant.md: with a real model and
+    HA_ASSISTANT_STAND_IN on, the worker leaves the homeowner assistant out,
+    says so once and runs the others, so that no owner who was told that the
+    staff have their question is answered by a runner;
+    fails_when=the assistant is among the agents the worker runs, the line is
+    missing, said twice or another, another agent is left out, or the
+    assistant's own model stands in the way of a worker that does not run it;
+    no_claim=the worker's dealings with Temporal are a class of the test's.
+    """
+    settings.ASSISTANT_STAND_IN = True
+    settings.HOMEOWNER_ASSISTANT_MODEL = "stand-in"
+    company = uuid4()
+    companies.there.add(company)
+    ran = manage("work", "--company", str(company), "--max-usd-a-day", "5")
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines() == [
+        ANSWERED_IN_THE_REQUEST,
+        (
+            f"work: company {company}; agents close, invoice, lender, report, "
+            "inspection, owner_reply; model each agent's own; every 15 seconds"
+        ),
+    ]
+    (built,) = kept
+    assert built.handed["work"].agents == AGENT_NAMES[1:]
+    # The stand-in's own worker says the other line and not this one.
+    stand_in = asked_for(options(company=A_COMPANY, model="stand-in"))
+    assert ANSWERED_IN_THE_REQUEST not in stand_in.left_out
 
 
 def test_the_command_takes_every_value_as_text() -> None:

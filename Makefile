@@ -227,6 +227,23 @@ eval-inspection-agent: build
 eval-owner-reply-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_owner_reply_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
 
+# Calls the model and spends money, as the target above does, from the same
+# key, the same spend ledger and under the same limit. It runs the
+# homeowner assistant on one set of its golden file (dev, test or
+# holdout-a), which `make homeowner-assistant-golden` writes beside the
+# world (docs/specs/m4-3-homeowner-assistant.md): for each case it sends
+# the question, the sections in force of its association's documents and,
+# where the case has them, the figures of a home's account, checks the
+# reply as the runner checks one, and grades it. It needs no database. The
+# questions and the documents are made up. It refuses every run while no
+# hash is pinned for the golden file. LIMIT=1, for SET=dev alone, takes the
+# first case of the set and no more: it is how the first live call is
+# tried. The target sets no default for SET or MAX_USD. Nothing in `make
+# check` runs it.
+.PHONY: eval-homeowner-assistant
+eval-homeowner-assistant: build
+	$(COMPOSE) run --rm server uv run manage.py eval_homeowner_assistant --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
+
 # Calls the model and spends money, as the five targets above do, from the
 # same key, the same spend ledger and under the same limit. It runs the
 # repair of the Owner reply agent on one set of the repair file

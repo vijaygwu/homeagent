@@ -28,6 +28,7 @@ from types import TracebackType
 from typing import Any, Self
 from uuid import UUID
 
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import close_old_connections
@@ -64,8 +65,22 @@ class AgentRow:
     record: str = ""
 
 
-# In the order a pass calls them.
+# The one agent whose real model is left out while a setting is on.
+HOMEOWNER_ASSISTANT = "homeowner_assistant"
+
+# In the order a pass calls them. The homeowner assistant is the first,
+# since a person is waiting. It is handed no limit: its command holds how
+# many questions a pass calls for.
 AGENTS: tuple[AgentRow, ...] = (
+    AgentRow(
+        HOMEOWNER_ASSISTANT,
+        "answer_owner_questions",
+        calls_model=True,
+        takes_batch=False,
+        refuses_stand_in=True,
+        setting="HOMEOWNER_ASSISTANT_MODEL",
+        record="homeowner_assistant_runs_record",
+    ),
     AgentRow("close", "prepare_closes", calls_model=False, takes_batch=True),
     AgentRow(
         "invoice",
@@ -132,6 +147,19 @@ def why_not_with_the_stand_in(row: AgentRow, folder: Path | None) -> str | None:
         return (
             f"work: {row.name} is not run: the stand-in knows only a world's "
             "pictures, and no --dir was given"
+        )
+    return None
+
+
+def why_not_with_a_real_model(row: AgentRow) -> str | None:
+    """Why an agent is left out with a real model, as the worker says it
+    when it starts, or None where the agent is run. The homeowner
+    assistant's command does not start while the stand-in answers inside the
+    request."""
+    if row.name == HOMEOWNER_ASSISTANT and settings.ASSISTANT_STAND_IN:
+        return (
+            f"work: {row.name} is not run: HA_ASSISTANT_STAND_IN is on, and the "
+            "stand-in reads each question as it is asked"
         )
     return None
 

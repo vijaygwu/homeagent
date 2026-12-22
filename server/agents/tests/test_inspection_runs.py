@@ -196,11 +196,11 @@ def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
     `test_owner_reply_runs.py`'s.
     """
     assert RUN_KINDS[3] == KIND
-    assert len(RUN_KINDS) == 5
+    assert len(RUN_KINDS) == 6
     assert get_args(RunKind) == RUN_KINDS
     tasks = get_args(RunTask)
     assert tasks[18:20] == ("read_photograph", "propose_finding")
-    assert len(tasks) == len(set(tasks)) == 25
+    assert len(tasks) == len(set(tasks)) == 29
     outcomes = get_args(RunOutcome)
     assert set(PHOTOGRAPH_STATES) <= set(outcomes)
     assert PHOTOGRAPH_STATES == (
@@ -210,7 +210,7 @@ def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
         "nothing_found",
         "not_read",
     )
-    assert len(outcomes) == len(set(outcomes)) == 14
+    assert len(outcomes) == len(set(outcomes)) == 17
     assert list(RunPhotographTriggerOut.model_fields) == [
         "kind",
         "association",
@@ -224,7 +224,7 @@ def test_the_fourth_kind_of_run_and_the_names_it_gained() -> None:
     )
     shapes = get_args(AgentRunDetailOut.model_fields["trigger"].annotation)
     assert RunPhotographTriggerOut in shapes
-    assert len(shapes) == 5
+    assert len(shapes) == 6
 
 
 # --- A run for each reading that proposed or needs a person -------------------------
@@ -813,8 +813,12 @@ def test_the_list_asks_the_same_for_two_readings_as_for_fifty(world: World) -> N
         assert "photograph_look" in inputs
         assert "inspection_finding" in inputs
         assert "record_inspection_finding" in inputs
+        # The Homeowner assistant's readings, of which this world holds
+        # none, are read with their home as well, by a statement of theirs.
+        (of_questions,) = [s for s in statements if 'FROM "assistant_reading"' in s]
+        of_readings = [sql for sql in statements if sql != of_questions]
         for table in ("inspection_round", "inspection_photograph", "unit"):
-            assert sum(f'JOIN "{table}"' in sql for sql in statements) == 1, table
+            assert sum(f'JOIN "{table}"' in sql for sql in of_readings) == 1, table
         changing = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
         written = [
             sql for sql in statements if sql.lstrip().upper().startswith(changing)

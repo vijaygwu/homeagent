@@ -72,7 +72,7 @@ from tenancy.context import set_company
 RECORDS = "/api/agent-records"
 KIND = "photograph_reading"
 FEBRUARY, MARCH = "2025-02-12", "2025-03-12"
-# The twelve counts of an item, written out here, in the order of the
+# The fourteen counts of an item, written out here, in the order of the
 # card's rows, and the five of them that are this agent's alone.
 COUNTS = (
     "waiting",
@@ -87,11 +87,14 @@ COUNTS = (
     "closings_waiting",
     "closings_as_proposed",
     "closings_rejected",
+    "posted_alone",
+    "person_asked",
 )
-ITS_OWN = COUNTS[7:]
+ITS_OWN = COUNTS[7:12]
 ITEM_NAMES = ["kind", "name", *COUNTS]
 # The card with no row: noughts, and null for the three counts its record
-# cannot tell apart or has no place for.
+# cannot tell apart or has no place for and for the two of the Homeowner
+# assistant's card.
 NOTHING: dict[str, int | None] = {
     "waiting": 0,
     "as_proposed": 0,
@@ -105,6 +108,8 @@ NOTHING: dict[str, int | None] = {
     "closings_waiting": 0,
     "closings_as_proposed": 0,
     "closings_rejected": 0,
+    "posted_alone": None,
+    "person_asked": None,
 }
 # What one call of `rows_in_every_state` adds to the card, written out
 # beside the rows it makes. Each count is another number than every other
@@ -131,12 +136,14 @@ MADE: dict[str, int | None] = {
     "closings_waiting": 3,
     "closings_as_proposed": 2,
     "closings_rejected": 1,
+    "posted_alone": None,
+    "person_asked": None,
 }
 
 
 def records(client: ApiClient) -> list[dict[str, Any]]:
     """The reading, which must answer 200 with one item for each of the
-    six kinds, each with its fourteen names in their order."""
+    seven kinds, each with its sixteen names in their order."""
     response = client.get(RECORDS)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -149,6 +156,7 @@ def records(client: ApiClient) -> list[dict[str, Any]]:
         "close_preparation",
         "photograph_reading",
         "owner_reply_draft",
+        "assistant_reading",
     ]
     for item in items:
         assert list(item) == ITEM_NAMES, item
@@ -334,7 +342,7 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     no_claim=the readings are logged as the runner logs them, by the
     system actor, for the fixture's agent: nothing is said of what a model
     read. The card holds no rate, no percentage and no figure of an eval,
-    and none is looked for beyond its fourteen names.
+    and none is looked for beyond its sixteen names.
     """
     company = world.company
     record_rule(world, LAWN)
@@ -342,7 +350,7 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     february, march = start_round(world, FEBRUARY), start_round(world, MARCH)
     client = world.client("read_only")
     before = records(client)
-    # The fixture holds no reading: noughts, and the three nulls.
+    # The fixture holds no reading: noughts, and the five nulls.
     assert card(client) == NOTHING == counted_row_by_row()
     assert list(AgentRecordOut.model_fields) == ITEM_NAMES
     set_company(company.id)
@@ -353,11 +361,11 @@ def test_the_cards_counts_are_the_rows(world: World) -> None:
     assert card(client) == MADE
     after = records(client)
     assert after[4] == {"kind": KIND, "name": "Inspection agent", **MADE}
-    # The five other agents' cards are as they were, and hold none of the
+    # The six other agents' cards are as they were, and hold none of the
     # five counts of this one.
     assert after[:4] == before[:4]
-    assert after[5] == before[5]
-    for item in (*after[:4], after[5]):
+    assert after[5:] == before[5:]
+    for item in (*after[:4], *after[5:]):
         for count in ITS_OWN:
             assert item[count] is None, (item["kind"], count)
     # The function is the endpoint's, with nothing between them.
@@ -424,7 +432,7 @@ def test_the_card_is_named_fenced_and_asks_three_times(
     fails_when=the card's kind is not the fifth of `RECORD_KINDS`; its name
     is not the runner's own, in a company with readings, in one whose
     readings were logged for another agent, or in one with no row; a
-    company with no row reads anything but noughts and the three nulls; a
+    company with no row reads anything but noughts and the five nulls; a
     reading, a finding or a closing of one company is in a count of the
     other; the reading sends another number than three statements that
     name a table of this agent, one for each of the readings, the findings
@@ -434,7 +442,7 @@ def test_the_card_is_named_fenced_and_asks_three_times(
     than the session's, takes a lock, or leaves another row or another
     audit entry behind;
     no_claim=how long a statement takes on more rows than these. That the
-    whole reading sends at most ten statements that name a table of an
+    whole reading sends at most eleven statements that name a table of an
     agent or `proposal` is held by `test_records_api.py`, with the four
     agents' rows before this one's.
     """
@@ -449,10 +457,10 @@ def test_the_card_is_named_fenced_and_asks_three_times(
 
     # The names.
     assert RECORD_KINDS[4] == KIND
-    assert len(RECORD_KINDS) == 6
+    assert len(RECORD_KINDS) == 7
     assert RECORD_AGENT_NAMES[KIND] == AGENT_NAME == "Inspection agent"
     # A company made by `create_company` alone: the card is there, named,
-    # with noughts and the three nulls.
+    # with noughts and the five nulls.
     email = f"bare-{uuid4().hex[:12]}@example.com"
     create_company("Bare Company", email, PASSWORD)
     bare = ApiClient()

@@ -51,3 +51,14 @@ def log_reading(company_id: UUID, payload: dict[str, Any]) -> CommandOutcome:
         f"assistant-reading:{payload['question_id']}",
         Actor.system(company_id),
     )
+
+
+def create_the_agent(company_id: UUID, name: str) -> CommandOutcome:
+    """Create the assistant's agent of a company, for its runner. It is done
+    once for a company, so its key is the same each time."""
+    return execute(
+        "create_agent",
+        {"name": name},
+        "homeowner-assistant:create_agent",
+        Actor.system(company_id),
+    )

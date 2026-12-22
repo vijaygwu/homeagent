@@ -302,8 +302,8 @@ def test_every_recorded_history_replays_against_the_workflow() -> None:
     every history that was recorded of it (criterion 19; worker rule 9);
     fails_when=the folder of the histories does not hold
     `agents-pass-v1.json`, a file of it is no history of `AgentsPass`,
-    the first is not one pass of the six agents in the table's order, each
-    step an activity `call_agent` whose id is its agent's name, or the
+    the first is not one pass of the six agents there were when it was
+    recorded, in the table's order, each step an activity `call_agent` whose id is its agent's name, or the
     SDK's replay of any of them against the workflow reports a failure;
     no_claim=a replay holds which activities the workflow calls, by type
     and id, and in which order, and nothing of their arguments or
@@ -317,7 +317,10 @@ def test_every_recorded_history_replays_against_the_workflow() -> None:
         for event in first["events"]
         if event["eventType"] == "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED"
     ]
-    assert [step["activityId"] for step in scheduled] == list(AGENT_NAMES)
+    # The homeowner assistant, now the first, came after it was recorded:
+    # a pass's agents are an argument of the workflow.
+    assert AGENT_NAMES[0] == "homeowner_assistant"
+    assert [step["activityId"] for step in scheduled] == list(AGENT_NAMES[1:])
     assert {step["activityType"]["name"] for step in scheduled} == {"call_agent"}
     assert {step["retryPolicy"]["maximumAttempts"] for step in scheduled} == {1}
     assert {step["startToCloseTimeout"] for step in scheduled} == {"7200s"}
@@ -521,7 +524,7 @@ def test_the_schedule_is_what_the_spec_says_and_starts_no_pass_while_one_runs(
 
     async def scene() -> None:
         # The four agents the stand-in runs with no folder.
-        agents = AGENT_NAMES[:4]
+        agents = AGENT_NAMES[1:5]
         steps = Scripted(held={"close": threading.Event()})
         one = started(server, agents, interval=1, steps=steps)
         running = one.run()

@@ -167,32 +167,36 @@ def _last_with_a_result(run: dict[str, Any]) -> dict[str, Any] | None:
 
 def test_the_fifth_kind_of_run_and_the_names_it_gained() -> None:
     """protects=work rule 3 and the spec's section The Agents page: a
-    drafted reply to an owner's email is the fifth kind of run, the last,
+    drafted reply to an owner's email is the fifth kind of run,
     with five tasks of its own, the statuses of a drafted email as what a
     run can come to, and a trigger that holds the email and the
     association;
-    fails_when=`owner_reply_draft` is not the last of `RUN_KINDS` or not
-    in `RunKind`; the five tasks are not the last five of a step's tasks,
+    fails_when=`owner_reply_draft` is not the fifth of `RUN_KINDS` or not
+    in `RunKind`; the five tasks are not five of a step's tasks one after another,
     in the spec's order; a status of an owner's email other than `new` is
     no outcome of a run, or `replied` is not the one outcome this kind
     brought; the trigger of an owner's email holds another name than the
     five written out here, as a sender's line would be; or a run's detail
     cannot hold that trigger;
     no_claim=the names are read, and no request is made; that the screens
-    word each of them is held by the screens' tests.
+    word each of them is held by the screens' tests. The sixth kind, a
+    question the Homeowner assistant read
+    (docs/specs/m4-3-homeowner-assistant.md), stands after it with its
+    four tasks, its three outcomes and its trigger: those are
+    `test_assistant_runs.py`'s.
     """
-    assert RUN_KINDS[-1] == KIND
-    assert len(RUN_KINDS) == 5
+    assert RUN_KINDS[4] == KIND
+    assert len(RUN_KINDS) == 6
     assert get_args(RunKind) == RUN_KINDS
     tasks = get_args(RunTask)
-    assert tasks[-5:] == (
+    assert tasks[20:25] == (
         "read_documents",
         "read_account",
         "draft_reply",
         "propose_reply",
         "finalize_reply",
     )
-    assert len(tasks) == len(set(tasks)) == 25
+    assert len(tasks) == len(set(tasks)) == 29
     outcomes = get_args(RunOutcome)
     # A run is a draft, so its email is never `new`.
     assert OWNER_EMAIL_STATUSES == (
@@ -204,8 +208,8 @@ def test_the_fifth_kind_of_run_and_the_names_it_gained() -> None:
     )
     assert set(OWNER_EMAIL_STATUSES[1:]) <= set(outcomes)
     assert "new" not in outcomes
-    assert outcomes[-1] == "replied"
-    assert len(outcomes) == len(set(outcomes)) == 14
+    assert outcomes[13] == "replied"
+    assert len(outcomes) == len(set(outcomes)) == 17
     assert list(RunOwnerEmailTriggerOut.model_fields) == [
         "kind",
         "email_id",
@@ -218,7 +222,7 @@ def test_the_fifth_kind_of_run_and_the_names_it_gained() -> None:
     )
     shapes = get_args(AgentRunDetailOut.model_fields["trigger"].annotation)
     assert RunOwnerEmailTriggerOut in shapes
-    assert len(shapes) == 5
+    assert len(shapes) == 6
 
 
 # --- A run of each outcome ----------------------------------------------------------
@@ -639,7 +643,8 @@ def test_the_list_holds_a_run_of_every_kind_newest_first(world: World) -> None:
     kinds before it, newest first whichever agent it was;
     fails_when=a drafted reply is left out of the list or a kind before it
     is; the runs stand kind by kind and not by their times; or the kinds
-    the list holds are others than `RUN_KINDS`;
+    the list holds are others than the five before the last of
+    `RUN_KINDS`;
     no_claim=six runs: the fixture's three, a photograph's reading and two
     drafted replies logged as their runners log them, the reading between
     the two replies; what each kind's run holds is its own tests'.
@@ -671,8 +676,10 @@ def test_the_list_holds_a_run_of_every_kind_newest_first(world: World) -> None:
     ]
     started = [item["started_at"] for item in items]
     assert started == sorted(started, reverse=True)
-    # This world holds a run of each of the five kinds.
-    assert {item["kind"] for item in items} == set(RUN_KINDS)
+    # This world holds a run of each of the five kinds; the sixth is a
+    # question the Homeowner assistant read, and `test_assistant_runs.py`
+    # gives its world one.
+    assert {item["kind"] for item in items} == set(RUN_KINDS[:5])
     # Two to a page: every run once, in the order of the whole list.
     seen: list[str] = []
     cursor = None

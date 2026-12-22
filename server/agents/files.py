@@ -1,16 +1,15 @@
 """Where the agents keep what they write outside the database.
 
-Fourteen of these files are under docs/evals/, which git tracks: for each
-of the five agents that call a model, and for the eval of the Owner reply
+Sixteen of these files are under docs/evals/, which git tracks: for each
+of the six agents that call a model, and for the eval of the Owner reply
 agent's repair, the record of every run that spent money or a set, for the
 command and for a person; and the record of the tuning harness's runs, for
 its two commands and for a person (docs/specs/t2-a-tuning-harness.md).
-Eleven of the fourteen are there today: the repair eval's record of its
-runs, and the tuning harness's record and its page, are each written by a
-first live run, and are tracked from then. The rest are under var/, which
-git ignores: the spend ledger and its lock, which are one for all the
-agents and the harness, the results of each run of each eval, and the
-folder of each run of the harness.
+The homeowner assistant's record and its page are not there yet: each is
+written by a first live run, and is tracked from then. The rest are under
+var/, which git ignores: the spend ledger and its lock, which are one for
+all the agents and the harness, the results of each run of each eval, and
+the folder of each run of the harness.
 
 Under HA_TESTING none of them can be reached: a test hands in files of its
 own with `use_files`, so that no test writes to the tracked record or to
@@ -71,6 +70,13 @@ class AgentFiles:
     owner_reply_repair_runs_record: Path
     owner_reply_repair_runs_document: Path
     owner_reply_repair_eval_runs: Path
+    # The same three for the homeowner assistant, which answers owners'
+    # questions in the portal (docs/specs/m4-3-homeowner-assistant.md):
+    # docs/evals/homeowner-assistant-runs.jsonl,
+    # docs/evals/homeowner-assistant.md and var/evals/homeowner-assistant/.
+    homeowner_assistant_runs_record: Path
+    homeowner_assistant_runs_document: Path
+    homeowner_assistant_eval_runs: Path
     # The tuning harness's three: docs/evals/tuning-runs.jsonl, only ever
     # appended to, and only by the harness's two commands;
     # docs/evals/tuning.md, the same record for a person to read; and
@@ -84,8 +90,9 @@ class AgentFiles:
     @property
     def spend(self) -> SpendFiles:
         """The guard's files: one ledger, one lock, and the one list of the
-        tracked records: every agent's, the repair eval's, the sixth, and
-        the tuning harness's after it where it is set. Whichever command
+        tracked records: the first five agents', the repair eval's, the
+        sixth, the homeowner assistant's, the seventh, and the tuning
+        harness's after them where it is set. Whichever command
         builds a guard, it asks every one of them whether money was ever
         spent: a ledger that is missing is not started empty where a
         tuning run has spent money."""
@@ -96,6 +103,7 @@ class AgentFiles:
             self.inspection_runs_record,
             self.owner_reply_runs_record,
             self.owner_reply_repair_runs_record,
+            self.homeowner_assistant_runs_record,
         )
         if self.tuning_runs_record is not None:
             records = (*records, self.tuning_runs_record)
@@ -137,6 +145,15 @@ def repository_files() -> AgentFiles:
             REPO_ROOT / "docs" / "evals" / "owner-reply-repair.md"
         ),
         owner_reply_repair_eval_runs=REPO_ROOT / "var" / "evals" / "owner-reply-repair",
+        homeowner_assistant_runs_record=(
+            REPO_ROOT / "docs" / "evals" / "homeowner-assistant-runs.jsonl"
+        ),
+        homeowner_assistant_runs_document=(
+            REPO_ROOT / "docs" / "evals" / "homeowner-assistant.md"
+        ),
+        homeowner_assistant_eval_runs=(
+            REPO_ROOT / "var" / "evals" / "homeowner-assistant"
+        ),
         tuning_runs_record=REPO_ROOT / "docs" / "evals" / "tuning-runs.jsonl",
         tuning_runs_document=REPO_ROOT / "docs" / "evals" / "tuning.md",
         tuning_runs=REPO_ROOT / "var" / "tune",

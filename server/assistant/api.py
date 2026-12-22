@@ -34,6 +34,7 @@ from pydantic_core import PydanticCustomError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from assistant import shown
+from assistant.answering import answer_at_once
 from assistant.asking import ask, ask_for_a_person
 from assistant.commands.post_assistant_answer import AnswerPickPayload
 from assistant.models import MAX_QUESTION_LENGTH, AssistantAnswer, OwnerQuestion
@@ -239,8 +240,10 @@ def list_own_questions(
 )
 @decorate_view(csrf_protect, never_cache)
 def ask_a_question(request: PortalRequest, body: AskIn) -> Status[dict[str, Any]]:
-    """Ask the staff a question about a home the owner owns today. A home
-    that is not theirs answers 404, whether or not it exists."""
+    """Ask a question about a home the owner owns today. A home that is not
+    theirs answers 404, whether or not it exists. With the stand-in the
+    question is read before this answers, and is stored also where that
+    fails."""
     outcome = ask(request.auth, body.unit_id, body.text, body.press_id)
     if outcome.error_code in ("not_found", "not_the_askers_home"):
         return Status(404, _NOT_FOUND)
@@ -248,6 +251,7 @@ def ask_a_question(request: PortalRequest, body: AskIn) -> Status[dict[str, Any]
         return Status(409, {"error": str(outcome.error_code)})
     if outcome.outcome != "executed" or outcome.result is None:
         return Status(500, {"detail": "internal error"})
+    answer_at_once(request.auth.company_id, UUID(outcome.result["question_id"]))
     # Read as the list reads it. A press sent again after the home was sold
     # is answered from what was stored, and its question is not the
     # owner's to read any more.

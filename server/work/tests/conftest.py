@@ -45,6 +45,16 @@ def files(tmp_path: Path) -> Iterator[AgentFiles]:
         ),
         owner_reply_repair_runs_document=tmp_path / "docs" / "owner-reply-repair.md",
         owner_reply_repair_eval_runs=tmp_path / "var" / "evals" / "owner-reply-repair",
+        # The homeowner assistant's, under the test's own folder as well.
+        homeowner_assistant_runs_record=(
+            tmp_path / "docs" / "homeowner-assistant-runs.jsonl"
+        ),
+        homeowner_assistant_runs_document=(
+            tmp_path / "docs" / "homeowner-assistant.md"
+        ),
+        homeowner_assistant_eval_runs=(
+            tmp_path / "var" / "evals" / "homeowner-assistant"
+        ),
     )
     use_files(handed_in)
     yield handed_in
