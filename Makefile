@@ -274,8 +274,9 @@ eval-homeowner-assistant: build
 # MAX_USD=2, first with v2 and then with v3; it takes LIMIT=1 and is never
 # traced. test-2 is run once, with v3, and is refused where v2 had 27 or more of
 # the 30 cases of dev-2 right or a call of dev-2 cost more than 7 cents.
-# compare-2 is run once, with v2, after a pass of test-2, with 63 times the
-# dearest call of v2 on dev-2.
+# compare-2 is run once, with v2, after a pass of test-2, with MAX_USD=5, or what
+# is left of this agent's 28 dollars where that is less: a failed attempt counts
+# at its reservation, about 0.35.
 # Nothing in `make check` runs it.
 .PHONY: eval-architectural-request-agent
 eval-architectural-request-agent: build

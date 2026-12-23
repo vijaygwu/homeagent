@@ -10,7 +10,7 @@ No test of this file asks for a database.
 """
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from agents import architectural_request_eval, tracing
+from agents import architectural_request_eval, silence_words, tracing
 from agents import model as model_module
 from agents.architectural_request import documents_text, request_text
 from agents.architectural_request_eval import SECOND_FILE_VERSIONS
@@ -69,6 +69,12 @@ def made(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SecondWorld:
     monkeypatch.setattr(
         architectural_request_eval, "SECOND_CASES_MODULE", second.__name__
     )
+    # The check on needing approval may not be in this branch yet. No case here
+    # rests on it, and a test of its own takes it out.
+    if not hasattr(silence_words, "speaks_of_need"):
+        monkeypatch.setattr(
+            silence_words, "speaks_of_need", lambda quotation: False, raising=False
+        )
     folder = write_request_world(tmp_path / "world").folder
     golden = folder / "second-fixture.jsonl"
     world = SecondWorld(folder, golden, second.second_file())
@@ -91,9 +97,11 @@ def answers(
     set_name: str,
     changed: Mapping[str, Json] | None = None,
     usage: Json = USAGE,
+    failing: Sequence[str] = (),
 ) -> Answer:
     """Answers each request of a run with the right reading of its case, or with
-    what a test gives in its place."""
+    what a test gives in its place, or with an error 529 where the case is one of
+    `failing`."""
     by_text = {}
     for case in world.of_set(set_name):
         request = second.request_of_2(case)
@@ -103,6 +111,8 @@ def answers(
     def reply(request: httpx2.Request) -> httpx2.Response:
         sent = json.loads(request.read())
         case = by_text[sent["system"][1]["text"], sent["messages"][0]["content"]]
+        if case["id"] in failing:
+            return httpx2.Response(529, json={"type": "error"})
         right = second.right_reading_2(case).model_dump(mode="json")
         return message((changed or {}).get(case["id"], right), usage=usage)
 
@@ -174,7 +184,7 @@ def test_a_set_of_the_second_file_names_its_text_and_no_other_set_takes_one(
     assert first.exit_code == 1 and "invalid choice: 'v1'" in first.output
     assert api.requests == [] and record_of(files) == []
     for prompt, instructions in ((V2, INSTRUCTIONS_V2), (V3, INSTRUCTIONS_V3)):
-        tune(made, api, prompt)
+        tune(made, api, prompt, missed=10)
         sent = json.loads(api.bodies[-1])
         assert sent["system"][0]["text"] == instructions
         assert record_of(files)[-1]["prompt_version"] == prompt["--prompt"]
@@ -329,9 +339,10 @@ def test_version_2_with_27_of_30_right_stops_the_builder(
     ran = tune(made, api, V2, missed=missed)
     told = f"STOP: version 2 has {30 - missed} of the 30 cases of dev-2 right"
     assert (told in ran.output) is not is_open
-    later = tune(made, api, V3)
-    assert "STOP" not in later.output
     before, asked = record_of(files), len(api.requests)
+    api.replies = [answers(made, "dev-2")]
+    later = run(made, "dev-2", **V3)
+    assert (later.exit_code == 0) is is_open and "STOP" not in later.output
     api.replies = [answers(made, "test-2")]
     ran = run(made, "test-2", **V3, **ENOUGH)
     assert (ran.exit_code == 0) is is_open, ran.output
@@ -343,25 +354,221 @@ def test_version_2_with_27_of_30_right_stops_the_builder(
 def test_a_call_over_seven_cents_stops_the_builder(
     made: SecondWorld, files: AgentFiles, api: CannedTransport
 ) -> None:
-    """protects=a call of `dev-2` over 7 cents is said by the run, whole or under
-    `--limit`, and closes `test-2` after a whole one;
+    """protects=a call of `dev-2` over 7 cents is said by a whole run and closes
+    `test-2`;
     fails_when=it goes unsaid, or `test-2` opens;
-    no_claim=a run under `--limit` leaves nothing in the record to hold it by.
+    no_claim=a run that is not whole is the test below.
     """
     dear = {**USAGE, "output_tokens": 2_500}
     dearest = CALL_MICRO + (2_500 - 400) * 20
     assert dearest == 74_200
     tune(made, api, V2, missed=10)
-    api.replies = [answers(made, "dev-2", usage=dear)]
-    ran = run(made, "dev-2", **V3, **{"--limit": "1"})
-    assert ran.exit_code == 0, ran.output
-    assert "STOP: a call of this run cost 0.074200" in ran.output
     ran = tune(made, api, V3, usage=dear)
     assert "STOP: the dearest call of run" in ran.output
     assert record_of(files)[-1]["dearest_call_microusd"] == dearest
     refused = run(made, "test-2", **V3, **{"--max-usd": "20"})
     assert refused.exit_code == 1
     assert "the builder stops and brings a new price" in refused.output
+
+
+@pytest.mark.parametrize(
+    ("prompt", "options"),
+    [(V3, {"--limit": "1"}), (V2, {"--limit": "1"}), (V3, {"--max-usd": "1.2"})],
+)
+def test_a_call_over_seven_cents_in_a_run_that_is_not_whole_is_kept(
+    made: SecondWorld,
+    files: AgentFiles,
+    api: CannedTransport,
+    prompt: Mapping[str, str],
+    options: Mapping[str, str],
+) -> None:
+    """protects=the dearest call of a run of `dev-2` that stopped or was made under
+    `--limit` stands in the record, and one over 7 cents closes `dev-2` for the
+    later text and `test-2`, as one of a whole run does;
+    fails_when=such a run leaves nothing to refuse by, or its line stands for a
+    completed run;
+    no_claim=a run that is killed writes no line: the ledger alone has its calls.
+    """
+    tune(made, api, V2, missed=10)
+    tune(made, api, V3)
+    api.replies = [answers(made, "dev-2", usage={**USAGE, "output_tokens": 2_500})]
+    ran = run(made, "dev-2", **prompt, **options)
+    assert "STOP: the dearest call of run" in ran.output, ran.output
+    line = record_of(files)[-1]
+    assert (line["event"], line["dearest_call_microusd"]) == ("ended", 74_200)
+    assert "classes" not in line and 0 < line["reached"] < 30
+    page = files.architectural_request_runs_document.read_text()
+    assert f"- It ended after {line['reached']} cases. Dearest settled" in page
+    before, asked = record_of(files), len(api.requests)
+    for set_name in ("dev-2", "test-2"):
+        refused = run(made, set_name, **V3, **{"--max-usd": "20"})
+        assert refused.exit_code == 1
+        assert "the builder stops and brings a new price" in refused.output
+    assert record_of(files) == before and len(api.requests) == asked
+
+
+def test_calls_that_failed_never_speak_for_the_later_text(
+    made: SecondWorld, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=calls that brought no reply are no evidence: five errors 529 of
+    version 2 on `compare-2`, with everything else right, show nothing for the
+    later text, and the run says how many there were; on `dev-2` they count
+    towards the 27 that say the cases are too easy;
+    fails_when=a failed call counts as a case version 2 has wrong;
+    no_claim=a reply that came and was no answer is still not right.
+    """
+    tune(made, api, V2, missed=10)
+    tune(made, api, V3)
+    api.replies = [answers(made, "test-2")]
+    assert run(made, "test-2", **V3, **ENOUGH).exit_code == 0
+    assert record_of(files)[-1]["failed_calls"] == []
+    failing = [case["id"] for case in made.of_set("compare-2")[:5]]
+    api.replies = [answers(made, "compare-2", failing=failing)]
+    ran = run(made, "compare-2", **V2, **ENOUGH)
+    assert ran.exit_code == 0, ran.output
+    last = record_of(files)[-1]
+    assert last["failed_calls"] == failing
+    assert last["comparison"]["better"] is False
+    assert last["comparison"]["all"]["only_new"] == 0
+    said = "cases whose call failed: 0 of the later version and 5 of version 2"
+    assert said in ran.output
+    page = files.architectural_request_runs_document.read_text()
+    assert f"- C{said[1:]}" in page
+
+
+def test_failed_calls_of_version_2_on_dev_2_count_towards_too_easy(
+    made: SecondWorld, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=24 right and 3 failed calls of version 2 stop the builder as 27
+    right do;
+    fails_when=errors of the provider make the cases look hard enough;
+    no_claim=26 is the record's test.
+    """
+    cases = [case["id"] for case in made.of_set("dev-2")]
+    api.replies = [
+        answers(made, "dev-2", missing_some(made, "dev-2", 3), failing=cases[-3:])
+    ]
+    ran = run(made, "dev-2", **V2, **ENOUGH)
+    assert "STOP: version 2 has 24 of the 30 cases of dev-2 right, and 3 whose" in (
+        ran.output
+    )
+    refused = run(made, "dev-2", **V3)
+    assert refused.exit_code == 1 and "too easy" in refused.output
+
+
+# --- The same checks ------------------------------------------------------------------
+
+
+def test_every_run_of_a_measurement_is_made_with_the_same_checks(
+    made: SecondWorld,
+    files: AgentFiles,
+    api: CannedTransport,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=each opening line of the second file holds the digest of the
+    checks, and a run made after they changed is refused: the later text on
+    `dev-2`, `test-2` where either of the two runs of `dev-2` had others, and
+    `compare-2` where `test-2` had;
+    fails_when=two runs that differ in more than the instructions are compared;
+    no_claim=what a model is sent is held by the hashes of the text and the file.
+    """
+
+    def with_checks(digest: str) -> None:
+        monkeypatch.setattr(architectural_request_eval, "checks_sha256", lambda: digest)
+
+    def refused(set_name: str, prompt: Mapping[str, str], words: str) -> None:
+        before = record_of(files)
+        ran = run(made, set_name, **prompt, **ENOUGH)
+        assert ran.exit_code == 1 and words in ran.output, ran.output
+        assert record_of(files) == before
+
+    own = architectural_request_eval.checks_sha256()
+    tune(made, api, V2, missed=10)
+    assert [line["checks_sha256"] for line in record_of(files)] == [own, own]
+    with_checks("f" * 64)
+    refused("dev-2", V3, "only with other checks than the code has now")
+    tune(made, api, V2, missed=10)
+    tune(made, api, V3)
+    with_checks(own)
+    # Version 2 has a run with these checks, and version 3 has none.
+    refused("test-2", V3, "and with the checks as they are now")
+    tune(made, api, V3)
+    with_checks("9" * 64)
+    refused("test-2", V3, "only with other checks than the code has now")
+    with_checks(own)
+    api.replies = [answers(made, "test-2")]
+    assert run(made, "test-2", **V3, **ENOUGH).exit_code == 0
+    opened = [line for line in record_of(files) if line.get("event") == "opened"]
+    assert [line["checks_sha256"] for line in opened] == [own]
+    with_checks("f" * 64)
+    refused("compare-2", V2, "was made with other checks than the code has now")
+
+
+def test_the_digest_moves_with_each_file_of_the_checks(tmp_path: Path) -> None:
+    """protects=a change of any file that makes a reading or grades it is seen;
+    fails_when=a file of the list is not read, or one is not there;
+    no_claim=that the list is whole is a person's to see.
+    """
+    names = architectural_request_eval.CHECK_FILES
+    for name in names:
+        source = Path(architectural_request_eval.__file__).parent / name
+        (tmp_path / name).write_bytes(source.read_bytes())
+    digest = architectural_request_eval.checks_sha256
+    assert digest(tmp_path) == digest()
+    seen = {digest()}
+    for name in names:
+        kept = (tmp_path / name).read_bytes()
+        (tmp_path / name).write_bytes(kept + b"#\n")
+        seen.add(digest(tmp_path))
+        (tmp_path / name).write_bytes(kept)
+    assert len(seen) == len(names) + 1 == 9
+
+
+def test_no_run_is_made_without_the_check_on_needing_approval(
+    made: SecondWorld,
+    files: AgentFiles,
+    api: CannedTransport,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=the second file is measured with `speaks_of_need` in the code, or not
+    at all;
+    fails_when=a run starts on a branch that has not got it;
+    no_claim=what that check does is its own tests'.
+    """
+    monkeypatch.delattr(silence_words, "speaks_of_need")
+    for set_name in ("dev-2", "test-2", "compare-2"):
+        refused = run(made, set_name, **V2, **ENOUGH)
+        assert refused.exit_code == 1
+        assert "the check speaks_of_need is not in" in refused.output
+    assert api.requests == [] and record_of(files) == []
+
+
+@pytest.mark.parametrize("options", [{}, {"--limit": "1"}])
+def test_a_later_text_waits_on_dev_2_for_version_2(
+    made: SecondWorld,
+    files: AgentFiles,
+    api: CannedTransport,
+    options: Mapping[str, str],
+) -> None:
+    """protects=nothing is spent on version 3 before version 2 has completed `dev-2`
+    and said nothing against it, under `--limit` too;
+    fails_when=version 3 runs first, after a run of version 2 that did not
+    complete, or after a STOP;
+    no_claim=version 2 itself may be run again.
+    """
+
+    def refused(words: str) -> None:
+        before, asked = record_of(files), len(api.requests)
+        ran = run(made, "dev-2", **V3, **options)
+        assert ran.exit_code == 1 and words in ran.output, ran.output
+        assert record_of(files) == before and len(api.requests) == asked
+
+    refused("no completed live run of dev-2 with version 2")
+    api.replies = [answers(made, "dev-2")]
+    assert run(made, "dev-2", **V2, **{"--limit": "1"}).exit_code == 0
+    refused("no completed live run of dev-2 with version 2")
+    tune(made, api, V2)
+    refused("the cases are too easy")
 
 
 def test_test_2_needs_room_for_one_and_a_half_times_its_calls(
@@ -429,8 +636,9 @@ def test_dev_2_is_never_traced_and_takes_a_limit(
     api.replies = [answers(made, "dev-2")]
     ran = run(made, "dev-2", **V2, **{"--limit": "2"})
     assert ran.exit_code == 0, ran.output
-    (opened,) = record_of(files)
+    opened, ended = record_of(files)
     assert (opened["set"], opened["limit"]) == ("dev-2", 2)
+    assert (ended["event"], ended["reached"]) == ("ended", 2)
     tune(made, api, V2)
     assert (tracer.calls, tracer.closings) == ([], 0)
     for set_name in ("test-2", "compare-2"):
@@ -462,6 +670,61 @@ def test_a_set_that_is_not_whole_is_not_run(
         refused = run(made, set_name, **V3, **ENOUGH)
         assert f"{first['id']}: the agent's checks would not let" in refused.output
     assert api.requests == [] and record_of(files) == []
+
+
+def test_an_id_that_two_cases_have_keeps_a_set_from_being_run(
+    made: SecondWorld, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=each case is counted once: a set with an id twice is refused, though
+    its number of cases is right, and under `--limit` too;
+    fails_when=one result stands for two cases;
+    no_claim=none.
+    """
+    for set_name in ("dev-2", "test-2", "compare-2"):
+        first, other = made.of_set(set_name)[-2:]
+        made.write(
+            [
+                {**case, "id": first["id"]} if case is other else case
+                for case in made.cases
+            ]
+        )
+        limits: list[dict[str, str]] = [{}]
+        if set_name == "dev-2":
+            limits.append({"--limit": "1"})
+        for limit in limits:
+            refused = run(made, set_name, **V2, **ENOUGH, **limit)
+            assert refused.exit_code == 1
+            assert "cases with the id of another: 1" in refused.output
+    assert api.requests == [] and record_of(files) == []
+
+
+def test_a_run_that_lost_a_result_is_no_pass(
+    made: SecondWorld,
+    files: AgentFiles,
+    api: CannedTransport,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=a pass needs every case reached: with one result of 120 not there,
+    which every mark would let through, the run is not completed;
+    fails_when=it passes, or `compare-2` opens after it;
+    no_claim=none.
+    """
+    tune(made, api, V2, missed=10)
+    tune(made, api, V3)
+
+    def losing(path: Path, line: Json) -> None:
+        if line.get("case") != "test-2-120":
+            append_line(path, line)
+
+    monkeypatch.setattr(architectural_request_eval, "append_line", losing)
+    api.replies = [answers(made, "test-2")]
+    ran = run(made, "test-2", **V3, **ENOUGH)
+    assert ran.exit_code == 1, ran.output
+    assert "the results do not hold every case of the set" in ran.output
+    closing = record_of(files)[-1]
+    assert (closing["reached"], closing["cases"]) == (119, 120)
+    assert (closing["completed"], closing["passed"]) == (False, None)
+    assert "did not complete" in run(made, "compare-2", **V2).output
 
 
 def test_no_run_is_made_without_a_pin_or_without_the_writer(
@@ -549,9 +812,9 @@ def test_a_run_of_dev_opens_nothing_of_the_second_file(
         *("--golden", str(first.golden), "--model", MODEL),
     )
     assert ran.exit_code == 0, ran.output
-    tune(made, api, V3)
-    refused = run(made, "test-2", **V3, **ENOUGH)
-    assert "no completed live run of dev-2 with version 2" in refused.output
+    for set_name in ("dev-2", "test-2"):
+        refused = run(made, set_name, **V3, **ENOUGH)
+        assert "no completed live run of dev-2 with version 2" in refused.output
 
 
 def test_a_stopped_run_of_test_2_is_no_measurement(

@@ -39,6 +39,7 @@ Json = dict[str, Any]
 MODEL = "claude-opus-5-5"
 V2, V3, V4 = "a" * 64, "b" * 64, "c" * 64
 GOLDEN, OTHER_GOLDEN = "d" * 64, "e" * 64
+CHECKS, OTHER_CHECKS = "1" * 64, "2" * 64
 TOKENS = {"input": 1, "output": 2, "cache_read": 3, "cache_write": 4}
 
 
@@ -57,6 +58,8 @@ def dev_2(sha: str = V2, right: int = 20, **changed: Any) -> Json:
             f"dev-2-{at:03d}": RIGHT if at <= right else MISSED for at in range(1, 31)
         },
         "dearest_call_microusd": 50_000,
+        "checks_sha256": CHECKS,
+        "failed_calls": [],
         **changed,
     }
 
@@ -71,6 +74,7 @@ def measured(passed: bool | None = True, **changed: Any) -> list[Json]:
         "model": MODEL,
         "fixed_text_sha256": V3,
         "golden_sha256": GOLDEN,
+        "checks_sha256": CHECKS,
     }
     closed = {
         **opened,
@@ -78,6 +82,7 @@ def measured(passed: bool | None = True, **changed: Any) -> list[Json]:
         "completed": passed is not None,
         "passed": passed,
         "classes": {f"test-2-{at:03d}": RIGHT for at in range(1, 121)},
+        "failed_calls": [],
         **changed,
     }
     return [opened, closed]
@@ -89,6 +94,7 @@ def said(lines: list[Json], set_name: str, sha: str, **changed: str) -> str | No
         "fixed_text_sha256": sha,
         "golden_sha256": GOLDEN,
         "baseline_sha256": V2,
+        "checks_sha256": CHECKS,
         **changed,
     }
     return refusal_to_open_2(lines, set_name, **asked)
@@ -144,13 +150,54 @@ def test_cases_that_are_too_easy_close_test_2(right: int, is_open: bool) -> None
     assert why_to_stop_after_dev_2(lines[1], baseline_sha256=V2) == []
 
 
+@pytest.mark.parametrize(
+    ("right", "failed", "is_open"), [(24, 2, True), (24, 3, False), (0, 27, False)]
+)
+def test_a_failed_call_of_version_2_counts_as_right(
+    right: int, failed: int, is_open: bool
+) -> None:
+    """protects=a call that brought no reply does not make the cases look hard:
+    right and failed calls of version 2 together stop at 27;
+    fails_when=failed calls are left out of the sum, or 26 stops;
+    no_claim=a reply that was no answer counts as not right.
+    """
+    ids = [f"dev-2-{at:03d}" for at in range(31 - failed, 31)]
+    lines = [dev_2(right=right, failed_calls=ids), dev_2(V3, 30, failed_calls=ids)]
+    for set_name in ("dev-2", "test-2"):
+        assert (said(lines, set_name, V3) is None) is is_open
+    assert why_to_stop_after_dev_2(lines[1], baseline_sha256=V2) == []
+
+
+def test_a_later_text_waits_for_version_2_and_for_the_same_checks() -> None:
+    """protects=on `dev-2` version 2 is always open, and a later text waits for a
+    completed run of it with the checks of now that says nothing against it; and
+    `compare-2` asks for the checks `test-2` was made with;
+    fails_when=the order can be turned round, or another code is measured;
+    no_claim=that the later text's own run had these checks is asked by the eval.
+    """
+    ended = dev_2(event="ended", dearest_call_microusd=70_001)
+    for lines in ([], [ended], [dev_2(right=30)]):
+        assert said(lines, "dev-2", V2) is None
+        assert said(lines, "dev-2", V3) is not None
+    assert said([dev_2()], "dev-2", V3) is None
+    assert "more than the 0.070000" in str(said([dev_2(), ended], "dev-2", V3))
+    # A run with no digest is a run with other checks.
+    for own in (OTHER_CHECKS, None):
+        for set_name in ("dev-2", "test-2"):
+            refused = said([dev_2(checks_sha256=own)], set_name, V3)
+            assert "only with other checks" in str(refused)
+    refused = said(measured(), "compare-2", V2, checks_sha256=OTHER_CHECKS)
+    assert "was made with other checks" in str(refused)
+    refused = said(measured(failed_calls=None), "compare-2", V2)
+    assert "which of its calls failed" in str(refused)
+
+
 @pytest.mark.parametrize("sha", [V2, V3])
 def test_a_call_dearer_than_seven_cents_closes_test_2(sha: str) -> None:
     """protects=a call of `dev-2` over 7 cents, with either version, asks for a new
     price: the run says so and `test-2` is refused;
     fails_when=7 cents and a millionth opens it, or 7 cents does not;
-    no_claim=a run that did not reach its end writes no such number, and says it
-    when it ends.
+    no_claim=what a run that did not reach its end writes is the eval's test.
     """
     for dearest, is_open in ((70_000, True), (70_001, False)):
         lines = [dev_2(), dev_2(V3, 28)]

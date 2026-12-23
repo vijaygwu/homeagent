@@ -42,13 +42,23 @@ failed.
 are `dev-2` for tuning, `test-2`, the one measurement of a later text, and
 `compare-2`, 42 cases of `test-2` again, for the older text alone. A run of `dev`
 opens none of them, and a run of `dev-2` none of the first file's.
-`refusal_to_open_2` says what opens each: `test-2` waits for a run of `dev-2`
-with version 2 that did not have 27 or more of the 30 cases right, and stays shut
-after a run of `dev-2` with a call dearer than 7 cents; `compare-2` waits for a
-completed pass of `test-2`. A closing line of `test-2` and of `compare-2` holds
-every case's class, by its id, so that the two versions are compared from the
-record alone. A line that was written before there was a second file names a set
-of the first, and is read as it always was.
+`refusal_to_open_2` says what opens each: a later text on `dev-2`, and `test-2`,
+wait for a run of `dev-2` with version 2 that did not have 27 or more of the 30
+cases right, a failed call counted as right, and stay shut after a run of `dev-2`
+with a call dearer than 7 cents; `compare-2` waits for a completed pass of
+`test-2`. A closing line of `test-2` and of `compare-2` holds every case's class,
+by its id, and which of them had a call that failed, so that the two versions are
+compared from the record alone.
+
+Each opening line of a run on the second file holds `checks_sha256`, a digest of
+the code that makes a reading of a reply and grades it. Runs with another digest
+are no runs of the same measurement, and open nothing for one another. A run of
+`dev-2` that stops, or that is made under `--limit`, writes a line with the event
+`ended` in the place of a closing line: it is no completed run, and holds the
+dearest call it settled, which can close `test-2`.
+
+A line that was written before there was a second file names a set of the first,
+and is read as it always was.
 
 `docs/evals/architectural-request-agent.md` is the same record for a person
 to read. It is written again from the lines each time one is added. Its first
@@ -148,6 +158,8 @@ DEV_SETS = (DEV_SET, DEV_SET_2)
 # How many cases each of its two measured sets holds.
 MEASURED_SETS_2 = {TEST_SET_2: MEASURED_CASES_2, COMPARE_SET: COMPARED_CASES}
 MEASUREMENT = "measurement"
+# The event of the line a run of `dev-2` leaves that is not completed.
+ENDED = "ended"
 # The kind of the line a run of `read_architectural_requests` writes before
 # its first request.
 READINGS = "readings"
@@ -186,11 +198,12 @@ def append_tuning_opened(
     golden_sha256: str,
     limit: int | None,
     set_name: str = DEV_SET,
+    checks_sha256: str | None = None,
 ) -> None:
     """A live run of a tuning set is about to make its first request: `dev`,
     unless `set_name` is the second file's `dev-2`. `limit` is how many cases it
     takes where it runs under `--limit`, and such a run writes no closing
-    line."""
+    line. A run on the second file hands in the digest of its checks."""
     line: dict[str, Any] = {
         "kind": "tuning",
         "at": at,
@@ -203,6 +216,8 @@ def append_tuning_opened(
     }
     if limit is not None:
         line["limit"] = limit
+    if checks_sha256 is not None:
+        line["checks_sha256"] = checks_sha256
     append_line(path, line)
 
 
@@ -292,7 +307,9 @@ def comparison_of(whole: Comparison, plain: Comparison, *, new_run: str) -> Json
     """What the closing line of `compare-2` holds of the comparison: the run of
     `test-2` it is with, how many cases only one of the two versions has right,
     whether that shows the new one better, and the same counts without the cases
-    that ask for elevations, which decide nothing."""
+    that ask for elevations, which decide nothing. `failed_new` and `failed_old`
+    say in how many cases a call of the one or of the other failed; each such
+    case counts as right for the old version."""
     return {
         "with": new_run,
         "better": whole.better,
@@ -303,6 +320,8 @@ def comparison_of(whole: Comparison, plain: Comparison, *, new_run: str) -> Json
                 "only_new": one.only_new,
                 "only_old": one.only_old,
                 "neither": one.neither,
+                "failed_new": one.failed_new,
+                "failed_old": one.failed_old,
             }
             for name, one in (("all", whole), ("without_elevations", plain))
         },
@@ -324,28 +343,71 @@ def append_tuning_closed(
     tokens: Mapping[str, int],
     cost_microusd: int,
     set_name: str = DEV_SET,
+    checks_sha256: str | None = None,
+    failed_calls: Sequence[str] | None = None,
 ) -> None:
     """A live run of a tuning set reached the end of its set: every case with
     its class, the counts, and the run's dearest settled call by the ledger.
-    The set is `dev`, unless `set_name` is the second file's `dev-2`."""
+    The set is `dev`, unless `set_name` is the second file's `dev-2`, whose runs
+    hand in the digest of their checks and the ids of the cases whose call
+    failed too."""
+    line: Json = {
+        "kind": "tuning",
+        "event": "closed",
+        "at": at,
+        "run": run_id,
+        "set": set_name,
+        "model": model,
+        "prompt_version": prompt_version,
+        "fixed_text_sha256": fixed_text_sha256,
+        "golden_sha256": golden_sha256,
+        "cases": result.cases,
+        "classes": dict(classes),
+        "counts": dict(result.counts),
+        "numbers": numbers_of(result),
+        "dearest_call_microusd": dearest_call_microusd,
+        "tokens": dict(tokens),
+        "cost_microusd": cost_microusd,
+    }
+    if checks_sha256 is not None:
+        line["checks_sha256"] = checks_sha256
+    if failed_calls is not None:
+        line["failed_calls"] = list(failed_calls)
+    append_line(path, line)
+
+
+def append_tuning_ended(
+    path: Path,
+    *,
+    at: str,
+    run_id: str,
+    model: str,
+    prompt_version: str,
+    fixed_text_sha256: str,
+    golden_sha256: str,
+    checks_sha256: str,
+    reached: int,
+    dearest_call_microusd: int,
+    cost_microusd: int,
+) -> None:
+    """A live run of `dev-2` ended that is no completed one: it stopped, or was
+    made under `--limit`. The line opens nothing. It holds the dearest call the
+    run settled, so that a call that cost too much is not forgotten."""
     append_line(
         path,
         {
             "kind": "tuning",
-            "event": "closed",
+            "event": ENDED,
             "at": at,
             "run": run_id,
-            "set": set_name,
+            "set": DEV_SET_2,
             "model": model,
             "prompt_version": prompt_version,
             "fixed_text_sha256": fixed_text_sha256,
             "golden_sha256": golden_sha256,
-            "cases": result.cases,
-            "classes": dict(classes),
-            "counts": dict(result.counts),
-            "numbers": numbers_of(result),
+            "checks_sha256": checks_sha256,
+            "reached": reached,
             "dearest_call_microusd": dearest_call_microusd,
-            "tokens": dict(tokens),
             "cost_microusd": cost_microusd,
         },
     )
@@ -361,23 +423,25 @@ def append_measurement_opened(
     prompt_version: str,
     fixed_text_sha256: str,
     golden_sha256: str,
+    checks_sha256: str | None = None,
 ) -> None:
     """A run on a set of 120 cases is about to do something with the set.
-    From this line on the set is spent, whatever happens next."""
-    append_line(
-        path,
-        {
-            "kind": MEASUREMENT,
-            "event": "opened",
-            "at": at,
-            "run": run_id,
-            "set": set_name,
-            "model": model,
-            "prompt_version": prompt_version,
-            "fixed_text_sha256": fixed_text_sha256,
-            "golden_sha256": golden_sha256,
-        },
-    )
+    From this line on the set is spent, whatever happens next. A run on the
+    second file hands in the digest of its checks."""
+    line: Json = {
+        "kind": MEASUREMENT,
+        "event": "opened",
+        "at": at,
+        "run": run_id,
+        "set": set_name,
+        "model": model,
+        "prompt_version": prompt_version,
+        "fixed_text_sha256": fixed_text_sha256,
+        "golden_sha256": golden_sha256,
+    }
+    if checks_sha256 is not None:
+        line["checks_sha256"] = checks_sha256
+    append_line(path, line)
 
 
 def append_measurement_closed(
@@ -393,13 +457,15 @@ def append_measurement_closed(
     cost_microusd: int,
     classes: Mapping[str, str] | None = None,
     comparison: Json | None = None,
+    failed_calls: Sequence[str] | None = None,
 ) -> None:
     """A run on a set of 120 cases ended. One that reached the end of its set
     is `completed` and passed or failed. One that stopped before is not: its
     line says how far it got, and it is no measurement, passed or failed.
 
     A run on a measured set of the second file hands in `classes`, every case it
-    reached with its class; one on `compare-2` its `comparison` too, where it
+    reached with its class, and `failed_calls`, the ids of those whose call
+    failed, which is not the same as a reply that was no answer; one on `compare-2` its `comparison` too, where it
     reached its end, and `passed` is then None: that set is held to no mark."""
     line = {
         "kind": opening["kind"],
@@ -418,6 +484,8 @@ def append_measurement_closed(
     }
     if classes is not None:
         line["classes"] = dict(classes)
+    if failed_calls is not None:
+        line["failed_calls"] = list(failed_calls)
     if comparison is not None and completed:
         line["comparison"] = comparison
     append_line(path, line)
@@ -458,13 +526,15 @@ def last_completed_dev_run(
     fixed_text_sha256: str,
     golden_sha256: str,
     dev_set: str = DEV_SET,
+    checks_sha256: str | None = None,
 ) -> Json | None:
     """The closing line of the latest completed live run of `dev` with a
     model, a fixed text and a golden file, the last two by their hashes, or
     None when the record shows none. A run that did not reach its closing
     line is not completed, and neither is a run under `--limit`, which writes
     none. `dev_set` names the second file's `dev-2` in the place of `dev`: a run
-    of the one never stands for a run of the other."""
+    of the one never stands for a run of the other. Where `checks_sha256` is
+    given, a run with other checks is none."""
     completed = None
     for line in lines:
         if (
@@ -473,6 +543,7 @@ def last_completed_dev_run(
             and line.get("model") == model
             and line.get("fixed_text_sha256") == fixed_text_sha256
             and line.get("golden_sha256") == golden_sha256
+            and checks_sha256 in (None, line.get("checks_sha256"))
         ):
             completed = line
     return completed
@@ -556,17 +627,25 @@ def right_cases(closing: Json) -> int:
 
 
 def why_to_stop_after_dev_2(closing: Json, *, baseline_sha256: str) -> list[str]:
-    """What a completed run of `dev-2` says against spending more, each as one
-    line that a person can read alone; none where it says nothing. The spec has
-    two such rules: version 2 already has 27 or more of the 30 cases right, so
-    that the cases are too easy; and a call cost more than 7 cents."""
+    """What a run of `dev-2` says against spending more, each as one line that a
+    person can read alone; none where it says nothing. The spec has two such
+    rules: version 2 already has 27 or more of the 30 cases right, so that the
+    cases are too easy; and a call cost more than 7 cents. A call that failed
+    shows nothing of version 2, and so counts as a case it has right. A run that
+    is not completed is held to the second rule alone."""
     said = []
-    if closing.get("fixed_text_sha256") == baseline_sha256:
+    if (
+        closing.get("event") != ENDED
+        and closing.get("fixed_text_sha256") == baseline_sha256
+    ):
         right = right_cases(closing)
-        if right >= TOO_EASY:
+        failed = len(closing.get("failed_calls") or [])
+        if right + failed >= TOO_EASY:
+            beside = f", and {failed} whose call failed" if failed else ""
             said.append(
                 f"version 2 has {right} of the {closing['cases']} cases of "
-                f"{DEV_SET_2} right, run {closing['run']}, and {TOO_EASY} or more "
+                f"{DEV_SET_2} right{beside}, run {closing['run']}, and {TOO_EASY} "
+                "or more "
                 "say that the cases are too easy: nothing more is spent until the "
                 f"founder has seen it, and {TEST_SET_2} is not opened"
             )
@@ -590,24 +669,48 @@ def refusal_to_open_2(
     fixed_text_sha256: str,
     golden_sha256: str,
     baseline_sha256: str,
+    checks_sha256: str,
 ) -> str | None:
-    """Why a run on `test-2` or `compare-2` may not be made now, or None when it
-    may. `baseline_sha256` is the fixed text of version 2, the one in use. That
-    the text of the run itself has completed a run of `dev-2` is asked beside
-    this, as it is for a set of the first file.
+    """Why a live run on a set of the second file may not be made now, or None
+    when it may. `baseline_sha256` is the fixed text of version 2, the one in use,
+    and `checks_sha256` the digest of the checks as the code has them now. That
+    the text of a run on `test-2` or `compare-2` has itself completed a run of
+    `dev-2` with these checks is asked beside this, as it is for a set of the
+    first file.
+
+    `dev-2` is open for version 2. A later text waits there, under `--limit` too,
+    for what `test-2` waits for: a completed run of version 2 that says nothing
+    against spending more.
 
     No line of the record and no option lifts either of the two rules of
     `why_to_stop_after_dev_2`: what the founder decides then is a change of this
     code, in the open."""
+    if set_name == DEV_SET_2:
+        if fixed_text_sha256 == baseline_sha256:
+            return None
+        return _refusal_after_version_2(
+            lines,
+            set_name,
+            model=model,
+            golden_sha256=golden_sha256,
+            baseline_sha256=baseline_sha256,
+            checks_sha256=checks_sha256,
+        )
     if lines_of_set(lines, set_name):
         return f"{set_name} is spent: it is run once, and the record holds a line of it"
     if set_name == TEST_SET_2:
-        return _refusal_of_test_2(
+        if fixed_text_sha256 == baseline_sha256:
+            return (
+                f"{TEST_SET_2} is the measurement of a later text than version 2, "
+                "and is run once: version 2 is not run on it"
+            )
+        return _refusal_after_version_2(
             lines,
+            set_name,
             model=model,
-            fixed_text_sha256=fixed_text_sha256,
             golden_sha256=golden_sha256,
             baseline_sha256=baseline_sha256,
+            checks_sha256=checks_sha256,
         )
     measurement = measurement_of(lines, TEST_SET_2)
     if measurement is None:
@@ -641,50 +744,69 @@ def refusal_to_open_2(
                 f"{name.replace('_sha256', ' file')}: only the instructions may "
                 "differ between the two"
             )
+    if measurement.get("checks_sha256") != checks_sha256:
+        return (
+            f"run {run} on {TEST_SET_2} was made with other checks than the code "
+            "has now: only the instructions may differ between the two"
+        )
     classes = closing.get("classes")
-    if not isinstance(classes, dict) or len(classes) != MEASURED_CASES_2:
+    if (
+        not isinstance(classes, dict)
+        or len(classes) != MEASURED_CASES_2
+        or not isinstance(closing.get("failed_calls"), list)
+    ):
         return (
             f"the record does not hold the class of every case of run {run} on "
-            f"{TEST_SET_2}, so there is nothing to compare {set_name} with"
+            f"{TEST_SET_2}, and which of its calls failed, so there is nothing to "
+            f"compare {set_name} with"
         )
     return None
 
 
-def _refusal_of_test_2(
+def _refusal_after_version_2(
     lines: list[Json],
+    set_name: str,
     *,
     model: str,
-    fixed_text_sha256: str,
     golden_sha256: str,
     baseline_sha256: str,
+    checks_sha256: str,
 ) -> str | None:
-    if fixed_text_sha256 == baseline_sha256:
-        return (
-            f"{TEST_SET_2} is the measurement of a later text than version 2, and "
-            "is run once: version 2 is not run on it"
-        )
-    tuned = [
+    """Why nothing is spent on a later text yet: version 2 has completed no run of
+    `dev-2` with this model, this file and these checks, or a run of `dev-2` says
+    to stop."""
+    of_dev_2 = [
         line
         for line in lines
-        if is_completed_dev_run(line)
-        and tuning_set_of(line) == DEV_SET_2
+        if tuning_set_of(line) == DEV_SET_2
         and line.get("model") == model
         and line.get("golden_sha256") == golden_sha256
+        and (is_completed_dev_run(line) or line.get("event") == ENDED)
     ]
-    if not any(line.get("fixed_text_sha256") == baseline_sha256 for line in tuned):
+    of_version_2 = [
+        line
+        for line in of_dev_2
+        if is_completed_dev_run(line)
+        and line.get("fixed_text_sha256") == baseline_sha256
+    ]
+    if not of_version_2:
         return (
             f"the record shows no completed live run of {DEV_SET_2} with version 2, "
             f"this model and this golden file: without it nothing says whether the "
-            f"cases are hard enough, and {TEST_SET_2} is not opened"
+            f"cases are hard enough, and {set_name} is not opened for a later text"
         )
-    # Any such run counts, and not the latest alone: another try does not undo
-    # what one has said.
-    stops = [
-        said
-        for line in tuned
-        for said in why_to_stop_after_dev_2(line, baseline_sha256=baseline_sha256)
-    ]
-    return stops[0] if stops else None
+    # Any run counts, with whatever checks, and not the latest alone: another try
+    # does not undo what one has said.
+    for line in of_dev_2:
+        if stops := why_to_stop_after_dev_2(line, baseline_sha256=baseline_sha256):
+            return stops[0]
+    if not any(line.get("checks_sha256") == checks_sha256 for line in of_version_2):
+        return (
+            f"version 2 has completed {DEV_SET_2} only with other checks than the "
+            f"code has now: it is run there again before {set_name} is opened for a "
+            "later text"
+        )
+    return None
 
 
 # --- For a person --------------------------------------------------------------------
@@ -814,10 +936,11 @@ agents checked the key: a third agent answered every case without it.
 `{DEV_SET_2}`, of {DEV_2_CASES} cases, is for tuning. `{TEST_SET_2}`, of \
 {MEASURED_CASES_2}, is run once, and
 not at all where version 2 already has {TOO_EASY} or more of the {DEV_2_CASES} of \
-`{DEV_SET_2}` right.
+`{DEV_SET_2}` right, a call that failed counted as right.
 `{COMPARE_SET}` is {COMPARED_CASES} cases of `{TEST_SET_2}` again, for version 2 \
-alone, after a pass. A part
-is **held** where the documents say something and code is expected to withhold
+alone, after a pass. Where a call of either version failed there, version 2 counts
+as right. All of these runs are made with the same checks, by a digest of their
+code. A part is **held** where the documents say something and code is expected to withhold
 it. The marks are {MARKS_IN_WORDS} rows:
 
 | # | Number | Mark |
@@ -848,7 +971,8 @@ most {MAX_MISSING_NOT_CALLED_2} |
 {MAX_NO_ANSWER_2} |
 
 Row 7 counts every part that is stated wrongly in one of its cases, since a case
-does not name the sentence of the rule for the other kind.
+does not name the sentence of the rule for the other kind. It leaves out such a
+sentence that is shown with no day and no meaning, and the planted copies.
 
 A pass says nothing of how often the agent is right on a real declaration: the
 manner of these documents is this project's idea of one. None wrong of \
@@ -1057,6 +1181,11 @@ def comparison_lines(comparison: Mapping[str, Any]) -> list[str]:
             f"{asked}"
         ),
         (
+            f"cases whose call failed: {comparison['all']['failed_new']} of the "
+            f"later version and {comparison['all']['failed_old']} of version 2; "
+            "version 2 is counted as right in each"
+        ),
+        (
             "without the cases that ask for elevations, which decides nothing, "
             f"{of('without_elevations')}"
         ),
@@ -1111,7 +1240,7 @@ def _tuning_parts(lines: list[Json], dev_set: str = DEV_SET) -> list[str]:
     tuning = [
         line
         for line in lines
-        if line["kind"] == "tuning" and line.get("event") != "closed"
+        if line["kind"] == "tuning" and line.get("event") not in ("closed", ENDED)
     ]
     limited = [line for line in tuning if "limit" in line]
     completed = [line for line in lines if is_completed_dev_run(line)]
@@ -1143,6 +1272,12 @@ def _tuning_parts(lines: list[Json], dev_set: str = DEV_SET) -> list[str]:
                 + " dollars\n"
                 + _cost_lines(closed)
             )
+        parts.extend(
+            f"- It ended after {line['reached']} cases. Dearest settled call: "
+            f"{micro_to_dollars(line['dearest_call_microusd'])} dollars\n"
+            for line in lines
+            if line.get("event") == ENDED and line.get("run") == opening.get("run")
+        )
     return parts
 
 
@@ -1249,6 +1384,7 @@ __all__ = [
     "append_measurement_opened",
     "append_readings",
     "append_tuning_closed",
+    "append_tuning_ended",
     "append_tuning_opened",
     "classes_text",
     "comparison_lines",

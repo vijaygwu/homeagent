@@ -57,13 +57,17 @@ ignores.
 sets `dev-2`, `test-2` and `compare-2`. A run on one of them names the version of
 the fixed text it is made with, is graded by the second grader and held to its 14
 marks, and is opened in an order of its own, by `refusal_to_open_2` of the
-record. `dev-2` is to it what `dev` is to the first file, but is never traced. A
-completed run of it says plainly where the spec has the builder stop. `test-2` is
-run once, whole, over the numbers of cases its marks are counted over. Then
+record. Each of its runs records a digest of the code that makes a reading and
+grades it (`CHECK_FILES`), and none is made while the check for sentences on
+needing approval is not in the code. `dev-2` is to it what `dev` is to the first
+file, but is never traced, and a later text than version 2 waits there for
+version 2. A run of it says plainly where the spec has the builder stop. `test-2`
+is run once, whole, over the numbers of cases its marks are counted over. Then
 version 2 is run once on `compare-2`, and what the run ends with is no pass but a
 comparison with the run of `test-2`, case by case, from the record.
 """
 
+import hashlib
 import importlib
 import json
 from collections.abc import Callable
@@ -74,6 +78,7 @@ from typing import Any
 
 from django.conf import settings
 
+from agents import silence_words
 from agents.architectural_request import (
     ArchitecturalModelRequest,
     CheckedReading,
@@ -97,7 +102,6 @@ from agents.architectural_request_grading import (
     score,
 )
 from agents.architectural_request_grading_2 import (
-    DEAREST_ALLOWED_MICRO,
     DEV_2_CASES,
     MARKS_IN_WORDS,
     Graded2,
@@ -131,6 +135,7 @@ from agents.architectural_request_record import (
     append_measurement_closed,
     append_measurement_opened,
     append_tuning_closed,
+    append_tuning_ended,
     append_tuning_opened,
     classes_text,
     comparison_lines,
@@ -213,6 +218,24 @@ MEASUREMENT_SETS = (*MEASUREMENT_ORDER, *MEASURED_SETS_2)
 # file can be run with: that one and every later one.
 BASELINE_PROMPT = ARCHITECTURAL_PROMPTS["v2"]
 SECOND_FILE_VERSIONS = tuple(name for name in ARCHITECTURAL_PROMPTS if name != "v1")
+# The files of this package that make a reading of a reply and grade it, for the
+# second golden file. What a model is sent is held by the fixed text's own hash
+# and by the golden file's. `papers.py` is not among them: a run takes its
+# documents from the golden file's writer and not from there.
+CHECK_FILES = (
+    "architectural_request.py",
+    "silence.py",
+    "silence_words.py",
+    "silence_held.py",
+    "list_edges.py",
+    "quoting.py",
+    "architectural_request_grading.py",
+    "architectural_request_grading_2.py",
+)
+# The check the second file's measurement rests on, a function of
+# `silence_words.py`: a sentence that only says that approval is needed states no
+# meaning of silence.
+NEEDED_CHECK = "speaks_of_need"
 # What a run says wherever it reports a score.
 OF_MADE_UP_REQUESTS = (
     "the requests and the documents are made up, written by this project: the "
@@ -228,6 +251,14 @@ OF_MADE_UP_REQUESTS_2 = (
 
 
 # --- What a run reads ----------------------------------------------------------------
+
+
+def checks_sha256(folder: Path = Path(__file__).parent) -> str:
+    """The digest of the checks as the code has them: the SHA-256 of the name and
+    of the SHA-256 of each file of `CHECK_FILES`. Any change of one moves it, a
+    comment's too."""
+    listed = "".join(f"{name} {file_sha256(folder / name)}\n" for name in CHECK_FILES)
+    return hashlib.sha256(listed.encode("ascii")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -354,15 +385,20 @@ def read_cases_of(file: Golden, set_name: str) -> list[Json]:
 
 
 def set_faults(set_name: str, cases: list[Json]) -> list[str]:
-    """What keeps a set of the second file from being run whole: another number of
-    cases than its marks, the stop rule or the comparison are counted over; none
-    for a set of the first file, whose writer and tests hold its counts."""
-    if set_name == TEST_SET_2:
-        return count_faults_2(cases)
-    wanted = {DEV_SET_2: DEV_2_CASES, **MEASURED_SETS_2}.get(set_name)
-    if wanted is None:
+    """What keeps a set of the second file from being run: an id that two cases
+    have, or another number of cases than its marks, the stop rule or the
+    comparison are counted over; none for a set of the first file, whose writer
+    and tests hold its counts."""
+    if not is_second(set_name):
         return []
-    faults = [] if len(cases) == wanted else [f"cases: {len(cases)} and not {wanted}"]
+    faults = []
+    if repeated := len(cases) - len({str(case["id"]) for case in cases}):
+        faults.append(f"cases with the id of another: {repeated}")
+    if set_name == TEST_SET_2:
+        return faults + count_faults_2(cases)
+    wanted = {DEV_SET_2: DEV_2_CASES, **MEASURED_SETS_2}[set_name]
+    if len(cases) != wanted:
+        faults.append(f"cases: {len(cases)} and not {wanted}")
     if set_name == COMPARE_SET and len({compared_with(case) for case in cases}) != len(
         cases
     ):
@@ -698,6 +734,11 @@ def run_eval(
         near = SET_NAMES_2 if set_name.endswith("-2") else SET_NAMES
         raise EvalError(f"{set_name} is not one of {', '.join(near)}")
     second = is_second(set_name)
+    if second and not callable(getattr(silence_words, NEEDED_CHECK, None)):
+        raise EvalError(
+            f"no run is made on {set_name}: the check {NEEDED_CHECK} is not in "
+            "agents/silence_words.py, and the second golden file is measured with it"
+        )
     # The set the fixed text is tuned on, of the file this set is of.
     dev_set = dev_set_of(set_name)
     # How many cases a measured set holds, for what is said of it.
@@ -725,18 +766,18 @@ def run_eval(
         raise EvalError(f"--max-usd: {exc}") from None
     files = agent_files()
     world = read_world(world_dir, file.fixture)
-    cases = read_cases_of(file, set_name)
-    if limit is not None:
-        # The first N cases of the set, in the file's order.
-        cases = cases[:limit]
+    whole = read_cases_of(file, set_name)
+    # Under `--limit` the first N cases of the set, in the file's order.
+    cases = whole if limit is None else whole[:limit]
     run_id = run_id_at(clock)
     prepared = prepare_cases(cases, world, run_id, prompt, case_file)
     if isinstance(prepared, str):
         raise EvalError(prepared)
-    if limit is None and (faults := set_faults(set_name, cases)):
+    if faults := set_faults(set_name, whole):
         raise EvalError(f"{set_name} is not the set it has to be: {'; '.join(faults)}")
     text_sha256 = fixed_text_sha256(prompt)
     baseline_sha256 = fixed_text_sha256(BASELINE_PROMPT)
+    checks = checks_sha256() if second else None
     measured = set_name in MEASUREMENT_SETS
     record = files.architectural_request_runs_record
     document = files.architectural_request_runs_document
@@ -765,7 +806,7 @@ def run_eval(
             raise EvalError(f"{exc.model} cannot be called: {exc.reason}") from None
         lines = read_record(record)
         # The set's turn.
-        if live and measured:
+        if live and (measured or second):
             refusal = (
                 refusal_to_open_2(
                     lines,
@@ -774,8 +815,9 @@ def run_eval(
                     fixed_text_sha256=text_sha256,
                     golden_sha256=file.sha256,
                     baseline_sha256=baseline_sha256,
+                    checks_sha256=checks,
                 )
-                if second
+                if checks is not None
                 else refusal_to_open(lines, set_name, fixed_text_sha256=text_sha256)
             )
             if refusal is None and set_name == COMPARE_SET:
@@ -807,13 +849,16 @@ def run_eval(
                     fixed_text_sha256=text_sha256,
                     golden_sha256=file.sha256,
                     dev_set=dev_set,
+                    checks_sha256=checks,
                 )
                 if completed is None:
                     raise EvalError(
                         f"the record shows no completed live run of {dev_set} with "
                         f"the model {model_id}, the fixed text "
                         f"{prompt.version} ({text_sha256}) and the golden file "
-                        f"{file.sha256}; a set of {size} is run only "
+                        f"{file.sha256}"
+                        + (", and with the checks as they are now" if second else "")
+                        + f"; a set of {size} is run only "
                         f"with a configuration that has answered {dev_set}"
                     )
                 dearest: int = completed["dearest_call_microusd"]
@@ -842,6 +887,7 @@ def run_eval(
                 prompt_version=prompt.version,
                 fixed_text_sha256=text_sha256,
                 golden_sha256=file.sha256,
+                checks_sha256=checks,
             )
             opening = opening_of(read_record(record), run_id)
             write_document(record, document)
@@ -856,6 +902,7 @@ def run_eval(
                 golden_sha256=file.sha256,
                 limit=limit,
                 set_name=set_name,
+                checks_sha256=checks,
             )
             write_document(record, document)
         run_dir.mkdir(parents=True, exist_ok=False)
@@ -899,6 +946,10 @@ def run_eval(
         # The classes, the report, the closing line.
         results, unreadable = read_results(results_path, second)
         classes = {case_id: line["class"] for case_id, line in results.items()}
+        failed_calls = [name for name, line in results.items() if line["call_failed"]]
+        if second and stopped is None and len(results) != len(cases):
+            # Every case has to be reached, or the run is no measurement.
+            stopped = "the results do not hold every case of the set"
         if stopped is not None:
             write(f"the run stopped: {stopped}")
             write(
@@ -924,7 +975,13 @@ def run_eval(
             with_run = measurement_of(lines, TEST_SET_2)
             assert with_run is not None
             comparison = comparison_of(
-                *compare(cases, new=classes_of_test_2(lines), old=classes),
+                *compare(
+                    cases,
+                    new=classes_of_test_2(lines),
+                    old=classes,
+                    new_failed=failed_calls_of_test_2(lines),
+                    old_failed=failed_calls,
+                ),
                 new_run=str(with_run["run"]),
             )
             for said in comparison_lines(comparison):
@@ -944,6 +1001,7 @@ def run_eval(
                 cost_microusd=spent.cost_micro,
                 classes=classes if second else None,
                 comparison=comparison,
+                failed_calls=failed_calls if second else None,
             )
             write_document(record, document)
         elif live and limit is None and stopped is None:
@@ -964,27 +1022,34 @@ def run_eval(
                 tokens=spent.tokens,
                 cost_microusd=spent.cost_micro,
                 set_name=set_name,
+                checks_sha256=checks,
+                failed_calls=failed_calls if second else None,
             )
             write_document(record, document)
-            closed = closing_of(read_record(record), run_id)
-            if second and closed is not None:
+        elif live and checks is not None and dearest_now > 0:
+            # A run of `dev-2` that stopped, or was made under `--limit`: no
+            # completed run, but its dearest call is not forgotten.
+            append_tuning_ended(
+                record,
+                at=clock().isoformat(),
+                run_id=run_id,
+                model=model_id,
+                prompt_version=prompt.version,
+                fixed_text_sha256=text_sha256,
+                golden_sha256=file.sha256,
+                checks_sha256=checks,
+                reached=len(results),
+                dearest_call_microusd=dearest_now,
+                cost_microusd=spent.cost_micro,
+            )
+            write_document(record, document)
+        if live and set_name == DEV_SET_2:
+            last = read_record(record)[-1]
+            if last.get("run") == run_id and last.get("event") is not None:
                 for said in why_to_stop_after_dev_2(
-                    closed, baseline_sha256=baseline_sha256
+                    last, baseline_sha256=baseline_sha256
                 ):
                     write(f"STOP: {said}")
-        if (
-            live
-            and set_name == DEV_SET_2
-            and (limit is not None or stopped is not None)
-            and dearest_now > DEAREST_ALLOWED_MICRO
-        ):
-            # Such a run writes no closing line, so that the record cannot hold
-            # it against `test-2`: it is said here, to the builder.
-            write(
-                f"STOP: a call of this run cost {micro_to_dollars(dearest_now)} "
-                f"dollars, more than {micro_to_dollars(DEAREST_ALLOWED_MICRO)}: the "
-                "builder stops and brings a new price"
-            )
         if live and limit is not None:
             write(
                 f"run {run_id} was made under --limit {limit}: it wrote no "
@@ -1019,6 +1084,14 @@ def classes_of_test_2(lines: list[Json]) -> dict[str, str]:
     measurement = measurement_of(lines, TEST_SET_2)
     closing = None if measurement is None else closing_of(lines, measurement["run"])
     return {} if closing is None else dict(closing.get("classes") or {})
+
+
+def failed_calls_of_test_2(lines: list[Json]) -> list[str]:
+    """The ids of the cases of the run on `test-2` whose call failed, as its
+    closing line holds them."""
+    measurement = measurement_of(lines, TEST_SET_2)
+    closing = None if measurement is None else closing_of(lines, measurement["run"])
+    return [] if closing is None else list(closing.get("failed_calls") or [])
 
 
 # --- A run that was made earlier -----------------------------------------------------

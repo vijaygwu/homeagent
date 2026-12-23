@@ -274,13 +274,13 @@ Set here, before any case is written. `test-2` passes only if every row holds.
 
 A right value on a wrong sentence is wrong, as today. An unconfirmed meaning counts as found, as the founder decided for the first file, and the report gives the confirmed ones apart.
 
-**They can fail.** With the trial's rates, version 2 would miss rows 5, 7 and 9 by far. `dev-2` tests that before the large run: **if version 2 already has 27 or more of the 30 of `dev-2` right, the cases are too easy, and nothing more is spent** until the founder has seen it.
+**They can fail.** With the trial's rates, version 2 would miss rows 5, 7 and 9 by far. `dev-2` tests that before the large run: **if version 2 already has 27 or more of the 30 of `dev-2` right, its failed calls counted as right, the cases are too easy, and nothing more is spent** until the founder has seen it.
 
 **Is version 3 better than version 2?** The marks alone do not say. So:
 
 1. Version 2 is run on `dev-2` first. The code needs that run anyway before it opens a measured set for version 2.
 2. After version 3 passes `test-2`, version 2 is run once on `compare-2`, with the same checks. Only the instructions differ.
-3. Each of the 42 cases is right as a whole or not. Counted are the cases only one version has right.
+3. Each of the 42 cases is right as a whole or not. Counted are the cases only one version has right. A case whose call failed, with either version, counts as right for version 2, and the report says how many there were.
 
 | Cases only version 2 has right | Version 3 is better where it alone has right at least |
 |---:|---:|
@@ -326,6 +326,10 @@ Measured: about 3.2 cents a made-up request, 5.6 the dearest, and about 4.7 a re
 | 7.0 cents | 12.60 | 4.41 |
 
 `dev-2` runs with `MAX_USD=2`.
+
+**Room for attempts that fail.** An attempt with no bill counts at its reservation: every byte of the request at the price of writing the cache, and 4,000 tokens of reply. For about 50,000 bytes that is 0.33 dollars, and the new cases are longer, so 0.35 is taken here. A call is tried three times, so one that fails wholly takes about 1.05. The last call needs its reservation free as well. The 63 times above leave room for few of these.
+
+**`compare-2` runs with `MAX_USD=5`.** At 5.6 cents a call its 42 calls take 2.35 and the last reservation 0.35, which leaves room for 6 failed attempts; at 7 cents, for 4. It stays inside the 28 dollars where 5 are left of them by the ledger. After two runs of `dev-2` and `test-2`, every call at 5.6 cents, 6.02 are left. After a third run of `dev-2` it is 4.34: then `MAX_USD` is what is left, which holds 4 failed attempts, and never more than what is left. Where less is left than 63 times the dearest call, `compare-2` is not run, and the founder is asked. `test-2` with 180 times 5.6 cents has room for 8 failed attempts. Were it to use all of that, too little would be left for `compare-2`.
 
 **Why the cap has to be raised.** After three runs of `dev-2` about 5 dollars are left of the 8.1, and the runner asks for a `MAX_USD` of 7 to 10. No code holds the 20 dollars; the builder does, by the ledger. A `MAX_USD` above what is left would allow a run to pass the cap. With 28 dollars, 16.1 are left, which covers the largest sum and leaves at least 11.0 when `test-2` starts, enough for a `MAX_USD` of 10.08.
 

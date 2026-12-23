@@ -262,14 +262,18 @@ def test_a_list_may_be_quoted_to_the_last_entry_that_is_needed() -> None:
     that is needed, and the key's clause is the whole list: such a quotation is on
     the clause;
     fails_when=it counts as another sentence, so that a right party is called
-    wrong; or the words that lead to the list are enough alone, or a piece from
-    its middle, or the same beginning in a clause that is no list;
-    no_claim=whether the entry that is needed stands in the piece is not looked
-    at, since the key does not name it.
+    wrong; or the words that lead to the list are enough alone, a piece from its
+    middle, a piece that is cut before the entry of the part or inside it, or the
+    same beginning in a clause that is no list;
+    no_claim=that the case names the right entry is its writer's to hold.
     """
     whole = "The Owner shall maintain: (a) the roof (b) the fence (c) the shed"
     case = a_case("one")
     case["upkeep"] |= {"clause": whole, "is_list": True, "who": "owner"}
+    for entry in ({}, {"needed": None}, {"needed": ""}, {"needed": "(d) the gate"}):
+        with pytest.raises(ValueError, match="does not name the entry"):
+            key_of({**case, "upkeep": {**case["upkeep"], **entry}})
+    case["upkeep"]["needed"] = "(b) the fence"
 
     def graded(quotation: str) -> Graded2:
         source = Source(DECLARATION, "5.1", quotation)
@@ -278,7 +282,13 @@ def test_a_list_may_be_quoted_to_the_last_entry_that_is_needed() -> None:
     read_ = read(a_case("one"))
     for on in (whole, "The Owner shall maintain: (a) the roof (b) the fence"):
         assert graded(on).upkeep_right, on
-    for off in ("The Owner shall maintain:", "(b) the fence", "The Owner pays."):
+    for off in (
+        "The Owner shall maintain:",
+        "The Owner shall maintain: (a) the roof",
+        "The Owner shall maintain: (a) the roof (b) the",
+        "(b) the fence",
+        "The Owner pays.",
+    ):
         assert graded(off).upkeep_wrong, off
     case["upkeep"]["is_list"] = False
     assert graded("The Owner shall maintain: (a) the roof").upkeep_wrong
@@ -523,3 +533,26 @@ def test_two_runs_are_compared_case_by_case() -> None:
     assert (whole.cases, whole.better, plain.better) == (9, True, False)
     with pytest.raises(KeyError):
         compare(cases, new={}, old=old)
+
+
+def test_a_case_whose_call_failed_counts_as_right_for_the_old_version() -> None:
+    """protects=a call that failed, of either version, never speaks for the new one;
+    a reply that came and was no answer is still not right;
+    fails_when=five errors of the provider alone show the new version better;
+    no_claim=none.
+    """
+    cases = [
+        a_case(f"compare-2-{at}", "compare-2", twin=f"test-2-{at}") for at in range(6)
+    ]
+    new = {f"test-2-{at}": RIGHT for at in range(6)}
+    old = {f"compare-2-{at}": NO_ANSWER for at in range(5)} | {"compare-2-5": RIGHT}
+    whole, _ = compare(cases, new=new, old=old)
+    assert (whole.only_new, whole.better) == (5, True)
+    failed = [f"compare-2-{at}" for at in range(5)]
+    whole, plain = compare(cases, new=new, old=old, old_failed=failed)
+    assert whole == plain == Comparison(both=6, failed_old=5)
+    assert not whole.better
+    # One of the new version's: right for the old one, though it was wrong too.
+    new["test-2-0"] = NO_ANSWER
+    whole, _ = compare(cases, new=new, old=old, new_failed=["test-2-0"])
+    assert whole == Comparison(both=1, only_new=4, only_old=1, failed_new=1)

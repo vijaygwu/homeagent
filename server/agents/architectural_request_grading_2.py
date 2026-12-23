@@ -192,6 +192,12 @@ def key_of(case: Mapping[str, Any]) -> Key:
     if len(case["changes"]) != len(case["wordings"]["sections"]):
         raise ValueError("a section of the case has no name")
     upkeep = _part(case["upkeep"], "who")
+    if (
+        upkeep.state == STATED
+        and case["upkeep"].get("is_list")
+        and case["upkeep"]["clause"].count(case["upkeep"].get("needed") or "\0") != 1
+    ):
+        raise ValueError("a list on who maintains does not name the entry it is for")
     return Key(
         limit=_part(case["limit"], "days"),
         silence=_part(case["silence"], "means"),
@@ -217,7 +223,10 @@ def is_on(source: Source, answer: Mapping[str, Any]) -> bool:
     by the first file's rule. The clause of a list with no full stop is the whole
     list, and a reply may stop at the end of the last entry it needs: such a
     quotation is on the clause too where it is the list from its first word on,
-    past the words that lead to it."""
+    past the words that lead to it, and holds the entry the case names as
+    `needed`. A list on who maintains has to name one (`key_of`), since no check
+    looks for the part of the home in a quotation. A list of what to hand in need
+    not: the checks leave out a thing whose word is not quoted."""
     if is_on_clause(source, answer):
         return True
     clause = str(answer["clause"])
@@ -227,6 +236,7 @@ def is_on(source: Source, answer: Mapping[str, Any]) -> bool:
         == (answer["document"], answer["section"])
         and clause.startswith(source.quotation)
         and len(source.quotation) > clause.find(":") + 1
+        and str(answer.get("needed") or "") in source.quotation
     )
 
 
@@ -743,6 +753,10 @@ class Comparison:
     only_new: int = 0
     only_old: int = 0
     neither: int = 0
+    # In how many of them a call of the one or of the other failed. The old
+    # version is counted as right in each.
+    failed_new: int = 0
+    failed_old: int = 0
 
     @property
     def cases(self) -> int:
@@ -753,12 +767,30 @@ class Comparison:
         return is_better(only_old=self.only_old, only_new=self.only_new)
 
 
-def _compared(pairs: Sequence[tuple[bool, bool]]) -> Comparison:
+@dataclass(frozen=True)
+class _Pair:
+    """One case, as each version answered it."""
+
+    new: bool
+    old: bool
+    failed_new: bool
+    failed_old: bool
+
+    @property
+    def old_counts(self) -> bool:
+        """A call that failed shows nothing of a version, so it may never speak
+        for the new one: the old one counts as right."""
+        return self.old or self.failed_new or self.failed_old
+
+
+def _compared(pairs: Sequence[_Pair]) -> Comparison:
     return Comparison(
-        both=sum(new and old for new, old in pairs),
-        only_new=sum(new and not old for new, old in pairs),
-        only_old=sum(old and not new for new, old in pairs),
-        neither=sum(not new and not old for new, old in pairs),
+        both=sum(one.new and one.old_counts for one in pairs),
+        only_new=sum(one.new and not one.old_counts for one in pairs),
+        only_old=sum(one.old_counts and not one.new for one in pairs),
+        neither=sum(not one.new and not one.old_counts for one in pairs),
+        failed_new=sum(one.failed_new for one in pairs),
+        failed_old=sum(one.failed_old for one in pairs),
     )
 
 
@@ -767,6 +799,8 @@ def compare(
     *,
     new: Mapping[str, str],
     old: Mapping[str, str],
+    new_failed: Sequence[str] = (),
+    old_failed: Sequence[str] = (),
 ) -> tuple[Comparison, Comparison]:
     """The comparison of the version that passed `test-2` with an older one on
     the cases of `compare-2`, and the same without the cases that ask for
@@ -776,9 +810,18 @@ def compare(
     `new` holds the class of every case of the run of `test-2`, by its id there,
     and `old` that of every case of `compare-2`. A case of the older version
     that was not reached is not right; one the passed run has no class for is a
-    mistake of the caller's."""
+    mistake of the caller's.
+
+    `new_failed` and `old_failed` are the ids, of the same two kinds, of the cases
+    whose call failed and brought no reply. The old version counts as right in
+    each of them. A reply that came and was no answer is not right, as ever."""
     pairs = [
-        (new[compared_with(case)] == RIGHT, old.get(case["id"]) == RIGHT)
+        _Pair(
+            new=new[compared_with(case)] == RIGHT,
+            old=old.get(case["id"]) == RIGHT,
+            failed_new=compared_with(case) in new_failed,
+            failed_old=case["id"] in old_failed,
+        )
         for case in cases
     ]
     plain = [
