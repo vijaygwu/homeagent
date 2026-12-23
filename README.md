@@ -9,7 +9,7 @@ They are for the reading that is slow, and costly to get wrong: ARC deadlines, l
 **Where it stands:**
 
 - **Tested on made-up cases.** Seven agents have passed, with a real model, Claude Opus 5.5.
-- **Tried once on real documents.** On five public declarations the ARC agent [gave no wrong deadline, but missed a lot and got 11 of 40 hand-in lists wrong](#on-five-real-declarations).
+- **Tried once on real documents.** On five public declarations the ARC agent [gave no wrong deadline, but it missed 50 of the 140 things it was asked for and got 11 of 40 hand-in lists wrong](#on-five-real-declarations).
 - **Not in use.** It is private and pre-release, and no real association has used it. It reads text and PDFs that hold text, so far only made-up ones, and no scans. The demo shows the screens and the controls with made-up data, and code stands in for the model there.
 
 **It is meant to work alongside the software a company already uses, not to replace it.** No connection to that software is built yet. The ledger and portals here give the agents something to work in. The ARC agent needs neither: it reads only the documents and the request.
@@ -43,11 +43,11 @@ These are also the model's own replies, to practice cases, used to tune the agen
 
 Then came three sets of 120 new requests, each run once: **119 right, then 117, then 116 with new instructions, and none wrong in any**. In the others the agent left a point unanswered, for a person.
 
-**The new instructions beat the old ones, but only on two kinds of case.** On 68 of the same requests they had 64 right against 52. The whole gain was in rules that stand under a title and in sentences with a second number, two kinds added to the comparison after practice results were seen. On the other 42 cases neither did better.
+The new instructions did better than the old ones on only two kinds of case, and those were [added to the comparison after practice results were seen](docs/evals/architectural-request-agent.md).
 
-**Staff still have to read the sentence on silence.** In the third set the documents say what silence means for 90 requests. The model read all 90 right, but code could confirm none of them by itself, so the page says **Unconfirmed: read the sentence**. What the agent saves there is the search: the sentence is found, quoted and linked. How much time that is has not been measured.
+**Staff still have to read the sentence on silence.** In the third set the documents say what silence means for 90 requests. The model read all 90 right, but code could confirm none of them by itself, so the page says **Unconfirmed: read the sentence**. Code confirms only plain wordings, such as the one in the picture above, which has no such mark. What the agent saves is the search: the sentence is found, quoted and linked. How much time that is has not been measured.
 
-The second set was run because the first was not fully independent. [Why, in full](docs/evals/README.md#why-arc-requests-were-tested-twice).
+The second set was run because the first was [not fully independent](docs/evals/README.md#why-arc-requests-were-tested-twice).
 
 ### On five real declarations
 
@@ -123,7 +123,7 @@ These run on made-up data, with no model behind them in daily use.
 ## What is missing
 
 - **Scans.** An association's documents can be pasted, or read from a PDF that holds text. Only made-up PDFs have been read so far. A scanned declaration has to be turned into text first, and invoices still come in as text
-- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs. [A first import is planned](docs/plans/2026-12-22-first-import.md), and only its first step is built: PDFs that hold text can be read. Homes, owners and vendors from a spreadsheet are not begun
+- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs. Of [the first import](docs/plans/2026-12-22-first-import.md) only the reading of PDFs is built
 - **Resale certificates and estoppels**, and filling in a lender's own form
 - **State law**, which a person has to know
 - **Fines and hearings**, and **returned (NSF) owner payments**
