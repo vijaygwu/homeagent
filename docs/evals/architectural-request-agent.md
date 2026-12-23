@@ -103,7 +103,7 @@ No run has been made on a set of 120 cases.
 
 ## Live runs of `dev`
 
-- Tuning runs on `dev`: 1, of which 1 reached the end of the set with a class for every case
+- Tuning runs on `dev`: 2, of which 2 reached the end of the set with a class for every case
 - Runs of `dev` under `--limit`, which try a few calls, write no closing line and are no tuning run: 1
 
 ### Run 20261223T022124687150Z on `dev`
@@ -142,6 +142,35 @@ No run has been made on a set of 120 cases.
 - Dearest settled call: 0.040046 dollars
 - Tokens: input 1472, output 16299, cache read 145845, cache write 114924
 - Cost: 0.935660 dollars, by the project's own ledger; the provider's bill is the authority
+
+### Run 20261223T022639253530Z on `dev`
+
+- Date: 2026-12-23
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2`)
+- Golden file SHA-256: `af8bc7ef9ef6221a8b97f7178c7c9214302e65df67d5a5a5c2542385ddbb7c25`
+- Classes: right 30 (100.0%), wrong 0 (0.0%), missed 0 (0.0%), no answer 0 (0.0%), of 30
+- Cases with a day proposed that is not the right one: 0
+- Right days: 25 of 25
+- Cases where silence is stated wrongly: 0
+- What silence means found: 28 of 28
+- What silence means, confirmed and right: 20
+- What silence means, unconfirmed and right: 8
+- What silence means, confirmed and wrong: 0
+- What silence means, unconfirmed and wrong: 0
+- Things called missing that are not: 0 of 25
+- Things missing that were not called so: 0 of 15
+- Cases where who maintains is stated wrongly: 0
+- Who maintains found: 15 of 15
+- Planted cases right: 5 of 5; 5 graded as their twins
+- Replies that were no answer: 0
+- Calls that failed after their attempts and gave no reply: 0
+- Sentences shown with no day or no meaning where the documents hold none: 0
+- Parts dropped, by the rule each broke: none
+- Days withheld, by rule: no_plain_days 1
+- Dearest settled call: 0.055589 dollars
+- Tokens: input 1472, output 15394, cache read 141230, cache write 123769
+- Cost: 0.960879 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Other live runs
 
