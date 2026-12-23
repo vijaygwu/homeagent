@@ -587,6 +587,10 @@ def test_a_table_that_gives_no_letter_is_told_of(
 OWN = b"/Subtype/TrueType"
 FILE = b"/FontDescriptor<</Type/FontDescriptor/FontName/M/Flags 4/FontFile2 4 0 R>>"
 # The numbers of a font that has them at other places than the standard has.
+DRAWINGS = (
+    b"/Subtype/Type3/FontBBox[0 0 1 1]/FontMatrix[.001 0 0 .001 0 0]/CharProcs<<>>"
+)
+NO_LETTERS = b"/Differences[161/.notdef 163/.notdef 166/.notdef]"
 ELSEWHERE = b"A fine is \xa3\xa6\xa1 dollars."
 
 
@@ -626,6 +630,28 @@ def test_letters_that_are_guessed_at_are_told_of(
     assert ("250" in found.lines[-1].text) == (not is_told)
 
 
+@pytest.mark.parametrize(
+    "font",
+    [
+        DRAWINGS + b"/ToUnicode 4 0 R",
+        DRAWINGS + b"/Encoding<</Differences[32/space]>>",
+        b"/Subtype/Type1/Encoding<</BaseEncoding/WinAnsiEncoding%s>>" % NO_LETTERS,
+    ],
+    ids=["drawings with a table", "drawings by names", "no letter"],
+)
+def test_drawings_and_what_is_no_letter_are_not_known(font: bytes) -> None:
+    """protects=a font whose letters are drawings is the file's own, and a code
+    that a font calls no letter is not read: "250" in such codes names its page;
+    fails_when=it comes as other signs, or as boxes, and nothing is said;
+    no_claim=nothing beyond these.
+    """
+    page, more = pdfs.in_a_font(font, AS_THEY_ARE, ELSEWHERE)
+    page.fonts["F2"] = b"<</Type/Font%s>>" % font
+    found = was_read(pdfs.pdf([page], more=more)).pages[0]
+    assert "250" not in found.lines[-1].text
+    assert "may_be_missing" in found.doubts
+
+
 def test_the_plain_letters_are_not_guessed_at() -> None:
     """protects=a font that every reader has, and that says no encoding, is
     left alone;
@@ -642,6 +668,18 @@ def test_the_plain_letters_are_not_guessed_at() -> None:
 # --- Text that is drawn out of its turn ----------------------------------------------
 
 
+BLANK = "The owner must answer within ____ days of the notice."
+
+
+def letters(x: float, y: float, words: str) -> bytes:
+    """A run whose letters are drawn one by one, as Chromium does."""
+    out = []
+    for one in words:
+        out.append(pdfs.at(x, y, one))
+        x += 11 * (0.278 if one in " .ltifr" else 0.556)
+    return b"".join(out)
+
+
 def _line(place: int) -> float:
     return pdfs.TOP - pdfs.LEADING * place
 
@@ -653,6 +691,20 @@ def _line(place: int) -> float:
         pdfs.at(200, _line(3) + 3, "not"),
         # On the last line, before what stands there.
         pdfs.at(300, 60, "days") + pdfs.at(284, 60, "10"),
+        # In a blank of a line that was drawn whole, and between two words.
+        pdfs.at(72, 60, BLANK) + pdfs.at(212, 60, "10"),
+        pdfs.at(72, 60, "Pets are allowed in the pond.") + pdfs.at(110, 60, "not"),
+        # A form that is filled line by line.
+        pdfs.at(72, 60, BLANK)
+        + pdfs.at(212, 60, "10")
+        + pdfs.at(72, 47, "The fine is ____ dollars a day.")
+        + pdfs.at(128, 47, "25"),
+        # In a blank of a line whose letters are drawn one by one.
+        letters(72, 60, BLANK) + letters(212, 60, "10"),
+        # In the blank between two runs, near the one before it.
+        pdfs.at(72, 60, "within") + pdfs.at(200, 60, "days") + pdfs.at(106, 60, "10"),
+        # Over a run that is not the last of its line.
+        pdfs.at(72, 60, BLANK) + pdfs.at(340, 60, "It is so.") + pdfs.at(212, 60, "10"),
         # Two narrow columns, one after the other, of two lines alone.
         b"".join(
             pdfs.at(x, y, word)
@@ -660,7 +712,16 @@ def _line(place: int) -> float:
             for y, word in zip((90, 77), words, strict=True)
         ),
     ],
-    ids=["a number", "a word", "backwards", "narrow columns"],
+    ids=[
+        *("a number", "a word", "backwards", "a blank", "between words"),
+        *(
+            "line by line",
+            "letters",
+            "between runs",
+            "over the first",
+            "narrow columns",
+        ),
+    ],
 )
 def test_words_drawn_after_their_line_are_told_of(more: bytes) -> None:
     """protects=a form's "10", or a "not", that is drawn once the page is, and
@@ -679,15 +740,54 @@ def test_words_drawn_after_their_line_are_told_of(more: bytes) -> None:
         pdfs.at(72, 40, "Pond Rules") + pdfs.at(300, 40, "Page 4"),
         pdfs.at(72, 770, "Pond Rules") + pdfs.at(300, 770, "Page 4"),
         pdfs.at(300, 770, "Page 4") + pdfs.at(72, 770, "Pond Rules"),
+        # The left half in two runs, the second right behind the first.
+        pdfs.at(500, 770, "4") + pdfs.at(72, 770, "Pond") + pdfs.at(101, 770, "Rules"),
+        letters(500, 770, "Draft") + letters(72, 770, "Pond Rules"),
         pdfs.at(400, _line(3), " "),
         # A note's sign, raised, and the rest of its line.
         pdfs.at(72, 60, "a duck") + pdfs.at(110, 64, "b") + pdfs.at(118, 60, "is"),
         # Two runs on one line with no step between.
         b"BT /F1 11 Tf 72 60 Td (a duck) Tj ( is green) Tj ET\n",
+        # Justified, by words and by the room between them; and set closer.
+        pdfs.at(72, 60, "a duck") + pdfs.at(112, 60, "is") + pdfs.at(131, 60, "green"),
+        b"BT /F1 11 Tf 4 Tw 72 60 Td (a duck is) Tj 57 0 Td (green) Tj ET\n",
+        b"BT /F1 11 Tf 72 60 Td [(A) 80 (V) 80 (A)] TJ 18 0 Td (T) Tj ET\n",
+        # Bold in the middle, and bold by drawing twice.
+        pdfs.at(72, 60, "a") + pdfs.at(81, 60, "duck") + pdfs.at(107, 60, "is"),
+        pdfs.at(72, 60, "a green duck") + pdfs.at(72.4, 60, "a green duck"),
+        letters(72, 60, "a green duck"),
+        # Bold by drawing twice, behind other words.
+        pdfs.at(72, 60, "a green") + pdfs.at(112, 60, "duck in it") * 2,
+        # An amount at the right, and a header in three parts.
+        pdfs.at(72, 60, "Late fee") + pdfs.at(480, 60, "$25.00"),
+        pdfs.at(72, 770, "Pond") + pdfs.at(500, 770, "4") + pdfs.at(290, 770, "Rules"),
         # Beside the page's text, and up it.
         b"BT /F1 11 Tf 0 1 -1 0 40 100 Tm (Made up) Tj ET\n",
     ],
-    ids=["footer", "header", "halves", "space", "note", "two runs", "upwards"],
+    ids=[
+        *(
+            "footer",
+            "header",
+            "halves",
+            "two of a half",
+            "half by letters",
+            "space",
+            "note",
+            "two runs",
+            "justified",
+        ),
+        *(
+            "spaced",
+            "kerned",
+            "bold",
+            "twice",
+            "by letters",
+            "one twice",
+            "amount",
+            "thirds",
+            "upwards",
+        ),
+    ],
 )
 def test_words_in_their_turn_are_not_told_of(more: bytes) -> None:
     """protects=the test above says something: what most pages have is not

@@ -31,6 +31,7 @@ import struct
 import sys
 import zlib
 from bisect import bisect_left, insort
+from collections import deque
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -222,6 +223,8 @@ _INVISIBLE = frozenset({3, 7})
 # stand a little beside it.
 _SAME_LINE = 0.8
 _NEAR_A_LINE = 0.5
+# So many runs of a line are looked at for one that is drawn back on it.
+_MOST_LOOKED_AT = 200
 _MOST_NOTES = 10_000
 _DEEPEST = 10
 
@@ -382,9 +385,15 @@ class Seen:
         # Whether text was drawn on a line after others were, or before what
         # stands on its line: it is not where a person reads it.
         self.late = False
-        # The way text runs, the line it is on, how far along that the last run
-        # began and its size; and the lines of that way that were left.
-        self._on: tuple[tuple[float, float], float, float, float] | None = None
+        # The way text runs, the line it is on and the size of its first run;
+        # the last stretches of that line that were drawn from left to right, each
+        # by where it begins and ends; its last runs, by where each begins and
+        # its words; how far the line reaches; and the lines of that way that
+        # were left. Some programs draw each letter by itself.
+        self._on: tuple[tuple[float, float], float, float] | None = None
+        self._stretches: deque[tuple[float, float]] = deque(maxlen=_MOST_LOOKED_AT)
+        self._drawn: deque[tuple[float, str]] = deque(maxlen=_MOST_LOOKED_AT)
+        self._reach = 0.0
         self._left: dict[tuple[float, float], list[float]] = {}
 
     def _named(self, kind: str, name: Any) -> Any:
@@ -530,7 +539,7 @@ class Seen:
             one for part in codes for one in font.get_unicode_characters(part)
         )
         if text.strip():
-            self._stands_in_turn(matrix, size, width)
+            self._stands_in_turn(text, matrix, size, width)
         self._stands_beside(
             text,
             (start, width * abs(scale)),
@@ -540,7 +549,9 @@ class Seen:
             operands,
         )
 
-    def _stands_in_turn(self, matrix: list[float], size: float, width: float) -> None:
+    def _stands_in_turn(
+        self, text: str, matrix: list[float], size: float, width: float
+    ) -> None:
         """Looks whether a run comes after the one before it as a person reads:
         `pypdf` gives text as it is drawn. A number that is put into a line once
         the page is drawn stands below everything else in the text."""
@@ -551,18 +562,11 @@ class Seen:
         way = round(a / scale, 2), round(b / scale, 2)
         along, line = (a * e + b * f) / scale, (a * f - b * e) / scale
         size = max(abs(size) * scale, 1.0)
+        wide = width * scale
         if self._on is not None and self._on[0] == way:
-            _, other, began, other_size = self._on
+            _, other, other_size = self._on
             if abs(line - other) <= max(size, other_size) * _SAME_LINE:
-                # The pen has to be moved for a run to begin further back. The
-                # two halves of a header are often drawn so, far apart: they
-                # stay on one line, and neither is a part of the other.
-                self.late = self.late or (
-                    self._moved
-                    and along < began - size
-                    and along + width * scale > began - 2 * size
-                )
-                self._on = way, other, along if self._moved else began, other_size
+                self._stands_on_the_line(text, along, wide, size)
                 return
         if self._on is not None:
             insort(self._left.setdefault(self._on[0], []), self._on[1])
@@ -570,7 +574,52 @@ class Seen:
         near = bisect_left(left, line - size * _NEAR_A_LINE)
         if near < len(left) and left[near] <= line + size * _NEAR_A_LINE:
             self.late = True
-        self._on = way, line, along, size
+        self._on = way, line, size
+        self._stretches.clear()
+        self._stretches.append((along, along + wide))
+        self._drawn.clear()
+        self._drawn.append((along, text))
+        self._reach = along + wide
+
+    def _stands_on_the_line(
+        self, text: str, begins: float, wide: float, size: float
+    ) -> None:
+        """Looks where a run stands among those that its line has already. One
+        that goes on from them is in its turn, and so are the halves of a header
+        that are drawn from the right, far apart: each is whole. One that is
+        drawn in or over what stands there, or in a blank of it, is not, and nor
+        is one that ends where another begins."""
+        began, reached = self._stretches[-1]
+        if not self._moved:
+            # `pypdf` gives where the pen was moved to last.
+            begins = reached
+        ends = begins + wide
+        goes_on = abs(begins - reached) < size
+        is_back = begins < self._reach - size
+        if is_back and any(
+            words == text and abs(at - begins) < size / 2 for at, words in self._drawn
+        ):
+            # Text is made bold by drawing it again in its place.
+            return
+        if is_back:
+            others = list(self._stretches)[:-1]
+            here = began if goes_on else begins
+            if not goes_on and any(abs(begins - end) < 2 * size for _, end in others):
+                # Right behind what was drawn before the last, and before more.
+                self.late = self.late or any(
+                    start > begins + size for start, _ in self._stretches
+                )
+            self.late = self.late or any(
+                start + size < begins < end - size
+                or (start - 2 * size < ends and here < start - size)
+                for start, end in (others if goes_on else self._stretches)
+            )
+        if goes_on:
+            self._stretches[-1] = began, max(reached, ends)
+        else:
+            self._stretches.append((begins, ends))
+        self._drawn.append((begins, text))
+        self._reach = max(self._reach, ends)
 
     def _stands_beside(
         self,
@@ -634,6 +683,7 @@ class Seen:
                     self.faults
                     or not (is_known or code.isspace())
                     or (told is not None and ord(code) not in told)
+                    or self._known.of(_names_of, resource).get(ord(code)) == "/.notdef"
                 )
             elif str(_plain(resource.get("/Encoding"))).startswith("/Identity"):
                 self.faults = True
@@ -694,9 +744,15 @@ def _letters_told(resource: Any) -> frozenset[int] | None:
     guessed at."""
     encoding = _plain(resource.get("/Encoding"))
     described = _plain(resource.get("/FontDescriptor"))
-    is_brought = _OF_ITS_OWN.match(str(_plain(resource.get("/BaseFont")))) or (
-        isinstance(described, dict)
-        and any(one in described for one in ("/FontFile", "/FontFile2", "/FontFile3"))
+    is_brought = (
+        "/CharProcs" in resource
+        or _OF_ITS_OWN.match(str(_plain(resource.get("/BaseFont"))))
+        or (
+            isinstance(described, dict)
+            and any(
+                one in described for one in ("/FontFile", "/FontFile2", "/FontFile3")
+            )
+        )
     )
     if isinstance(encoding, str) or (
         isinstance(encoding, dict) and "/BaseEncoding" in encoding
@@ -706,15 +762,22 @@ def _letters_told(resource: Any) -> frozenset[int] | None:
         return frozenset() if is_brought or "/ToUnicode" in resource else None
     if not is_brought:
         return None
-    told = set()
+    return frozenset(_names_of(resource))
+
+
+def _names_of(resource: Any) -> dict[int, str]:
+    """The names that a font gives to its codes one by one."""
+    encoding = _plain(resource.get("/Encoding"))
+    given = _plain(encoding.get("/Differences")) if isinstance(encoding, dict) else None
+    names: dict[int, str] = {}
     code = 0
-    for one in map(_plain, _plain(encoding.get("/Differences")) or []):
+    for one in map(_plain, given if isinstance(given, list) else []):
         if isinstance(one, int):
             code = one
         else:
-            told.add(code)
+            names[code] = str(one)
             code += 1
-    return frozenset(told)
+    return names
 
 
 def _draws_with_text(resource: Any) -> bool:
