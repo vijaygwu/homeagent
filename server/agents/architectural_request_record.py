@@ -17,7 +17,8 @@ is the first run on a set.
 (docs/specs/m4-8-architectural-request-agent.md, "How it is measured") has a
 set of 120 run once: a second run is refused, where another agent's would be
 recorded as a rerun. And `holdout-a` is opened only where the measurement on
-`test` was closed as failed and the fixed text was changed since.
+`test` was closed as failed and the fixed text was changed since. There is one
+exception, by the founder's word on 2026-12-22: `CHECKED_AGAIN_AFTER` names it.
 
 What opens a set of 120 is otherwise as the homeowner assistant's. A live run
 of `dev` writes a second `tuning` line when it reaches the end of its set,
@@ -82,6 +83,12 @@ from world.architectural_cases import GOLDEN_FILE
 DEV_SET = "dev"
 # The sets of 120, in the order they are opened in.
 MEASUREMENT_ORDER = ("test", "holdout-a")
+# The one measurement on `test` that passed and after which `holdout-a` is
+# opened all the same, once and for the very fixed text that passed. A change
+# of that text after `dev` made the points a reader of `test` had suggested,
+# so what silence means was not measured apart from `test`. The founder agreed
+# to it on 2026-12-22, before the run, with its result told either way.
+CHECKED_AGAIN_AFTER = "20261223T022925753326Z"
 MEASUREMENT = "measurement"
 # The kind of the line a run of `read_architectural_requests` writes before
 # its first request.
@@ -325,7 +332,8 @@ def refusal_to_open(
     where the measurement on the first was closed as failed, and only for
     another fixed text than the one that failed. After a pass nothing is left
     to measure, and a run that did not complete is no measurement at all, so
-    nothing is opened after either."""
+    nothing is opened after either. The pass `CHECKED_AGAIN_AFTER` names is the
+    one exception, for the text that passed and no other."""
     if lines_of_set(lines, set_name):
         return (
             f"{set_name} is spent: a set of {MEASURED_CASES} is run once, and "
@@ -348,6 +356,13 @@ def refusal_to_open(
             f"the run on {before}, run {run}, did not complete: it spent the "
             f"set and is no measurement, passed or failed, so {set_name} is "
             "not opened after it"
+        )
+    if run == CHECKED_AGAIN_AFTER and closing.get("passed") is True:
+        if measurement.get("fixed_text_sha256") == fixed_text_sha256:
+            return None
+        return (
+            f"{set_name} is opened after the pass of run {run} for the fixed "
+            "text that passed, and for no other"
         )
     if closing.get("passed") is not False:
         return (
@@ -453,7 +468,12 @@ The golden file and the first version of the fixed text were written by one
 hand, so that version was not written blind to the sets of {MEASURED_CASES}.
 
 A set of {MEASURED_CASES} is run once. `holdout-a` is opened only where the measurement
-on `test` failed and the fixed text was changed on `dev` since. A run that
+on `test` failed and the fixed text was changed on `dev` since, but for one
+exception. The change made after the first run of `dev` said of silence what a
+reader of `test` had suggested before, so that part of the pass on `test` was
+not measured apart from it. The founder agreed on 2026-12-22, before the run,
+that `holdout-a` is run once with the text that passed, and that its result
+stands here either way. A run that
 stopped inside a set has spent the set, is listed as not completed with how
 far it got, and is no measurement, passed or failed.
 
@@ -683,6 +703,7 @@ def write_document(record: Path, document: Path) -> None:
 
 
 __all__ = [
+    "CHECKED_AGAIN_AFTER",
     "DEV_SET",
     "MEASUREMENT_ORDER",
     "READINGS",

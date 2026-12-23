@@ -37,7 +37,8 @@ Tuning and measuring are kept apart as the other agents' are. The fixed text
 is tuned on the `dev` cases only. A set of 120 is run once, on a set that no
 earlier run or inspection touched, and it is marked spent in the tracked
 record before the run does anything else with it. `holdout-a` is opened only
-where the measurement on `test` failed and the fixed text was changed since.
+where the measurement on `test` failed and the fixed text was changed since,
+or after the one pass the record names, for the text that passed.
 A run is never resumed. One that stops inside a set of 120 has spent the set:
 it is closed at once as not completed, with how far it got, and is no
 measurement, passed or failed.

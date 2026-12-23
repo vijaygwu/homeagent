@@ -345,7 +345,7 @@ A case is graded on what `check_reading` made of the reply: on the day, the code
 
 **The test counts an unconfirmed meaning as found.** A right one counts toward "at least 107 of 110", and a wrong one counts as wrong, under "0 of 120", exactly as a confirmed one does. The founder approved this on 2026-12-22, before any run. The reason: the staff are shown what the model read, so that is what is measured, and a wrong reading misleads whether it is marked or not. So a pass does not say how many meanings code confirmed. A run's report, its closing line and the results page give confirmed right, unconfirmed right, confirmed wrong and unconfirmed wrong apart, beside the one number of each row. No bar, no case and no hash changed with it.
 
-`test` is run once. `holdout-a` is opened only where `test` failed and the fixed text was changed on `dev` alone. If both fail, the agent is merged with the model off, and the record says so.
+`test` is run once. `holdout-a` is opened only where `test` failed and the fixed text was changed on `dev` alone. One exception was agreed by the founder on 2026-12-22, after `test` passed and before the run: version 2 says of silence what a reader of `test` had suggested before, so `holdout-a` is run once with that same version, and its result is told either way (`CHECKED_AGAIN_AFTER` of `server/agents/architectural_request_record.py`). If both fail, the agent is merged with the model off, and the record says so.
 
 None wrong of 120 is still consistent with a true rate of about 2 or 3 in 100. That is why a pass opens nothing: a person approves each day before it and after it. A pass says that the model reads clauses this project wrote. It says nothing of a real association's documents, and the report's head says so.
 

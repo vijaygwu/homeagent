@@ -12,6 +12,7 @@ from typing import Any
 
 from agents.architectural_request_grading import CLASSES, NO_ANSWER, RIGHT, Score
 from agents.architectural_request_record import (
+    CHECKED_AGAIN_AFTER,
     DOCUMENT_HEAD,
     MEASUREMENT_ORDER,
     append_measurement_closed,
@@ -165,6 +166,35 @@ def test_test_is_run_once_and_holdout_opens_only_after_it_failed() -> None:
         assert said(lines, "test").startswith("test is spent:")
     second = {**opened, "set": "holdout-a", "run": "two"}
     assert said([*failed, second], "holdout-a").startswith("holdout-a is spent:")
+
+
+def test_holdout_opens_once_after_the_one_pass_that_is_named() -> None:
+    """protects=the one exception the founder agreed to: after the pass the
+    record names, `holdout-a` is opened once, for the text that passed;
+    fails_when=it stays shut then, opens for another text, opens twice, opens
+    after that run where it did not complete, or opens after another pass;
+    no_claim=why the exception was made is in the spec.
+    """
+    opened: Json = {
+        "kind": "measurement",
+        "event": "opened",
+        "run": CHECKED_AGAIN_AFTER,
+        "set": "test",
+        "fixed_text_sha256": SHA,
+    }
+    closed: Json = {**opened, "event": "closed", "completed": True, "passed": True}
+
+    def said(lines: list[Json], text: str = SHA) -> str | None:
+        return refusal_to_open(lines, "holdout-a", fixed_text_sha256=text)
+
+    assert said([opened, closed]) is None
+    assert "and for no other" in str(said([opened, closed], OTHER_SHA))
+    second = {**opened, "set": "holdout-a", "run": "two"}
+    assert "holdout-a is spent" in str(said([opened, closed, second]))
+    cut_short = {**closed, "completed": False, "passed": None}
+    assert "did not complete" in str(said([opened, cut_short]))
+    others = [{**line, "run": "one"} for line in (opened, closed)]
+    assert "passed, which ends the measuring" in str(said(others))
 
 
 def test_the_lines_a_run_writes(tmp_path: Path) -> None:
