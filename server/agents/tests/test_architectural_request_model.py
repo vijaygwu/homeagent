@@ -601,8 +601,8 @@ def test_a_later_version_names_nothing_of_the_world_or_of_the_first_file(
     "outside walls" anywhere but in that place, or lost a rule; or the version in use
     is tested neither here nor above;
     no_claim=the second file's wordings are compared in a test of their own, since
-    they are another writer's. That the one place led no measured answer rests on
-    the second file, which takes the world's sections on upkeep out.
+    they are another writer's. The second file holds that place's heading
+    in no case, but its plain words in some: log 0094, point 15, has the counts.
     """
     assert CURRENT_ARCHITECTURAL_PROMPT.version in ("v3", "v4")
     instructions = ARCHITECTURAL_PROMPTS[version].instructions
