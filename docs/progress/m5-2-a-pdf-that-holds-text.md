@@ -58,6 +58,18 @@ An accuracy review and a security review, both of 2026-12-23, blocked this build
 | Onboarding's browser file | 2 of its 3 tests passed, by pasting and from a PDF. The first needs the demo's data and was not run. It ran before the last change, of the schema's name alone |
 | 30 rules broken one at a time, on a copy | Each was seen by a test. This run also found that a limit on a header's length, added here, had broken a test that stood before. The limit is now on its numbers |
 
+## After the second look
+
+The accuracy review no longer blocks. The security review blocked on one point: "250", in a font of the file's own that names its letters nowhere, was read as three other signs with no word. Its page is named now. So is a page with words drawn after the rest of their line. The page's words about repeated lines are true of them, one press answers every line that waits, and a line is asked about past a page's end. Log 0095, points 22 to 27, says how, and the spec's "Known limits" what stays open.
+
+| What was run after it | Result |
+|---|---|
+| Server tests, with ruff and mypy | 9,991 passed: 9,893 side by side and 98 one after another, in 1,781 seconds |
+| Web tests, with Biome and `tsc` | 2,161 passed, in 154 files |
+| Onboarding's browser file | The same 2 of its 3 tests passed |
+| 22 rules broken one at a time, on a copy | Each was seen by a test |
+| 12 made-up documents printed by Chromium, by hand | 2 are named for words drawn later, and rightly; 2 for columns or a table; 1 for raised numbers; 7 for nothing |
+
 ## What is not shown
 
 - How a real PDF is read, by Word, by a county or by a scanner.
@@ -67,4 +79,4 @@ An accuracy review and a security review, both of 2026-12-23, blocked this build
 
 ## Before it is merged
 
-A second look by both reviewers at what was put right. The spec asks for an independent security review of `server/pdfreading/` and the upload; it was made of the build before these changes.
+A look by the security reviewer at the point that blocked. One person can keep the reading of PDFs busy: that has to be settled before a customer's copy, not before a merge. The spec asks for an independent security review of `server/pdfreading/` and the upload; it was made of the build before these changes.
