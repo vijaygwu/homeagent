@@ -61,7 +61,15 @@ from world.upkeep import DOCUMENTS_2_FILE, write_upkeep
 Json = dict[str, Any]
 
 COMMAND = "build_architectural_request_golden_set"
-SETS = {"dev-2": 30, "test-2": 120, "compare-2": 42}
+SETS = {"dev-2": 30, "test-2": 120, "compare-2": 68}
+# The kinds of `test-2` that `compare-2` holds again, and how many of each.
+COMPARED_KINDS = {
+    "titles": 16,
+    "second_number": 10,
+    "one_kind": 18,
+    "general_upkeep": 14,
+    "spread": 10,
+}
 # The table of kinds: how many `test-2` holds and `dev-2`.
 KINDS = {
     "titles": (16, 4),
@@ -568,17 +576,20 @@ def test_a_planted_copy_differs_by_its_line_alone(second: Second) -> None:
     assert len(lines) == len(set(lines))
 
 
-def test_compare_2_holds_three_kinds_of_test_2_again(second: Second) -> None:
-    """protects=version 2 is asked the same 42 cases as version 3;
+def test_compare_2_holds_five_kinds_of_test_2_again(second: Second) -> None:
+    """protects=version 2 is asked the same 68 cases as version 3: every case of
+    compare-2 equals its case of test-2;
     fails_when=a case of compare-2 differs from its original in more than its id,
-    its set and its twin, or an original is left out;
+    its set and its twin, an original is left out or held twice, or a kind has
+    another number of cases;
     no_claim=nothing of the order the two are asked in."""
     originals = {
         case["id"]: case
         for case in second.of_set("test-2")
-        if case["kind"] in ("one_kind", "general_upkeep", "spread")
+        if case["kind"] in COMPARED_KINDS
     }
     again = second.of_set("compare-2")
+    assert Counter(case["kind"] for case in again) == COMPARED_KINDS
     assert sorted(case["twin"] for case in again) == sorted(originals)
     moving = ("id", "set", "twin")
     faults = [
