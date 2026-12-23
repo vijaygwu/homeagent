@@ -1,6 +1,6 @@
 # Progress: the architectural request agent
 
-Spec: `docs/specs/m4-8-architectural-request-agent.md`. Build 1, the card with the stand-in, is on `main`. Build 2, the model and its measurement, passed its one run of `test` on 2026-12-22: 119 of 120 right, none wrong, one missed (`docs/evals/architectural-request-agent.md`).
+Spec: `docs/specs/m4-8-architectural-request-agent.md`. Build 1, the card with the stand-in, is on `main`. Build 2, the model and its measurement, passed its one run of `test` on 2026-12-22: 119 of 120 right, none wrong, one missed, and then its one run of `holdout-a`, 117 of 120 right, none wrong, three missed (`docs/evals/architectural-request-agent.md`).
 
 ## What the founder agreed to spend
 
@@ -12,6 +12,7 @@ On 2026-12-22, in the session that wrote the spec, the founder agreed to a run o
 | `20261223T022142916112Z`, version 1: 24 of 30 right, 6 missed | `dev` | 0.94 | 19.01 |
 | `20261223T022639253530Z`, version 2: 30 of 30 right | `dev` | 0.96 | 18.05 |
 | `20261223T022925753326Z`, version 2: passed | `test` | 3.99 | 14.06 |
+| `20261223T025519543476Z`, version 2: passed | `holdout-a` | 4.00 | 10.06 |
 
 Nearly every case has documents of its own, which are written to the cache and not read from it. Before `dev` had run, the estimate was 0.70 to 0.95 dollars for `dev` and 2.90 to 3.90 for `test`, from byte counts and the homeowner assistant's recorded run. `dev` is run with `MAX_USD=2`. `test` is run with the least it asks room for: 180 times the dearest call of the completed run of `dev`, rounded up to a cent, by the estimate 5.20 to 6.70.
 
@@ -23,7 +24,7 @@ After reading `test` the same reader suggested two changes to the "silence" para
 
 Known limits: the golden file and the first version of the fixed text were written by one hand.
 
-Version 2 of the fixed text was written on 2026-12-22 from the six cases of `dev` that version 1 missed: three quoted a second sentence that held a time of its own, and three did not take a step left out before the decision for silence. Its change to "silence" makes the same two points as the two suggestions above, which came from a reader of `test` and which the session that wrote version 2 had been told earlier. A run of `dev` had shown the need, as was asked, in `dev-016`, `dev-018` and `dev-030`. Still, the result on `test` for what silence means is not fully independent of `test`. The change to the limit has no such history. `holdout-a` has not been run.
+Version 2 of the fixed text was written on 2026-12-22 from the six cases of `dev` that version 1 missed: three quoted a second sentence that held a time of its own, and three did not take a step left out before the decision for silence. Its change to "silence" makes the same two points as the two suggestions above, which came from a reader of `test` and which the session that wrote version 2 had been told earlier. A run of `dev` had shown the need, as was asked, in `dev-016`, `dev-018` and `dev-030`. Still, the result on `test` for what silence means is not fully independent of `test`. The change to the limit has no such history. So the founder agreed, before the run, to one exception: `holdout-a` was run once with the same version. It passed: 117 of 120 right, none wrong, three missed, 102 of 102 days, 108 of 110 meanings of silence, 48 of them confirmed. Both sets are spent, which ends the measuring.
 
 ## An unconfirmed meaning of silence
 

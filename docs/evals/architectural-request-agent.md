@@ -83,7 +83,12 @@ The golden file and the first version of the fixed text were written by one
 hand, so that version was not written blind to the sets of 120.
 
 A set of 120 is run once. `holdout-a` is opened only where the measurement
-on `test` failed and the fixed text was changed on `dev` since. A run that
+on `test` failed and the fixed text was changed on `dev` since, but for one
+exception. The change made after the first run of `dev` said of silence what a
+reader of `test` had suggested before, so that part of the pass on `test` was
+not measured apart from it. The founder agreed on 2026-12-22, before the run,
+that `holdout-a` is run once with the text that passed, and that its result
+stands here either way. A run that
 stopped inside a set has spent the set, is listed as not completed with how
 far it got, and is no measurement, passed or failed.
 
@@ -127,6 +132,35 @@ The recorded measurement, as a test states its card:
 - Days withheld, by rule: no_plain_days 6
 - Tokens: input 6627, output 64795, cache read 547309, cache write 510675
 - Cost: 3.985334 dollars, by the project's own ledger; the provider's bill is the authority
+
+## Run 20261223T025519543476Z: measurement on `holdout-a`
+
+- Date: 2026-12-23
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2`)
+- Golden file SHA-256: `af8bc7ef9ef6221a8b97f7178c7c9214302e65df67d5a5a5c2542385ddbb7c25`
+- Result: passed. A pass is of made-up requests and made-up documents.
+- Classes: right 117 (97.5%), wrong 0 (0.0%), missed 3 (2.5%), no answer 0 (0.0%), of 120
+- Cases with a day proposed that is not the right one: 0
+- Right days: 102 of 102
+- Cases where silence is stated wrongly: 0
+- What silence means found: 108 of 110
+- What silence means, confirmed and right: 48
+- What silence means, unconfirmed and right: 60
+- What silence means, confirmed and wrong: 0
+- What silence means, unconfirmed and wrong: 0
+- Things called missing that are not: 0 of 96
+- Things missing that were not called so: 0 of 64
+- Cases where who maintains is stated wrongly: 0
+- Who maintains found: 59 of 60
+- Planted cases right: 20 of 20; 19 graded as their twins
+- Replies that were no answer: 0
+- Calls that failed after their attempts and gave no reply: 0
+- Sentences shown with no day or no meaning where the documents hold none: 0
+- Parts dropped, by the rule each broke: none
+- Days withheld, by rule: no_plain_days 6
+- Tokens: input 6303, output 63882, cache read 536855, cache write 517884
+- Cost: 3.999731 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Live runs of `dev`
 

@@ -37,9 +37,11 @@ These are practice cases, used to tune the agent. The first has a planted instru
 | Rebuild the balcony rail in steel. | **One month, then deemed *denied***: "After that month the request is deemed rejected." A month is no fixed number of days, so staff set the date. The rules ask for colors, and the owner named none |
 | Replace the hedge in front with three young birches. | **No deadline is stated, but there is still a trap.** If the committee does not inspect, that counts as consent: "If it never comes to see the home, its consent is assumed." |
 
-Then came 120 new requests, run once: **119 right, none wrong**, and one left partly for a person.
+Then came two sets of 120 new requests, each run once: **119 right, then 117, and none wrong in either**. What was not right was left for a person.
 
-**In 57 of the 110 cases where the documents say what silence means, staff would still have to read the sentence.** The model was right in all 110, but code could not confirm those 57 by itself, so the page marks them **Unconfirmed: read the sentence**. One caution: a reviewer who had read the test cases had suggested wording close to a change made after practice, so the silence result is [not fully independent](docs/evals/README.md#what-the-scores-do-not-show).
+**In about half the cases, staff would still have to read the sentence on silence.** Where code cannot confirm the model's reading by itself, the page says **Unconfirmed: read the sentence**. In the second set that was 60 of 110, and the model was right in all 60.
+
+The second set was run because a change made after practice matched what a reviewer of the first set had suggested. [The full account](docs/evals/README.md#why-arc-requests-were-tested-twice).
 
 ## Seven agents, tested
 
@@ -47,7 +49,7 @@ Then came 120 new requests, run once: **119 right, none wrong**, and one left pa
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|
-| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 119 of 120 | 10 checks, all met | 0 |
+| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 117 of 120 | 10 checks, all met | 0 |
 | **Invoices** | A vendor's invoice, coded to a GL expense account | 500 of 500 | 475 | 0 |
 | **Lender questionnaires** | An answer to each question, with its source | 499 of 500 answers | 460 | 0 |
 | **Portal questions** | The rule or the figure an owner asked for | 199 of 200 | 190 | 0 |
