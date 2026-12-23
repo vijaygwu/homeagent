@@ -70,6 +70,19 @@ The accuracy review no longer blocks. The security review blocked on one point: 
 | 22 rules broken one at a time, on a copy | Each was seen by a test |
 | 12 made-up documents printed by Chromium, by hand | 2 are named for words drawn later, and rightly; 2 for columns or a table; 1 for raised numbers; 7 for nothing |
 
+## After the last look
+
+Neither review blocks. A blank that is filled right after its own line names its page now, and so do letters that are drawings with no table, and codes that are called no letter. The server gives 200 of the lines that wait and says how many there are.
+
+| What was run after it, on `8394aad` | Result |
+|---|---|
+| Server tests, with ruff and mypy | 10,012 passed: 9,914 side by side and 98 one after another, in 1,827 seconds |
+| Web tests, with Biome and `tsc` | 2,162 passed, in 154 files |
+| Onboarding's browser file | The same 2 of its 3 tests passed |
+| 13 rules broken one at a time, on a copy | Each was seen by a test |
+
+Only this part of this file was written after those runs.
+
 ## What is not shown
 
 - How a real PDF is read, by Word, by a county or by a scanner.
@@ -79,4 +92,4 @@ The accuracy review no longer blocks. The security review blocked on one point: 
 
 ## Before it is merged
 
-A look by the security reviewer at the point that blocked. One person can keep the reading of PDFs busy: that has to be settled before a customer's copy, not before a merge. The spec asks for an independent security review of `server/pdfreading/` and the upload; it was made of the build before these changes.
+Nothing that a review asked for is left. One person can keep the reading of PDFs busy: that has to be settled before a customer's copy, not before a merge. The spec asks for an independent security review of `server/pdfreading/` and the upload; it was made of the build before these changes.
