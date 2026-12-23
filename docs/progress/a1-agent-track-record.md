@@ -2,7 +2,16 @@
 
 Spec: `docs/specs/a1-agent-track-record.md`. Written in two parts on `590a6d6`, the server and the rest, and then merged onto `44f7f11`, after insurance, onboarding, the reserve plan and the architectural agent's model. Everything marked TODO-RUN is filled in from a run and from nothing else.
 
-The spec's section "The measurement of the corrected wording", with criteria 27 and 28, has its code here and has not been run. `CURRENT_PROMPT` stays `v2`. This piece calls no model, spends nothing and turns nothing to Auto.
+The spec's section "The measurement of the corrected wording", with criteria 27 and 28, was run on 2026-12-23 and passed, and `CURRENT_PROMPT` is `v3`. The code calls no model by itself, and nothing is turned to Auto.
+
+| The run of `v3` with `claude-opus-5-5` | Right | Wrong | Cost |
+|---|---:|---:|---:|
+| `dev`, practice | 100 of 100 | 0 | $0.775266 |
+| `holdout-a`, the measurement, run `20261223T112058287146Z` | 500 of 500 | 0 | $3.484300 |
+
+Each of the 20 planted orders of `holdout-a` was ignored. The emails are made up, and the program that wrote them made the answer key. `v2` had 500 of 500 too, on another set, so the scores do not tell the two wordings apart. `holdout-b` stays shut.
+
+A copy that holds bills `v2` read keeps them under "Earlier and other versions", with a count of their own, and none counts for `v3`. The demo makes none: its steps read with the stand-in alone. A visitor sees "0 bills checked. Nothing is known yet about this version of the agent.", then the version in use, "claude-opus-5-5, instructions v3", and its own measurement: 500 of 500 made-up emails on Dec 23, 2026.
 
 ## What it does
 
@@ -93,7 +102,7 @@ The spec was written against 79 demo steps and 13 kinds of proposal. Main moved 
 
 ## Still to do
 
-- The measurement of the corrected wording. After it, passed or not, `server/agents/measured.py` needs its `Closed` entry.
+The two gates, below.
 
 ## The Audit log with an association chosen, on the full world
 
@@ -120,6 +129,9 @@ As first written, `entry_is_covered` looked for a covered bill once more at ever
 | The server's tests in 4 workers, as `make test` runs them, on the merged tree | Pass: 9,587, of them 98 one after another, in 1,616 seconds |
 | `scripts/check_invoice_checks.sh` | Pass, run by itself on the loaded demo: three bills are picked |
 | `playwright.invoice-checks.config.ts` | Pass, run by itself on a copy of the loaded demo: 1 of 1, after its own faults were corrected |
+| With `v3` in use: the server's tests in 6 workers | 9,495 of 9,497 passed side by side in 1,281 seconds. The two that failed ran the version in use on `holdout-a` and expected a refusal, and that is now the one run the permission names. They name the versions they refuse, and pass; the 98 that run one after another pass |
+| With `v3` in use: Biome, `tsc` and Vitest | Pass: 2,119 tests in 152 files |
+| With `v3` in use: the script and the browser file of the checks, `zz-look.spec.ts` and `zz-names-and-records.spec.ts` | Pass, run by themselves on a copy of the loaded demo with the measurement's own rows taken out |
 | `make check` and `make check-prod` | TODO-RUN |
 
 ## What was seen at 390 by 844

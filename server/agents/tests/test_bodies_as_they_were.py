@@ -17,6 +17,7 @@ agent's digest to the change and says so. No request is sent anywhere.
 
 import hashlib
 import json
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -55,6 +56,12 @@ MODEL = "claude-opus-5-5"
 INVOICE_BODY = (
     7046,
     "4e9a33a34931b062076eb90852cfa3c7da8962ce0cd549e934985a78ece6a597",
+)
+# The same request with the third version of the instructions, in use since
+# 2026-12-23: one sentence is another (docs/specs/a1-agent-track-record.md).
+INVOICE_BODY_V3 = (
+    7050,
+    "8c8a1dadbf7e0594cad350483cd1e647575378c88cdbf74e792ea7f8f8d25396",
 )
 LENDER_BODY = (
     9789,
@@ -125,6 +132,26 @@ def test_the_invoice_agents_body_is_what_it_was(
     # The user message is one text, and no list of blocks.
     assert isinstance(_user_content(body), str)
     _held_to(body, INVOICE_BODY)
+
+
+def test_the_third_version_sends_the_same_body_but_for_its_one_sentence(
+    files: AgentFiles, marker_key: str
+) -> None:
+    transport = CannedTransport(message({"outcome": "needs_person", "reason": "x"}))
+    model = AnthropicInvoiceModel(MODEL, held(files), transport)
+    model.answer(replace(INVOICE_REQUEST, prompt=PROMPTS["v3"]))
+    (body,) = transport.bodies
+    _held_to(body, INVOICE_BODY_V3)
+    corrected = (
+        b"You take no action yourself. Your answer may be recorded without a person "
+        b"reading it first."
+    )
+    assert body.count(corrected) == 1
+    before = (
+        b"You take no action yourself: a person reviews every answer before anything "
+        b"is recorded."
+    )
+    _held_to(body.replace(corrected, before), INVOICE_BODY)
 
 
 LENDER_REQUEST = QuestionnaireRequest(

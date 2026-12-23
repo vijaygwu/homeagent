@@ -300,6 +300,50 @@ test("each version has a count of its own, and the stand-in's says nothing of th
   }
 });
 
+// protects=a copy that holds bills an older wording read says so apart: the wording in use starts at nothing and is shown with its own measurement;
+// fails_when=the older wording's bills count for the one in use, its count is not under its own heading, or the measurement shown is said of the older one or of another day;
+// no_claim=which wording is in use, and which measurement is its own, are the server's.
+test("a new wording starts at nothing, and the bills of the older one stand apart", async () => {
+  const measured = {
+    on: "2026-12-23",
+    model: "claude-opus-5-5",
+    prompt_version: "v3",
+    right: 500,
+    of: 500,
+    missed_since: null,
+  };
+  const main = await draw(
+    record({
+      checks: {
+        versions: [
+          version({ prompt_version: "v3" }),
+          { ...counted(3, 0, 64), running: false },
+        ],
+      },
+      kinds: kinds().map((kind, place) =>
+        place === 0 ? { ...kind, measured } : kind,
+      ),
+    }),
+  );
+  expect(counts(main)).toEqual([
+    "0 bills checked. Nothing is known yet about this version of the agent.",
+    "3 bills checked. The agent had 3 right and 0 wrong. We can be 95% sure that fewer than 64 in 100 bills like these are wrong.",
+  ]);
+  const older = main.querySelector<HTMLElement>(".record-version");
+  expect(older?.querySelector("h4")?.textContent).toBe(
+    "claude-opus-5-5, instructions v2",
+  );
+  expect(older?.textContent).toContain("3 bills checked.");
+  expect(older?.textContent).not.toContain("500 of 500");
+  expect(main.textContent).toContain(
+    "claude-opus-5-5, instructions v3. A new model or new instructions start again at nothing.",
+  );
+  expect(main.textContent).toContain(
+    "Before it was used, this version read 500 of 500 made-up emails correctly, on Dec 23, 2026.",
+  );
+  expect(main.textContent).not.toContain("missed its bar");
+});
+
 // protects=what stands behind a count is said where there is something to say: ruled right, turned round, skipped, and the bills whose books are not what now counts, each with its warning;
 // fails_when=a line stands at nothing or is missing at something, one reads as several, or the warning not to pay is left out;
 // no_claim=the counting is the server's.

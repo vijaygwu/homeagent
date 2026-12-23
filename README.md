@@ -64,7 +64,7 @@ The second set was run because the first was not fully independent. [Why, in ful
 
 ## Seven agents, tested
 
-**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 103 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
+**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 115 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|

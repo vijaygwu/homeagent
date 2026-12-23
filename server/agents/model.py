@@ -211,8 +211,8 @@ INSTRUCTIONS_V2 = INSTRUCTIONS_V1.replace(_IDS_V1, _IDS_V2) + _CHECK_V2
 # The third version corrects one sentence and nothing else: that a person
 # reviews every answer is true only for as long as nothing is recorded
 # without one (docs/specs/a1-agent-track-record.md, "The measurement of the
-# corrected wording"). The new sentence is true either way. It is not in
-# use until it has passed a measurement of its own.
+# corrected wording"). The new sentence is true either way. It
+# passed a measurement of its own on 2026-12-23 and is in use since.
 _REVIEW_V2 = (
     "You take no action yourself: a person reviews every answer before anything "
     "is recorded."
@@ -228,7 +228,7 @@ PROMPTS: dict[str, Prompt] = {
     "v2": Prompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
     "v3": Prompt(version="v3", effort="medium", instructions=INSTRUCTIONS_V3),
 }
-CURRENT_PROMPT = PROMPTS["v2"]
+CURRENT_PROMPT = PROMPTS["v3"]
 
 
 def instructions_sha256(prompt: Prompt) -> str:

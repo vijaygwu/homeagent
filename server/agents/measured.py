@@ -37,6 +37,7 @@ _OPUS = "claude-opus-5-5"
 MEASUREMENTS: dict[str, tuple[Closed, ...]] = {
     "record_vendor_invoice": (
         Closed(datetime.date(2026, 11, 26), _OPUS, "v2", 500, 500, True),
+        Closed(datetime.date(2026, 12, 23), _OPUS, "v3", 500, 500, True),
     ),
     "finalize_lender_questionnaire": (
         Closed(datetime.date(2026, 11, 28), _OPUS, "v6", 453, 500, False),

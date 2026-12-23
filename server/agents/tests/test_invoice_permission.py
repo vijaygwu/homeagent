@@ -125,9 +125,9 @@ SPENT: dict[str, list[Json]] = {
 
 def test_the_third_version_is_the_second_with_one_sentence_replaced() -> None:
     """protects=what is measured is the correction the founder approved and
-    nothing beside it, and the version in use stays the second;
+    nothing beside it, and the version in use is the one that was measured;
     fails_when=`v3` differs from `v2` anywhere but in that sentence, or in
-    its effort; or it is made the current one without this test being
+    its effort; or another is made the current one without this test being
     changed with it;
     no_claim=what the model makes of the sentence is the measurement's.
     """
@@ -137,7 +137,7 @@ def test_the_third_version_is_the_second_with_one_sentence_replaced() -> None:
     assert PROMPTS["v3"] == Prompt("v3", PROMPTS["v2"].effort, INSTRUCTIONS_V3)
     # The effort is no part of the hash the permission holds.
     assert PROMPTS["v3"].effort == "medium"
-    assert CURRENT_PROMPT is PROMPTS["v2"]
+    assert CURRENT_PROMPT is PROMPTS["v3"]
 
 
 def test_the_permission_is_the_one_that_was_given() -> None:
@@ -388,7 +388,8 @@ def test_a_run_sends_the_version_it_is_told_and_says_so_in_its_line(
 ) -> None:
     """protects=what is measured is the text the record names;
     fails_when=`--prompt v3` sends another text than `v3`'s, or writes
-    another version or hash in the opening line; `dev` names another version
+    another version or hash in the opening line; `--prompt v2` sends the
+    text in use and not its own; `dev` names another version
     in its line; or with no `--prompt` a run is made with another version
     than the one in use;
     no_claim=the run's emails are stood in for.
@@ -414,17 +415,22 @@ def test_a_run_sends_the_version_it_is_told_and_says_so_in_its_line(
     assert len(api.bodies) == 4
     for body in api.bodies:
         assert json.loads(body)["system"][0]["text"] == INSTRUCTIONS_V3
-    assert CURRENT_PROMPT is PROMPTS["v2"]
+    # An older one is still sent as it was where it is named.
+    ran = run(small, "dev", "--prompt", "v2")
+    assert "instructions v2" in ran.output, ran.output
+    assert api.sent()["system"][0]["text"] == INSTRUCTIONS_V2
+    assert jsonl(files.runs_record)[-1]["prompt_version"] == "v2"
 
     # Left out, it is the one in use.
+    assert CURRENT_PROMPT is PROMPTS["v3"]
     for set_name in ("dev", "test"):
         ran = run(small, set_name)
-        assert "instructions v2" in ran.output, ran.output
-        assert api.sent()["system"][0]["text"] == INSTRUCTIONS_V2
+        assert "instructions v3" in ran.output, ran.output
+        assert api.sent()["system"][0]["text"] == INSTRUCTIONS_V3
     opening = openings(files)[-1]
     assert (opening["prompt_version"], opening["instructions_sha256"]) == (
-        "v2",
-        instructions_sha256(PROMPTS["v2"]),
+        "v3",
+        V3_SHA256,
     )
 
 
@@ -469,7 +475,7 @@ def test_a_run_that_is_not_the_one_allowed_writes_nothing_and_sends_nothing(
 ) -> None:
     """protects=a run asks with what it would send, so the set cannot be
     spent on, or opened for, anything else;
-    fails_when=the version in use, a text changed by one space under the
+    fails_when=an earlier version, a text changed by one space under the
     name `v3`, a model named by the setting, or `holdout-b` opens a set,
     writes a line or sends a request;
     no_claim=a changed effort is not in the hash; the test of the text
@@ -483,8 +489,9 @@ def test_a_run_that_is_not_the_one_allowed_writes_nothing_and_sends_nothing(
         assert "no further set is opened" in ran.output or "holdout-b" in ran.output
         assert files.runs_record.read_bytes() == record and api.requests == []
 
-    refused(run(small, "holdout-a"))
+    refused(run(small, "holdout-a", "--prompt", "v1"))
     refused(run(small, "holdout-a", "--prompt", "v2"))
+    refused(run(small, "holdout-b"))
     refused(run(small, "holdout-b", "--prompt", "v3"))
     with monkeypatch.context() as patch:
         spaced = Prompt("v3", "medium", INSTRUCTIONS_V3.replace(". ", ".  ", 1))

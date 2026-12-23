@@ -7,7 +7,6 @@ kind test_measured.py's.
 Every test is rolled back; none starts a thread.
 """
 
-import dataclasses
 import datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -264,24 +263,20 @@ def test_a_mistake_turns_a_picked_bill_and_no_other_count(inbox: Inbox) -> None:
 
 
 @pytest.mark.django_db
-def test_each_version_has_its_own_record(
-    inbox: Inbox, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_each_version_has_its_own_record(inbox: Inbox, settings: Settings) -> None:
     """protects=criterion 14: what one version was found to be is said of no
     other;
     fails_when=a version in use that nobody has checked reads anything but
     0 with no bound, or is not the first; the three right of the version
     before it or the two wrong of the stand-in are counted under another, or
-    together; or a bound is not of its own count;
-    no_claim=the version in use is one of this test: no wording is changed.
+    together; a bound is not of its own count; or the version in use is not
+    shown with its own passed measurement;
+    no_claim=the bills of the version before are written here: no real model
+    has read one.
     """
     client = inbox.world.client("accountant")
     set_company(inbox.company_id)
     settings.INVOICE_AGENT_MODEL = MODEL
-    monkeypatch.setattr(
-        "agents.track.CURRENT_PROMPT",
-        dataclasses.replace(CURRENT_PROMPT, version="v3"),
-    )
     for _ in range(3):
         check(inbox, read_bill(inbox, version=(MODEL, "v2")))
     # Two that were decided without the check, which count as wrong.
@@ -319,6 +314,18 @@ def test_each_version_has_its_own_record(
         (day, day),
     ]
     assert body["checks"]["one_in"] == 5
+    # The older version's measurement is not the one shown.
+    (kind,) = [
+        kind for kind in body["kinds"] if kind["command"] == "record_vendor_invoice"
+    ]
+    assert kind["measured"] == {
+        "on": "2026-12-23",
+        "model": MODEL,
+        "prompt_version": "v3",
+        "right": 500,
+        "of": 500,
+        "missed_since": None,
+    }
 
 
 # --- With nobody looking (criterion 15) ---------------------------------------------------------
