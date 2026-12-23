@@ -113,10 +113,12 @@ Json = dict[str, Any]
 
 GOLDEN_2_FILE = "architectural-request-golden-2.jsonl"
 
-# The hash of the file for seed 1 at full scale. None is no pin: the cases wait
-# for a second person, who answers them before seeing the key, and no run may be
-# made on a file with no pin (`pinned_sha256`).
-ARCHITECTURAL_GOLDEN_2_SHA256: str | None = None
+# The hash of the file for seed 1 at full scale, pinned on 2026-12-23, once other
+# agents had answered every case without the key. No person has. None would be no
+# pin, and no run may be made on a file with none (`pinned_sha256`).
+ARCHITECTURAL_GOLDEN_2_SHA256: str | None = (
+    "3ffe58fcaff2e3a909dc31f64f74c33bc5419bb01a717bb30b6a58b960269b02"
+)
 
 DEV_SET_2 = "dev-2"
 TEST_SET_2 = "test-2"
