@@ -26,7 +26,13 @@ Rules were broken by hand to see their tests fail: the lock's list, going on wit
 
 ## What was run
 
-SUITE
+| What | Result, 2026-12-23 |
+|---|---|
+| Server tests, `scripts/test_server.sh 4`, with ruff and mypy | 9,774 passed: 9,676 side by side and 98 one after another, in 1,681 seconds. The run before it stopped at 2 failures with one cause: a test of the lock file counted 94 packages, and `pypdf` makes them 95. That count is changed and nothing else |
+| Web tests, with Biome and `tsc` | 2,149 passed, in 154 files |
+| Onboarding's browser file, on a made-up database of its own | 2 of its 3 tests passed: by pasting, and from a PDF that Chromium printed, at 1440 and at 390 pixels. The first was not run: it needs the demo's data |
+| The two new parts of `scripts/check_prod.sh`, by hand against the production image | A made-up PDF was read behind the lock as the app's own user. A PDF of 100 bytes got the 403, one of 19 MB a dropped connection, and neither left an audit entry |
+
 
 ## What is not shown
 
