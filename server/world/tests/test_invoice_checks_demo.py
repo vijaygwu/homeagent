@@ -15,8 +15,10 @@ here is rolled back.
 """
 
 import dataclasses
+import shutil
 from collections import Counter
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -25,10 +27,14 @@ from django.core.management import get_commands
 from accounts.models import StaffUser
 from actions.models import Proposal
 from agents import checks
+from agents.invoice import RunStopped
+from agents.management.commands import seed_invoice_checks as seeding
 from agents.models import InboundEmail, InvoiceCheck, InvoiceCoding
+from agents.tests.close_world import rolled_back
 from audit.models import AuditEntry
 from conftest import PASSWORD, ApiClient, executed
 from tenancy.context import set_company
+from tenancy.models import Vendor
 from world import demo
 from world.management.commands import load_demo as command
 from world.tests.loading import Json, read_id_map, run
@@ -213,3 +219,182 @@ def test_the_next_release_gains_three_bills_to_check_and_a_later_one_nothing(
     assert InvoiceCheck.objects.count() == 1
     assert checks.covered_count() == {company_id: 1}
     assert InboundEmail.objects.filter(source_key__in=KEYS).count() == 3
+
+
+# What a visitor of a hosted copy did before the step first ran there: the
+# command and its payload, with the vendor's id where the step's vendor is
+# meant; the disposition of the three codings; and what the refused calls of
+# the agent left, by command.
+NOBODY = "needs_person, needs_person, needs_person"
+VISITORS: dict[str, tuple[str, Json, str, dict[str, int]]] = {
+    "the vendor is inactive": (
+        "update_vendor",
+        {"is_active": False},
+        "declined",
+        {},
+    ),
+    "the vendor's address changed": (
+        "update_vendor",
+        {"email": "a.new.address@example.com"},
+        "declined",
+        {},
+    ),
+    "the command is off for agents": (
+        "set_autonomy_level",
+        {"command_name": "record_vendor_invoice", "level": "off"},
+        "blocked",
+        {"record_vendor_invoice blocked_off": 3},
+    ),
+}
+
+
+def left_so(output: str) -> list[str]:
+    """The lines in which the step says that it did not get its bills."""
+    return [line for line in output.splitlines() if line.startswith("invoice checks:")]
+
+
+def printed(capsys: pytest.CaptureFixture[str], folder: Path, *flags: str) -> str:
+    """Run the whole list, which must end well, and return what its steps
+    printed: each prints where the process does, not where the list does."""
+    capsys.readouterr()
+    ran = run("load_demo", folder, *flags)
+    said = capsys.readouterr().out
+    assert ran.exit_code == 0, ran.output
+    return said
+
+
+@pytest.mark.django_db
+def test_the_release_ends_well_where_a_visitor_stood_first(
+    tmp_path: Path, small_demo: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """protects=hosting rule 4: a release that carries this step to a copy
+    whose visitor marked `vendor-002` inactive, changed its address or
+    turned `record_vendor_invoice` off for agents ends well, and so does
+    every release after it;
+    fails_when=after one of the three, done between the 81st step and the
+    82nd, the whole list exits other than 0, does not say in one line that
+    the emails came to no proposals, or leaves other entries than the
+    matchings and the step's own; an email is picked for a check or waits as
+    a proposal; the next run of the list exits other than 0, says that line
+    again or gains an entry; or the same copy with no such visitor does not
+    get its three bills, or is told that it did not;
+    no_claim=seed 1 at the small scale; each visitor begins from the same
+    copy, and what the one before did is taken back.
+    """
+    world = tmp_path / "world"
+    ran = run("load_demo", world, "--steps", str(BEFORE))
+    assert ran.exit_code == 0, ran.output
+    ids = read_id_map(world)
+    company_id = UUID(ids["company"])
+    set_company(company_id)
+    vendor_id = ids["vendors"]["vendor-002"]
+    admin = person(ids, "staff-admin")
+    assert Vendor.objects.get(pk=vendor_id).is_active
+    pending = Proposal.objects.filter(status="pending").count()
+
+    def emails_coded() -> list[tuple[str, str, str, Any, Any]]:
+        set_company(company_id)
+        return list(
+            InvoiceCoding.objects.filter(email__source_key__in=KEYS)
+            .order_by("email__source_key")
+            .values_list(
+                "email__source_key", "outcome", "disposition", "drawn", "proposal_id"
+            )
+        )
+
+    for place, (who, did) in enumerate(VISITORS.items()):
+        command_name, payload, disposition, refused = did
+        # The list writes in its folder, so each visitor has a copy of it.
+        folder = tmp_path / f"visitor-{place}"
+        shutil.copytree(world, folder)
+        with rolled_back(company_id):
+            of_the_vendor = {"vendor_id": vendor_id}
+            executed(
+                command_name,
+                payload | (of_the_vendor if command_name == "update_vendor" else {}),
+                admin,
+            )
+            before = entries(company_id)
+            said = printed(capsys, folder, "--expect-replay")
+            assert left_so(said) == [
+                (
+                    f"invoice checks: the three emails came to {NOBODY}, not to three "
+                    "proposals; they were left so"
+                )
+            ], who
+            assert entries(company_id) - before == Counter(
+                {
+                    MATCHING: MATCHINGS,
+                    "receive_invoice_email": 3,
+                    "log_invoice_coding": 3,
+                }
+                | refused
+            ), who
+            coded = emails_coded()
+            assert coded == [
+                (key, "needs_person", disposition, None, None) for key in KEYS
+            ], who
+            assert checks.covered_count() == {}, who
+            assert Proposal.objects.filter(status="pending").count() == pending, who
+
+            said = printed(capsys, folder, "--expect-replay", "--expect-entries", "0")
+            assert left_so(said) == [], who
+            assert emails_coded() == coded, who
+
+    # The copy no such visitor used.
+    set_company(company_id)
+    assert emails_coded() == []
+    said = printed(capsys, world, "--expect-replay")
+    assert left_so(said) == []
+    assert [row[:4] for row in emails_coded()] == [
+        (key, "proposed", "coded", True) for key in KEYS
+    ]
+    assert checks.covered_count() == {company_id: 3}
+    assert Proposal.objects.filter(status="pending").count() == pending + 3
+
+
+@pytest.mark.django_db
+def test_the_step_says_another_amount_and_still_fails_on_a_fault(
+    tmp_path: Path, small_demo: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=the step ends well where its bills came out otherwise, and
+    hides no fault behind that;
+    fails_when=a third bill of another amount makes the step exit other than
+    0, or is not said in one line at the run that read it or is said again
+    at the next; a run that was stopped exits 0; or an error of the program
+    is caught;
+    no_claim=no visitor is known to change the amount, so what the step
+    reads back is put in its place here, and so are the two faults.
+    """
+    folder = tmp_path / "world"
+    ran = run("load_demo", folder, "--steps", str(BEFORE))
+    assert ran.exit_code == 0, ran.output
+    company_id = UUID(read_id_map(folder)["company"])
+    set_company(company_id)
+
+    def stopped(*args: Any, **options: Any) -> Any:
+        raise RunStopped("stopped for the test")
+
+    def broken(*args: Any, **options: Any) -> Any:
+        raise RuntimeError("a fault of the program")
+
+    with rolled_back(company_id), monkeypatch.context() as patch:
+        patch.setattr(seeding, "code_emails", stopped)
+        ran = run(SEED, folder)
+        assert (ran.exit_code, ran.output) == (1, "stopped for the test")
+        patch.setattr(seeding, "code_emails", broken)
+        with pytest.raises(RuntimeError, match="a fault of the program"):
+            run(SEED, folder)
+
+    with rolled_back(company_id), monkeypatch.context() as patch:
+        patch.setattr(seeding, "proposed_amount", lambda *_: 105_000)
+        ran = run(SEED, folder)
+        assert ran.exit_code == 0, ran.output
+        assert left_so(ran.output) == [
+            (
+                "invoice checks: the corrected invoice was read as 105000 cents, not "
+                "125000; it was left so"
+            )
+        ]
+        again = run(SEED, folder)
+        assert (again.exit_code, left_so(again.output)) == (0, [])

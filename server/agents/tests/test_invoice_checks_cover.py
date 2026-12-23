@@ -105,9 +105,11 @@ EVERYTHING = {
     "description",
 }
 # What each reading gives of a bill once a person has checked it, which is
-# what it gives of every other. Two hold a count alone: the board and the
+# what it gives of every other. Some hold a count alone: the board and the
 # list of the associations name every association, asked or not, and what they
-# say of a bill is that one more waits there.
+# say of a bill is that one more waits there; the agents' cards count
+# proposals; and the track record names a bill to check, or one that was
+# right, by its email alone.
 SHOWN_AFTER = {
     "inbox": {"association", "vendor", "amount"},
     "email": EVERYTHING,
@@ -117,6 +119,8 @@ SHOWN_AFTER = {
     "associations": set(),
     "runs": {"number", "date", "amount"},
     "run": EVERYTHING - {"description"},
+    "records": set(),
+    "track record": set(),
 }
 
 
@@ -131,6 +135,8 @@ def _readings(client: ApiClient, email_id: UUID, coding_id: UUID) -> dict[str, J
         "associations": "/api/work/associations",
         "runs": "/api/agent-runs",
         "run": f"/api/agent-runs/invoice-coding:{coding_id}",
+        "records": "/api/agent-records",
+        "track record": "/api/agent-track-record",
     }
     assert set(paths) == set(SHOWN_AFTER)
     bodies = {}
@@ -313,7 +319,7 @@ def test_no_reading_tells_anything_of_an_answer_before_the_check(
 ) -> None:
     """protects=criterion 17: a person who checks a bill has not been told
     any of what the agent found, by any page of the product;
-    fails_when=one of the eight readings holds the association, the vendor,
+    fails_when=one of the ten readings holds the association, the vendor,
     the account, its fund, the number, the day, the amount or the
     description of a covered bill, by id or by name and in any form they are
     written in; with the rule taken out, a reading that shows them today is
@@ -397,7 +403,9 @@ def test_the_readings_are_the_same_whatever_the_agent_found(
     what waits in each, gives nothing away by which one it is;
     fails_when=for one email and two answers that share nothing, a reading's
     whole responses differ in anything but the id of the coding: a count
-    beside another association, an order, a sum, a word;
+    beside another association, an order, a sum, a word; or the track record
+    does not tell the two apart once a person turned the bill down, so that
+    the comparison is blind there;
     no_claim=the times of the rows written for an answer, which are the
     clock's: their order is compared and not they; the first answer is taken
     back before the second is given.
@@ -409,6 +417,7 @@ def test_the_readings_are_the_same_whatever_the_agent_found(
     _agent(inbox.company_id)
     since = _now()
     bodies: list[dict[str, str]] = []
+    turned_down: list[list[Json]] = []
     for covered in (True, False):
         bodies = []
         for answer in answers:
@@ -423,11 +432,42 @@ def test_the_readings_are_the_same_whatever_the_agent_found(
                         for name, body in found.items()
                     }
                 )
+                if not covered:
+                    turned_down.append(_turned_down(inbox, client, email_id))
         first, second = bodies
         same = {name for name in first if first[name] == second[name]}
-        # Of a bill that is not hidden all but the count of what waits tell
-        # the two apart, so the comparison can see.
-        assert same == (set(SHOWN_AFTER) if covered else {"waiting"})
+        # Of a bill that is not hidden all but three tell the two apart, so
+        # the comparison can see. The three count, and give no bill: what
+        # waits, the cards, and the track record until a person decides.
+        assert same == (
+            set(SHOWN_AFTER) if covered else {"waiting", "records", "track record"}
+        )
+    # The track record shows a bill that was turned down, and tells the two
+    # apart by it.
+    for turned, answer in zip(turned_down, answers, strict=True):
+        (bill,) = turned
+        assert (bill["association"]["id"], bill["vendor"]["id"]) == (
+            str(answer.association_id),
+            str(answer.vendor_id),
+        )
+        assert bill["amount_cents"] == answer.amount_cents
+
+
+def _turned_down(inbox: Inbox, client: ApiClient, email_id: UUID) -> list[Json]:
+    """The email's bill as the track record lists it once it is rejected."""
+    set_company(inbox.company_id)
+    proposal_id = InvoiceCoding.objects.values_list("proposal_id", flat=True).get(
+        email_id=email_id
+    )
+    executed("reject_proposal", {"proposal_id": str(proposal_id)}, inbox.admin)
+    response = client.get("/api/agent-track-record")
+    assert response.status_code == 200, response.content
+    set_company(inbox.company_id)
+    return [
+        bill
+        for bill in response.json()["on_auto"]["bills"]
+        if bill["email_id"] == str(email_id)
+    ]
 
 
 def _code(inbox: Inbox, email_id: UUID, answer: Answer, covered: bool) -> UUID:

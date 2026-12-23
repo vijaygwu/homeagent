@@ -92,8 +92,9 @@ class Command(BaseCommand):
         "of the loaded world in a folder, code them with the stand-in model, "
         "which calls nothing, and mark each as picked for a blind check. The "
         "third corrects its own amount, and the stand-in reads the first "
-        "figure. The command exits 1 if any came to anything but a proposal, "
-        "or the third to another amount. Run again, it changes nothing."
+        "figure. Where one came to anything but a proposal, or the third to "
+        "another amount, it says so in one line, leaves them so and exits 0. "
+        "Run again, it changes nothing."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -126,15 +127,26 @@ class Command(BaseCommand):
             raise CommandError(exc.reason) from None
         for coded in done:
             self.stdout.write(coded_line(coded))
+        if all(coded.state == "skipped" for coded in done):
+            # An earlier run read them, and said then what they came to.
+            return
+        # A visitor of a hosted copy may have marked the vendor inactive,
+        # changed its address or turned the command off for agents before
+        # this step first ran there. The codings are stored by now and are
+        # never made again, so a failure here would fail every release from
+        # then on. That a fresh world holds the three bills is held by
+        # scripts/check_invoice_checks.sh and scripts/check_prod.sh.
         found = coding_outcomes(company.id, email_ids)
         if found != CHECK_OUTCOMES:
-            raise CommandError(
-                "the three emails did not come to three proposals: "
-                f"{', '.join(str(outcome) for outcome in found)}"
+            came_to = ", ".join(outcome or "no coding" for outcome in found)
+            self.stdout.write(
+                f"invoice checks: the three emails came to {came_to}, "
+                "not to three proposals; they were left so"
             )
+            return
         amount = proposed_amount(company.id, email_ids[-1])
         if amount != DEMO_AMOUNT_CENTS:
-            raise CommandError(
-                f"the corrected invoice was read as {amount} cents, not "
-                f"{DEMO_AMOUNT_CENTS}"
+            self.stdout.write(
+                f"invoice checks: the corrected invoice was read as {amount} "
+                f"cents, not {DEMO_AMOUNT_CENTS}; it was left so"
             )

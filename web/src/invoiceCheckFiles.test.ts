@@ -45,7 +45,7 @@ const CHECKS =
   /check_invoice_coding|settle_invoice_check|report_invoice_mistake|CHECK-000|inbox-check|record-count/;
 
 // protects=A1, "The demo, and the gate": every other browser file meets an inbox without the three bills to check: none names one of them, a command of the check or a class of its card; and this piece's file runs alone, once, by a config that changes the folder and nothing else, directly after its own script, with the inbox's run and `scripts/check_return_by.sh` before the two, and the two lines of the onboarding, which end `make check`, after them;
-// fails_when=a browser file of another folder names one of them; the folder holds another file or none; the config sets anything but `testDir`; the two lines are missing, stand twice, stand in another order or before the inbox's run; or the script does not run the seed twice and compare the audit entries;
+// fails_when=a browser file of another folder names one of them; the folder holds another file or none; the config sets anything but `testDir`; the two lines are missing, stand twice, stand in another order or before the inbox's run; the script does not run the seed twice and compare the audit entries; or that script or `scripts/check_prod.sh` does not read the three picked bills, each of 125000 cents;
 // no_claim=the files are read as text: a press written another way would not be seen. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of the checks of the agent's bills runs alone, after the inbox's", () => {
   const others = files
@@ -95,6 +95,17 @@ test("the browser file of the checks of the agent's bills runs alone, after the 
   expect(script).toContain(
     'seed\nbefore=$(audit_entries)\nseed\nafter=$(audit_entries)\nif [ "$before" != "$after" ]; then',
   );
+
+  // The step ends well where it did not get its bills, so each of the two
+  // gates reads them in the database.
+  const three = [1, 2, 3].map((place) => `CHECK-000${place}', 125000)`);
+  for (const gate of [script, read("../scripts/check_prod.sh")]) {
+    expect(gate).toContain("InvoiceCoding.objects.filter(drawn=True)");
+    for (const bill of three) {
+      expect(gate).toContain(bill);
+    }
+  }
+  expect(script).toContain("assert found == expected, found");
 });
 
 // protects=the two photographs of this piece have numbers of their own, `134` and `135`, and the file holds a run to its list and to the order the spec gives: the third email first, wrong, and ruled otherwise by another person before the two that match;
