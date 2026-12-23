@@ -46,8 +46,10 @@ child.read = f
     "it fills its memory": (
         """
 def f(_):
-    a = []
-    while True: a.append(bytearray(1 << 20))
+    # More than it may have, and no more than that: without the limit it ends
+    # well, with an answer of its own.
+    a = [bytearray(1 << 20) for _ in range(600)]
+    return {"refused": "broken", "number": None}
 child.read = f
 """,
         "pdf_reader_failed",
@@ -118,6 +120,9 @@ def test_a_child_that_does_harm_is_ended_and_nothing_of_it_is_taken(
     assert read(GOOD) == Refused(code)
     assert time.monotonic() - begun < MOST_SECONDS
     (one,) = started
+    # The kernel ends one that thinks, before the parent's own 20 seconds.
+    ended = one.returncode == -signal.SIGXCPU
+    assert ended is (harm == "it thinks without end")
     assert one.returncode is not None
     assert not is_running(one.pid)
 

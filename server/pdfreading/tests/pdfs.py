@@ -11,6 +11,7 @@ import textwrap
 import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from hashlib import md5
 
 TOP, LEFT, SIZE, LEADING = 730, 72, 11, 13
 WIDTH, LINES = 85, 48
@@ -212,6 +213,41 @@ PROTECTION = (
     b"/Encrypt<</Filter/Standard/V 2/R 3/Length 128/P -3904/O<%s>/U<%s>>>"
     % (b"ab" * 32, b"cd" * 32)
 )
+
+
+def _rc4(key: bytes, data: bytes) -> bytes:
+    box = list(range(256))
+    j = 0
+    for i in range(256):
+        j = (j + box[i] + key[i % len(key)]) % 256
+        box[i], box[j] = box[j], box[i]
+    out = bytearray()
+    i = j = 0
+    for one in data:
+        i = (i + 1) % 256
+        j = (j + box[i]) % 256
+        box[i], box[j] = box[j], box[i]
+        out.append(one ^ box[(box[i] + box[j]) % 256])
+    return bytes(out)
+
+
+def opens_with_no_password() -> bytes:
+    """A trailer's part for a file that every reader opens without asking for a
+    password, and that forbids changes: the oldest kind there is."""
+    padding = bytes.fromhex(
+        "28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a"
+    )
+    of_owner, name = b"\xab" * 32, bytes(range(16))
+    key = md5(
+        padding + of_owner + (-64).to_bytes(4, "little", signed=True) + name,
+        usedforsecurity=False,
+    ).digest()[:5]
+    return (
+        b"/ID[<%s><%s>]/Encrypt<</Filter/Standard/V 1/R 2/P -64/O<%s>/U<%s>>>"
+        % tuple(
+            one.hex().encode() for one in (name, name, of_owner, _rc4(key, padding))
+        )
+    )
 
 
 # --- Files that are meant to do harm -------------------------------------------------

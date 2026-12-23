@@ -5,7 +5,10 @@ file looks like to a person"; tests 7 and 8), each read by the locked child.
 No test here has a database.
 """
 
+import io
+
 import pytest
+from pypdf import PdfReader
 
 from pdfreading.report import Page, Refused, RefusedCode
 from pdfreading.tests import pdfs
@@ -13,6 +16,7 @@ from pdfreading.tests.support import read, was_read, words_of
 
 PROSE = pdfs.text(pdfs.prose())
 FEW = pdfs.text(["Rules of the pond"])
+OPEN_TO_ALL = pdfs.pdf([PROSE], trailer=pdfs.opens_with_no_password())
 
 
 def one(page: pdfs.Page) -> Page:
@@ -44,6 +48,7 @@ def test_a_plain_page_is_read_and_nothing_is_said_of_it() -> None:
         (pdfs.pdf([pdfs.picture(90, 40, FEW)]), "pdf_is_a_scan"),
         (pdfs.pdf([pdfs.Page(), pdfs.Page(b"9 9 m 99 99 l S")]), "pdf_has_no_text"),
         (pdfs.pdf([PROSE], trailer=pdfs.PROTECTION), "pdf_protected"),
+        (OPEN_TO_ALL, "pdf_protected"),
         (b"%PDF-1.7\nand nothing of one", "pdf_broken"),
         (pdfs.pdf([PROSE] * 3)[:1500], "pdf_broken"),
         (pdfs.pdf([]), "pdf_broken"),
@@ -54,13 +59,24 @@ def test_a_plain_page_is_read_and_nothing_is_said_of_it() -> None:
 )
 def test_a_file_that_cannot_be_read_is_refused(data: bytes, code: RefusedCode) -> None:
     """protects=test 7 of the spec, the rows that are refused: a scan, also
-    one with a few letters, no text at all, protection, a broken file and one
+    one with a few letters, no text at all, protection, also of a file that
+    opens without a password, a broken file and one
     that is no PDF;
     fails_when=one is read, or has another code;
     no_claim=the protection is made up: no file that a program protected was
     tried.
     """
     assert read(data) == Refused(code)
+
+
+def test_the_file_that_asks_for_no_password_is_one() -> None:
+    """protects=the case above: a reader of PDFs opens that file at once;
+    fails_when=its protection is not one that opens without a password;
+    no_claim=nothing is said of a newer kind of protection.
+    """
+    reader = PdfReader(io.BytesIO(OPEN_TO_ALL))
+    assert reader.is_encrypted
+    assert reader.decrypt("") != 0
 
 
 def test_pages_with_little_or_no_text_are_told_apart() -> None:
