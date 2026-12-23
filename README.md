@@ -6,11 +6,11 @@ They are for the reading that is slow, and costly to get wrong: ARC deadlines, l
 
 **What is different from asking a chatbot about your documents:** code checks that each quoted sentence is really there and still in force, code decides what an agent may do, and what cannot be confirmed goes to a person marked as such.
 
-Seven agents have passed a test with a real model, Claude Opus 5.5. The demo runs code in its place, and no agent does daily work yet. **This is private and pre-release: no real association has used it, every document, name and case here is made up, and it reads text, not yet PDFs or scans.**
+Seven agents have passed a test with a real model, Claude Opus 5.5. The demo runs code in its place, and no agent does daily work yet. **This is private and pre-release: no real association has used it, everything here is made up except in [one trial on real declarations](#on-five-real-declarations), and it reads text, not yet PDFs or scans.**
 
 **It is meant to work alongside the software a company already uses, not to replace it.** No connection to that software is built yet. The ledger and portals here give the agents something to work in. The ARC agent needs neither: it reads only the documents and the request.
 
-[An ARC request](#an-arc-request-that-is-deemed-approved-if-nobody-answers) · [Test results](#seven-agents-tested) · [What limits an agent](#what-limits-an-agent) · [What works](#what-works-today) · [What is missing](#what-is-missing)
+[An ARC request](#an-arc-request-that-is-deemed-approved-if-nobody-answers) · [On real declarations](#on-five-real-declarations) · [Test results](#seven-agents-tested) · [What limits an agent](#what-limits-an-agent) · [What works](#what-works-today) · [What is missing](#what-is-missing)
 
 ## An ARC request that is deemed approved if nobody answers
 
@@ -43,9 +43,27 @@ Then came two sets of 120 new requests, each run once: **119 right, then 117, an
 
 The second set was run because the first was not fully independent. [Why, in full](docs/evals/README.md#why-arc-requests-were-tested-twice).
 
+### On five real declarations
+
+**It gave no wrong deadline and never misread silence, but it left much more unanswered than on made-up documents, and it listed the wrong things to hand in for 11 of 40 requests.** This was one run, on five public declarations from four states, with 40 made-up requests.
+
+| What it looked for | Right | Wrong | Missed |
+|---|---:|---:|---:|
+| The time to decide | 32 | 0 | 8 |
+| What silence means | 25 | 0 | 15 |
+| What the owner must hand in | 15 | 11 | 14 |
+| Who maintains that part of the home | 7 | 0 | 13 |
+
+- **Half of the right deadlines are "none is stated".** Three of the five state one, 30 days. The agent gave it for two of them, and never for the third.
+- **Where silence means approval, it said so for 9 of 24 requests**, each marked as unconfirmed.
+- **The worst mistake:** in one association it took a rule about satellite dishes for a rule about roofs, paint, doors and additions.
+- **In 18 of the 50 misses the model had the right answer and the code's own checks dropped it**, often because a title or a list in a real document does not end like a sentence. That is the first thing to fix, on made-up cases and not on these five.
+
+**An AI wrote the answers it was held to**, a model from another company, and not a person. So "wrong" means that two models differ. Five associations are too few to give a rate, and each deadline is counted once for each of its eight requests. [The whole result](docs/plans/2026-12-22-arc-on-real-declarations.md#result).
+
 ## Seven agents, tested
 
-**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents.** Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 103 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
+**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 103 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|
@@ -102,7 +120,7 @@ These run on made-up data, with no model behind them in daily use.
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
 
-**Next: real documents.** A trial of the ARC agent on five real, public declarations is being prepared. The answers it is held to are written down first, by an AI model from another company and not by a person, so the trial will show where two models differ and not who is right. The result will be given here whichever way it goes.
+**Next: what the real declarations showed.** The checks have to bear titles, lists and long conditions as real documents write them, and the agent has to tell a rule for one kind of change from a rule for all. Then a new trial, on declarations it has not seen.
 
 **Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 
