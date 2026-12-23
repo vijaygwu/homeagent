@@ -19,8 +19,11 @@ unconfirmed.
 Where the words bear an approval and the sentence speaks of what is required,
 needed or to be obtained, with no word of result, `speaks_of_need` takes the
 approval back: "approval shall be required" is none. It stands only if
-`approval_not_needed` bears the sentence. This step can only withhold: a denial,
-and a sentence that the words call `other`, are not asked.
+`approval_not_needed` bears the sentence. The step is of the looser rule alone:
+an approval that the strict rule reads in the quotation and its section stays
+confirmed, as in "if the committee does not respond within the required time, the
+request is approved". The step can only withhold: a denial, and a sentence that
+the words call `other`, are not asked.
 
 So nothing else is shown that the words alone would not have shown. What remains
 is a sentence that both the words and the model read backwards: it is shown,
@@ -87,7 +90,11 @@ def held_meaning(said: str, quotation: str, body: str) -> HeldMeaning:
     that may be cut short, since what takes it back may stand right after it."""
     against = _OTHER_SIDE.get(said)
     words = meaning_by_words(quotation)
-    if words == "approved" and speaks_of_need(quotation):
+    if (
+        words == "approved"
+        and speaks_of_need(quotation)
+        and silence_meaning_in(quotation, body) != "approved"
+    ):
         words = "other"
     not_needed = words == "other" and approval_not_needed(quotation)
     if (

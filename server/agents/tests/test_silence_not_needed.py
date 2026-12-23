@@ -11,6 +11,7 @@ import pytest
 
 from agents import silence_held
 from agents.quoting import sentences_of
+from agents.silence import silence_meaning_in
 from agents.silence_held import HeldMeaning, held_meaning
 from agents.silence_words import (
     approval_not_needed,
@@ -22,6 +23,7 @@ from agents.tests.test_silence_review import SAYS_A_SIDE, SAYS_NOTHING
 
 NOTHING = HeldMeaning("other", False)
 LATE = "If the Committee does not act within 30 days"
+PLAIN = "A request not answered in time is deemed approved."
 
 
 @pytest.mark.parametrize(
@@ -223,8 +225,8 @@ def test_the_step_is_asked_only_where_the_words_bear_nothing(
 NEED_WORDS = (
     *("require", "requires", "required", "requiring", "requirement"),
     *("requirements", "need", "needs", "needed", "necessary", "unnecessary"),
-    *("prerequisite", "pre-requisite", "pre\u2011requisite", "mandatory"),
-    *("mandate", "mandates", "mandated", "mandating", "compulsory"),
+    *("prerequisite", "pre-requisite", "pre\u2010requisite", "pre\u2011requisite"),
+    *("mandatory", "mandate", "mandates", "mandated", "mandating", "compulsory"),
     *("obtain", "obtains", "obtained", "obtaining"),
     *("seek", "seeks", "seeking", "sought"),
 )
@@ -245,6 +247,10 @@ NEED_WORDS = (
         "Obtaining approval is the owner's duty.",
         # A true reading that is lost.
         "If nobody answers, approval is given and no hearing is required.",
+        (
+            "If the Committee fails to respond within 30 days after receipt of all "
+            "required documents, the application is approved."
+        ),
         *(f"Approval, as to {word}, is given by the Board." for word in NEED_WORDS),
     ],
 )
@@ -252,13 +258,74 @@ def test_an_approval_that_is_said_to_be_needed_has_no_meaning(sentence: str) -> 
     """protects=a sentence that says that approval is or is not required for
     something is not shown as an approval by silence, marked or not;
     fails_when=the step is not asked, or a word leaves its list;
-    no_claim=the last true one is lost, for a person to read. The looser rule
+    no_claim=the two true ones are lost, for a person to read. The looser rule
     still calls each an approval, which is why the step is there.
     """
     assert meaning_by_words(sentence) == "approved"
     assert speaks_of_need(sentence)
     for said in ("approved", "denied"):
         assert held_meaning(said, sentence, sentence) == NOTHING
+        # Nor beside a sentence that the strict rule reads as an approval.
+        for section in (f"{sentence} {PLAIN}", f"{PLAIN} {sentence}"):
+            assert held_meaning(said, sentence, section) == NOTHING
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        (
+            "If the Committee does not respond within the required time, the request "
+            "is approved."
+        ),
+        (
+            "If the Committee does not respond within 30 days, approval is presumed to "
+            "have been obtained."
+        ),
+    ],
+)
+def test_what_the_strict_rule_reads_stays_confirmed(sentence: str) -> None:
+    """protects=the step is of the looser rule alone: an approval that the strict
+    rule reads keeps its meaning, confirmed, beside a word such as "required";
+    fails_when=the step withholds without asking the strict rule, or asks it of
+    the quotation without its section;
+    no_claim=what the strict rule reads is agents/tests/test_silence.py's.
+    """
+    assert meaning_by_words(sentence) == "approved"
+    assert speaks_of_need(sentence)
+    assert silence_meaning_in(sentence, sentence) == "approved"
+    assert held_meaning("approved", sentence, sentence) == HeldMeaning(
+        "approved", False
+    )
+    assert held_meaning("denied", sentence, sentence) == NOTHING
+    # The section limits it, so the strict rule cannot tell.
+    limited = f"{sentence} This applies only if the owner asks again."
+    assert silence_meaning_in(sentence, limited) == "other"
+    assert held_meaning("approved", sentence, limited) == NOTHING
+
+
+def test_beside_a_word_of_need_only_two_rules_let_an_approval_stand() -> None:
+    """protects=no wrong meaning comes back by what the strict rule reads: over the
+    sentences of the silence tests, each in its text, an approval with a word of
+    need and no word of result stands only where the strict rule confirms it, or
+    unconfirmed where `approval_not_needed` bears it, and none of the texts that say
+    nothing is confirmed;
+    fails_when=anything else lets one stand, or the strict rule's stands marked;
+    no_claim=a word of result keeps a sentence from the step, as before.
+    """
+    pairs = {(text, text) for text in _sentences_of_the_silence_tests()}
+    pairs |= {(part, text) for text in SAYS_NOTHING for part in sentences_of(text)}
+    stood = set()
+    for quotation, text in pairs:
+        held = held_meaning("approved", quotation, text)
+        if held.means == "other" or not speaks_of_need(quotation):
+            continue
+        stood.add(held.unconfirmed)
+        if held.unconfirmed:
+            assert approval_not_needed(quotation), quotation
+        else:
+            assert silence_meaning_in(quotation, text) == "approved", quotation
+            assert text not in SAYS_NOTHING, text
+    assert stood == {True, False}
 
 
 @pytest.mark.parametrize(

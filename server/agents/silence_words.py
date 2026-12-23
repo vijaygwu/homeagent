@@ -19,7 +19,8 @@ not ask it, so every answer it gave stands. It is asked only of a sentence that
 
 `speaks_of_need` is a step of its own too. "Approval shall be required" holds a
 word of approval and says nothing of silence, and `meaning_by_words` calls it
-`approved`. That answer stands as it was; whoever asks both takes it back.
+`approved`. That answer stands as it was. `agents/silence_held.py` asks both, and
+takes it back where the strict rule does not read an approval too.
 
 This module imports no model client and nothing that does. It reads no
 database.
@@ -471,7 +472,8 @@ def speaks_of_need(quotation: str) -> bool:
     With no word of result, any word of approval is taken for what silence does,
     and in such a sentence it seldom is. A true one is lost with them: "if nobody
     answers, approval is given and no hearing is required". It only says so, and
-    `agents/silence_held.py` withholds the meaning."""
+    `agents/silence_held.py` withholds the meaning, but for one that the strict
+    rule reads as well."""
     text = one_spaced(quotation)
     return _NEED.search(text) is not None and not _Quotation(text, []).results()
 
