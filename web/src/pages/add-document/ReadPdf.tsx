@@ -160,13 +160,7 @@ export function ReadPdf({
       )}
       <Pages pages={doubtful} />
       {others.length > 0 && (
-        <Opens
-          title={
-            doubtful.length > 0
-              ? `The other ${otherPages(others.length)}`
-              : `Every page: ${otherPages(others.length)}`
-          }
-        >
+        <Opens title={otherPages(others.length, doubtful.length === 0)}>
           {() => <Pages pages={others} />}
         </Opens>
       )}

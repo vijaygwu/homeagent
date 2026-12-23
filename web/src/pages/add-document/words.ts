@@ -273,8 +273,12 @@ export const PUT_IT_THERE = "Put it in the box";
 export function lettersWords(letters: number): string {
   return letters === 1 ? "1 letter" : `${letters} letters`;
 }
-export function otherPages(pages: number): string {
-  return pages === 1 ? "1 page" : `${pages} pages`;
+/** The pages with nothing to say of them, closed: all, or the rest. */
+export function otherPages(pages: number, isAll: boolean): string {
+  if (isAll) {
+    return pages === 1 ? "The page" : `Every page: ${pages} pages`;
+  }
+  return pages === 1 ? "The other page" : `The other ${pages} pages`;
 }
 
 export const REPEATED_LINES = "Lines that repeat";
