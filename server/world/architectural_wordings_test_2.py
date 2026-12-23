@@ -1251,7 +1251,7 @@ SPREAD_SECTIONS = (
     Section(
         "t-spread-finishes-2",
         D74,
-        "Architectural Control: Finishes",
+        "Architectural Control: Choice of Surfaces and Shades",
         "A finish is judged by how it looks in daylight. [C:No application is taken up "
         "until the Owner has written down the materials of the work and its colors]. The "
         "Committee may ask to see a wall that was finished the same way.",
