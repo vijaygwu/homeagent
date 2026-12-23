@@ -31997,11 +31997,6 @@
         "name": "sessionid",
         "type": "apiKey"
       },
-      "StaffSessionAuthBefore": {
-        "in": "cookie",
-        "name": "sessionid",
-        "type": "apiKey"
-      },
       "VendorSessionAuth": {
         "in": "cookie",
         "name": "sessionid",
@@ -33265,7 +33260,7 @@
         },
         "security": [
           {
-            "StaffSessionAuthBefore": []
+            "StaffSessionAuth": []
           }
         ],
         "summary": "Document Pdf"

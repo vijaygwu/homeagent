@@ -503,6 +503,10 @@ class StaffSessionAuthBefore(StaffSessionAuth):
             return super().__call__(request)
 
 
+# The schema names a kind of session by its class, and this is the staff's.
+StaffSessionAuthBefore.__name__ = StaffSessionAuth.__name__
+
+
 def _size_of(request: StaffRequest) -> int | None:
     """How many bytes the request says it holds, or None where it does not
     say."""
