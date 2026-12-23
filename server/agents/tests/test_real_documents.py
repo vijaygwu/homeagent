@@ -21,8 +21,12 @@ from agents.architectural_request import (
     Silence,
     Source,
     Upkeep,
+    ask_reader,
 )
-from agents.architectural_request_model import build_request_reader
+from agents.architectural_request_model import (
+    ARCHITECTURAL_PROMPTS,
+    build_request_reader,
+)
 from agents.files import REPO_ROOT, AgentFiles
 from agents.owner_reply import in_force
 from agents.real_documents import KIND_OF, AssociationKey, TrialRequest
@@ -130,13 +134,20 @@ class Folder:
             *("--dir", str(self.path), "--max-usd", max_usd, *more),
         )
 
+    def make_report(self) -> Ran:
+        return manage("try_real_documents", "--dir", str(self.path), "--report")
+
     @property
     def runs(self) -> list[Json]:
         return jsonl(self.path / "runs.jsonl")
 
     @property
     def results(self) -> list[Json]:
-        paths = sorted(self.path.glob("results-*.jsonl"))
+        return jsonl(self.path / "results.jsonl")
+
+    @property
+    def replies(self) -> list[Json]:
+        paths = sorted(self.path.glob("replies-*.jsonl"))
         return [line for path in paths for line in jsonl(path)]
 
     @property
@@ -244,6 +255,42 @@ def test_a_document_that_cannot_be_read_is_refused(folder: Folder) -> None:
         assert "2" in ran.output and SECRET not in ran.output
         assert "declaration.txt" not in ran.output
         assert "the command broke" not in ran.output
+
+
+@pytest.mark.parametrize(
+    "before",
+    ["\f", " ", "\t", "\u00a0", "\u200b", "\ufeff", "\u00ad", "\u2028", "\x0b", "\x1b"],
+)
+def test_a_heading_that_would_be_lost_is_refused(folder: Folder, before: str) -> None:
+    """protects=a section is never lost into the text of the one before it: a
+    line that looks like a heading is one, or the file is refused by its place
+    and the line's number;
+    fails_when=such a line is taken as text, or a word of it is printed;
+    no_claim=a heading written without its two signs is not seen.
+    """
+    path = folder.path / "associations" / "2" / "declaration.txt"
+    path.write_text(DECLARATION.replace("== 7.2 Time", f"{before}== 7.2 Time"))
+    ran = folder.lock()
+    assert ran.exit_code == 1 and "association 2, file " in ran.output
+    assert "line 8: " in ran.output and "broke" not in ran.output
+    assert SECRET not in ran.output and "Time" not in ran.output
+    assert not (folder.path / "key.lock").exists()
+
+
+@pytest.mark.parametrize("control", ["\f", "\x00", "\x0b", "\x1b", "\x85", "\r"])
+def test_a_control_character_is_refused(folder: Folder, control: str) -> None:
+    """protects=no control character but the newline and the tab is in a
+    document, wherever on a line it stands;
+    fails_when=one is taken, or the refusal does not name the line;
+    no_claim=a tab is text.
+    """
+    path = folder.path / "associations" / "2" / "declaration.txt"
+    text = DECLARATION.replace("request within", f"request{control}within")
+    path.write_bytes(text.encode())
+    ran = folder.lock()
+    assert ran.exit_code == 1 and "line 9: a control character" in ran.output
+    path.write_text(DECLARATION.replace("request within", "request\twithin"))
+    assert folder.lock().exit_code == 0
 
 
 def test_the_folder_must_be_one_git_ignores(
@@ -371,9 +418,19 @@ def test_one_run_of_forty_and_no_other(
     # Those of one association together, and its amended sections sent once.
     cases = [line["case"] for line in folder.results]
     assert cases == [f"{number}-{subject}" for number in "12345" for subject in KIND_OF]
+    # What was measured, and nothing else, is what is asked.
+    v2 = ARCHITECTURAL_PROMPTS["v2"]
+    for number in range(40):
+        sent = api.sent(number)
+        assert sent["model"] == "claude-opus-5-5"
+        assert sent["system"][0]["text"] == v2.instructions
+    opening = folder.runs[0]
+    assert (opening["model"], opening["prompt_version"]) == ("claude-opus-5-5", "v2")
     system = json.dumps(api.sent()["system"])
     assert AMENDED in system and LIMIT not in system
-    assert "association 3: reached 8; right, wrong, missed: 28, 0, 0; too" in ran.output
+    assert (
+        "association 3: answered 8; right, wrong, missed: 28, 0, 0; too" in ran.output
+    )
     for said in (
         "| time to decide | 40 | 0 | 0 |",
         "| who maintains the part | 20 | 0 | 0 |",
@@ -396,17 +453,16 @@ def test_one_run_of_forty_and_no_other(
 def test_the_ledger_and_the_cap(
     folder: Folder, files: AgentFiles, api: CannedTransport
 ) -> None:
-    """protects=rule 4: at most 12 dollars; the evals' ledger is added to and
-    never changed; and a call that would not fit is not made, which closes the
-    run, since that is no technical stop;
-    fails_when=a larger cap is taken, a line of the ledger is lost, a call
-    passes the cap, or another run may follow;
+    """protects=rule 4: exactly 12 dollars for both runs together; the evals'
+    ledger is added to and never changed; and a call that would not fit is not
+    made and stops the run, which a second then cannot pass either;
+    fails_when=another cap is taken, a line of the ledger is lost, a call
+    passes the cap, the run is closed, or the second has a cap of its own;
     no_claim=what the provider bills is the guard's own tests'.
     """
     folder.lock()
-    for amount in ("12.01", "a lot"):
-        assert "--max-usd" in folder.run(amount).output
-    assert "over --max-usd" in folder.run("1").output
+    for amount in ("12.01", "11.99", "1", "a lot"):
+        assert "--max-usd is 12" in folder.run(amount).output
     assert folder.runs == []
     append_line(
         files.spend_ledger,
@@ -417,32 +473,63 @@ def test_the_ledger_and_the_cap(
         },
     )
     before = files.spend_ledger.read_bytes()
-    # Each call is billed so much that the second would pass the cap.
-    usage = {"input_tokens": 1_000, "output_tokens": 53_000}
+    # Each call is billed so much that a few reach the cap.
+    usage = {"input_tokens": 1_000, "output_tokens": 149_000}
     api.replies = [
         lambda request: message(
             reading(json.loads(request.read())["messages"][0]["content"]), usage=usage
         )
     ]
-    ran = folder.run("1.10")
-    assert ran.exit_code == 1 and "past its limit of 1.100000" in ran.output
+    ran = folder.run()
+    assert ran.exit_code == 1 and "past its limit of 12.000000" in ran.output
     assert files.spend_ledger.read_bytes().startswith(before)
     ledger = read_ledger(files.spend_ledger)
-    assert len(ledger.attempts) == len(api.requests) == len(folder.results) == 1
-    assert ledger.total_micro - 5_000_000 <= 1_100_000
-    assert folder.runs[-1]["event"] == "closed"
-    assert "Reached: 1 of 40" in folder.report
-    assert "there is no other" in folder.run(again="no money").output
+    made = len(api.requests)
+    assert 1 < made < 40
+    assert len(ledger.attempts) == len(folder.replies) == len(folder.results) == made
+    assert ledger.total_micro - 5_000_000 <= 12_000_000
+    assert folder.runs[-1]["event"] == "stopped"
+    assert f"Answered: {made} of 40" in folder.report
+    assert "--max-usd" in folder.run(again="no money").output
+    assert len(api.requests) == made and len(folder.runs) == 2
 
 
-def test_a_second_run_only_after_a_technical_stop(
+def test_an_outage_stops_the_run_at_once(
     folder: Folder, files: AgentFiles, api: CannedTransport
 ) -> None:
-    """protects=rule 2: a run that stopped for a technical reason can be made
-    again once, with its reason, under the same lock and out of the same cap;
-    and the report holds both, a wrong answer of the first among them;
-    fails_when=it is made with no reason, twice, under another lock or with a
-    cap of its own, or the first run is left out of the report;
+    """protects=an outage of the provider does not use up the only run: the
+    first request with no reply after its attempts stops it, as it stops the
+    product's runner, and is asked again by the second;
+    fails_when=the run goes on to another request, is closed, or the request
+    is held to have a reply;
+    no_claim=how long an attempt waits is the runner's.
+    """
+    folder.lock()
+    api.replies = [
+        right,
+        *(api_error(529, "overloaded_error") for _ in range(3)),
+        right,
+    ]
+    ran = folder.run()
+    assert ran.exit_code == 1 and "the run stopped: " in ran.output
+    assert len(api.requests) == 4
+    assert [line["event"] for line in folder.runs] == ["opened", "stopped"]
+    assert [line["case"] for line in folder.replies] == [f"1-{next(iter(KIND_OF))}"]
+    assert "Answered: 1 of 40" in folder.report and "- No reply: 0" in folder.report
+    again = folder.run(again="the provider was down")
+    assert again.exit_code == 0, again.output
+    assert len(api.requests) == 4 + 39
+    assert "Answered: 40 of 40" in folder.report
+
+
+def test_a_second_run_goes_on_with_the_first(
+    folder: Folder, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=rule 2: a run that stopped is gone on with once, with its
+    reason and under the same lock, and asks only for what has no reply; and
+    the report says which run answered which request;
+    fails_when=it is made with no reason, twice or under another lock, a
+    request is answered twice, or the first run is left out of the report;
     no_claim=nothing tells a technical stop from a person who stops a run.
     """
     folder.lock()
@@ -456,32 +543,125 @@ def test_a_second_run_only_after_a_technical_stop(
     api.replies = [message(wrong), api_error(401, "authentication_error")]
     ran = folder.run()
     assert ran.exit_code == 1 and "the API answered 401" in ran.output
-    assert [line["event"] for line in folder.runs] == ["opened", "stopped"]
     assert "Misses: 3" in folder.report
     for again in (None, " "):
-        assert "no closing line" in folder.run(again=again).output
+        assert "is not closed" in folder.run(again=again).output
     lock = folder.path / "key.lock"
     kept = lock.read_bytes()
     lock.write_bytes(kept + b"\n")
     assert "not the one the first run" in folder.run(again="the key was off").output
     lock.write_bytes(kept)
-    # The first run's calls leave less than one call of the largest size.
-    spent = sum(
-        one.counts_micro for one in read_ledger(files.spend_ledger).attempts.values()
-    )
-    assert spent > 0
-    assert "over --max-usd" in folder.run("1.0801", again="the key was off").output
-    assert len(folder.runs) == 2
+    assert len(folder.runs) == 2 and len(api.requests) == 2
     # The second stops too, and there is still no third.
     api.replies = [right, right, api_error(401, "authentication_error")]
     ran = folder.run(again="the key was off")
     assert ran.exit_code == 1 and "the API answered 401" in ran.output
     first, second = (one["run"] for one in folder.runs if one["event"] == "opened")
-    assert f"## Run {first}" in folder.report and f"## Run {second}" in folder.report
-    assert "Runs: 2." in folder.report and "Misses: 3" in folder.report
-    assert "The second run, made because: the key was off" in folder.report
-    assert "It stopped: the API answered 401" in folder.report
+    subjects = list(KIND_OF)
+    assert [(one["run"], one["case"]) for one in folder.replies] == [
+        (first, f"1-{subjects[0]}"),
+        (second, f"1-{subjects[1]}"),
+        (second, f"1-{subjects[2]}"),
+    ]
+    one, two = folder.report.split("## Runs")[1].split("### Run 2, ")
+    assert f"### Run 1, {first}" in one and two.startswith(second)
+    assert f"- Requests it answered (1): 1-{subjects[0]}\n" in one
+    assert f"- Requests it answered (2): 1-{subjects[1]}, 1-{subjects[2]}\n" in two
+    assert "because: the key was off" in two and "because" not in one
+    assert "It stopped: the API answered 401" in one
+    assert "Misses: 3" in folder.report and "Answered: 3 of 40" in folder.report
     assert "there is no other" in folder.run(again="once more").output
+
+
+def test_a_run_that_broke_off_is_gone_on_with(
+    folder: Folder, api: CannedTransport, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=each reply is on disk before the next call and before any
+    check, so a run that broke off with no end loses none, and the second goes
+    on with it; an error's own message, which can hold a text, is not printed;
+    and a reply whose line was cut short is asked for again;
+    fails_when=a paid reply is lost, is asked for again though it is whole, or
+    the error's message is printed;
+    no_claim=a machine that stops between the reply and the write loses one.
+    """
+    stored: list[int] = []
+
+    def ask(*given: Any) -> Any:
+        stored.append(len(folder.replies))
+        if len(stored) == 3:
+            raise KeyError(SECRET)
+        return ask_reader(*given)
+
+    def never(*_: Any) -> None:
+        raise AssertionError("a reply was checked while the run was made")
+
+    folder.lock()
+    with monkeypatch.context() as patched:
+        patched.setattr(real_documents_run, "ask_reader", ask)
+        patched.setattr(real_documents_run, "check_reading", never)
+        ran = folder.run()
+    assert ran.exit_code == 1 and "the command broke: KeyError" in ran.output
+    assert SECRET not in ran.output
+    assert stored == [0, 1, 2]
+    assert [line["event"] for line in folder.runs] == ["opened"]
+    path = next(folder.path.glob("replies-*.jsonl"))
+    path.write_bytes(path.read_bytes()[:-20])
+    assert folder.make_report().exit_code == 0
+    assert "It broke off and wrote no end." in folder.report
+    assert "never stored: 1-" in folder.report
+    assert folder.run(again="the machine stopped").exit_code == 0
+    assert len(api.requests) == 2 + 39
+    assert "Answered: 40 of 40" in folder.report
+
+
+def test_the_report_is_made_from_the_stored_replies_alone(
+    folder: Folder,
+    files: AgentFiles,
+    api: CannedTransport,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=a fault of the checking or of the report never touches a run,
+    and the report is made from the stored replies with no call, no key and no
+    money, as often as it is asked for;
+    fails_when=such a fault leaves the run open or loses a reply, the terminal
+    does not say what to do or prints the error's message, or `--report` calls,
+    needs the key, or writes to the ledger or to the run's own files;
+    no_claim=a reply is judged by the checks of the day the report is made.
+    """
+
+    def breaks(*_: Any) -> None:
+        raise KeyError(SECRET)
+
+    assert folder.make_report().exit_code == 1
+    folder.lock()
+    assert "no run was made yet" in folder.make_report().output
+    for name in ("check_reading", "report_text"):
+        with monkeypatch.context() as patched:
+            patched.setattr(real_documents_run, name, breaks)
+            ran = folder.make_report() if folder.runs else folder.run()
+        assert ran.exit_code == 1 and "KeyError" in ran.output
+        assert SECRET not in ran.output
+        if name == "check_reading":
+            assert "replies are safe" in ran.output and "--report" in ran.output
+        assert [line["event"] for line in folder.runs] == ["opened", "closed"]
+        assert len(folder.replies) == 40
+    kept = {
+        path: path.read_bytes()
+        for path in (files.spend_ledger, *folder.path.rglob("*"))
+        if path.is_file()
+    }
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    reports = []
+    for _ in range(2):
+        made = folder.make_report()
+        assert made.exit_code == 0, made.output
+        assert SECRET not in made.output
+        reports.append((folder.report, folder.results))
+        (folder.path / "report.md").unlink()
+    assert reports[0] == reports[1]
+    assert "| time to decide | 40 | 0 | 0 |" in reports[0][0]
+    assert len(api.requests) == 40
+    assert all(path.read_bytes() == before for path, before in kept.items())
 
 
 def test_nothing_is_traced_whatever_is_set(
@@ -550,9 +730,10 @@ def test_what_is_too_long_or_has_no_reply_is_counted_apart(
     folder: Folder, api: CannedTransport
 ) -> None:
     """protects=rule 6: a set over the most bytes the runner sends is not
-    sent and counts as too long; and a call that failed after its attempts,
-    or a reply that is no answer, is no reply, neither right nor missed;
-    fails_when=a too long set is sent, or one of them is graded;
+    sent and counts as too long; and a reply that came and is no answer, or
+    is one the checks refuse whole, is no reply, neither right nor missed, and
+    the run goes on;
+    fails_when=a too long set is sent, one of them is graded, or stops it;
     no_claim=the size is the runner's own estimate, which counts 20,000 bytes
     for what stands around the texts.
     """
@@ -566,37 +747,21 @@ def test_what_is_too_long_or_has_no_reply_is_counted_apart(
         path = folder.path / "associations" / number / "declaration.txt"
         path.write_text(DECLARATION + more)
     folder.lock()
-    failed = (api_error(500, "api_error") for _ in range(3))
-    api.replies = [*failed, message("no reading"), right]
+    entry = reading("")["asked"][0]
+    api.replies = [
+        message("no reading"),
+        message(reading("", asked=[entry] * 4)),
+        right,
+    ]
     ran = folder.run()
     assert ran.exit_code == 0, ran.output
-    assert len(api.requests) == 3 + 23
+    assert len(api.requests) == 24
     for number in "45":
-        said = f"association {number}: reached 8; right, wrong, missed: 0, 0, 0; "
+        said = f"association {number}: answered 8; right, wrong, missed: 0, 0, 0; "
         assert f"{said}too long 8" in ran.output
     assert "no reply 2" in ran.output
     assert "Too long to read: 16" in folder.report and "No reply: 2" in folder.report
     assert "| time to decide | 22 | 0 | 0 |" in folder.report
-
-
-def test_an_error_nobody_foresaw_says_nothing(
-    folder: Folder, api: CannedTransport, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """protects=rule 7: an error's own message can hold a text, so only its
-    class is printed; and the run then has no closing line;
-    fails_when=the message is printed;
-    no_claim=an error of the interpreter itself is not caught.
-    """
-
-    def breaks(*_: Any) -> None:
-        raise KeyError(SECRET)
-
-    folder.lock()
-    monkeypatch.setattr(real_documents_run, "check_reading", breaks)
-    ran = folder.run()
-    assert ran.exit_code == 1 and "the command broke: KeyError" in ran.output
-    assert SECRET not in ran.output
-    assert [line["event"] for line in folder.runs] == ["opened"]
 
 
 # --- The comparison and the report ---------------------------------------------------
@@ -712,6 +877,65 @@ def test_what_is_handed_in_and_who_maintains_beside_the_key() -> None:
     assert kept("owner", "planting")["grade"] == "wrong"
     assert kept(None, "planting")["grade"] == "right"
     assert UPKEEP not in _compared(CheckedReading(), "paint")
+
+
+def test_what_a_person_should_look_at() -> None:
+    """protects=a right answer is listed for a person where the key and the
+    agent differ on whether a sentence is there at all;
+    fails_when=the agent quotes a sentence where the key says there is none,
+    or none where the key says there is one, and nothing is said of it; or it
+    is said of an answer that agrees or of an `unclear` one;
+    no_claim=which of the two is right is the person's to say.
+    """
+    differ = "the key and the agent differ on whether a sentence is there"
+    sentence = CheckedReading(limit=Limit(_source(), None, "no_plain_days"))
+    for checked, answer, look in (
+        (sentence, "none stated", differ),
+        (CheckedReading(), "none stated", None),
+        (CheckedReading(), "no fixed number of days", differ),
+        (sentence, "no fixed number of days", None),
+        (sentence, "unclear", None),
+        (CheckedReading(), "unclear", None),
+    ):
+        point = _compared(checked, time_to_decide={"answer": answer})[TIME]
+        assert (point["grade"], point["look"]) == ("right", look), answer
+
+
+def test_the_report_says_which_wrong_silence_was_unconfirmed(
+    folder: Folder, api: CannedTransport
+) -> None:
+    """protects=each wrong silence is said to have been shown as confirmed or
+    as unconfirmed, and the unconfirmed ones against a key of `unclear` are
+    counted, while each stays wrong;
+    fails_when=the two are not told apart, one is not counted, or an
+    unconfirmed one is anything but wrong;
+    no_claim=what makes a meaning unconfirmed is the checks' own.
+    """
+    unclear = {**KEY, "silence": {"answer": "unclear"}}
+    denied = {**KEY, "silence": {"answer": "denied"}}
+    folder.write_key({"1": unclear, "2": unclear, "3": denied, "4": denied, "5": KEY})
+    vague = "An application the panel sits on past the month counts as approved."
+    for number in "123":
+        path = folder.path / "associations" / number / "declaration.txt"
+        path.write_text(DECLARATION.replace(SILENT, vague))
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.read())
+        found = reading(body["messages"][0]["content"])
+        if vague in json.dumps(body["system"]):
+            found["silence"]["quotation"] = vague
+        return message(found)
+
+    api.replies = [reply]
+    folder.lock()
+    ran = folder.run()
+    assert ran.exit_code == 0, ran.output
+    first = folder.report.split("## What this is")[0]
+    assert first.count("  - Agent: approved, unconfirmed\n") == 24
+    assert first.count("  - Agent: approved, confirmed\n") == 8
+    assert "Of these 32, shown as confirmed: 8, shown as unconfirmed: 24." in first
+    assert "- Silence stated, unconfirmed: 24, of them wrong: 24\n" in folder.report
+    assert "wrong, unconfirmed, and the key says unclear: 16\n" in folder.report
 
 
 def test_the_report_leads_with_a_wrong_deadline_and_silence_read_backwards(

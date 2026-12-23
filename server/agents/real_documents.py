@@ -13,6 +13,7 @@ import datetime
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -186,6 +187,25 @@ def _refusal(what: str, exc: ValidationError) -> TrialError:
 
 _HEADER = re.compile(r"(kind|title|date|amends):(.*)")
 _SECTION = re.compile(r"== +(\S+) +(\S.*)")
+# Characters that show nothing and that Unicode counts as letters or symbols.
+_BLANK_LETTERS = "\u115f\u1160\u2800\u3164\uffa0"
+
+
+def _breaks_a_line(character: str) -> bool:
+    """A control character other than the tab, a form feed among them, or a
+    separator of lines that is no newline: a heading can hide behind one."""
+    kind = unicodedata.category(character)
+    return kind in ("Cc", "Zl", "Zp") and character != "\t"
+
+
+def _visible(line: str) -> str:
+    """A line without its spaces, marks and characters that show nothing."""
+    return "".join(
+        character
+        for character in line
+        if unicodedata.category(character)[0] not in "CZM"
+        and character not in _BLANK_LETTERS
+    )
 
 
 def parse_document(text: str, what: str) -> tuple[RecordDocumentPayload, str | None]:
@@ -194,7 +214,11 @@ def parse_document(text: str, what: str) -> tuple[RecordDocumentPayload, str | N
     header: dict[str, str] = {}
     sections: list[dict[str, str]] = []
     for number, line in enumerate(text.split("\n"), start=1):
-        if line.startswith("=="):
+        if any(map(_breaks_a_line, line)):
+            raise TrialError(f"{what}, line {number}: a control character")
+        if _visible(line).startswith("=="):
+            # What looks like a heading is one, or the file is refused: as body
+            # text it would hide a section.
             found = _SECTION.fullmatch(line.rstrip())
             if found is None:
                 raise TrialError(f"{what}, line {number}: not `== number heading`")

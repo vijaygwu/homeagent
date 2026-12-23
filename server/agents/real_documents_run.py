@@ -1,10 +1,20 @@
-"""The one run of the architectural request agent on real declarations, its
-comparison with the key a person wrote, and its report
+"""The one trial of the architectural request agent on real declarations: its
+run, its comparison with the key a person wrote, and its report
 (docs/plans/2026-12-22-arc-on-real-declarations.md).
 
 A request is built, sent, tried again and checked by the runner's own
 functions. The eval's grading asks for the words of each right sentence, which
 this key does not hold, so what stood is compared with the key here.
+
+**A run asks and stores, and does nothing else.** Each reply is on disk, in
+`replies-<run>.jsonl`, before any code reads it. `make_report` then checks and
+compares the stored replies and writes `results.jsonl` and `report.md` anew. It
+makes no call, can be made again at any time, and changes nothing of a run.
+
+A run is closed once every request has a reply. A call that fails, or money
+that runs out, stops it, and one more run may then ask for what is left, and
+for nothing that has a reply. Both share one cap. A reply that came and is no
+answer is a result like another.
 
 What is written goes to the run's folder, and to the spend ledger, which gets
 a run's id and a case such as `2-roof`. What is printed is counts and
@@ -14,13 +24,15 @@ service**: the reader is built with nothing that could, whatever keys are set.
 
 import json
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from agents.architectural_request import (
+    ArchitecturalModelRequest,
     CheckedReading,
-    RequestReader,
+    ReaderReply,
+    RequestReading,
     Source,
     ask_reader,
     build_request,
@@ -59,7 +71,6 @@ from agents.spend import (
     Ledger,
     SpendError,
     SpendGuard,
-    SpendRefused,
     append_line,
     read_ledger,
     utc_now,
@@ -73,6 +84,7 @@ MODEL = "claude-opus-5-5"
 PROMPT = ARCHITECTURAL_PROMPTS["v2"]
 MAX_USD = "12"
 RUNS_FILE = "runs.jsonl"
+RESULTS_FILE = "results.jsonl"
 REPORT_FILE = "report.md"
 # The first sends the documents to another address, and the second has the
 # SDK log what it sends.
@@ -173,42 +185,38 @@ def compare(
     return points
 
 
-def _asked(
-    trial: Trial, request: TrialRequest, run_id: str, reader: RequestReader
-) -> Json:
-    """One request read as the runner reads one, as its line of the
-    results."""
-    line: Json = {
-        "run": run_id,
-        "case": request.case,
-        "id": request.id,
-        "association": request.association,
-        "outcome": TOO_LONG,
-        "why": "not sent",
-        "points": {},
-        "dropped": [],
-        "not_in_key": [],
-        "reading": None,
-    }
-    built = build_request(
+def _built(
+    trial: Trial, request: TrialRequest, run_id: str
+) -> ArchitecturalModelRequest:
+    return build_request(
         request.sent,
         trial.documents[request.association],
         purpose={"run": run_id, "case": request.case},
         prompt=PROMPT.version,
     )
-    if is_too_large(built):
+
+
+def _result(trial: Trial, request: TrialRequest, stored: Json) -> Json:
+    """What is made of one stored reply, checked as the runner checks one."""
+    line: Json = {
+        "run": stored["run"],
+        "case": request.case,
+        "id": request.id,
+        "association": request.association,
+        "outcome": NO_REPLY,
+        "why": stored["no_reply"],
+        "points": {},
+        "dropped": [],
+        "not_in_key": [],
+    }
+    if stored["no_reply"] == TOO_LARGE:
+        return {**line, "outcome": TOO_LONG, "why": "not sent"}
+    if stored["reading"] is None:
         return line
-    reply = ask_reader(reader, built, wait_between_attempts)
-    if isinstance(reply, str):
-        return {**line, "outcome": NO_REPLY, "why": reply}
-    if reply.no_reply == TOO_LARGE:
-        return line
-    if reply.reading is None:
-        return {**line, "outcome": NO_REPLY, "why": reply.no_reply}
-    line["reading"] = reply.reading.model_dump(mode="json")
-    checked = check_reading(reply.reading, built)
+    built = _built(trial, request, stored["run"])
+    checked = check_reading(RequestReading.model_validate(stored["reading"]), built)
     if checked.invalid:
-        return {**line, "outcome": NO_REPLY, "why": "invalid_answer"}
+        return {**line, "why": "invalid_answer"}
     key = trial.key.associations[request.association]
     others = [f"called missing: {thing}" for thing in checked.missing]
     if checked.upkeep is not None and key.upkeep_of(request.subject) is None:
@@ -234,11 +242,13 @@ def _is_serious(name: str, point: Json) -> bool:
     return point["grade"] == WRONG and name in (TIME, SILENCE)
 
 
-def _listed(title: str, own: list[Json], wanted: Callable[[str, Json], bool]) -> str:
-    """Every point of a run that is wanted, the agent's sentence beside the
-    key's answer."""
+def _listed(
+    title: str, results: list[Json], wanted: Callable[[str, Json], bool]
+) -> str:
+    """Every point that is wanted, the agent's sentence beside the key's
+    answer."""
     entries = []
-    for line in own:
+    for line in results:
         for name, point in line["points"].items():
             if not wanted(name, point):
                 continue
@@ -258,99 +268,112 @@ def _listed(title: str, own: list[Json], wanted: Callable[[str, Json], bool]) ->
                 *([f"  - Look: {point['look']}"] if point["look"] else []),
             ]
     count = sum(entry.startswith("- ") for entry in entries)
-    return "\n".join([f"### {title}: {count}", "", *entries]).rstrip()
+    return "\n".join([f"{title}: {count}", "", *entries]).rstrip()
+
+
+def _run_text(
+    place: int, opening: Json, runs: list[Json], own: list[Json], ledger: Ledger
+) -> str:
+    """One run: how it ended, which requests it answered, and its cost."""
+    run_id = opening["run"]
+    end = next((x for x in runs if x["run"] == run_id and x["event"] != "opened"), None)
+    spent = spent_by(ledger, run_id)
+    stored = {line["case"] for line in own}
+    lost = {
+        attempt.purpose["case"]
+        for attempt in ledger.of_run(run_id)
+        if attempt.cost_micro is not None and attempt.purpose["case"] not in stored
+    }
+    again = opening["again"]
+    ended = "It broke off and wrote no end." if end is None else "It reached its end."
+    if end is not None and end["event"] == "stopped":
+        ended = f"It stopped: {end['why']}"
+    lines = [
+        f"### Run {place}, {run_id}",
+        "",
+        f"- Model {opening['model']}, fixed text {opening['prompt_version']}",
+        *([f"- It went on with the first run, because: {again}"] if again else []),
+        f"- {ended}",
+        f"- Requests it answered ({len(own)}): "
+        + (", ".join(line["case"] for line in own) or "none"),
+        (
+            f"- Cost: {micro_to_dollars(spent.cost_micro)} dollars for "
+            f"{spent.attempts} calls, {spent.unsettled} of them with no settled bill"
+        ),
+    ]
+    if lost:
+        lines.append(f"- Paid for, and the reply was never stored: {', '.join(lost)}")
+    return "\n".join(lines)
 
 
 def report_text(
     trial: Trial, runs: list[Json], results: list[Json], ledger: Ledger
 ) -> str:
-    """The whole report, of every run there was: counts, no share of a
-    hundred and no pass mark."""
-    openings = [line for line in runs if line["event"] == "opened"]
+    """The whole report, over both runs where there were two: counts, no
+    share of a hundred and no pass mark."""
     total = len(trial.requests)
+    silences = [line["points"][SILENCE] for line in results if line["points"]]
+    wrong = [one for one in silences if one["grade"] == WRONG]
+    backwards = sum(one["key"]["answer"] in STATES_SOMETHING for one in wrong)
+    unconfirmed = [one for one in wrong if one["unconfirmed"]]
+    unclear = sum(one["key"]["answer"] == "unclear" for one in unconfirmed)
     parts = [
         "# The ARC agent on a few real declarations",
-        "## First: a wrong deadline, or silence read wrongly",
+        "## First",
+        _listed("### A wrong deadline, or silence read wrongly", results, _is_serious),
+        (
+            f"Silence read backwards: {backwards}. Silence given a meaning where the key "
+            f"gives none: {len(wrong) - backwards}. Of these {len(wrong)}, shown as "
+            f"confirmed: {len(wrong) - len(unconfirmed)}, shown as unconfirmed: "
+            f"{len(unconfirmed)}."
+        ),
+        (
+            f"## What this is\n\n{len(trial.documents)} associations and {total} made-up "
+            "requests, too few to say how often the agent is right. The time and silence "
+            "are one answer for an association, counted once for each of its requests. "
+            f"The key was written before the run by: {trial.key.written_by}. A person "
+            f"helped turn the documents into text. Answered: {len(results)} of {total}."
+        ),
+        "## Answers",
+        _listed(
+            "### Other wrong answers",
+            results,
+            lambda name, one: one["grade"] == WRONG and not _is_serious(name, one),
+        ),
+        _listed("### Misses", results, lambda _, one: one["grade"] == MISSED),
+        _listed(
+            "### Right, and for a person to look at",
+            results,
+            lambda _, one: one["look"],
+        ),
     ]
-    for opening in openings:
+    table = [
+        "### Counts",
+        "",
+        "| Point | Right | Wrong | Missed |",
+        "|---|---|---|---|",
+    ]
+    for name in POINTS:
+        grades = [x["points"][name]["grade"] for x in results if name in x["points"]]
+        table.append(f"| {name} | {_counts(grades, ' | ')} |")
+    parts.append("\n".join(table))
+    counts = []
+    for word, is_so in (("confirmed", False), ("unconfirmed", True)):
+        stated = [x for x in silences if x["stated"] and x["unconfirmed"] is is_so]
+        bad = sum(x["grade"] == WRONG for x in stated)
+        counts.append(f"- Silence stated, {word}: {len(stated)}, of them wrong: {bad}")
+    counts.append(f"  - wrong, unconfirmed, and the key says unclear: {unclear}")
+    for title, outcome in (("Too long to read", TOO_LONG), ("No reply", NO_REPLY)):
+        those = [x for x in results if x["outcome"] == outcome]
+        counts.append(f"- {title}: {len(those)}")
+        counts += [f"  - {x['case']}: {x['why']}" for x in those]
+    parts.append("\n".join(counts))
+    others = [f"- {x['case']}: {said}" for x in results for said in x["not_in_key"]]
+    parts.append("\n".join(["### Not in the key, and not counted", "", *others]))
+    parts.append("## Runs")
+    for place, opening in enumerate(_openings(runs), start=1):
         own = [line for line in results if line["run"] == opening["run"]]
-        parts.append(_listed(f"Run {opening['run']}", own, _is_serious))
-        wrong = [
-            line["points"][SILENCE]["key"]["answer"]
-            for line in own
-            if line["points"] and line["points"][SILENCE]["grade"] == WRONG
-        ]
-        backwards = sum(right in STATES_SOMETHING for right in wrong)
-        parts.append(
-            f"Silence read backwards: {backwards}. Silence given a meaning where the "
-            f"key gives none: {len(wrong) - backwards}."
-        )
-    parts.append(
-        f"## What this is\n\n{len(trial.documents)} associations and {total} made-up "
-        "requests, too few to say how often the agent is right. The time and silence "
-        "are one answer for an association, counted once for each of its requests. "
-        f"The key was written before the run by: {trial.key.written_by}. A person "
-        f"helped turn the documents into text. Runs: {len(openings)}."
-    )
-    for opening in openings:
-        run_id = opening["run"]
-        own = [line for line in results if line["run"] == run_id]
-        ends = [x for x in runs if x["run"] == run_id and x["event"] != "opened"]
-        parts.append(
-            f"## Run {run_id}\n\nModel {opening['model']}, fixed text "
-            f"{opening['prompt_version']}. Reached: {len(own)} of {total}."
-        )
-        if opening["again"] is not None:
-            parts.append(f"The second run, made because: {opening['again']}")
-        if not ends:
-            parts.append("It broke off and wrote no end.")
-        elif ends[0]["why"] is not None:
-            parts.append(f"It stopped: {ends[0]['why']}")
-        parts += [
-            _listed(
-                "Other wrong answers",
-                own,
-                lambda name, one: one["grade"] == WRONG and not _is_serious(name, one),
-            ),
-            _listed("Misses", own, lambda _, one: one["grade"] == MISSED),
-            _listed(
-                "Right, and for a person to look at", own, lambda _, one: one["look"]
-            ),
-        ]
-        table = [
-            "### Counts",
-            "",
-            "| Point | Right | Wrong | Missed |",
-            "|---|---|---|---|",
-        ]
-        for name in POINTS:
-            grades = [x["points"][name]["grade"] for x in own if name in x["points"]]
-            table.append(f"| {name} | {_counts(grades, ' | ')} |")
-        parts.append("\n".join(table))
-        counts = []
-        silences = [x["points"][SILENCE] for x in own if x["points"]]
-        for word, is_so in (("confirmed", False), ("unconfirmed", True)):
-            grades = [
-                x["grade"]
-                for x in silences
-                if x["stated"] and x["unconfirmed"] is is_so
-            ]
-            counts.append(
-                f"- Silence stated, {word}: {len(grades)}, of them wrong: "
-                f"{grades.count(WRONG)}"
-            )
-        for title, outcome in (("Too long to read", TOO_LONG), ("No reply", NO_REPLY)):
-            those = [x for x in own if x["outcome"] == outcome]
-            counts.append(f"- {title}: {len(those)}")
-            counts += [f"  - {x['case']}: {x['why']}" for x in those]
-        spent = spent_by(ledger, run_id)
-        counts.append(
-            f"- Cost: {micro_to_dollars(spent.cost_micro)} dollars for "
-            f"{spent.attempts} calls, {spent.unsettled} of them with no settled bill"
-        )
-        parts.append("\n".join(counts))
-        others = [f"- {x['case']}: {said}" for x in own for said in x["not_in_key"]]
-        parts.append("\n".join(["### Not in the key, and not counted", "", *others]))
+        parts.append(_run_text(place, opening, runs, own, ledger))
     return "\n\n".join(parts) + "\n"
 
 
@@ -358,70 +381,143 @@ def _counts(grades: list[str], between: str) -> str:
     return between.join(str(grades.count(grade)) for grade in GRADES)
 
 
+def make_report(folder: Path, write: Write) -> None:
+    """Check and compare every stored reply, and write the results and the
+    report anew. It makes no call and changes nothing of a run."""
+    try:
+        _make_report(folder, write)
+    except TrialError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        # An error's own message can hold a word of a document.
+        name = type(exc).__name__
+        raise TrialError(f"the report could not be made: {name}") from None
+
+
+def _make_report(folder: Path, write: Write) -> None:
+    trial, lock = read_locked(folder)
+    runs = _runs(trial.folder)
+    if not runs:
+        raise TrialError("no run was made yet, so there is nothing to report")
+    _same_lock(runs, lock)
+    stored = {line["case"]: line for line in _replies(trial.folder, runs)}
+    results = [
+        _result(trial, request, stored[request.case])
+        for request in trial.requests
+        if request.case in stored
+    ]
+    path = agent_files().spend_ledger
+    ledger = read_ledger(path) if path.exists() else Ledger()
+    text = report_text(trial, runs, results, ledger)
+    lines = "".join(json.dumps(line) + "\n" for line in results)
+    (trial.folder / RESULTS_FILE).write_text(lines, encoding="ascii")
+    (trial.folder / REPORT_FILE).write_text(text, encoding="utf-8")
+    for association in trial.documents:
+        own = [line for line in results if line["association"] == association]
+        grades = [one["grade"] for line in own for one in line["points"].values()]
+        outcomes = [line["outcome"] for line in own]
+        write(
+            f"association {association}: answered {len(own)}; right, wrong, missed: "
+            f"{_counts(grades, ', ')}; too long {outcomes.count(TOO_LONG)}; "
+            f"no reply {outcomes.count(NO_REPLY)}"
+        )
+    cost = sum(spent_by(ledger, one["run"]).cost_micro for one in _openings(runs))
+    write(f"cost of the trial so far: {micro_to_dollars(cost)} dollars")
+    write(f"the report is {REPORT_FILE} in the folder")
+
+
 # --- The run -------------------------------------------------------------------------
 
 
-def _lines_of(paths: Iterable[Path]) -> list[Json]:
-    """The lines of some of the run's files, in order."""
+def _runs(folder: Path) -> list[Json]:
+    path = folder / RUNS_FILE
     try:
-        return [
-            json.loads(line)
-            for path in paths
-            if path.exists()
-            for line in path.read_text(encoding="ascii").splitlines()
-        ]
+        lines = path.read_text(encoding="ascii").splitlines() if path.exists() else []
+        return [json.loads(line) for line in lines]
     except ValueError:
-        raise TrialError("a line of a run's file does not parse") from None
+        raise TrialError(f"a line of {RUNS_FILE} does not parse") from None
 
 
-def _made_before(runs: list[Json], lock: str, again: str | None) -> str | None:
-    """The run this one is made again after, or None for the first. Raises
-    where no run may be made."""
-    openings = [line for line in runs if line["event"] == "opened"]
+def _openings(runs: list[Json]) -> list[Json]:
+    return [line for line in runs if line["event"] == "opened"]
+
+
+def _replies_path(folder: Path, run_id: str) -> Path:
+    return folder / f"replies-{run_id}.jsonl"
+
+
+def _replies(folder: Path, runs: list[Json]) -> list[Json]:
+    """Every stored reply. A last line that a crash cut short is none."""
+    paths = [_replies_path(folder, opening["run"]) for opening in _openings(runs)]
+    return [
+        json.loads(line)
+        for path in paths
+        if path.exists()
+        for line in path.read_text(encoding="ascii").split("\n")[:-1]
+    ]
+
+
+def _same_lock(runs: list[Json], lock: str) -> None:
+    if any(opening["lock_sha256"] != lock for opening in _openings(runs)):
+        raise TrialError("the lock is not the one the first run was made under")
+
+
+def _check_turn(runs: list[Json], lock: str, again: str | None) -> None:
+    """Raises where no run may be made now."""
+    openings = _openings(runs)
     if not openings:
         if again is not None:
             raise TrialError("no run was made yet, so none is made again")
-        return None
+        return
     if len(openings) > 1 or any(line["event"] == "closed" for line in runs):
         raise TrialError("the run was made; there is no other")
     if again is None or not again.strip():
         raise TrialError(
-            "a run was started and has no closing line; a second is made only with "
-            '--again-after-technical-stop "<reason>"'
+            "a run was started and is not closed; a second goes on with it, only "
+            'with --again-after-technical-stop "<reason>"'
         )
-    if openings[0]["lock_sha256"] != lock:
-        raise TrialError("the lock is not the one the first run was made under")
-    return str(openings[0]["run"])
+    _same_lock(runs, lock)
 
 
 def run_trial(
     folder: Path, max_usd: str, again: str | None, write: Write, clock: Clock = utc_now
 ) -> bool:
-    """Make the one run and write its report. Returns whether it reached
-    its end."""
+    """Ask for every request that has no stored reply, and then make the
+    report. Returns whether every request has a reply."""
+    max_micro = dollars_to_micro(MAX_USD)
     try:
-        max_micro = dollars_to_micro(max_usd)
+        named = dollars_to_micro(max_usd)
     except ValueError:
-        raise TrialError("--max-usd is not an amount in dollars") from None
-    if max_micro > dollars_to_micro(MAX_USD):
-        raise TrialError(f"--max-usd is at most {MAX_USD}")
+        named = None
+    if named != max_micro:
+        # A smaller one could stop the run early.
+        raise TrialError(f"--max-usd is {MAX_USD}, for both runs together")
     for variable in REFUSED_VARIABLES:
         if os.environ.get(variable):
             raise TrialError(f"{variable} is set; no run is made with it")
     trial, lock = read_locked(folder)
     runs_path = trial.folder / RUNS_FILE
-    files = agent_files()
     run_id = run_id_at(clock)
-    guard = SpendGuard(files.spend, run_max_micro=max_micro, clock=clock)
+    replies_path = _replies_path(trial.folder, run_id)
+    guard = SpendGuard(agent_files().spend, run_max_micro=max_micro, clock=clock)
     try:
         # The guard's lock first, so that two commands cannot both be the one.
         guard.lock()
-        before = _made_before(_lines_of([runs_path]), lock, again)
+        runs = _runs(trial.folder)
+        _check_turn(runs, lock, again)
+        answered = {line["case"] for line in _replies(trial.folder, runs)}
+        # Everything is built before the run is opened.
+        asked = [
+            (request.case, _built(trial, request, run_id))
+            for request in trial.requests
+            if request.case not in answered
+        ]
+        if not asked:
+            raise TrialError("every request has a reply; make the report with --report")
         ledger = guard.ready()
-        if before is not None:
-            # The cap is the trial's, and not each run's.
-            max_micro -= spent_by(ledger, before).cost_micro
-            guard.run_max_micro = max_micro
+        for opening in _openings(runs):
+            max_micro -= spent_by(ledger, opening["run"]).cost_micro
+        guard.run_max_micro = max_micro
         reader = build_request_reader(MODEL, guard, prompt=PROMPT)
         problem = money_problem(
             guard=guard,
@@ -443,41 +539,48 @@ def run_trial(
             "again": again,
         }
         append_line(runs_path, opening)
-        write(f"run {run_id}: {len(trial.requests)} requests")
+        write(f"run {run_id}: {len(asked)} requests")
         event, why = "closed", None
         try:
-            for request in trial.requests:
-                line = _asked(trial, request, run_id, reader)
-                append_line(trial.folder / f"results-{run_id}.jsonl", line)
-        except SpendRefused as exc:
-            # The money ran out. That is no technical stop: the run is closed.
-            why = exc.reason
+            for case, request in asked:
+                if is_too_large(request):
+                    reply: ReaderReply | str = ReaderReply(None, TOO_LARGE)
+                else:
+                    reply = ask_reader(reader, request, wait_between_attempts)
+                if isinstance(reply, str):
+                    # The provider gave no reply at any attempt.
+                    raise RunStopped(reply)
+                # The reply is paid for: nothing stands between it and the disk.
+                append_line(replies_path, _stored(run_id, case, reply))
         except (RunStopped, SpendError, ModelError) as exc:
             event, why = "stopped", exc.reason
         end = {"event": event, "run": run_id, "at": clock().isoformat(), "why": why}
         append_line(runs_path, end)
     finally:
         guard.unlock()
-
-    results = _lines_of(sorted(trial.folder.glob("results-*.jsonl")))
-    ledger = read_ledger(files.spend_ledger)
-    text = report_text(trial, _lines_of([runs_path]), results, ledger)
-    (trial.folder / REPORT_FILE).write_text(text, encoding="utf-8")
-    for association in trial.documents:
-        own = [
-            line
-            for line in results
-            if line["run"] == run_id and line["association"] == association
-        ]
-        grades = [one["grade"] for line in own for one in line["points"].values()]
-        outcomes = [line["outcome"] for line in own]
-        write(
-            f"association {association}: reached {len(own)}; right, wrong, missed: "
-            f"{_counts(grades, ', ')}; too long {outcomes.count(TOO_LONG)}; "
-            f"no reply {outcomes.count(NO_REPLY)}"
-        )
-    write(f"cost: {micro_to_dollars(spent_by(ledger, run_id).cost_micro)} dollars")
     if why is not None:
         write(f"the run stopped: {why}")
-    write(f"the report is {REPORT_FILE} in the folder")
+    try:
+        make_report(trial.folder, write)
+    except TrialError as exc:
+        raise TrialError(
+            f"{exc.reason}; the run is over and its replies are safe in the folder: "
+            "make the report with --report"
+        ) from None
     return why is None
+
+
+def _stored(run_id: str, case: str, reply: ReaderReply) -> Json:
+    """A reply as it is kept, before any check. `no_reply` says why there is
+    no reading."""
+    reading = reply.reading
+    return {
+        "run": run_id,
+        "case": case,
+        "no_reply": reply.no_reply,
+        "reading": None if reading is None else reading.model_dump(mode="json"),
+        "input_tokens": reply.input_tokens,
+        "output_tokens": reply.output_tokens,
+        "cache_read_tokens": reply.cache_read_tokens,
+        "cache_write_tokens": reply.cache_write_tokens,
+    }

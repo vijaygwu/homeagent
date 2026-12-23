@@ -102,7 +102,7 @@ These run on made-up data, with no model behind them in daily use.
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
 
-**Next: real documents.** A trial of the ARC agent on five real, public declarations is being prepared. A person writes down the right answers first, and the result will be given here whichever way it goes.
+**Next: real documents.** A trial of the ARC agent on five real, public declarations is being prepared. The answers it is held to are written down first, by an AI model from another company and not by a person, so the trial will show where two models differ and not who is right. The result will be given here whichever way it goes.
 
 **Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 

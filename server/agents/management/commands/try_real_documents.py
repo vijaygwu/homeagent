@@ -3,20 +3,31 @@ agent on a few real declarations
 (docs/plans/2026-12-22-arc-on-real-declarations.md).
 
 Everything is read from and written to one folder under var/, which git
-ignores. It asks no database. `--lock` is run once, after a person has written
-the key. Then the run is made once.
+ignores. It asks no database.
+
+- `--lock`, once, after a person has written the key.
+- `--max-usd 12`, the run, once. Each reply is stored before anything reads it.
+- `--max-usd 12 --again-after-technical-stop "<reason>"`, once, where that run
+  stopped or broke off: it asks for the requests that have no reply yet. The 12
+  dollars are for both.
+- `--report`, at any time after: the report again, from the stored replies, with
+  no call, no key and no money. A run makes it at its end by the same code.
 
     associations/<number>/<document>.txt   five numbered folders
     requests.jsonl    eight made-up requests for each association
     key.json          the right answers, written by a person
     key.lock          written by --lock
-    runs.jsonl, results-<run>.jsonl, report.md    written by a run
+    runs.jsonl        how each run began and ended
+    replies-<run>.jsonl         the replies as they came, never written again
+    results.jsonl, report.md    made from the replies, and made anew each time
 
 **A document** is UTF-8 text. First its kind (declaration, bylaws, rules,
 insurance_summary, reserve_study or amendment), title and date, and for an
 amendment the file it amends. Then its sections: a line `== number heading`
 and the section's text below it. A number is letters, digits and dots. The
-limits are the product's: 200 sections, and 20,000 characters in each.
+limits are the product's: 200 sections, and 20,000 characters in each. A line
+that looks like a heading and is not written exactly so is refused, and so is a
+form feed or another control character but the tab.
 
     kind: declaration
     title: Declaration of Example Commons
@@ -75,7 +86,7 @@ from django.core.management.base import BaseCommand, CommandError
 from agents.model import ModelError
 from agents.owner_reply import in_force
 from agents.real_documents import TrialError, write_lock
-from agents.real_documents_run import run_trial
+from agents.real_documents_run import make_report, run_trial
 from agents.spend import SpendError
 
 
@@ -84,13 +95,15 @@ class Command(BaseCommand):
         "Run the architectural request agent once on the real declarations in a "
         "git-ignored folder, and write a report into that folder. It calls the "
         "model and spends money, at most 12 dollars. --lock, before it, locks "
-        "the key a person wrote."
+        "the key a person wrote. --report makes the report again from the "
+        "stored replies, with no call."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument("--dir", type=Path, required=True)
         what = parser.add_mutually_exclusive_group(required=True)
         what.add_argument("--lock", action="store_true")
+        what.add_argument("--report", action="store_true")
         what.add_argument("--max-usd")
         parser.add_argument("--again-after-technical-stop", metavar="REASON")
 
@@ -98,6 +111,9 @@ class Command(BaseCommand):
         try:
             if options["lock"]:
                 self._lock(options["dir"])
+                return
+            if options["report"]:
+                make_report(options["dir"], self.stdout.write)
                 return
             ended = run_trial(
                 options["dir"],
@@ -111,7 +127,7 @@ class Command(BaseCommand):
             # An error's own message can hold a word of a document.
             raise CommandError(f"the command broke: {type(exc).__name__}") from None
         if not ended:
-            raise CommandError("the run did not reach its end")
+            raise CommandError("the run stopped before every request had a reply")
 
     def _lock(self, folder: Path) -> None:
         trial = write_lock(folder)
