@@ -47,7 +47,7 @@ When a management company takes on an association, somebody reads its declaratio
 | 9 | Auto | Never | Everything later rests on it |
 | 10 | Whether other parts of the product use the sheet now | No | Each would change a command that works today |
 | 11 | What starts a reading | A person's press alone | A document's arrival would start a call that costs money, once for each of five documents |
-| 12 | What a section with no heading is saved with. Added on 2026-12-22, while it was built | The words "No heading", once a person has said that it has none. `record_document` takes no empty heading and is unchanged | The cost: the words are the product's and not the document's, and they are stored for good. They stand on the documents page, in the link of a sentence and in what a model reads, and nothing tells them from a real heading of those words. **Before any real document is taken in, the server should accept an empty heading**, and the page should then send none |
+| 12 | What a section with no heading is saved with. Added on 2026-12-22, while it was built | The words "No heading", once a person has said that it has none. `record_document` takes no empty heading and is unchanged | The cost: the words are the product's and not the document's, and they are stored for good. They stand on the documents page, in the link of a sentence and in what a model reads, and nothing tells them from a real heading of those words. The founder made this permanent on 2026-12-22 (decision 7 of `m5-2-a-pdf-that-holds-text.md`): `record_document` stays as it is |
 
 ## For the builder, before anything else
 

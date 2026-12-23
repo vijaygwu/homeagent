@@ -1,6 +1,6 @@
 # M5-2: a PDF that holds text
 
-Status: draft of 2026-12-22, build 1 of `docs/plans/2026-12-22-first-import.md`, which the founder approved. The founder approved decisions 1 to 4 on 2026-12-22. Decision 5, a trial on real declarations, is **open** and is asked for after the build. Nothing here was built or run: every limit is a choice, not a measurement.
+Status: built on 2026-12-23 on the branch `m5-2-pdf-import`, not merged; `docs/progress/m5-2-a-pdf-that-holds-text.md` says what was run and `docs/decision-logs/0095-m5-2-choices.md` what was chosen while it was built. Written on 2026-12-22 as build 1 of `docs/plans/2026-12-22-first-import.md`, which the founder approved. The founder approved decisions 1 to 4 on 2026-12-22. Decision 5, a trial on real declarations, is **open**. The text below is as it was approved: every limit is a choice, not a measurement.
 
 ## In one page, for the founder
 
