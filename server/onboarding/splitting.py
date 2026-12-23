@@ -16,7 +16,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from agents.quoting import one_spaced, sentence_bounds
+from agents.quoting import SENTENCE_MARKS, one_spaced, sentence_bounds
 
 # The most characters of a line that is a heading whole, and of an article's
 # line after its number.
@@ -72,6 +72,8 @@ class SplitSection:
     line: int
     missing: tuple[str, ...] = ()
     numbers_in_text: tuple[LineNumber, ...] = ()
+    # The lines of its text that look like a title.
+    titles_in_text: tuple[int, ...] = ()
     renumbered: Renumbered | None = None
 
 
@@ -123,6 +125,19 @@ _ARTICLE = re.compile(
 )
 _ROMAN = re.compile(r"(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
 _ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+
+
+def begins_a_section(line: str) -> bool:
+    """Whether a line begins as a section does: with a number of one or more
+    parts, and then a capital letter. Whether it is one, the split says."""
+    found = _NUMBERED.fullmatch(line)
+    return found is not None and _follows_a_number(found["rest"].strip())
+
+
+def _follows_a_number(rest: str) -> bool:
+    return rest.lstrip(_OPENING)[:1].isupper() and not rest.lower().startswith(
+        "of the "
+    )
 
 
 def _roman(numeral: str) -> int | None:
@@ -286,9 +301,7 @@ def _read_lines(
         if found is None:
             continue
         rest = found["rest"].strip()
-        if not rest.lstrip(_OPENING)[:1].isupper() or rest.lower().startswith(
-            "of the "
-        ):
+        if not _follows_a_number(rest):
             continue
         number = tuple(map(int, found["number"].split(".")))
         starts[place] = _Start(
@@ -550,6 +563,69 @@ def _begins_later(
     )
 
 
+# --- A line that looks like a title --------------------------------------------------
+
+_WORD_OF_A_LINE = re.compile(r"[^\W\d_][\w'\u2019]*")
+# "(a)", "1.", "4.2", "iv)", a dot or a dash. A number alone is one as well.
+_LIST_MARK = re.compile(
+    r"[(\[]?(?:[0-9]+(?:\.[0-9]+)*|[a-z]|[A-Z]|[ivxlc]+|[IVXLC]+)[.)\]]\s"
+    r"|[0-9]|[\u2022\u00b7\u25aa\u25cf\u25e6*\u2013\u2014-]"
+)
+_CLOSING = "\"'\u201d\u2019)]}"
+
+
+def _ended_a_sentence(line: str) -> bool:
+    return line.rstrip().rstrip(_CLOSING).endswith(SENTENCE_MARKS)
+
+
+def _is_worded_as_a_title(line: str) -> bool:
+    """Whether a line by itself could be a title: short, no end of a sentence,
+    no mark of a list, no verb of `_A_VERB`, and each word with a capital but
+    for the small ones, or all in capitals."""
+    text = line.strip()
+    if not text or len(text) > MAX_HEADING or _ended_a_sentence(text):
+        return False
+    if _LIST_MARK.match(text) or _A_VERB.search(text):
+        return False
+    words = _WORD_OF_A_LINE.findall(text)
+    if not any(word[0].isupper() for word in words):
+        return False
+    return text.isupper() or all(
+        # The words of "Non-profit" are two here, and it is written as one.
+        word[0].isupper() or word in _SMALL_WORDS
+        for word in _WORD_OF_A_LINE.findall(re.sub(r"(?<=\w)-(?=\w)", "", text))
+    )
+
+
+def _titles_in(body: str) -> list[int]:
+    """The places of the lines of a section's text that look like a title. It
+    is a hint, and errs towards asking: what such a line is, a person says."""
+    lines = body.split("\n")
+    found: list[int] = []
+    # What stands before a line: nothing or an empty line, the end of a
+    # sentence, or another such line. A line that goes on is none.
+    is_free = True
+    # The next line that is not empty, for each line.
+    below_of = [""] * len(lines)
+    for place in range(len(lines) - 1, 0, -1):
+        below_of[place - 1] = lines[place].strip() or below_of[place]
+    for place, line in enumerate(lines):
+        if not line.strip():
+            is_free = True
+            continue
+        below = below_of[place]
+        starts_anew = (
+            not below
+            or below.lstrip(_OPENING)[:1].isupper()
+            or _LIST_MARK.match(below) is not None
+        )
+        is_title = is_free and starts_anew and _is_worded_as_a_title(line)
+        if is_title:
+            found.append(place)
+        is_free = is_title or _ended_a_sentence(line)
+    return found
+
+
 # --- The split -----------------------------------------------------------------------
 
 
@@ -611,6 +687,12 @@ def split_sections(
         start = taken.start
         below = "\n".join(rows[place + 1 : end])
         heading, body = _heading_and_text(start.rest, below)
+        # The last line of the text is the last of the section that is not
+        # empty, so its first is as many lines above it as the text has.
+        last = max(
+            one for one in range(place, end) if one == place or rows[one].strip()
+        )
+        first = last - body.count("\n") + 1
         sections.append(
             SplitSection(
                 number=_dotted(start.number),
@@ -623,6 +705,7 @@ def split_sections(
                     for one in range(place + 1, end)
                     if one in refused
                 ),
+                titles_in_text=tuple(first + one for one in _titles_in(body)),
                 renumbered=(
                     None
                     if start.number == start.written or start.article is None
