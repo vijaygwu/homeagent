@@ -572,7 +572,7 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-23) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 518 `test_*.py` files in 22 `tests/` folders, holding 4,271 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 518 `test_*.py` files in 22 `tests/` folders, holding 4,273 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
 | Screens tests | Vitest | 154 `*.test.ts(x)` files under `web/src` |
 | Browser tests | Playwright, 14 configs: one main (`web/e2e`) and thirteen that each run one folder alone | 44 `*.spec.ts` files, 31 of them in `web/e2e` |
