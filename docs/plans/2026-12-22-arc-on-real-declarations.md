@@ -1,0 +1,75 @@
+# Plan: try the ARC agent on a few real declarations
+
+Status: approved by the founder on 2026-12-22: public declarations for this one trial, a cap of 12 dollars, and straight after the release of the ARC model. The founder writes the answer key. Nothing has been collected or run.
+
+## Why
+
+The agent read 119 of 120 made-up requests right on `test`. This project wrote those documents. All six AI readers, given an industry role, who scored the README on 2026-12-22 asked how it does on real declarations. This trial answers that, on a scale too small to be a score.
+
+It would show where the agent fails on real wording, length and amendments. It would not show how often it is right in general, and the README would say so.
+
+## What is tried
+
+| | |
+|---|---|
+| Associations | 5, chosen before anyone looks at how the agent does on them |
+| Requests | 8 made-up ones for each, 40 in all: fence, roof, paint, solar, planting, door, addition, shed. No real owner's request |
+| Documents | The declaration, its amendments and the architectural rules where they are public |
+| Model and instructions | `claude-opus-5-5`, version 2, exactly as tested. Nothing is tuned on these |
+
+**How the five are chosen.** From at least two states. At least two with an amendment, one from before 1995, one condominium, and one where silence means denial or is not mentioned. The choice is written down with its reason, and none is swapped afterwards. Older declarations can hold unlawful discriminatory covenants; one that does is not used.
+
+## Rules
+
+1. **Public documents only**: recorded with a county, or published by the association on an open page. No sign-in, no paid copy without the founder's yes, no request to an association.
+2. **They stay on the founder's laptop**, in a folder git ignores. Not in the repository, the database, the hosted demo, the tests or Braintrust. Being public does not settle who holds the copyright in a declaration; I found no clear answer, so no text of one is published beyond a short quotation, and only after the founder agrees to it.
+3. **No people.** Signature pages, notary blocks and names of owners and officers are taken out before anything is sent.
+4. **The text is sent to Anthropic's API** for the run and to no other service.
+5. **No association is named** in the README or in any report. It says "a condominium of 1988 in one state".
+6. **No advice.** Nothing found is told to an association or an owner.
+
+This is an exception to design rule 4 of `CLAUDE.md`, "Synthetic world only", for this trial alone. The rule stays as it is for everything else.
+
+## Who writes the right answers
+
+A person, before the run, for each of the five: the time to decide, what silence means, what must be handed in, and who maintains the roof, fence, landscaping and doors. Where the documents are unclear, "unclear" is the right answer, and the agent is right if it leaves the point to a person.
+
+An AI's answer key would only show that two models agree. So the key needs the founder, or better, somebody who has managed associations. I can lay out the sections side by side to make it quick, without suggesting an answer.
+
+## What is likely to go wrong
+
+- **Size.** The agent sends at most 200,000 bytes, about 50,000 tokens. A long declaration with its rules can be more, and is then left to a person. That counts as "too long to read" in the result. Raising the limit is a later decision.
+- **Scans.** The product takes in text only. The PDFs are turned into text with a tool outside the product, a person compares the sections that matter with the page, and the result says that a person helped here.
+- **Amendments.** The product replaces a section only where an amendment has the same section number. Many real ones say "the third sentence of 7.2 is deleted". I expect errors here.
+- **Unconfirmed.** Code could confirm 53 of 110 made-up silence sentences. On real wording I expect fewer.
+
+## What it costs
+
+| | |
+|---|---|
+| Model, expected | About 2 to 4 dollars: near 0.25 dollars for the first request of a long document set, and 2 to 3 cents for each of the seven after it, while the provider's cache holds |
+| Model, if the cache never helps | About 11 dollars |
+| Cap asked for | **12 dollars**, inside the overall limit of 60 |
+| Recorder copies | None. Only free documents are used |
+| The founder's time | Reading the architectural and maintenance sections of five associations, once, for the key |
+
+## Steps
+
+1. The founder decides the four questions below (decided on 2026-12-22).
+2. I list ten candidates with their source and the reason for each. The founder picks five.
+3. I turn them into text and take out the names. The founder looks at one before the rest.
+4. A person writes the key. It is locked before the run.
+5. I write one small command that runs the agent on that folder and writes its report there. It uses the eval's own request, checks and grading, touches no database and has tests on made-up text.
+6. One run of 40 requests. A second run is made only if the first stops for a technical reason, and the report says so.
+7. The report gives every miss and every wrong answer. The founder decides what is told, and the README gets the result **whichever way it goes**, with "5 associations, 40 requests" beside it.
+
+A wrong deadline, or silence read backwards, even once, is the first thing in the report. It leads to a fix on made-up cases, never to a repeat on the same five.
+
+## What the founder was asked
+
+Questions 1, 3 and 4 were answered yes on 2026-12-22, and to question 2 the founder said that they write the key themselves. No run is made before it is written and locked. The report says that the key is by the founder, who also built the product.
+
+1. May public declarations be used for this one trial, under the rules above? I recommend yes.
+2. Who writes the answer key? I recommend somebody who has managed associations; otherwise you.
+3. A cap of 12 dollars? I recommend yes.
+4. When? I recommend after the release of the ARC model and before the track record, since this is what every reader asked for.

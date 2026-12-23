@@ -12,7 +12,8 @@ import { clean } from "../owner-emails/words";
 type Schemas = components["schemas"];
 
 // GET /api/architectural-requests: the list. `silence_approves` says that
-// the request waits and that its documents count a silence as an approval.
+// the request waits and that its documents count a silence as an approval, and
+// `silence_may_approve` the same of a meaning that is unconfirmed.
 export type Row = Schemas["ArchitecturalOut"];
 export type RowPage = Schemas["ArchitecturalPage"];
 export type Status = Row["status"];

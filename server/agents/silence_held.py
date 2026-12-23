@@ -1,0 +1,84 @@
+"""What a model says silence means, held to the sentence it quotes and to the
+section that sentence stands in
+(docs/specs/m4-8-architectural-request-agent.md, "What code checks").
+
+Two rules are asked. `meaning_by_words` of `agents/silence_words.py` reads words
+and not sense, and no meaning stands that it does not bear. `silence_meaning` of
+`agents/silence.py` is the strict one: it reads plain sentences in the wordings
+it knows and calls every other one `other`. Where both agree with the model, the
+meaning is confirmed. Where the strict one cannot tell and the words bear it, the
+model's meaning is unconfirmed: the staff see it marked, beside its sentence, and
+nothing takes it as settled. Everything else is `other`, and a person reads the
+sentence.
+
+So nothing is shown that the words alone would not have shown. What remains is a
+sentence that both the words and the model read backwards: it is shown, marked.
+
+This is the one place that says so. The check of a reply and the command that
+stores it ask it, and so does whatever reads a stored meaning back: the mark
+is no column, and is worked out from the stored quotation and its section,
+neither of which ever changes. So a later change of either rule can change the
+mark of an earlier reading.
+
+The onboarding agent does not ask this. What it records rests on the strict
+rule alone.
+"""
+
+from typing import NamedTuple
+
+from agents.quoting import one_spaced, sentence_bounds
+from agents.silence import (
+    Meaning,
+    _may_go_on,
+    silence_meaning,
+    silence_meaning_in,
+)
+from agents.silence_words import meaning_by_words
+
+_OTHER_SIDE: dict[str, Meaning] = {"approved": "denied", "denied": "approved"}
+
+
+class HeldMeaning(NamedTuple):
+    """`unconfirmed` is never true of `other`, which states nothing."""
+
+    means: Meaning
+    unconfirmed: bool
+
+
+def _may_be_cut(quotation: str, body: str) -> bool:
+    """Whether a quotation ends at a stop in its section that may not end the
+    sentence, wherever it stands there: "deemed approved by Hale Inc.", where
+    the section goes on "only if the owner asks again"."""
+    quoted, text = one_spaced(quotation), one_spaced(body)
+    starts, ends = sentence_bounds(text)
+    for start in starts:
+        if quoted and text.startswith(quoted, start):
+            end = start + len(quoted)
+            # The last mark may be left out of a quotation.
+            stop = end if end in ends else end + 1
+            if stop in ends and _may_go_on(text, stop):
+                return True
+    return False
+
+
+def held_meaning(said: str, quotation: str, body: str) -> HeldMeaning:
+    """What is made of a meaning, `said`, of a quotation in a section with
+    this body.
+
+    The strict rule names the other side where the quotation says it by
+    itself, or where the whole section does: a sentence it cannot read, in a
+    section that plainly says the opposite, is for a person. So is a quotation
+    that may be cut short, since what takes it back may stand right after it."""
+    against = _OTHER_SIDE.get(said)
+    if (
+        against is None
+        or meaning_by_words(quotation) != said
+        or _may_be_cut(quotation, body)
+    ):
+        return HeldMeaning("other", False)
+    side = _OTHER_SIDE[against]
+    if silence_meaning_in(quotation, body) == side:
+        return HeldMeaning(side, False)
+    if against in (silence_meaning(quotation), silence_meaning(body)):
+        return HeldMeaning("other", False)
+    return HeldMeaning(side, True)

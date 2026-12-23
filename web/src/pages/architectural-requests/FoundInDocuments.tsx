@@ -19,7 +19,7 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { REPLACED } from "../../assistantAnswer";
-import { dueState, pillClass } from "../../states";
+import { dueState, pillClass, SILENCE_MEANING } from "../../states";
 import { today } from "../../today";
 import { sectionAddress } from "../owner-emails/reading";
 import {
@@ -203,12 +203,16 @@ export function FoundInDocuments({
     );
   }
 
+  /** What silence means. Where the strict rule could not tell, the mark
+   * stands between the meaning and the sentence it asks a person to read. */
   function silence({ silence: found }: ArchitecturalReading) {
+    const mark = SILENCE_MEANING.unconfirmed;
     return (
       <div className="architectural-finding">
         <p className="architectural-line">
           {found === null ? NO_SILENCE : SILENCE[found.means]}
         </p>
+        {found?.unconfirmed && <p className={pillClass(mark)}>{mark.text}</p>}
         {found !== null && <Quoted source={found.source} request={request} />}
       </div>
     );

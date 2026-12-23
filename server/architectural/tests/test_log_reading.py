@@ -158,6 +158,57 @@ def test_a_source_is_held_to_the_association_and_its_words(
     assert not ArchitecturalReading.objects.exists()
 
 
+def test_a_meaning_is_logged_with_the_mark_it_has(world: World, asker: Asker) -> None:
+    """protects=the log and its audit entry say of a meaning that it is
+    unconfirmed exactly where the strict rule cannot tell;
+    fails_when=one is stored unmarked, a confirmed one or `other` is stored
+    marked, or one the rule is against is stored at all; or a call with no
+    mark is stored with the field, which would change an earlier call's hash;
+    no_claim=the table holds the meaning alone.
+    """
+    odd = "An application the panel sits on past the month counts as approved."
+    plain, strange = record_rules(world), record_rules(world, s7_2=odd)
+    request = stored(world, asker)
+
+    def tried(of: dict[str, Any], means: str, **mark: Any) -> tuple[str, str | None]:
+        silence = {"source": of, "means": means, **mark}
+        read: dict[str, Any] = {"outcome": "read", "disposition": "usable"}
+        return ended(log(world, request.id, **read, silence=silence))
+
+    known, unknown = source(plain, "7.2"), source(strange, "7.2", odd)
+    not_held = ("rejected_invalid", "meaning_not_held")
+    assert tried(unknown, "approved") == not_held
+    assert tried(unknown, "other", unconfirmed=True) == not_held
+    assert tried(unknown, "denied", unconfirmed=True) == not_held
+    assert tried(known, "approved", unconfirmed=True) == not_held
+    assert tried(known, "denied") == not_held
+    assert tried(known, "denied", unconfirmed=True) == not_held
+    assert tried(unknown, "denied", unconfirmed=False)[1] == "validation_error"
+    assert not ArchitecturalReading.objects.exists()
+    assert tried(unknown, "approved", unconfirmed=True) == ("executed", None)
+    assert ArchitecturalReading.objects.get().silence_means == "approved"
+    payload = get_command(LOG).Payload.model_validate(
+        {
+            "request_id": str(request.id),
+            "agent_id": str(world.company.agent_id),
+            **_read(plain, request.sent_on),
+            "sections_sent": 1,
+            "model": "m",
+            "prompt_version": "p",
+            **dict.fromkeys(
+                (
+                    "input_tokens",
+                    "output_tokens",
+                    "cache_read_tokens",
+                    "cache_write_tokens",
+                ),
+                0,
+            ),
+        }
+    )
+    assert set(payload.model_dump(mode="json")["silence"]) == {"source", "means"}
+
+
 def test_a_request_is_read_once_and_a_proposal_is_its_own(
     world: World, asker: Asker
 ) -> None:

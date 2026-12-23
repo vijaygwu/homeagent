@@ -55,6 +55,16 @@ def files(tmp_path: Path) -> Iterator[AgentFiles]:
         homeowner_assistant_eval_runs=(
             tmp_path / "var" / "evals" / "homeowner-assistant"
         ),
+        # The architectural request agent's, under the test's own folder too.
+        architectural_request_runs_record=(
+            tmp_path / "docs" / "architectural-request-agent-runs.jsonl"
+        ),
+        architectural_request_runs_document=(
+            tmp_path / "docs" / "architectural-request-agent.md"
+        ),
+        architectural_request_eval_runs=(
+            tmp_path / "var" / "evals" / "architectural-request-agent"
+        ),
     )
     use_files(handed_in)
     yield handed_in

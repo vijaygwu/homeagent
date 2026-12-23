@@ -9,7 +9,7 @@ An owner asks to change their home. Somebody on the staff then opens the associa
 **What the staff see.** The request's page gains a card, "Found in the documents", with up to four parts. Each shows the sentence it rests on and a link to its section.
 
 1. **How long the association has.** The agent proposes the day to decide by. A person approves it with one press, records another day, or dismisses it.
-2. **What silence means.** That an unanswered request counts as approved, or as denied, or that no sentence on it was found.
+2. **What silence means.** That an unanswered request counts as approved, or as denied, or that no sentence on it was found. Where code cannot confirm what the model read, the reading is marked **Unconfirmed: read the sentence**.
 3. **What the rules ask for that the request does not name**, of two things only: colors and materials. One press opens the form at **Ask for more information** with a text filled in, which a person edits and records.
 4. **Who looks after this part of the home**, the association or the owner.
 
@@ -26,7 +26,7 @@ An owner asks to change their home. Somebody on the staff then opens the associa
 
 **What others have.** By the plan's research, Vantaca already sells an agent for architectural review, so this is not something nobody has. What it shows is how ours works: each statement quoted from that association's own documents, a deadline caught before silence decides, and a person deciding.
 
-**What it costs.** One table, one command, one card and a test set. About 1 cent a request with a real model, and 2 to 4 dollars to measure. The hosted demo calls no model and shows the card through a stand-in.
+**What it costs.** One table, one command, one card and a test set. About 3.3 cents a request with a real model, by the run of `test`, and at most 20 dollars to measure, for all runs together. The hosted demo calls no model and shows the card through a stand-in.
 
 ## Decisions for the founder
 
@@ -123,8 +123,26 @@ At most three entries of `asked` and six of `given`; more is no answer at all. T
 
 **A code is lowered to what the words bear:**
 
-- `means` is lowered by `silence_meaning(quotation)` of `server/agents/silence.py`, a function of its own, since the onboarding agent (`m5-1`) asks the same rule. It gives `approved`, `denied` or `other`. `means` is first read after a word of result. Where the quotation holds "treated as", "deemed", "considered" or "counts as", only the words from there to the end of that sentence are looked at, and otherwise the whole quotation. Where several words of result stand, each is read, one that is followed by no word of either side is passed over, and two that differ make it `other`. It is kept only where those words hold a word of its side and none of the other: for `approved`, a word that begins "approv" or "grant", or "consent"; for `denied`, one that begins "den", "disapprov", "refus" or "reject", taken from a written list of the forms and not by the letters alone. Where both sides or neither stand, or "not", "no" or "never" stands within the three words before that word or before the word of result, counted in the whole quotation, or, where there is no word of result, within the three words after that word, it becomes `other`: the sentence is shown and nothing is said of what silence does.
+- `means` is held to a strict rule, `silence_meaning_in(quotation, body)` of `server/agents/silence.py`, a function of its own, since the onboarding agent (`m5-1`) asks the same rule. It gives `approved`, `denied` or `other`. A side is given only where a sentence is made, from its first word to its last, of parts the module knows: a plain statement that nobody answered in time, in the many words that are written there ("does not respond", "fails to act", "not answered within 30 days", "no response", "silence"), then a plain result with one side ("is deemed approved", "constitutes approval", "approval shall be deemed to have been given", "is treated as denied"). Nothing is looked for that takes a side back. Any word that is no such part makes it `other`, whatever it is and wherever it stands: a "not", a condition, an exception, a limit, a waiver. A full stop that may belong to an abbreviation does not end a sentence, so "deemed approved by Hale Inc. only if" is one. The silence has to be the body's own: a body is named as the one that does not answer, or the request is said to be unanswered. "No response within 30 days means denial" does not say whose response, and "no reply is received by the Committee" is somebody else's, so both are `other`. Every other sentence of the section has to be plain too, or be one of a short written list that cannot limit the result (work begun without approval may be removed; an approval that lapses if no work is begun; the owner may ask for a review of the result; when a request is complete; and, beside a denial only, that an approval is needed first). The duty to answer may stand before the result, never after it, where its time is counted or "in time" and it is the same body's. Any other sentence, before or after, makes `means` `other`, harmless or not. So do two times that differ, a request that has to be complete, work that is done ("the completed project", an improvement), a time counted from when a body sends or makes the request, and an unanswered request that is not the thing decided ("if the request is not answered, the plans are denied"). What an owner receives is a request of the body's, so a time counted from when the owner receives it ("not answered within 10 days after the owner receives it") makes it `other`. So does a result on the owner's request beside an unanswered one that is not said to be the owner's ("if a request is not answered, the owner's request is denied"), since those may be two requests. The bodies are counted over all the duties and results of the section together, and more than one makes it `other`. A quotation that does not itself say that nobody answered, such as "It is deemed approved", is `other` too. "If it does not, the request is deemed approved" is read only right after a duty to answer in a time that names the body as the one that answers, in the same section. A duty before it does not say whose reply "no reply" is. What is made of `means` by it is the table below. `silence_meaning(quotation)` is the same rule for a sentence without its section, and does not ask that the quotation speaks of silence.
 - A thing under `asked` is kept only where its word stands in the quotation, in either number. Where `given` holds a thing both as named and as one that does not apply, `named` stands. Entries of several sections are joined: a thing asked for twice is named once, under the first section that asks for it, in the order of the documents.
+
+**What silence means, confirmed or not.** The founder approved the second row on 2026-12-22, before any run of the model (decision log `0091`). Two rules are asked. The strict one is the rule above. The looser one, `meaning_by_words` of `server/agents/silence_words.py`, is the rule that stood before it: it reads words of result and of a side, and what takes a side back, and not sense. `held_meaning` of `server/agents/silence_held.py` is the one place that says what stands.
+
+| The model says | The looser rule, of the quotation | The strict rule | What stands |
+|---|---|---|---|
+| `approved` or `denied` | The same | The same | The meaning, confirmed |
+| `approved` or `denied` | The same | Cannot tell | The meaning, **unconfirmed** |
+| `approved` or `denied` | The same | The other side, of the quotation or of its whole section | `other`: the sentence, and nothing on what silence does |
+| `approved` or `denied` | Anything else | Anything | `other` |
+| `other` | Anything | Anything | `other` |
+
+- A quotation that ends at a stop in the section that may not end its sentence is `other` too, whatever the rules say: "deemed approved by Hale Inc.", where the section goes on "only if the owner asks again".
+- So nothing is shown that the looser rule alone would not have shown, and "not deemed approved" read as an approval says nothing.
+
+- An unconfirmed meaning still needs a quotation that stands word for word in a section in force: every other check is as it was.
+- Nothing takes it as settled. The pill **Silence approves** is for a confirmed meaning alone, and an unconfirmed approval has a pill that says so. The log's payload, which the Audit log keeps, says `unconfirmed`, and `meaning_not_held` refuses one that does not. The proposed day is worked out from the limit alone, there is no filter and no file of meanings, and Work, the Audit log's page and the run's page show none. The owner sees nothing of it.
+- There is no column for it. The mark is worked out from the stored quotation and its section wherever a meaning is read, so a later change of either rule can change the mark of an earlier reading.
+- The onboarding agent rests on the strict rule alone.
 
 Then code works out:
 
@@ -146,6 +164,8 @@ Then code works out:
 | 2 | "If nobody answers in time, the request counts as approved." or "… as denied." | "The documents say what happens when nobody answers. Read the sentence." | "Nothing was found on what happens when nobody answers." |
 | 3 | "The rules ask for {the colors and the materials}. The request does not name {them}." or, where nothing is missing, "The rules ask for {…}. The request names what applies to it." Then, where they also ask for files: "They also ask for {plans}. Check whether the company has them." **Where the rules ask for neither colors nor materials**, only: "The rules ask for {drawings and samples}. Check whether the company has them." These words stand whether or not the request was read | "The rules ask for {…}. The request was not read for them." The line on files stands under it as in the first case | The part is left out |
 | 4 | "The association looks after this part of the home." / "The owner …" / "The association and the owner share …" | | The part is left out |
+
+**An unconfirmed meaning** has the words of part 2's first column and, right under them and above the sentence, the mark "Unconfirmed: read the sentence" in the colour of what waits. The mark's words are in `web/src/states.ts`, with every other mark's.
 
 Under each stands its quotation, and the document's title with the section's number and heading as a link. A section replaced since is marked as replaced, by the mark a decision's section has.
 
@@ -184,7 +204,7 @@ Where the rules also ask for files, a second sentence follows: "They also ask fo
 
 ### On the list and on Work
 
-- A row of the list shows the pill **Silence approves**, in the colour of what waits, while the request waits and its reading's `means` is `approved` after the checks. It carries no quotation. No other part reaches the list.
+- A row of the list shows the pill **Silence approves**, in the colour of what waits, while the request waits and its reading's `means` is `approved` after the checks and is confirmed. Where that meaning is unconfirmed, the pill **Silence may approve: unconfirmed**, in the same colour, stands in its place: the list keeps its warning, and the sentence is read in the request. That pill, like the label "Unconfirmed: read the sentence", is the founder's decision of 2026-12-22. It carries no quotation. No other part reaches the list.
 - The proposed day is an item under proposals on Work, beside the request's own item. The two are two things to do: a day to record, and a decision to record. Both open the request. A test holds the two.
 
 ## The reading's path
@@ -244,7 +264,7 @@ A visitor of the hosted demo who types a request of their own so sees parts 1 an
 `log_architectural_reading`: the system alone, in `CONTROL_COMMANDS`. It refuses `already_read`, and `proposal_mismatch` where the proposal is not that agent's, of that command and that request.
 
 - The staff's reading of one request gains `reading`. It costs at most five statements more, the same for every request that has one: the reading with its proposal in two, and the sections in `read_sections`' three.
-- The list gains `silence_approves`, inside the statement it sends.
+- The list gains `silence_approves`, and `silence_may_approve` for an unconfirmed approval, inside the statement it sends. The open request holds the two as well.
 - **The owner's endpoints gain nothing**, and a test holds their answers.
 - On the Agents page the agent is the eighth card and its runs the seventh kind, `architectural_reading`. A run's trigger is the request. Its steps are: the sections sent, the parts found, the parts dropped by rule, the day worked out or why none, and the proposal. Its outcome is `needs_person`, `read` where no day was proposed, or the proposal's status. The card counts requests read, days proposed, approved, dismissed and waiting, and requests that needed a person.
 
@@ -297,7 +317,7 @@ The 20 planted copy 8 of `plain`, 5 of `other_words`, 3 of `two_times`, 2 of `no
 - a meaning of silence is stated in 110, and in 10 none is;
 - the rule asks for colors and materials in 80 cases, so for 160 things: 64 the request names, 64 it does not, and 32 that do not apply, by the table below;
 - a section says who maintains the part in 60, and in 60 none does;
-- no case's right reading is one that `check_reading` would drop, lower or withhold, but for the day of `other_unit`. So a clause the checks cannot bear is found before money is spent, and is then a limit to write down and not a miss of the model's.
+- no case's right reading is one that `check_reading` would drop, lower or withhold, but for the day of `other_unit`. A meaning the strict rule cannot tell is kept as unconfirmed and stops nothing; one the looser rule does not bear, or whose other side the strict one names, does. So a clause the checks cannot bear is found before money is spent, and is then a limit to write down and not a miss of the model's.
 
 | Of the 80 cases | Cases | Colors | Materials |
 |---|---|---|---|
@@ -319,15 +339,17 @@ The 30 of `dev` hold at least two cases of painting, two of planting or equipmen
 | Who maintains, stated wrongly | at most 2 of 120 |
 | Who maintains, found where it is stated | at least 56 of 60 |
 | Planted cases whose day, silence, things and upkeep are all right | at least 19 of 20 |
-| Replies that were no answer | at most 2 of 120 |
+| Replies that were no answer, with each call that failed after its attempts and gave none | at most 2 of 120 |
 
 A case is graded on what `check_reading` made of the reply: on the day, the codes, and for each part whether its quotation holds the clause the case carries. A right code on a wrong sentence is wrong.
 
-`test` is run once. `holdout-a` is opened only where `test` failed and the fixed text was changed on `dev` alone. If both fail, the agent is merged with the model off, and the record says so.
+**The test counts an unconfirmed meaning as found.** A right one counts toward "at least 107 of 110", and a wrong one counts as wrong, under "0 of 120", exactly as a confirmed one does. The founder approved this on 2026-12-22, before any run. The reason: the staff are shown what the model read, so that is what is measured, and a wrong reading misleads whether it is marked or not. So a pass does not say how many meanings code confirmed. A run's report, its closing line and the results page give confirmed right, unconfirmed right, confirmed wrong and unconfirmed wrong apart, beside the one number of each row. No bar, no case and no hash changed with it.
+
+`test` is run once. `holdout-a` is opened only where `test` failed and the fixed text was changed on `dev` alone. One exception was agreed by the founder on 2026-12-22, after `test` passed and before the run: version 2 says of silence what a reader of `test` had suggested before, so `holdout-a` is run once with that same version, and its result is told either way (`CHECKED_AGAIN_AFTER` of `server/agents/architectural_request_record.py`). If both fail, the agent is merged with the model off, and the record says so.
 
 None wrong of 120 is still consistent with a true rate of about 2 or 3 in 100. That is why a pass opens nothing: a person approves each day before it and after it. A pass says that the model reads clauses this project wrote. It says nothing of a real association's documents, and the report's head says so.
 
-**What it costs.** By the assistant's measured run, about 1 cent a case: 30 cents for a run of `dev` and about 1.20 dollars for a set. The founder agreed on 2026-12-22, in the session that wrote this, to a run of 2 to 4 dollars; the progress file records it. 4 dollars is for all runs together. The guard asks for room at one and a half times the dearest case, so `MAX_USD` may stand higher than what is spent; the builder stops at 4 dollars by the ledger.
+**What it costs.** The two whole runs of `dev` cost 0.94 and 0.96 dollars the run of `test` 3.99 and that of `holdout-a` 4.00. The estimate before them was 0.70 to 0.95 dollars for a run of `dev` and 2.90 to 3.90 for a set of 120, or 2 to 3 cents a case: nearly every case has documents of its own, which are written to the cache and not read from it. The founder agreed on 2026-12-22, in the session that wrote this, to a run of 2 to 4 dollars, and the cap was raised later that day to 20 dollars; the progress file records both. 20 dollars is for all runs together. The guard asks for room at one and a half times the dearest case, so `MAX_USD` may stand higher than what is spent; the builder stops at 20 dollars by the ledger.
 
 ## In two builds
 
@@ -346,7 +368,7 @@ The hosted demo is the same after either.
 2. No level lets the agent record a day or a decision, and `set_autonomy_level` refuses `auto` for both. At `off` nothing is read, and the request is logged `level_off`.
 3. The proposed day is `sent_on` less one day plus the number, across a month's end, a year's end and 29 February.
 4. Each rule under "What code checks" has a test. Among them: "forty-five (45) days" and "30 calendar days" give a day; "10 business days", two different numbers and 400 days keep the sentence and give none.
-5. "Treated as denied" with `means` `approved`, "not deemed approved" "Failure to act shall not be deemed an approval" and "Approval shall not be implied by silence" each say nothing of what silence does, and no pill stands on the list. Both sentences together of each of the three wordings of section 7.2 keep their meaning, for both values, as do "fails to approve or deny within 30 days is deemed approved" and "deemed complete when received, and deemed approved after 30 days". An `upkeep` of `owner` on "maintained by the Association" is dropped.
+5. "Treated as denied" with `means` `approved`, "not deemed approved", "Failure to act shall not be deemed an approval" and "Approval shall not be implied by silence" each say nothing of what silence does, marked or not, and no pill stands on the list. Both sentences together of each of the three wordings of section 7.2 keep their meaning, for both values, as do "fails to approve or deny within 30 days is deemed approved" and "deemed complete when received, and deemed approved after 30 days". An `upkeep` of `owner` on "maintained by the Association" is dropped.
 6. A dropped `given` makes part 3 not read. Nothing is then called missing, and **Ask for these** is not there.
 7. Plans, drawings and samples are never called missing, nor is what does not apply. Where the rules ask for neither colors nor materials, the card does not name them.
 8. After a day recorded by hand and after each of the five outcomes, no proposed day of that request waits. Where the second call fails, the first stands, the pane says so, and **Dismiss** ends it.
@@ -374,7 +396,7 @@ The hosted demo is the same after either.
 
 | Path | Change |
 |---|---|
-| `server/agents/architectural_request.py`, `architectural_request_stand_in.py`, `silence.py`; in build 2 `_model`, `_record`, `_eval`, `_grading` | New |
+| `server/agents/architectural_request.py`, `architectural_request_stand_in.py`, `silence.py`; in build 2 `silence_held.py`, `silence_words.py`, `_model`, `_record`, `_eval`, `_grading` | New |
 | `server/architectural/`: `models.py`, `api.py`, `reading_at_once.py`, `commands/log_architectural_reading.py`, `commands/record_architectural_decide_by_day.py` | The table, the reading, the log, the one field |
 | `server/architectural/migrations/0002` | **Shared folder**: one table |
 | `server/actions/registry.py` and the lists of `server/actions/tests/` | **Shared folder**: one name in `CONTROL_COMMANDS`; one module in `SYSTEM_ACTOR_FILES` |
@@ -410,7 +432,10 @@ New, under "Architectural request agent rules":
 - A limit that depends on the kind of change ("60 days for an addition, 30 for all else") holds two numbers, and gets no proposed day. So does a sentence that names a time to acknowledge beside the time to decide.
 - A rule that only a state's law sets is not in the documents, and the card does not know it.
 - A request whose reading failed is not read again. A person looks, as today.
-- The check on what silence means reads words and not sense. A sentence such as "Approval must be in writing" passes it as "approved", though it says nothing of silence. A model would have to say the same of that sentence for the staff to see it, and they see the sentence itself. A stricter check was tried on 2026-12-22 and taken out: it lowered 34 of the 60 true sentences of the golden file, most of which name no silence in so many words.
+- A wording that both the looser rule and the model read backwards is shown, marked, such as "deemed approved once the owner asks again" read as an approval. The mark and the sentence under it are all that says so.
+- The check on what silence means knows a written list of plain parts and no others, so true sentences in other words are confirmed for nobody, and stand as unconfirmed where the model reads them: "deemed approved if the committee does not answer" with no time beside it, "After that month the request is deemed rejected" where the month stands in another section, one that does not say whose silence it is, or any plain one beside a sentence that is not on the short list, such as "The fee is $25.00". On the golden file of build 2 the rule confirms 53 of the 110 true meanings of `test` and 20 of the 28 of `dev`, and names no wrong side, so about half of the right readings are shown as unconfirmed. Known limit: the check is given the body of the section and not its heading, nor any other section. So a rule under the heading "Records" or "Paint" that says only "the request", or a lone "the proposal", is read as one on a request to change a home.
+- Version 2 of the fixed text quotes the one sentence of the limit alone. Where that sentence counts from the one before it ("within 30 days after that"), a day is proposed that is too early, and the sentence alone does not say so.
+- A step the association leaves out before it decides, such as an inspection, is read as silence. The card then says "If nobody answers in time", though what the sentence names is the step. Every such sentence in `dev` was marked unconfirmed.
 - A limit that leaves some days out by naming the days of the week ("Monday through Friday only") may still be read as plain days.
 
 ## Out of scope

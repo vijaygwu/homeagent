@@ -1459,6 +1459,10 @@
             "title": "Silence Approves",
             "type": "boolean"
           },
+          "silence_may_approve": {
+            "title": "Silence May Approve",
+            "type": "boolean"
+          },
           "standing_id": {
             "anyOf": [
               {
@@ -1507,6 +1511,7 @@
           "status",
           "decide_by",
           "silence_approves",
+          "silence_may_approve",
           "text",
           "owner_still_owns",
           "follows",
@@ -1733,6 +1738,10 @@
             "title": "Silence Approves",
             "type": "boolean"
           },
+          "silence_may_approve": {
+            "title": "Silence May Approve",
+            "type": "boolean"
+          },
           "status": {
             "enum": [
               "waiting",
@@ -1764,7 +1773,8 @@
           "sent_at",
           "status",
           "decide_by",
-          "silence_approves"
+          "silence_approves",
+          "silence_may_approve"
         ],
         "title": "ArchitecturalOut",
         "type": "object"
@@ -2103,11 +2113,16 @@
           },
           "source": {
             "$ref": "#/components/schemas/ArchitecturalSourceOut"
+          },
+          "unconfirmed": {
+            "title": "Unconfirmed",
+            "type": "boolean"
           }
         },
         "required": [
           "source",
-          "means"
+          "means",
+          "unconfirmed"
         ],
         "title": "ArchitecturalSilenceOut",
         "type": "object"
@@ -19310,6 +19325,18 @@
           },
           "source": {
             "$ref": "#/components/schemas/ReadSourcePayload"
+          },
+          "unconfirmed": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unconfirmed"
           }
         },
         "required": [

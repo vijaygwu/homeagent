@@ -434,11 +434,12 @@ def test_the_command_makes_one_pass_on_a_server_and_codes_an_email(
         agents = "close, invoice, lender, report, inspection"
         starts_with = [
             "work: homeowner_assistant is not run: its command refuses the stand-in",
+            "work: architectural_request is not run: its command refuses the stand-in",
             "work: owner_reply is not run: its command refuses the stand-in",
             f"work: company {company_id}; agents {agents}; model stand-in; one pass",
         ]
         lines = ran.output.splitlines()
-        assert (ran.exit_code, lines[:3]) == (0, starts_with), ran.output
+        assert (ran.exit_code, lines[:4]) == (0, starts_with), ran.output
         assert lines[-1] == "work: stopped after 1 passes", ran.output
         proposal_id = _the_coding(company_id, email_id)
         quiet = _quiet_lines(name)

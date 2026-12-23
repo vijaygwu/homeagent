@@ -317,10 +317,11 @@ def test_every_recorded_history_replays_against_the_workflow() -> None:
         for event in first["events"]
         if event["eventType"] == "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED"
     ]
-    # The homeowner assistant, now the first, came after it was recorded:
-    # a pass's agents are an argument of the workflow.
-    assert AGENT_NAMES[0] == "homeowner_assistant"
-    assert [step["activityId"] for step in scheduled] == list(AGENT_NAMES[1:])
+    # The homeowner assistant and the architectural request agent, now the
+    # first two, came after it was recorded: a pass's agents are an argument
+    # of the workflow.
+    assert AGENT_NAMES[:2] == ("homeowner_assistant", "architectural_request")
+    assert [step["activityId"] for step in scheduled] == list(AGENT_NAMES[2:])
     assert {step["activityType"]["name"] for step in scheduled} == {"call_agent"}
     assert {step["retryPolicy"]["maximumAttempts"] for step in scheduled} == {1}
     assert {step["startToCloseTimeout"] for step in scheduled} == {"7200s"}
@@ -524,7 +525,7 @@ def test_the_schedule_is_what_the_spec_says_and_starts_no_pass_while_one_runs(
 
     async def scene() -> None:
         # The four agents the stand-in runs with no folder.
-        agents = AGENT_NAMES[1:5]
+        agents = AGENT_NAMES[2:6]
         steps = Scripted(held={"close": threading.Event()})
         one = started(server, agents, interval=1, steps=steps)
         running = one.run()

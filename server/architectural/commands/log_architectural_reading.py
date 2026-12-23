@@ -8,14 +8,22 @@ by the stand-in as it arrives. A request is read once. The payload has no
 field for a sentence a model wrote: it holds quotations, codes and numbers,
 and of a part that was dropped its name and the rule it broke. Each
 quotation is held here once more to the section it names, which must be one
-of the request's own association.
+of the request's own association. What silence means is held once more too: a
+meaning the strict rule could not tell says so in the payload, which the
+audit entry keeps, and one that does not say so is refused.
 """
 
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from django.db import models
-from pydantic import BaseModel, Field, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from actions.actor import CommandContext
@@ -30,6 +38,7 @@ from actions.registry import (
 )
 from agents import papers
 from agents.quoting import stands_in
+from agents.silence_held import held_meaning
 from architectural.commands import association_of_request, lock_login
 from architectural.models import (
     MAX_ASKED,
@@ -89,6 +98,19 @@ class ReadLimitPayload(CommandPayload):
 class ReadSilencePayload(CommandPayload):
     source: ReadSourcePayload
     means: SilenceMeans
+    # Given only where the meaning is a model's and the strict rule could not
+    # tell. The table has no column for it: it is worked out again from the
+    # quotation and its section wherever the meaning is read.
+    unconfirmed: Literal[True] | None = None
+
+    @model_serializer(mode="wrap")
+    def _as_stored(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """What is stored and hashed: the later field is left out where it is
+        not given, so that an earlier call keeps its hash."""
+        dumped: dict[str, Any] = handler(self)
+        if dumped.get("unconfirmed") is None:
+            dumped.pop("unconfirmed", None)
+        return dumped
 
 
 class ReadAskedPayload(CommandPayload):
@@ -187,10 +209,13 @@ class LogArchitecturalReadingResult(BaseModel):
 
 
 def _refuse_what_does_not_stand(
-    sources: list[ReadSourcePayload], association_id: UUID
+    payload: LogArchitecturalReadingPayload, association_id: UUID
 ) -> None:
     """Refuse a source that names no section of a document of the
-    association, or whose quotation does not stand in it."""
+    association, or whose quotation does not stand in it; and a meaning of
+    silence the strict rule is against, or whose mark is not the one it has
+    by that rule."""
+    sources, silence = payload.sources, payload.silence
     documents = {
         document_id: papers.read(document_id)
         for document_id in dict.fromkeys(source.document_id for source in sources)
@@ -204,6 +229,10 @@ def _refuse_what_does_not_stand(
             raise CommandError("unknown_source")
         if not stands_in(source.quotation, section.body):
             raise CommandError("false_quotation")
+        if silence is not None and source is silence.source:
+            held = held_meaning(silence.means, source.quotation, section.body)
+            if held != (silence.means, silence.unconfirmed is True):
+                raise CommandError("meaning_not_held")
 
 
 def _no_day(payload: LogArchitecturalReadingPayload) -> str | None:
@@ -273,7 +302,7 @@ class LogArchitecturalReading(Command):
                 or proposal.payload.get("day") != str(payload.day)
             ):
                 raise CommandError("proposal_mismatch")
-        _refuse_what_does_not_stand(payload.sources, request.association_id)
+        _refuse_what_does_not_stand(payload, request.association_id)
         reading = ArchitecturalReading.objects.create(
             company_id=ctx.company_id,
             request_id=request.id,

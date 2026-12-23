@@ -363,6 +363,7 @@ def test_staff_read_a_row_and_the_whole_request(world: World, asker: Asker) -> N
         "status": "denied",
         "decide_by": day(30),
         "silence_approves": False,
+        "silence_may_approve": False,
     }
     records = {found.id: found for found in ArchitecturalDecision.objects.all()}
     recorded_day = row.architecturaldecideby_set.get()

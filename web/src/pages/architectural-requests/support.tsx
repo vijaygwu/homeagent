@@ -78,6 +78,7 @@ export function row(
     status,
     decide_by: null,
     silence_approves: false,
+    silence_may_approve: false,
     ...given,
   };
 }
@@ -183,6 +184,7 @@ export function reading(
         heading: "Requests Left Unanswered",
       }),
       means: "denied",
+      unconfirmed: false,
     },
     asked: [
       {

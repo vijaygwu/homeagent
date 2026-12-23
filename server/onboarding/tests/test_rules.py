@@ -56,7 +56,7 @@ def choice(text: str) -> Value:
 def why(rule: str, value: Value, sentence: str) -> str | None:
     row = rule_of(rule)
     assert row is not None
-    return why_not_held(row, value, sentence)
+    return why_not_held(row, value, sentence, sentence)
 
 
 # --- The table itself ----------------------------------------------------------------

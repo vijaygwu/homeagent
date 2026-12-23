@@ -176,9 +176,10 @@ def _hold_to_the_reading(
 
 def _hold_to_the_documents(
     association_id: UUID, rules: list[RecordedRulePayload]
-) -> None:
+) -> dict[tuple[UUID, str], str]:
     """Every sentence stands in a section of the association's documents that
-    no amendment has replaced."""
+    no amendment has replaced. The body of each such section is handed back, by
+    its document and its number."""
     cited = [(rule.rule, rule.source) for rule in rules if rule.source is not None]
     documents = {
         document_id: papers.read(document_id)
@@ -201,6 +202,10 @@ def _hold_to_the_documents(
     for name, source, section in sections:
         if not stands_in(source.quotation, section.body):
             refuse("false_quotation", name)
+    return {
+        (source.document_id, source.section_number): section.body
+        for _, source, section in sections
+    }
 
 
 def _gave(stood: Iterable[Stood], rule: RecordedRulePayload) -> bool:
@@ -216,7 +221,9 @@ def _gave(stood: Iterable[Stood], rule: RecordedRulePayload) -> bool:
 
 
 def _hold_to_the_sentence(
-    named: list[RecordedRulePayload], reading: SheetReading | None
+    named: list[RecordedRulePayload],
+    reading: SheetReading | None,
+    bodies: Mapping[tuple[UUID, str], str],
 ) -> None:
     """A value that names a reading is borne by its sentence, and is one that
     reading gave: a row that names a reading so never holds a value a person
@@ -230,7 +237,9 @@ def _hold_to_the_sentence(
         known = rule_of(rule.rule)
         if known is None or rule.source is None:
             raise RuntimeError("a rule of the sheet with a source was validated")
-        why = why_not_held(known, rule.value.value(), rule.source.quotation)
+        source = rule.source
+        body = bodies[source.document_id, source.section_number]
+        why = why_not_held(known, rule.value.value(), source.quotation, body)
         if why is not None:
             refuse(why, rule.rule)
         if not _gave(stood, rule):
@@ -303,8 +312,8 @@ class RecordAssociationRules(Command):
         reading = _hold_to_the_reading(association_id, named)
         _hold_to_what_stands(rules, standing.standing_rows(association_id))
         _hold_to_its_kinds(rules)
-        _hold_to_the_documents(association_id, rules)
-        _hold_to_the_sentence(named, reading)
+        bodies = _hold_to_the_documents(association_id, rules)
+        _hold_to_the_sentence(named, reading, bodies)
         rows = [
             AssociationRule.objects.create(
                 company_id=ctx.company_id,

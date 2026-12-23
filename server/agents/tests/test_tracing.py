@@ -722,8 +722,8 @@ def test_a_model_gets_a_tracer_by_one_path() -> None:
     a tracer reaches a model through `tracer_for_eval` alone;
     fails_when=`tracer_for_eval` is called anywhere but once in each of the
     six eval modules, `BraintrustTracer` or `testing_tracer` is named
-    outside agents/tracing.py, or any file but the six eval modules, the
-    six models' modules and the tracing module so much as names a tracer;
+    outside agents/tracing.py, or any file but the seven eval modules, the
+    seven models' modules and the tracing module so much as names a tracer;
     no_claim=the Python files under server/ outside the tests' folders are
     read as text; a tracer built under another name in an unlisted file is
     caught by its name alone. (T1-2)
@@ -736,6 +736,7 @@ def test_a_model_gets_a_tracer_by_one_path() -> None:
         "agents/inspection_eval.py",
         "agents/owner_reply_eval.py",
         "agents/homeowner_assistant_eval.py",
+        "agents/architectural_request_eval.py",
     }
     models = {
         "agents/model.py",
@@ -744,6 +745,7 @@ def test_a_model_gets_a_tracer_by_one_path() -> None:
         "agents/inspection_model.py",
         "agents/owner_reply_model.py",
         "agents/homeowner_assistant_model.py",
+        "agents/architectural_request_model.py",
     }
     seen = set()
     scanned = 0

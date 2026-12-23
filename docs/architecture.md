@@ -67,11 +67,11 @@ The models are in [`server/accounts/models.py`](../server/accounts/models.py), [
 
 ## Architecture
 
-One React app with three sign-ins (staff, owner, vendor) talks to one Django server. Every change to the business's data, from a screen or from an agent, goes through the action layer into Postgres, where each company sees only its own rows. On the laptop only, a schedule in Temporal (a service that starts work on a schedule and keeps timers) starts each pass, and one worker process carries it out. The worker has seven of the nine agents (the two for ARC requests and onboarding wait for their model, and until then code reads for them inside the request that asks), six of which call the model API through a spend guard, which reserves each call's cost before the call is sent.
+One React app with three sign-ins (staff, owner, vendor) talks to one Django server. Every change to the business's data, from a screen or from an agent, goes through the action layer into Postgres, where each company sees only its own rows. On the laptop only, a schedule in Temporal (a service that starts work on a schedule and keeps timers) starts each pass, and one worker process carries it out. The worker has eight of the nine agents (the one for onboarding waits for its model, and until then code reads for it inside the request that asks), seven of which call the model API through a spend guard, which reserves each call's cost before the call is sent.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/03-system-overview.dark.svg">
-  <img src="images/03-system-overview.light.svg" alt="One React app with three sign-ins talks to a Django server. Every write, from a screen or an agent, goes through one action layer into Postgres. On the laptop only, Temporal starts each pass of a worker with seven agents, six of which reach the model API through a spend guard." width="100%">
+  <img src="images/03-system-overview.light.svg" alt="One React app with three sign-ins talks to a Django server. Every write, from a screen or an agent, goes through one action layer into Postgres. On the laptop only, Temporal starts each pass of a worker with eight agents, seven of which reach the model API through a spend guard." width="100%">
 </picture>
 
 <details>
@@ -332,11 +332,12 @@ The agents are scheduled background jobs, not chat assistants. Each is a Django 
   <img src="images/08-agent-run.light.svg" alt="One agent run: code picks the work, the model makes one call with a fixed answer shape, code checks the answer, and execute() stores a proposal for a person to approve" width="100%">
 </picture>
 
-The table `AGENTS` in [`server/agents/work.py`](../server/agents/work.py) lists seven, in the order a worker calls them.
+The table `AGENTS` in [`server/agents/work.py`](../server/agents/work.py) lists eight, in the order a worker calls them.
 
 | Agent | Command | Calls the model? | What it produces |
 |---|---|---|---|
 | `homeowner_assistant` | `answer_owner_questions` | Yes | An answer to a question an owner asked in the portal, made of quotations and figures that code checks, as `post_assistant_answer`. By default, and on the hosted demo, code answers six suggested questions inside the request and no model is called |
+| `architectural_request` | `read_architectural_requests` | Yes | The day to decide a request to change a home by, counted from a sentence of the documents, as `record_architectural_decide_by_day`, beside what else the documents say of it. By default, and on the hosted demo, code reads the request inside the request that stores it and no model is called |
 | `close` | `prepare_closes` | No | The steps of a month's close, each proposed: `match_bank_statement`, `record_bank_item`, `reconcile_bank_account`, `close_period` |
 | `invoice` | `code_invoice_emails` | Yes | A coded vendor bill from an email, as `record_vendor_invoice` |
 | `lender` | `draft_lender_questionnaires` | Yes | Draft answers to a lender's questionnaire, as `finalize_lender_questionnaire` |
@@ -344,11 +345,9 @@ The table `AGENTS` in [`server/agents/work.py`](../server/agents/work.py) lists 
 | `inspection` | `read_inspection_photographs` | Yes | A proposed finding for each condition a photograph shows (a photograph it cannot read goes to a person), and a proposal to close a violation that a later round shows put right |
 | `owner_reply` | `draft_owner_replies` | Yes | A draft reply to an owner's email, as `finalize_owner_reply` |
 
-An eighth piece of work, the violation follower in [`server/agents/follow.py`](../server/agents/follow.py), is plain code. It calls no model and proposes the next notice under the Inspection agent's name.
+A ninth piece of work, the violation follower in [`server/agents/follow.py`](../server/agents/follow.py), is plain code. It calls no model and proposes the next notice under the Inspection agent's name.
 
-The Architectural request agent, in [`server/agents/architectural_request.py`](../server/agents/architectural_request.py), has no row there yet. While `HA_ARCHITECTURAL_STAND_IN` is 1, as it is by default and on the hosted demo, code reads each request to change a home inside the request that stores it, and proposes `record_architectural_decide_by_day`. A model is its second build ([`docs/specs/m4-8-architectural-request-agent.md`](specs/m4-8-architectural-request-agent.md)).
-
-The Onboarding agent, in [`server/agents/onboarding.py`](../server/agents/onboarding.py), has no row there either. While `HA_ONBOARDING_STAND_IN` is 1, as it is by default and on the hosted demo, code reads an association's documents inside the request that asks for it, and proposes `record_association_rules`, one call for each group of rules. A model is a later build ([`docs/specs/m5-1-association-onboarding.md`](specs/m5-1-association-onboarding.md)).
+The Onboarding agent, in [`server/agents/onboarding.py`](../server/agents/onboarding.py), has no row there yet. While `HA_ONBOARDING_STAND_IN` is 1, as it is by default and on the hosted demo, code reads an association's documents inside the request that asks for it, and proposes `record_association_rules`, one call for each group of rules. A model is a later build ([`docs/specs/m5-1-association-onboarding.md`](specs/m5-1-association-onboarding.md)).
 
 <details>
 <summary><b>Identity and memory: database rows, and nothing else</b></summary>
@@ -418,7 +417,7 @@ homeagent uses Temporal to decide when the agents run. It is a development featu
 <details>
 <summary><b>The schedule, the worker and the pass</b></summary>
 
-`make work` starts the Compose profile `work`: Temporal's development server and a worker, `manage.py work`, which serves one company. By default the worker uses the stand-in, which calls nothing, and then skips the Owner reply agent and the Homeowner assistant, so it runs five of the seven. It creates a schedule that starts a pass every 15 seconds by default, and skips a pass while one runs ([`server/agents/management/commands/work.py`](../server/agents/management/commands/work.py)).
+`make work` starts the Compose profile `work`: Temporal's development server and a worker, `manage.py work`, which serves one company. By default the worker uses the stand-in, which calls nothing, and then skips the Owner reply agent, the Homeowner assistant and the Architectural request agent, so it runs five of the eight. It creates a schedule that starts a pass every 15 seconds by default, and skips a pass while one runs ([`server/agents/management/commands/work.py`](../server/agents/management/commands/work.py)).
 
 A pass is the workflow `AgentsPass` in [`server/agents/work_pass.py`](../server/agents/work_pass.py). It runs one activity per agent, in order. Each activity calls that agent's command, is tried once, and has a two-hour timeout. If the activity fails or times out, the agent's code for that pass is `lost` and the pass moves on. An agent whose command met trouble rests: 60 seconds, then twice as long each time, up to an hour.
 
@@ -572,7 +571,7 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-22) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 484 `test_*.py` files in 21 `tests/` folders, holding 3,914 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 494 `test_*.py` files in 21 `tests/` folders, holding 4,039 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
 | Screens tests | Vitest | 149 `*.test.ts(x)` files under `web/src` |
 | Browser tests | Playwright, 13 configs: one main (`web/e2e`) and twelve that each run one folder alone | 43 `*.spec.ts` files, 31 of them in `web/e2e` |
@@ -587,7 +586,7 @@ The side-by-side run is described in [`docs/specs/g1-server-tests-side-by-side.m
 <details>
 <summary><b>Evals and the tuning harness</b></summary>
 
-An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The six agents that call a model each have one, and the owner-reply repair loop has its own: seven `eval_*` commands in [`server/agents/management/commands/`](../server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](evals/).
+An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The seven agents that call a model each have one, and the owner-reply repair loop has its own: eight `eval_*` commands in [`server/agents/management/commands/`](../server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](evals/).
 
 The tuning harness in [`server/tuning/`](../server/tuning/) uses DSPy's GEPA optimizer to search for a better fixed prompt for the Inspection agent. It runs only in the `tools` image, writes a candidate to `var/tune/` for a person to read, and changes nothing the product runs.
 
@@ -596,7 +595,7 @@ The tuning harness in [`server/tuning/`](../server/tuning/) uses DSPy's GEPA opt
 ## Where to read next
 
 - [`docs/specs/`](specs/): 62 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
-- [`docs/decision-logs/`](decision-logs/): 89 numbered entries, each a choice and its reasons.
+- [`docs/decision-logs/`](decision-logs/): 90 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](../CLAUDE.md): the working rules, written for coding agents; long, so search it.
 
 Four files to start with:

@@ -59,8 +59,8 @@ def _architectural_stand_in() -> bool:
     """Whether an owner's request to change a home is read inside its own
     request by the architectural request agent's stand-in, which calls no
     model: on where HA_ARCHITECTURAL_STAND_IN is unset, empty or 1, and off
-    where it is 0, when nothing reads one until the second build. Nothing else
-    is a value of it."""
+    where it is 0, when the agent's own command reads one. Nothing else is a
+    value of it."""
     value = os.environ.get("HA_ARCHITECTURAL_STAND_IN", "")
     if value not in ("", "0", "1"):
         raise ImproperlyConfigured(
@@ -379,6 +379,12 @@ OWNER_REPLY_AGENT_MODEL = (
 # other agents' are.
 HOMEOWNER_ASSISTANT_MODEL = (
     os.environ.get("HA_HOMEOWNER_ASSISTANT_MODEL") or "claude-opus-5-5"
+)
+# The model the architectural request agent calls to find what an
+# association's documents say of a request to change a home, with the same
+# default, read and passed to the containers as the other agents' are.
+ARCHITECTURAL_AGENT_MODEL = (
+    os.environ.get("HA_ARCHITECTURAL_AGENT_MODEL") or "claude-opus-5-5"
 )
 # Where the worker of the work that starts by itself finds Temporal's
 # server (docs/specs/s2-work-on-temporal.md): the development stack's own

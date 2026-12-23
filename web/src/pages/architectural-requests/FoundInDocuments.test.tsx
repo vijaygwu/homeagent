@@ -210,7 +210,11 @@ test("the other states of the four parts", async () => {
   await show(
     waiting({
       limit: { source: source("7.1", "Within 10 business days."), days: null },
-      silence: { source: source("7.2", "It is not deemed."), means: "other" },
+      silence: {
+        source: source("7.2", "It is not deemed."),
+        means: "other",
+        unconfirmed: false,
+      },
       asked: [{ source: rule, things: ["drawings", "samples"] }],
       missing: [],
       by_hand: ["drawings", "samples"],
@@ -273,6 +277,7 @@ test("the other states of the four parts", async () => {
         silence: {
           source: source("7.2", "It is deemed approved."),
           means: "approved",
+          unconfirmed: false,
         },
       }),
     );
@@ -285,6 +290,39 @@ test("the other states of the four parts", async () => {
     ]);
     expect(cardButtons()).not.toContain("Ask for these");
     again();
+  }
+});
+
+// protects=M4-8, "The words of each part", the founder's approval of 2026-12-22: a meaning of silence the strict rule cannot tell stands with the mark "Unconfirmed: read the sentence" right after it and its sentence right after the mark, for either meaning, and a confirmed one has no mark;
+// fails_when=the mark is missing, reworded, of another colour or away from the sentence, stands on a confirmed meaning or on another part, or the sentence is left out;
+// no_claim=which meaning is unconfirmed is the server's to say.
+test("a meaning the rule could not tell is marked beside its sentence", async () => {
+  const quotation = "An application the panel sits on carries by default.";
+  for (const means of ["approved", "denied"] as const) {
+    for (const unconfirmed of [true, false]) {
+      await show(
+        waiting({
+          silence: { source: source("7.2", quotation), means, unconfirmed },
+        }),
+        "read_only",
+      );
+      const part = card().querySelectorAll(".architectural-finding")[1];
+      const drawn = Array.from(part?.children ?? []).slice(0, -1);
+      expect(drawn.map((one) => [one.className, one.textContent])).toEqual([
+        [
+          "architectural-line",
+          `If nobody answers in time, the request counts as ${means}.`,
+        ],
+        ...(unconfirmed
+          ? [["pill amber", "Unconfirmed: read the sentence"]]
+          : []),
+        ["architectural-quote", quotation],
+      ]);
+      expect(card().textContent?.match(/Unconfirmed/g) ?? []).toHaveLength(
+        unconfirmed ? 1 : 0,
+      );
+      again();
+    }
   }
 });
 

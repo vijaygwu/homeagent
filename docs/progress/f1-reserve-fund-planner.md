@@ -1,6 +1,6 @@
 # Progress: the reserve fund planner
 
-Spec: `docs/specs/f1-reserve-fund-planner.md`. Built in two halves, the server's and the screens', against one contract. They were joined on `ffaee3c`, the commit of the insurance a vendor must carry, and merged again onto `eb14a0d`, which adds an association with its documents and its rule sheet. What only the two full checks can give is marked TODO-RUN at the end, and is filled in by the commit after them.
+Spec: `docs/specs/f1-reserve-fund-planner.md`. Built in two halves, the server's and the screens', against one contract. They were joined on `ffaee3c`, the commit of the insurance a vendor must carry, and merged again onto `eb14a0d`, which adds an association with its documents and its rule sheet. What only the two full checks could give was filled in by the commit after them.
 
 ## What it does
 
@@ -42,10 +42,10 @@ W is `planWords.test.ts`, T `typed.test.ts`, S `PlanSheet.test.tsx`, F `PlanForm
 
 ## To be filled in by a run
 
-- TODO-RUN: `make check` and `make check-prod`, with their times.
+- On `d76fd2e`, 2026-12-22: `make check` exit 0 at 16:18:38 and `make check-prod` exit 0 at 16:21:45; the two began at 15:42.
 - Done on 2026-12-22, before the commit: the whole of `web/e2e` on a freshly loaded world, 117 tests passed, `zzz-reserve-plan.spec.ts` the last of them; and a look at the photographs `132` and `133`, at 1440, 1100 and 390 wide.
-- TODO-RUN: that the demo prints `load_demo: all 81 steps ran`, and the 1 audit entry its step leaves at the first load.
-- TODO-RUN: the number of server tests collected, of web tests and of browser tests.
+- The demo prints `load_demo: all 81 steps ran`. The step left 1 audit entry when the hosted demo loaded it.
+- 7,331 server tests, 2,078 web tests and 117 browser tests of the main run.
 
 ## What the review found
 

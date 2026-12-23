@@ -77,6 +77,15 @@ class AgentFiles:
     homeowner_assistant_runs_record: Path
     homeowner_assistant_runs_document: Path
     homeowner_assistant_eval_runs: Path
+    # The same three for the architectural request agent, which reads what an
+    # association's documents say of a request to change a home
+    # (docs/specs/m4-8-architectural-request-agent.md):
+    # docs/evals/architectural-request-agent-runs.jsonl,
+    # docs/evals/architectural-request-agent.md and
+    # var/evals/architectural-request-agent/.
+    architectural_request_runs_record: Path
+    architectural_request_runs_document: Path
+    architectural_request_eval_runs: Path
     # The tuning harness's three: docs/evals/tuning-runs.jsonl, only ever
     # appended to, and only by the harness's two commands;
     # docs/evals/tuning.md, the same record for a person to read; and
@@ -91,7 +100,8 @@ class AgentFiles:
     def spend(self) -> SpendFiles:
         """The guard's files: one ledger, one lock, and the one list of the
         tracked records: the first five agents', the repair eval's, the
-        sixth, the homeowner assistant's, the seventh, and the tuning
+        sixth, the homeowner assistant's, the seventh, the
+        architectural request agent's, the eighth, and the tuning
         harness's after them where it is set. Whichever command
         builds a guard, it asks every one of them whether money was ever
         spent: a ledger that is missing is not started empty where a
@@ -104,6 +114,7 @@ class AgentFiles:
             self.owner_reply_runs_record,
             self.owner_reply_repair_runs_record,
             self.homeowner_assistant_runs_record,
+            self.architectural_request_runs_record,
         )
         if self.tuning_runs_record is not None:
             records = (*records, self.tuning_runs_record)
@@ -153,6 +164,15 @@ def repository_files() -> AgentFiles:
         ),
         homeowner_assistant_eval_runs=(
             REPO_ROOT / "var" / "evals" / "homeowner-assistant"
+        ),
+        architectural_request_runs_record=(
+            REPO_ROOT / "docs" / "evals" / "architectural-request-agent-runs.jsonl"
+        ),
+        architectural_request_runs_document=(
+            REPO_ROOT / "docs" / "evals" / "architectural-request-agent.md"
+        ),
+        architectural_request_eval_runs=(
+            REPO_ROOT / "var" / "evals" / "architectural-request-agent"
         ),
         tuning_runs_record=REPO_ROOT / "docs" / "evals" / "tuning-runs.jsonl",
         tuning_runs_document=REPO_ROOT / "docs" / "evals" / "tuning.md",

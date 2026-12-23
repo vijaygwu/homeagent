@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
 from agents.quoting import one_spaced, sentence_bounds
-from agents.silence import silence_meaning
+from agents.silence import silence_meaning_in
 
 Kind = Literal[
     "cents",
@@ -1626,11 +1626,11 @@ def _party_held(choice: str, quotation: str) -> bool:
     }[choice]
 
 
-def _choice_held(rule: Rule, choice: str, quotation: str) -> bool:
+def _choice_held(rule: Rule, choice: str, quotation: str, body: str) -> bool:
     if rule.name == SHORT_TERM_RULE:
         return _short_stays_held(choice, quotation)
     if rule.name == "architectural_no_response":
-        return silence_meaning(quotation) == choice
+        return silence_meaning_in(quotation, body) == choice
     if rule.group == "upkeep":
         return _party_held(choice, quotation)
     held = _state_held if rule.name == "state" else _frequency_held
@@ -1730,7 +1730,7 @@ def _denial_held(rule: Rule, sentence: str) -> bool:
 # --- The one rule --------------------------------------------------------------------
 
 
-def _held(rule: Rule, value: Value, quotation: str) -> bool:
+def _held(rule: Rule, value: Value, quotation: str, body: str) -> bool:
     sentences = _sentences(quotation)
     if any(len(sentence) > MAX_SENTENCE for sentence in sentences):
         return False
@@ -1738,7 +1738,7 @@ def _held(rule: Rule, value: Value, quotation: str) -> bool:
         return any(_denial_held(rule, one) for one in sentences)
     if value.kind == CHOICE:
         assert value.choice is not None
-        return _choice_held(rule, value.choice, quotation)
+        return _choice_held(rule, value.choice, quotation, body)
     number = value.number
     assert number is not None
     if value.kind == MONTH:
@@ -1753,13 +1753,14 @@ def _held(rule: Rule, value: Value, quotation: str) -> bool:
     return any(_number_held(rule, value, one, is_by_the_month) for one in sentences)
 
 
-def why_not_held(rule: Rule, value: Value, quotation: str) -> str | None:
+def why_not_held(rule: Rule, value: Value, quotation: str, body: str) -> str | None:
     """Why a value does not pass for a rule on a quotation, or None where it
     does: `wrong_kind`, then `value_not_quoted`, or `denial_not_quoted` for
-    no rule."""
+    no rule. `body` is that of the section the quotation stands in: what silence
+    means is read with the whole of it, which can limit what the quotation says. No other rule reads it."""
     if not kind_fits(rule, value):
         return WRONG_KIND
-    if _held(rule, value, quotation):
+    if _held(rule, value, quotation, body):
         return None
     return DENIAL_NOT_QUOTED if value.kind == NO_RULE else VALUE_NOT_QUOTED
 
@@ -1771,7 +1772,8 @@ def split_quotation(quotation: str) -> tuple[str, ...]:
 
 def sentences_held(rule: Rule, value: Value, quotation: str) -> tuple[str, ...]:
     """The sentences of a quotation that a value which passed rests on: each
-    that bears it alone, or all of them where none does."""
+    that bears it alone, or all of them where none does. The value was held to the
+    section before, so each sentence is read with the quotation alone."""
     sentences = split_quotation(quotation)
-    alone = tuple(one for one in sentences if _held(rule, value, one))
+    alone = tuple(one for one in sentences if _held(rule, value, one, quotation))
     return alone or sentences

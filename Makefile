@@ -250,6 +250,27 @@ eval-owner-reply-agent: build
 eval-homeowner-assistant: build
 	$(COMPOSE) run --rm server uv run manage.py eval_homeowner_assistant --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
 
+# Calls the model and spends money, as the target above does, from the same
+# key, the same spend ledger and under the same limit. It runs the
+# architectural request agent on one set of its golden file (dev, test or
+# holdout-a), which `make architectural-request-golden` writes beside the
+# world (docs/specs/m4-8-architectural-request-agent.md): for each case it
+# sends the owner's request and the sections in force of its association's
+# documents, with the case's own clauses in their places, checks the reply
+# as the runner checks one, and grades what stood. It needs no database.
+# The requests and the documents are made up. It refuses every run while no
+# hash is pinned for the golden file. test and holdout-a are each run once,
+# and holdout-a only after a measurement on test that failed. LIMIT=1, for
+# SET=dev alone, takes the first case of the set and no more: it is how the
+# first live call is tried. The target sets no default for SET or MAX_USD.
+# dev is run with MAX_USD=2. test is run with 180 times the dearest call of
+# the completed run of dev, rounded up to a cent: that is what it asks room
+# for, and with less it says the figure, marks nothing spent and stops.
+# Nothing in `make check` runs it.
+.PHONY: eval-architectural-request-agent
+eval-architectural-request-agent: build
+	$(COMPOSE) run --rm server uv run manage.py eval_architectural_request_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
+
 # Calls the model and spends money, as the five targets above do, from the
 # same key, the same spend ledger and under the same limit. It runs the
 # repair of the Owner reply agent on one set of the repair file
@@ -457,6 +478,17 @@ owner-reply-golden: build
 .PHONY: homeowner-assistant-golden
 homeowner-assistant-golden: build
 	$(COMPOSE) run --rm server uv run manage.py build_homeowner_assistant_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE) $(if $(filter 1-full,$(SEED)-$(SCALE)),--page /repo/docs/evals/homeowner-assistant-wordings.md)
+
+# Writes the golden file of the architectural request agent beside
+# world.json: 270 made-up requests in the sets test, dev and holdout-a, each
+# with its association, what is changed in its documents, and what is right
+# for it (docs/specs/m4-8-architectural-request-agent.md). It reads what the
+# target above reads and changes none of it. For seed 1 at full scale it
+# also writes the page of the wordings and the cases of dev,
+# docs/evals/architectural-request-wordings.md. Calls no model.
+.PHONY: architectural-request-golden
+architectural-request-golden: build
+	$(COMPOSE) run --rm server uv run manage.py build_architectural_request_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE) $(if $(filter 1-full,$(SEED)-$(SCALE)),--page /repo/docs/evals/architectural-request-wordings.md)
 
 # Writes the repair file of the agent that drafts replies to owners'
 # emails beside world.json: 299 made-up first replies to made-up emails in

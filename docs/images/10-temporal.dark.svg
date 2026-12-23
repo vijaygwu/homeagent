@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
   <title id="t">What Temporal runs</title>
-  <desc id="d">Two halves. The pass: a schedule starts the AgentsPass workflow every 15 seconds, and the workflow calls seven agents in order, homeowner_assistant, close, invoice, lender, report, inspection and owner_reply, each as one activity that is tried once. A violation's course: a workflow looks at one violation, proposes the next notice when one is due, waits on a durable timer for up to seven days and looks again, until a look finds the violation closed, gone or without a notice. Temporal's history holds only names and codes; the facts stay in Postgres.</desc>
+  <desc id="d">Two halves. The pass: a schedule starts the AgentsPass workflow every 15 seconds, and the workflow calls eight agents in order, homeowner_assistant, architectural_request, close, invoice, lender, report, inspection and owner_reply, each as one activity that is tried once. A violation's course: a workflow looks at one violation, proposes the next notice when one is due, waits on a durable timer for up to seven days and looks again, until a look finds the violation closed, gone or without a notice. Temporal's history holds only names and codes; the facts stay in Postgres.</desc>
   <!-- Traced to: server/agents/work_pass.py (AgentsPass, call_agent, maximum_attempts=1, ACTIVITY_TIMEOUT),
        server/agents/work_temporal.py (schedule: interval, overlap SKIP), server/agents/management/commands/work.py
        (DEFAULT_INTERVAL), server/agents/work.py (AGENTS), server/agents/violation_course.py (ViolationCourse,
@@ -11,6 +11,7 @@
     .title { font-size: 34px; font-weight: 600; }
     .sub { font-size: 20px; fill: #ABA9A1; }
     .label { font-size: 22px; font-weight: 600; text-anchor: middle; }
+    .step { font-size: 17px; font-weight: 600; text-anchor: middle; }
     .note { font-size: 17px; fill: #ABA9A1; text-anchor: middle; }
     .tag { font-size: 17px; fill: #ABA9A1; }
     .on-accent { font-size: 17px; fill: #E58F6C; font-weight: 600; }
@@ -54,28 +55,32 @@
   <text class="note" x="1170" y="212">Each step is one activity, tried once,</text>
   <text class="note" x="1170" y="238">with two hours at most.</text>
 
-  <path class="main" d="M640 260 V290 H175 V316"/>
-  <path class="agent" d="M106 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
-  <text class="label" x="175" y="356">homeowner_</text>
-  <text class="label" x="175" y="382">assistant</text>
-  <path class="agent" d="M314 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
-  <text class="label" x="383" y="368">close</text>
-  <path class="main" d="M260 360 H294"/>
-  <path class="agent" d="M522 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
-  <text class="label" x="591" y="368">invoice</text>
-  <path class="main" d="M468 360 H502"/>
-  <path class="agent" d="M730 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
-  <text class="label" x="799" y="368">lender</text>
-  <path class="main" d="M676 360 H710"/>
-  <path class="agent" d="M938 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
-  <text class="label" x="1007" y="368">report</text>
-  <path class="main" d="M884 360 H918"/>
-  <path class="agent" d="M1146 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
-  <text class="label" x="1215" y="368">inspection</text>
-  <path class="main" d="M1092 360 H1126"/>
-  <path class="agent" d="M1354 320 h138 l16 16 v48 l-16 16 h-138 l-16 -16 v-48 z"/>
-  <text class="label" x="1423" y="368">owner_reply</text>
-  <path class="main" d="M1300 360 H1334"/>
+  <path class="main" d="M640 260 V290 H156 V316"/>
+  <path class="agent" d="M94 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="156" y="356">homeowner_</text>
+  <text class="step" x="156" y="382">assistant</text>
+  <path class="agent" d="M278 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="340" y="356">architectural_</text>
+  <text class="step" x="340" y="382">request</text>
+  <path class="main" d="M234 360 H258"/>
+  <path class="agent" d="M462 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="524" y="368">close</text>
+  <path class="main" d="M418 360 H442"/>
+  <path class="agent" d="M646 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="708" y="368">invoice</text>
+  <path class="main" d="M602 360 H626"/>
+  <path class="agent" d="M830 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="892" y="368">lender</text>
+  <path class="main" d="M786 360 H810"/>
+  <path class="agent" d="M1014 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="1076" y="368">report</text>
+  <path class="main" d="M970 360 H994"/>
+  <path class="agent" d="M1198 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="1260" y="368">inspection</text>
+  <path class="main" d="M1154 360 H1178"/>
+  <path class="agent" d="M1382 320 h124 l16 16 v48 l-16 16 h-124 l-16 -16 v-48 z"/>
+  <text class="step" x="1444" y="368">owner_reply</text>
+  <path class="main" d="M1338 360 H1362"/>
 
   <!-- A violation's course -->
   <rect class="group" x="60" y="470" width="1160" height="350" rx="16"/>

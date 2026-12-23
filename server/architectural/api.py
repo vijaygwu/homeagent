@@ -28,7 +28,16 @@ from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from django.db.models import OuterRef, Q, QuerySet, Subquery
+from django.db.models import (
+    JSONField,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    UUIDField,
+)
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast, JSONObject
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from ninja import Field, Query, Router, Schema, Status
@@ -38,6 +47,7 @@ from pydantic import AfterValidator, ConfigDict, StringConstraints
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from agents import papers
+from agents.silence_held import held_meaning
 from architectural import due
 from architectural.commands import no_nul
 from architectural.models import (
@@ -74,6 +84,7 @@ from architectural.submitting import submit
 from audit import api as audit_api
 from audit.api import iso_utc
 from documents.api import CitedSection
+from documents.models import DocumentSection
 from ledger.api import AssociationRef, DetailOut
 
 # What an owner owns today is reached on its module when it is asked.
@@ -473,8 +484,11 @@ class ArchitecturalOut(Schema):
     # The day a person recorded last for it, or null.
     decide_by: datetime.date | None
     # Whether the request waits and its documents say that one nobody answers
-    # in time counts as approved, after the checks of what was read.
+    # in time counts as approved, after the checks of what was read. True of a
+    # confirmed meaning alone.
     silence_approves: bool
+    # The same where the meaning is unconfirmed: a person reads the sentence.
+    silence_may_approve: bool
 
 
 class ArchitecturalPage(Schema):
@@ -537,6 +551,9 @@ class ArchitecturalLimitOut(Schema):
 class ArchitecturalSilenceOut(Schema):
     source: ArchitecturalSourceOut
     means: SilenceMeans
+    # Whether the strict rule cannot tell what the sentence says, though its
+    # words bear the meaning. A person then reads it.
+    unconfirmed: bool
 
 
 class ArchitecturalAskedOut(Schema):
@@ -609,15 +626,28 @@ class ArchitecturalDetailOut(ArchitecturalOut):
 def _with_names() -> QuerySet[ArchitecturalRequest]:
     """The company's requests, each with its association, its home, its
     owner, the day that stands for it and what its documents say of a
-    request nobody answers, in one statement."""
+    request nobody answers, with the sentence and the section that say it, in
+    one statement."""
+    source = OuterRef("silence_source")
+    body = DocumentSection.objects.filter(
+        document_id=Cast(KeyTextTransform("document_id", source), UUIDField()),
+        number=KeyTextTransform("section_number", source),
+    ).values("body")[:1]
     return ArchitecturalRequest.objects.select_related(
         "association", "unit", "portal_user__person"
     ).annotate(
         decide_by=due.standing_day(),
-        silence_means=Subquery(
-            ArchitecturalReading.objects.filter(request_id=OuterRef("pk")).values(
-                "silence_means"
-            )[:1]
+        silence_read=Subquery(
+            ArchitecturalReading.objects.filter(
+                request_id=OuterRef("pk"), silence_means__isnull=False
+            ).values(
+                read=JSONObject(
+                    means="silence_means",
+                    quotation=KeyTextTransform("quotation", "silence_source"),
+                    body=Subquery(body),
+                )
+            )[:1],
+            output_field=JSONField(),
         ),
     )
 
@@ -628,15 +658,21 @@ def _decide_by(request: ArchitecturalRequest) -> datetime.date | None:
     return day
 
 
-def _silence_means(request: ArchitecturalRequest) -> str | None:
-    """What silence means, as `_with_names` read it beside a request."""
-    means: str | None = request.silence_means  # type: ignore[attr-defined]
-    return means
+def _silence_approves(request: ArchitecturalRequest) -> tuple[bool, bool]:
+    """Whether silence counts as an approval by what `_with_names` read
+    beside a request, and whether it may, where that is unconfirmed. One of
+    the two at most."""
+    read: dict[str, str] | None = request.silence_read  # type: ignore[attr-defined]
+    if read is None or read["means"] != "approved":
+        return False, False
+    held = held_meaning("approved", read["quotation"], read["body"])
+    return held == ("approved", False), held == ("approved", True)
 
 
 def _row(request: ArchitecturalRequest, records: Records) -> dict[str, Any]:
     person = request.portal_user.person
     status = request_status(records)
+    approves, may_approve = _silence_approves(request)
     return {
         "id": request.id,
         "person": {"id": person.id, "full_name": person.full_name},
@@ -648,8 +684,8 @@ def _row(request: ArchitecturalRequest, records: Records) -> dict[str, Any]:
         "sent_at": iso_utc(request.created_at),
         "status": status,
         "decide_by": _decide_by(request),
-        "silence_approves": status == "waiting"
-        and _silence_means(request) == "approved",
+        "silence_approves": status == "waiting" and approves,
+        "silence_may_approve": status == "waiting" and may_approve,
     }
 
 
@@ -750,6 +786,20 @@ def _source_out(source: dict[str, Any], sections: Sections) -> dict[str, Any]:
     }
 
 
+def _silence_out(
+    source: dict[str, Any], means: str | None, sections: Sections
+) -> dict[str, Any]:
+    """What silence means, held again to its sentence and its section, and
+    whether the strict rule could tell."""
+    body = sections[_place(source)].body
+    held = held_meaning(means or "other", source["quotation"], body)
+    return {
+        "source": _source_out(source, sections),
+        "means": held.means,
+        "unconfirmed": held.unconfirmed,
+    }
+
+
 def _reading_out(
     reading: ArchitecturalReading | None, sent_on: datetime.date, sections: Sections
 ) -> dict[str, Any] | None:
@@ -769,10 +819,7 @@ def _reading_out(
         else {"source": _source_out(limit, sections), "days": reading.limit_days},
         "silence": None
         if silence is None
-        else {
-            "source": _source_out(silence, sections),
-            "means": reading.silence_means,
-        },
+        else _silence_out(silence, reading.silence_means, sections),
         "asked": [
             {
                 "source": _source_out(entry["source"], sections),

@@ -890,6 +890,7 @@ def test_this_agents_guard_reads_all_three_records(files: AgentFiles) -> None:
         files.owner_reply_runs_record,
         files.owner_reply_repair_runs_record,
         files.homeowner_assistant_runs_record,
+        files.architectural_request_runs_record,
     )
     assert not hasattr(files, "report_spend")
     assert (files.spend.ledger, files.spend.lock) == (
