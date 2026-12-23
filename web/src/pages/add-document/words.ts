@@ -248,3 +248,124 @@ export const LEAVING =
 /** Where the form is closed and holds a text. */
 export const DRAFT_KEPT =
   "The document you began is not saved. This tab keeps it until you sign out, reload or close it.";
+
+// --- A PDF (docs/specs/m5-2-a-pdf-that-holds-text.md) --------------------------------
+
+export const CHOOSE_A_PDF = "Choose a PDF";
+export const OR_PASTE =
+  "Choose a PDF that holds text, or paste the text below. A scan cannot be read yet.";
+export const READING_PDF = "Reading the PDF. This can take 20 seconds.";
+/** The file goes nowhere: only the text is saved, by the person. */
+export const PDF_NOT_KEPT =
+  "The PDF is not kept. Keep it: it is the record, and this is a copy of its words.";
+
+/** Stands on every reading. */
+export function pagesRead(pages: number): string {
+  return `${pages === 1 ? "1 page was" : `${pages} pages were`} read. Compare this number with your PDF. Words that are struck out are read like any other, so check a marked-up document by eye.`;
+}
+export const LOOKED =
+  "I looked at these pages in the PDF. What is missing I will type in, or it is not needed.";
+export const USE_THIS_TEXT = "Use this text";
+export const PDF_REPLACES =
+  "The box below holds a text already. This text takes its place.";
+export const PUT_IT_THERE = "Put it in the box";
+
+export function lettersWords(letters: number): string {
+  return letters === 1 ? "1 letter" : `${letters} letters`;
+}
+export function otherPages(pages: number): string {
+  return pages === 1 ? "1 page" : `${pages} pages`;
+}
+
+export const REPEATED_LINES = "Lines that repeat";
+export const LEAVE_IT_OUT = "Leave it out";
+export function repeatedWords(name: string, on: number, pages: number): string {
+  const what = name.replace(/\W/g, "") === "" ? "A page's number" : `"${name}"`;
+  return `${what} stands on ${on} of ${pages} pages.`;
+}
+
+export function brokenWords(words: number): string {
+  return words === 1
+    ? "1 word is broken at a line's end"
+    : `${words} words are broken at a line's end`;
+}
+export function settledWords(words: number): string {
+  return words === 1
+    ? "1 word that a line's end broke is written as it stands elsewhere"
+    : `${words} words that a line's end broke are written as they stand elsewhere`;
+}
+export const JOIN = "Join";
+export const KEEP_THE_HYPHEN = "Keep the hyphen";
+export const LEAVE_BROKEN = "Leave it broken";
+
+export function beginsOn(page: number): string {
+  return `Begins on page ${page}.`;
+}
+
+function megabytes(bytes: number): string {
+  return `${Math.ceil(bytes / 100_000) / 10} MB`;
+}
+/** Said before a file is sent, and where the server says it. */
+export function tooLargeWords(bytes: number | null, most: number): string {
+  return `This PDF ${bytes === null ? "is too large" : `has ${megabytes(bytes)}`}. At most ${megabytes(most)} can be read. Paste its text below.`;
+}
+
+const PDF_REFUSED: Record<string, string> = {
+  not_a_pdf: "This file is not a PDF. Choose a PDF, or paste the text below.",
+  not_sent_as_a_pdf:
+    "This file is not a PDF. Choose a PDF, or paste the text below.",
+  pdf_is_a_scan:
+    "This PDF is a picture of its pages and holds little or no text. Scans cannot be read yet. Ask for the original file, or type the text below.",
+  pdf_has_no_text: "No text was found in this PDF.",
+  pdf_protected:
+    "This PDF is protected. Ask for a copy without protection, or paste its text.",
+  pdf_broken:
+    "This PDF is damaged and cannot be opened. Ask for another copy, or paste its text.",
+  pdf_too_slow:
+    "This PDF took too long to read, so nothing of it is shown. Paste its text below.",
+  pdf_reader_failed:
+    "This PDF could not be read, so nothing of it is shown. Paste its text below.",
+  pdf_reader_unavailable:
+    "PDFs cannot be read on this copy. Paste the text below.",
+};
+
+export const PDF_NOT_SENT = "The PDF could not be read. Try again.";
+
+/** Why a PDF was refused. `number` is how many pages or bytes it holds. */
+export function pdfRefusalWords(
+  { status, code }: Refused,
+  number: number | null,
+  mostBytes: number,
+): string {
+  if (code === "pdf_too_many_pages") {
+    return `This PDF has ${number ?? "too many"} pages. At most 300 can be read. Paste its text below.`;
+  }
+  if (code === "pdf_too_much_text") {
+    return `${number === null ? "This PDF holds too much text." : `This PDF holds ${number} bytes of text.`} At most 500000 can be saved as one document.`;
+  }
+  if (code === "pdf_too_large") {
+    return tooLargeWords(null, mostBytes);
+  }
+  if (code !== undefined && Object.hasOwn(PDF_REFUSED, code)) {
+    return PDF_REFUSED[code] as string;
+  }
+  return status === 403 || status === 404
+    ? refusalWords({ status, code, detail: undefined })
+    : PDF_NOT_SENT;
+}
+
+// --- A line that looks like a title ----------------------------------------------------
+
+export function looksLikeATitle(line: string): string {
+  return `"${line}" looks like a title.`;
+}
+export const IT_BEGINS_A_SECTION = "It begins a section";
+export const IT_IS_ABOVE = "It is a title above the next section";
+export const IT_IS_PART = "It is part of the text";
+export const THE_REST_ARE_PART = "The rest are part of the text";
+
+export function titlesLeft(lines: number): string {
+  return lines === 1
+    ? "1 line looks like a title and is still in the text."
+    : `${lines} lines look like titles and are still in the text.`;
+}

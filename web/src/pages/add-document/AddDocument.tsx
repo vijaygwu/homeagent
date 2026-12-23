@@ -8,7 +8,14 @@
 // form is closed, and while the person is on another page (`drafts.ts`). No
 // section of an amendment is saved until a person ticked what it does.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { StaffUser } from "../../api/client";
 import type { Amends, SplitQuestion } from "../../api/onboarding";
 import type { components } from "../../api/schema";
@@ -16,6 +23,7 @@ import { type DocumentKind, KINDS, oneOfKind } from "../documentKinds";
 import { clean } from "../owner-emails/words";
 import {
   askAmending,
+  askPdf,
   askSplit,
   type DocumentPayload,
   sendDocument,
@@ -38,13 +46,26 @@ import {
   type Piece,
   piecesOf,
   problemsOf,
+  sayAllParts,
   sayNoHeading,
   sayNoHeadings,
+  sayPart,
   sectionsOf,
   setTick,
+  takeOutTitle,
+  titlesAsked,
 } from "./draft";
-import { type Answers, change, heldOf, letGo, useHeld } from "./drafts";
+import {
+  type Answers,
+  change,
+  hasText,
+  heldOf,
+  letGo,
+  useHeld,
+} from "./drafts";
 import { useAskOnLeaving } from "./leaving";
+import { begunWith, MOST_FILE_BYTES, pagesOfSent, textOfReading } from "./pdf";
+import { ReadPdf } from "./ReadPdf";
 import {
   type Amended,
   type Changes,
@@ -54,6 +75,7 @@ import {
 import {
   ADD_A_DOCUMENT,
   AGAIN_UNDER_EACH,
+  CHOOSE_A_PDF,
   CONTENTS_QUESTION,
   DRAFT_KEPT,
   documentProblemWords,
@@ -69,12 +91,19 @@ import {
   NOTHING_TO_AMEND,
   noneHasOne,
   ONLY_A_PART,
+  OR_PASTE,
+  PDF_NOT_SENT,
+  pdfRefusalWords,
+  READING_PDF,
   refusalWords,
   SAVE,
   SHOW_SECTIONS,
   SPLIT_AGAIN,
   SPLITTING_LOSES,
   savedAs,
+  THE_REST_ARE_PART,
+  titlesLeft,
+  tooLargeWords,
   tooLongWords,
   twiceQuestion,
   waitsWords,
@@ -118,6 +147,11 @@ export function AddDocument({
     day,
     amendsId,
     text,
+    pdf,
+    reading,
+    pdfSaid,
+    replacing,
+    source,
     draft,
     step,
     said,
@@ -138,6 +172,8 @@ export function AddDocument({
   }, []);
   const first = useRef<HTMLSelectElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   // The piece that takes the keyboard's place once the page is drawn again.
   const [goTo, setGoTo] = useState<number | null>(null);
 
@@ -159,7 +195,7 @@ export function AddDocument({
   }, [goTo]);
 
   useAskOnLeaving(
-    clean(text) !== "",
+    hasText({ text, pdf }),
     `/associations/${associationId}/documents`,
   );
   const held = busy || unknown;
@@ -206,9 +242,9 @@ export function AddDocument({
   }, [looked, owner, form]);
 
   if (!open) {
-    return clean(text) === "" ? null : (
+    return hasText({ text, pdf }) ? (
       <p className="add-document-off">{DRAFT_KEPT}</p>
-    );
+    ) : null;
   }
 
   function put(to: Parameters<typeof change>[2]) {
@@ -233,12 +269,60 @@ export function AddDocument({
   const untitled = sections.filter(hasNoHeading).length;
   const waiting = sections.filter(needsPerson).length;
   const whole = documentProblems(sections);
+  // While a question stands nothing is asked of a line: the answer splits the
+  // text anew.
+  const askedOf = (section: (typeof sections)[number]) =>
+    draft?.question === null ? titlesAsked(section) : [];
+  const titles = sections.reduce((sum, one) => sum + askedOf(one).length, 0);
+  const lastAsked = sections.filter((one) => askedOf(one).length > 0).at(-1);
   const canSave =
     draft !== null &&
     draft.question === null &&
     whole.length === 0 &&
     waiting === 0 &&
+    titles === 0 &&
     !busy;
+
+  /** Reads a PDF, whose text is shown before any of it is used. */
+  async function readPdf(chosen: File) {
+    if (isSending() || unknown) {
+      return;
+    }
+    if (chosen.size > MOST_FILE_BYTES) {
+      put({ pdfSaid: tooLargeWords(chosen.size, MOST_FILE_BYTES) });
+      return;
+    }
+    put({
+      busy: true,
+      reading: true,
+      pdf: null,
+      pdfSaid: null,
+      replacing: false,
+    });
+    const { answer, number } = await askPdf(associationId, chosen);
+    put({
+      busy: false,
+      reading: false,
+      ...(answer.kind === "done"
+        ? { pdf: begunWith(answer.result) }
+        : {
+            pdfSaid:
+              answer.kind === "refused"
+                ? pdfRefusalWords(answer.refused, number, MOST_FILE_BYTES)
+                : PDF_NOT_SENT,
+          }),
+    });
+  }
+
+  /** Puts a PDF's text into the box. */
+  function takeText() {
+    if (pdf === null || !pdf.looked) {
+      return;
+    }
+    const made = textOfReading(pdf);
+    put({ text: made.text, source: made, pdf: null, replacing: false });
+    box.current?.focus();
+  }
 
   /** Splits the text, or asks first where that would lose what a person
    * changed. */
@@ -280,7 +364,7 @@ export function AddDocument({
           amends,
           answers,
           question,
-          pieces: piecesOf(answer.result, sent),
+          pieces: piecesOf(answer.result, sent, pagesOfSent(source, text)),
           edited: false,
         },
       });
@@ -402,6 +486,14 @@ export function AddDocument({
     tick: (id, tick) => edit((now) => setTick(now, id, tick)),
     endHeading: (id, at) => {
       edit((now) => endHeadingAt(now, id, at));
+      setGoTo(id);
+    },
+    titleAbove: (id, at) => {
+      edit((now) => takeOutTitle(now, id, at));
+      setGoTo(id);
+    },
+    part: (id, at) => {
+      edit((now) => sayPart(now, id, at));
       setGoTo(id);
     },
     join: (id) => {
@@ -543,10 +635,61 @@ export function AddDocument({
               </select>
             </label>
           ))}
+        <p className="add-document-note">{OR_PASTE}</p>
+        <div className="form-buttons">
+          <button
+            type="button"
+            disabled={held}
+            onClick={() => file.current?.click()}
+          >
+            {CHOOSE_A_PDF}
+          </button>
+          <input
+            className="add-document-file"
+            ref={file}
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="The PDF"
+            tabIndex={-1}
+            disabled={held}
+            onChange={(event) => {
+              const [chosen] = event.target.files ?? [];
+              // The same file can be chosen again.
+              event.target.value = "";
+              if (chosen !== undefined) {
+                void readPdf(chosen);
+              }
+            }}
+          />
+        </div>
+        {reading && (
+          <p className="add-document-note" role="status">
+            {READING_PDF}
+          </p>
+        )}
+        {pdfSaid !== null && (
+          <p className="error" role="alert">
+            {pdfSaid}
+          </p>
+        )}
+        {pdf !== null && (
+          <ReadPdf
+            reading={pdf}
+            asking={replacing}
+            disabled={held}
+            onChange={(now) => put({ pdf: now })}
+            onUse={() =>
+              clean(text) === "" ? takeText() : put({ replacing: true })
+            }
+            onReplace={takeText}
+            onLeave={() => put({ replacing: false })}
+          />
+        )}
         <label>
           Text
           <textarea
             className="add-document-field"
+            ref={box}
             required
             rows={14}
             value={text}
@@ -631,16 +774,32 @@ export function AddDocument({
             changed: the answer splits the text anew. */}
         {pieces.map((piece) =>
           isSection(piece) ? (
-            <SectionCard
-              key={piece.id}
-              section={piece}
-              all={sections}
-              amended={question === null ? of : null}
-              amends={looks.get(lookKey(piece))}
-              canJoin={canJoin(pieces, piece.id)}
-              disabled={held || question !== null}
-              changes={changes}
-            />
+            <Fragment key={piece.id}>
+              <SectionCard
+                section={piece}
+                all={sections}
+                amended={question === null ? of : null}
+                amends={looks.get(lookKey(piece))}
+                canJoin={canJoin(pieces, piece.id)}
+                asked={askedOf(piece)}
+                disabled={held || question !== null}
+                changes={changes}
+              />
+              {piece === lastAsked && (
+                <div className="form-buttons">
+                  <button
+                    type="button"
+                    disabled={held}
+                    onClick={() => {
+                      edit(sayAllParts);
+                      setGoTo(piece.id);
+                    }}
+                  >
+                    {THE_REST_ARE_PART}
+                  </button>
+                </div>
+              )}
+            </Fragment>
           ) : (
             <LooseCard
               key={piece.id}
@@ -660,6 +819,9 @@ export function AddDocument({
         ))}
         {question === null && waiting > 0 && (
           <p className="add-document-note">{waitsWords(waiting)}</p>
+        )}
+        {titles > 0 && (
+          <p className="add-document-problem">{titlesLeft(titles)}</p>
         )}
         {look.isError && unlooked.length > 0 && (
           <p className="error" role="alert">

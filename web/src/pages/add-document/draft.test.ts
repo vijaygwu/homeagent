@@ -9,6 +9,7 @@ import {
   changeNumber,
   documentProblems,
   endHeadingAt,
+  endsTheText,
   headingEnds,
   isTicked,
   joinWithAbove,
@@ -18,12 +19,16 @@ import {
   type Piece,
   piecesOf,
   problemsOf,
+  sayAllParts,
   sayNoHeading,
+  sayPart,
   sectionsOf,
   setTick,
   stillMissing,
+  takeOutTitle,
   textOf,
   tickFor,
+  titlesAsked,
 } from "./draft";
 
 const TEXT = [
@@ -45,6 +50,7 @@ function split(number: string, given: Partial<SplitSection>): SplitSection {
     missing: [],
     article: null,
     numbers_in_text: [],
+    titles_in_text: [],
     amends: null,
     ...given,
   };
@@ -386,4 +392,138 @@ test("a heading is not cut at initials and is never too long", () => {
     heading: "",
     rest: `${LONG}. More.`,
   });
+});
+
+const TITLED = [
+  "1. Pets",
+  "Use of the Pond",
+  "Two pets.",
+  "",
+  "Boats and Ducks",
+  "2. Trash",
+  "Put it out.",
+  "Of Lamps",
+].join("\n");
+
+function titled(): Piece[] {
+  return piecesOf(
+    {
+      sections: [
+        split("1", {
+          body: "Use of the Pond\nTwo pets.\n\nBoats and Ducks",
+          line: 1,
+          titles_in_text: [2, 5],
+        }),
+        split("2", {
+          heading: "Trash",
+          body: "Put it out.\nOf Lamps",
+          line: 6,
+          titles_in_text: [8],
+        }),
+      ],
+      outside: [],
+      question: null,
+    },
+    TITLED,
+    [1, 1, 1, 1, 2, 3, 3, 4],
+  );
+}
+const asked = (pieces: readonly Piece[]) =>
+  sectionsOf(pieces).map((one) =>
+    titlesAsked(one).map((at) => one.body.split("\n")[at]),
+  );
+
+// protects=each line that looks like a title is asked about where it stands, and an answer is of that line in that section alone;
+// fails_when=a line is asked about that is another, an answer reaches another line, or a line that comes to another section keeps its answer;
+// no_claim=which lines look like a title is the server's to say.
+test("a line that looks like a title waits for an answer and keeps it only where it stands", () => {
+  const made = titled();
+  const [one, two] = sectionsOf(made);
+  const [first, second] = [one?.id ?? 0, two?.id ?? 0];
+  expect(asked(made)).toEqual([
+    ["Use of the Pond", "Boats and Ducks"],
+    ["Of Lamps"],
+  ]);
+  const said = sayPart(made, first, 0);
+  expect(asked(said)).toEqual([["Boats and Ducks"], ["Of Lamps"]]);
+  expect(asked(sayAllParts(made))).toEqual([[], []]);
+  // A split asks again of what moved, and not of what stayed.
+  const moved = beginSection(sayAllParts(made), first, 2, {
+    number: "1.1",
+    heading: "More",
+  });
+  expect(asked(moved)).toEqual([[], ["Boats and Ducks"], []]);
+  // So does a join.
+  expect(asked(joinWithAbove(sayAllParts(made), second))).toEqual([
+    ["Of Lamps"],
+  ]);
+});
+
+// protects=a title above the next section goes to the text in no section, whole, and nothing else goes with it;
+// fails_when=a word is lost, a line in the middle of a text can go, or a tick outlives it;
+// no_claim=none.
+test("a title that ends a section's text can stand above the next section", () => {
+  const made = titled();
+  const id = sectionsOf(made)[0]?.id ?? 0;
+  const [one] = sectionsOf(made);
+  expect(one && [0, 3].map((at) => endsTheText(one, at))).toEqual([
+    false,
+    true,
+  ]);
+  const out = takeOutTitle(setTick(made, id, "replaces"), id, 3);
+  expect(out.map((piece) => [piece.is, textOf(piece)])).toEqual([
+    ["section", "Use of the Pond\nTwo pets."],
+    ["loose", "Boats and Ducks"],
+    ["section", "Put it out.\nOf Lamps"],
+  ]);
+  expect(sectionsOf(out)[0]?.tick).toBeNull();
+  expect(wordsOf(out)).toEqual(wordsOf(made));
+  expect(new Set(out.map((piece) => piece.id)).size).toBe(3);
+  expect(takeOutTitle(made, id, 0)).toEqual(made);
+  // Joined again, it is in a section's text and is asked about.
+  expect(asked(joinWithAbove(out, sectionsOf(out)[1]?.id ?? 0))).toEqual([
+    ["Use of the Pond", "Boats and Ducks", "Of Lamps"],
+  ]);
+});
+
+// protects=a title with no number becomes the heading of the section it begins and stands there alone, and gives itself back on a join, asked about;
+// fails_when=the title stands in the heading and in the text, or is lost;
+// no_claim=none.
+test("a title can begin a section and is its heading", () => {
+  const made = titled();
+  const id = sectionsOf(made)[0]?.id ?? 0;
+  const begun = beginSection(made, id, 3, {
+    number: "1.1",
+    heading: "Boats and Ducks",
+  });
+  expect(sectionsOf(begun)[1]).toMatchObject({
+    number: "1.1",
+    heading: "Boats and Ducks",
+    body: "",
+    page: 2,
+  });
+  const unnumbered = changeNumber(begun, sectionsOf(begun)[1]?.id ?? 0, "");
+  const joined = joinWithAbove(unnumbered, sectionsOf(begun)[1]?.id ?? 0);
+  expect(asked(joined)[0]).toEqual(["Use of the Pond", "Boats and Ducks"]);
+});
+
+// protects=each section says the page of the PDF it begins on, one that a person begins too, and none where that is not known;
+// fails_when=a page is another line's, or a pasted text has one;
+// no_claim=none.
+test("a section knows the page it begins on", () => {
+  const pagesOf = (pieces: readonly Piece[]) =>
+    sectionsOf(pieces).map((one) => one.page);
+  const made = titled();
+  expect(pagesOf(made)).toEqual([1, 3]);
+  const second = sectionsOf(made)[1]?.id ?? 0;
+  const begun = beginSection(made, second, 1, { number: "3", heading: "L" });
+  expect(pagesOf(begun)).toEqual([1, 3, 4]);
+  // A line keeps its page through a join and a split.
+  const first = sectionsOf(made)[0]?.id ?? 0;
+  const back = beginSection(joinWithAbove(made, second), first, 4, {
+    number: "2",
+    heading: "Trash",
+  });
+  expect(pagesOf(back)).toEqual([1, 3]);
+  expect(pagesOf(pieces())).toEqual([null, null]);
 });

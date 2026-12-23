@@ -17975,6 +17975,178 @@
         "title": "PayeeOut",
         "type": "object"
       },
+      "PdfHyphenOut": {
+        "description": "A word that a line's end breaks, the two ways to write it, and the one\nthat stands elsewhere in the document, or null where a person says.",
+        "properties": {
+          "joined": {
+            "title": "Joined",
+            "type": "string"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "enum": [
+                  "joined",
+                  "kept"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested"
+          }
+        },
+        "required": [
+          "page",
+          "line",
+          "joined",
+          "kept",
+          "suggested"
+        ],
+        "title": "PdfHyphenOut",
+        "type": "object"
+      },
+      "PdfLineOut": {
+        "properties": {
+          "repeated": {
+            "title": "Repeated",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "repeated"
+        ],
+        "title": "PdfLineOut",
+        "type": "object"
+      },
+      "PdfOut": {
+        "properties": {
+          "attachments": {
+            "title": "Attachments",
+            "type": "boolean"
+          },
+          "hyphens": {
+            "items": {
+              "$ref": "#/components/schemas/PdfHyphenOut"
+            },
+            "title": "Hyphens",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PdfPageOut"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "repaired": {
+            "title": "Repaired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pages",
+          "hyphens",
+          "repaired",
+          "attachments"
+        ],
+        "title": "PdfOut",
+        "type": "object"
+      },
+      "PdfPageOut": {
+        "properties": {
+          "doubts": {
+            "items": {
+              "enum": [
+                "picture_text",
+                "columns_or_table",
+                "not_read_parts"
+              ],
+              "type": "string"
+            },
+            "title": "Doubts",
+            "type": "array"
+          },
+          "has_picture": {
+            "title": "Has Picture",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PdfLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "read",
+              "little",
+              "none",
+              "failed",
+              "unreadable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "lines",
+          "state",
+          "doubts",
+          "has_picture"
+        ],
+        "title": "PdfPageOut",
+        "type": "object"
+      },
+      "PdfRefusedOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "PdfRefusedOut",
+        "type": "object"
+      },
       "PeriodList": {
         "properties": {
           "items": {
@@ -27270,6 +27442,13 @@
             },
             "title": "Numbers In Text",
             "type": "array"
+          },
+          "titles_in_text": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Titles In Text",
+            "type": "array"
           }
         },
         "required": [
@@ -27280,6 +27459,7 @@
           "missing",
           "article",
           "numbers_in_text",
+          "titles_in_text",
           "amends"
         ],
         "title": "SplitSectionOut",
@@ -32891,6 +33071,123 @@
           }
         ],
         "summary": "Document Entry"
+      }
+    },
+    "/api/associations/{association_id}/document-pdf": {
+      "post": {
+        "description": "The text of a PDF that holds text, page by page, with each page to\ndoubt. The body is the file and nothing else, so that no file name comes\nwith it. Stores nothing: the file is in memory while it is read.\n\nEvery refusal but the reader's own comes before the body is touched. The\nforgery check, before this, would look for its token among a form's\nfields: `homeagent/middleware.py` leaves it none to look through.",
+        "operationId": "onboarding_api_document_pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Length Required"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Document Pdf"
       }
     },
     "/api/associations/{association_id}/document-search": {

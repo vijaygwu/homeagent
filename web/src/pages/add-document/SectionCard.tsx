@@ -3,12 +3,13 @@
 // what will be saved of it, what is said of it, and what a person can do to
 // it. The text is data: it is shown as text, whole and line by line, and
 // nothing here sets HTML. Nothing is sent.
-import { type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import type { Amends } from "../../api/onboarding";
 import type { DocumentKind } from "../documentKinds";
 import { BeginSection } from "./BeginSection";
 import {
   type DraftSection,
+  endsTheText,
   headingEnds,
   type LooseText,
   lengthOf,
@@ -18,11 +19,16 @@ import {
   tickFor,
 } from "./draft";
 import {
+  beginsOn,
+  IT_BEGINS_A_SECTION,
   IT_HAS_NONE,
+  IT_IS_ABOVE,
   IT_IS_AN_ADDITION,
+  IT_IS_PART,
   itReplaces,
   LONG_TEXT,
   LOOKING,
+  looksLikeATitle,
   looseWords,
   missingWords,
   NAMES_NONE,
@@ -51,6 +57,10 @@ export type Changes = {
   tick: (id: number, tick: Tick | null) => void;
   join: (id: number) => void;
   endHeading: (id: number, at: number) => void;
+  /** What a line that looks like a title is: a title above the next section,
+   * or part of the text. */
+  titleAbove: (id: number, at: number) => void;
+  part: (id: number, at: number) => void;
   begin: (
     id: number,
     at: number,
@@ -179,6 +189,29 @@ function Amending({
   );
 }
 
+/** A section's text as it was pasted, with each line marked that looks like a
+ * title and waits for a person. */
+function Text({ body, asked }: { body: string; asked: readonly number[] }) {
+  if (asked.length === 0) {
+    return <div className="add-document-text">{body}</div>;
+  }
+  return (
+    <div className="add-document-text">
+      {body.split("\n").map((line, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a line is its place.
+        <Fragment key={at}>
+          {at > 0 && "\n"}
+          {asked.includes(at) ? (
+            <mark className="add-document-title">{line}</mark>
+          ) : (
+            line
+          )}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 type SectionProps = {
   section: DraftSection;
   all: readonly DraftSection[];
@@ -186,6 +219,9 @@ type SectionProps = {
   amended: Amended | null;
   amends: Amends | undefined;
   canJoin: boolean;
+  /** The lines of its text, from 0, that wait for a person to say what they
+   * are. */
+  asked: readonly number[];
   disabled: boolean;
   changes: Changes;
 };
@@ -196,11 +232,14 @@ export function SectionCard({
   amended,
   amends,
   canJoin,
+  asked,
   disabled,
   changes,
 }: SectionProps) {
   const name = useId();
   const [open, setOpen] = useState<"split" | "heading" | null>(null);
+  // The line that looks like a title and is to begin a section.
+  const [title, setTitle] = useState<number | null>(null);
   const { id } = section;
   const problems = problemsOf(section, all);
   const ends = headingEnds(section.heading);
@@ -241,6 +280,9 @@ export function SectionCard({
           />
         </label>
       </div>
+      {typeof section.page === "number" && (
+        <p className="add-document-note">{beginsOn(section.page)}</p>
+      )}
       {stillMissing(section, all).map((number) => (
         <p key={number} className="add-document-note">
           {missingWords(number)}
@@ -271,9 +313,42 @@ export function SectionCard({
           onTick={(tick) => changes.tick(id, tick)}
         />
       )}
-      {section.body !== "" && (
-        <div className="add-document-text">{section.body}</div>
-      )}
+      {section.body !== "" && <Text body={section.body} asked={asked} />}
+      {asked.map((at) => {
+        const words = looksLikeATitle(
+          (section.body.split("\n")[at] ?? "").trim(),
+        );
+        return (
+          <section key={at} className="add-document-choice" aria-label={words}>
+            <p className="add-document-line">{words}</p>
+            <div className="form-buttons">
+              <button
+                type="button"
+                onClick={() => {
+                  setTitle(at);
+                  setOpen("split");
+                }}
+              >
+                {IT_BEGINS_A_SECTION}
+              </button>
+              {endsTheText(section, at) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(null);
+                    changes.titleAbove(id, at);
+                  }}
+                >
+                  {IT_IS_ABOVE}
+                </button>
+              )}
+              <button type="button" onClick={() => changes.part(id, at)}>
+                {IT_IS_PART}
+              </button>
+            </div>
+          </section>
+        );
+      })}
       {section.inText.length > 0 && (
         <p className="add-document-note">{numbersInText(section.inText)}</p>
       )}
@@ -292,7 +367,10 @@ export function SectionCard({
             <button
               type="button"
               className="quiet"
-              onClick={() => setOpen("split")}
+              onClick={() => {
+                setTitle(null);
+                setOpen("split");
+              }}
             >
               Split this section
             </button>
@@ -310,9 +388,12 @@ export function SectionCard({
       )}
       {open === "split" && (
         <BeginSection
+          // Another title begins the choice anew.
+          key={title}
           text={section.body}
           label="Split it here"
           from={0}
+          chosen={title}
           onBegin={(at, given) => {
             setOpen(null);
             changes.begin(id, at, given);

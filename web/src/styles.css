@@ -7439,6 +7439,11 @@ h1 + .list-note {
   clip-path: inset(50%);
 }
 
+/* The button above it opens the browser's own choice of a file. */
+.add-document .add-document-file {
+  display: none;
+}
+
 .add-document .add-document-name {
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
@@ -7449,6 +7454,27 @@ h1 + .list-note {
 .add-document .add-document-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* A line that looks like a title and waits for a person. */
+.add-document .add-document-title {
+  background: var(--amber-tint);
+  color: inherit;
+  font-weight: 600;
+}
+
+/* One thing a person chooses, or a part that opens in place. */
+.add-document .add-document-choice,
+.add-document .add-document-opens {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.add-document .add-document-choice {
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
 }
 
 /* What keeps the document from being saved. */

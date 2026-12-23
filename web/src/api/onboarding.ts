@@ -20,6 +20,14 @@ export type Split = Schemas["SplitOut"];
 /** The one question that waits. Saving waits for it. */
 export type SplitQuestion = NonNullable<Split["question"]>;
 
+// --- What was read of a PDF (docs/specs/m5-2-a-pdf-that-holds-text.md) -------------
+
+export type Pdf = Schemas["PdfOut"];
+export type PdfPage = Schemas["PdfPageOut"];
+/** A word that is broken at a line's end. */
+export type PdfHyphen = Schemas["PdfHyphenOut"];
+export type PdfDoubt = PdfPage["doubts"][number];
+
 // --- The rule sheet -------------------------------------------------------------
 
 export type Sheet = Schemas["RuleSheetOut"];

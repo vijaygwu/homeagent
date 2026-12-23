@@ -16,11 +16,28 @@ type Props = {
   /** Where the choice starts, from 0. A section is split under its first
    * line, and text in no section can begin one at its own. */
   from: number;
+  /** The line that is chosen first, where it is not the first there is: one
+   * that looks like a title, which is offered as the heading. */
+  chosen?: number | null;
   onBegin: (at: number, given: { number: string; heading: string }) => void;
   onCancel: () => void;
 };
 
-export function BeginSection({ text, label, from, onBegin, onCancel }: Props) {
+/** What a line says of the section it begins. A title with no number is a
+ * heading whole. */
+function givenBy(line: string, isTitle: boolean) {
+  const found = beginningOf(line);
+  return isTitle && found.number === "" ? { ...found, heading: line } : found;
+}
+
+export function BeginSection({
+  text,
+  label,
+  from,
+  chosen = null,
+  onBegin,
+  onCancel,
+}: Props) {
   const name = useId();
   const first = useRef<HTMLSelectElement>(null);
   useEffect(() => {
@@ -30,14 +47,18 @@ export function BeginSection({ text, label, from, onBegin, onCancel }: Props) {
     .split("\n")
     .map((line, at) => ({ line: line.trim(), at }))
     .filter(({ line, at }) => line !== "" && at >= from);
-  const start = lines[0]?.at ?? 0;
-  const [at, setAt] = useState(start);
-  const [given, setGiven] = useState(() => beginningOf(lines[0]?.line ?? ""));
+  const start = lines.find((one) => one.at === chosen) ?? lines[0];
+  const [at, setAt] = useState(start?.at ?? 0);
+  const [given, setGiven] = useState(() =>
+    givenBy(start?.line ?? "", start?.at === chosen),
+  );
 
-  function choose(chosen: number) {
-    setAt(chosen);
+  function choose(to: number) {
+    setAt(to);
     // The line's own number and heading, where it has them.
-    setGiven(beginningOf(lines.find((one) => one.at === chosen)?.line ?? ""));
+    setGiven(
+      givenBy(lines.find((one) => one.at === to)?.line ?? "", to === chosen),
+    );
   }
 
   return (

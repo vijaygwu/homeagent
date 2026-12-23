@@ -3,7 +3,7 @@
 // amendment's sections replace, which store nothing, and the one command
 // that records the document.
 import { api, type StaffUser } from "../../api/client";
-import type { Amends, Split, SplitAsked } from "../../api/onboarding";
+import type { Amends, Pdf, Split, SplitAsked } from "../../api/onboarding";
 import type { components } from "../../api/schema";
 import { keyFor } from "../../idempotency";
 import { type Sent, sent } from "../owner-emails/calls";
@@ -38,6 +38,44 @@ export async function askSplit(
         };
   } catch {
     return { kind: "unknown" };
+  }
+}
+
+/** A PDF's text, or why it was refused, with how much there was too much of. */
+export async function askPdf(
+  associationId: string,
+  file: File,
+): Promise<{ answer: Sent<Pdf>; number: number | null }> {
+  try {
+    // The bytes and nothing else: a file sent as it is would carry its name in
+    // a form, and could carry a kind of its own.
+    const bytes = await file.arrayBuffer();
+    const { data, error, response } = await api.POST(
+      "/api/associations/{association_id}/document-pdf",
+      {
+        params: { path: { association_id: associationId } },
+        headers: { "Content-Type": "application/pdf" },
+        body: "",
+        bodySerializer: () => bytes,
+      },
+    );
+    if (data) {
+      return { answer: { kind: "done", result: data }, number: null };
+    }
+    const { number } = (error ?? {}) as { number?: unknown };
+    return {
+      answer: {
+        kind: "refused",
+        refused: {
+          status: response.status,
+          code: codeOf(error),
+          detail: undefined,
+        },
+      },
+      number: typeof number === "number" ? number : null,
+    };
+  } catch {
+    return { answer: { kind: "unknown" }, number: null };
   }
 }
 

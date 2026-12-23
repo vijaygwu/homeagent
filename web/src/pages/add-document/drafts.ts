@@ -13,6 +13,7 @@ import { randomKey } from "../../idempotency";
 import type { DocumentKind } from "../documentKinds";
 import { clean } from "../owner-emails/words";
 import type { Piece } from "./draft";
+import type { Made, PdfReading } from "./pdf";
 
 export type Answers = Pick<SplitAsked, "contents" | "twice">;
 
@@ -39,6 +40,18 @@ export type Held = {
   day: string;
   amendsId: string;
   text: string;
+  /** What was read of a PDF, until its text is used. The file itself is held
+   * nowhere, and its name is not. */
+  pdf: PdfReading | null;
+  /** Whether a PDF is being read. */
+  reading: boolean;
+  /** Why the last PDF was refused. */
+  pdfSaid: string | null;
+  /** While the page asks whether the text in the box may go. */
+  replacing: boolean;
+  /** The text as it came from a PDF, with the page of each line. It says
+   * nothing of a text that was changed since. */
+  source: Made | null;
   draft: Draft | null;
   step: "text" | "sections";
   said: string | null;
@@ -74,6 +87,11 @@ function begun(): Held {
     day: "",
     amendsId: "",
     text: "",
+    pdf: null,
+    reading: false,
+    pdfSaid: null,
+    replacing: false,
+    source: null,
     draft: null,
     step: "text",
     said: null,
@@ -93,9 +111,14 @@ export function heldOf(owner: Owner): Held {
   return held;
 }
 
+/** Whether a draft has something to lose: a text, or what was read of a PDF. */
+export function hasText(held: Pick<Held, "text" | "pdf">): boolean {
+  return clean(held.text) !== "" || held.pdf !== null;
+}
+
 /** Whether anybody's text is held in this tab. */
 export function holdsText(): boolean {
-  return [...drafts.values()].some((one) => clean(one.text) !== "");
+  return [...drafts.values()].some(hasText);
 }
 
 /** A reload and a closed tab lose the text, wherever in the product the

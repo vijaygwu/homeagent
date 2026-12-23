@@ -440,6 +440,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/document-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Document Pdf
+         * @description The text of a PDF that holds text, page by page, with each page to
+         *     doubt. The body is the file and nothing else, so that no file name comes
+         *     with it. Stores nothing: the file is in memory while it is read.
+         *
+         *     Every refusal but the reader's own comes before the body is touched. The
+         *     forgery check, before this, would look for its token among a form's
+         *     fields: `homeagent/middleware.py` leaves it none to look through.
+         */
+        post: operations["onboarding_api_document_pdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/document-search": {
         parameters: {
             query?: never;
@@ -11343,6 +11369,64 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * PdfHyphenOut
+         * @description A word that a line's end breaks, the two ways to write it, and the one
+         *     that stands elsewhere in the document, or null where a person says.
+         */
+        PdfHyphenOut: {
+            /** Joined */
+            joined: string;
+            /** Kept */
+            kept: string;
+            /** Line */
+            line: number;
+            /** Page */
+            page: number;
+            /** Suggested */
+            suggested: ("joined" | "kept") | null;
+        };
+        /** PdfLineOut */
+        PdfLineOut: {
+            /** Repeated */
+            repeated: boolean;
+            /** Text */
+            text: string;
+        };
+        /** PdfOut */
+        PdfOut: {
+            /** Attachments */
+            attachments: boolean;
+            /** Hyphens */
+            hyphens: components["schemas"]["PdfHyphenOut"][];
+            /** Pages */
+            pages: components["schemas"]["PdfPageOut"][];
+            /** Repaired */
+            repaired: boolean;
+        };
+        /** PdfPageOut */
+        PdfPageOut: {
+            /** Doubts */
+            doubts: ("picture_text" | "columns_or_table" | "not_read_parts")[];
+            /** Has Picture */
+            has_picture: boolean;
+            /** Lines */
+            lines: components["schemas"]["PdfLineOut"][];
+            /** Page */
+            page: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "read" | "little" | "none" | "failed" | "unreadable";
+        };
+        /** PdfRefusedOut */
+        PdfRefusedOut: {
+            /** Detail */
+            detail: string;
+            /** Number */
+            number?: number | null;
+        };
         /** PeriodList */
         PeriodList: {
             /** Items */
@@ -14893,6 +14977,8 @@ export interface components {
             number: string;
             /** Numbers In Text */
             numbers_in_text: components["schemas"]["LineNumberOut"][];
+            /** Titles In Text */
+            titles_in_text: number[];
         };
         /** StaffListOut */
         StaffListOut: {
@@ -17038,6 +17124,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    onboarding_api_document_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Length Required */
+            411: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfRefusedOut"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfRefusedOut"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfRefusedOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfRefusedOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfRefusedOut"];
                 };
             };
         };
