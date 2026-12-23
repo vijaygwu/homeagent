@@ -29,6 +29,7 @@ from agents.architectural_request_record import (
     render_document,
     set_micro,
     set_of_120_micro,
+    why_nothing_is_settled,
     why_to_stop_after_dev_2,
 )
 from agents.files import repository_files
@@ -153,19 +154,38 @@ def test_cases_that_are_too_easy_close_test_2(right: int, is_open: bool) -> None
 @pytest.mark.parametrize(
     ("right", "failed", "is_open"), [(24, 2, True), (24, 3, False), (0, 27, False)]
 )
-def test_a_failed_call_of_version_2_counts_as_right(
+def test_failed_calls_of_version_2_leave_it_unsettled(
     right: int, failed: int, is_open: bool
 ) -> None:
-    """protects=a call that brought no reply does not make the cases look hard:
-    right and failed calls of version 2 together stop at 27;
-    fails_when=failed calls are left out of the sum, or 26 stops;
+    """protects=a run of version 2 that might have had 27 right but for calls that
+    failed settles nothing: a later text stays refused until a run of version 2
+    without that doubt, which opens the way whichever came first;
+    fails_when=errors of the provider make the cases look hard, or close `test-2`
+    for good, or 26 with the failed calls is in doubt;
     no_claim=a reply that was no answer counts as not right.
     """
     ids = [f"dev-2-{at:03d}" for at in range(31 - failed, 31)]
-    lines = [dev_2(right=right, failed_calls=ids), dev_2(V3, 30, failed_calls=ids)]
+    first = dev_2(right=right, failed_calls=ids)
+    later = dev_2(V3, 24, failed_calls=ids)
     for set_name in ("dev-2", "test-2"):
-        assert (said(lines, set_name, V3) is None) is is_open
-    assert why_to_stop_after_dev_2(lines[1], baseline_sha256=V2) == []
+        refused = said([first, later], set_name, V3)
+        assert (refused is None) is is_open
+        if not is_open:
+            assert f"the calls of {failed} more failed" in str(refused)
+        for lines in ([first, dev_2(right=26)], [dev_2(right=26), first]):
+            assert said(lines, set_name, V3) is None
+        # A run with other checks settles nothing for the code of now.
+        old = dev_2(right=20, checks_sha256=OTHER_CHECKS)
+        assert (said([first, old], set_name, V3) is None) is is_open
+        # 27 that are truly right close it for good, before or after.
+        for lines in ([first, dev_2(right=27)], [dev_2(right=27), first, dev_2()]):
+            assert "too easy" in str(said(lines, set_name, V3))
+    assert why_to_stop_after_dev_2(first, baseline_sha256=V2) == []
+    doubt = why_nothing_is_settled(first, baseline_sha256=V2)
+    assert (doubt is None) is is_open
+    assert why_nothing_is_settled(later, baseline_sha256=V2) is None
+    sure = dev_2(right=27, failed_calls=ids[:3])
+    assert why_nothing_is_settled(sure, baseline_sha256=V2) is None
 
 
 def test_a_later_text_waits_for_version_2_and_for_the_same_checks() -> None:

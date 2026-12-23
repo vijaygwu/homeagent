@@ -406,8 +406,7 @@ def test_calls_that_failed_never_speak_for_the_later_text(
 ) -> None:
     """protects=calls that brought no reply are no evidence: five errors 529 of
     version 2 on `compare-2`, with everything else right, show nothing for the
-    later text, and the run says how many there were; on `dev-2` they count
-    towards the 27 that say the cases are too easy;
+    later text, and the run says how many there were;
     fails_when=a failed call counts as a case version 2 has wrong;
     no_claim=a reply that came and was no answer is still not right.
     """
@@ -430,24 +429,29 @@ def test_calls_that_failed_never_speak_for_the_later_text(
     assert f"- C{said[1:]}" in page
 
 
-def test_failed_calls_of_version_2_on_dev_2_count_towards_too_easy(
+def test_failed_calls_of_version_2_on_dev_2_settle_nothing(
     made: SecondWorld, files: AgentFiles, api: CannedTransport
 ) -> None:
-    """protects=24 right and 3 failed calls of version 2 stop the builder as 27
-    right do;
-    fails_when=errors of the provider make the cases look hard enough;
+    """protects=24 right and 3 failed calls of version 2 neither open the way nor
+    stop the builder for good: the run says that nothing is settled, version 3 is
+    refused, and a whole run of version 2 without that doubt opens it;
+    fails_when=errors of the provider make the cases look hard enough, or shut
+    `test-2` for good;
     no_claim=26 is the record's test.
     """
     cases = [case["id"] for case in made.of_set("dev-2")]
-    api.replies = [
-        answers(made, "dev-2", missing_some(made, "dev-2", 3), failing=cases[-3:])
-    ]
+    missed = missing_some(made, "dev-2", 3)
+    api.replies = [answers(made, "dev-2", missed, failing=cases[-3:])]
     ran = run(made, "dev-2", **V2, **ENOUGH)
-    assert "STOP: version 2 has 24 of the 30 cases of dev-2 right, and 3 whose" in (
-        ran.output
-    )
-    refused = run(made, "dev-2", **V3)
-    assert refused.exit_code == 1 and "too easy" in refused.output
+    assert ran.exit_code == 0 and "STOP" not in ran.output, ran.output
+    told = "version 2 has 24 of the 30 cases of dev-2 right"
+    assert f"NOT SETTLED: {told}" in ran.output
+    for set_name in ("dev-2", "test-2"):
+        refused = run(made, set_name, **V3, **ENOUGH)
+        assert refused.exit_code == 1 and told in refused.output
+    again = tune(made, api, V2, missed=10)
+    assert "NOT SETTLED" not in again.output
+    tune(made, api, V3)
 
 
 # --- The same checks ------------------------------------------------------------------
@@ -498,14 +502,22 @@ def test_every_run_of_a_measurement_is_made_with_the_same_checks(
     refused("compare-2", V2, "was made with other checks than the code has now")
 
 
-def test_the_digest_moves_with_each_file_of_the_checks(tmp_path: Path) -> None:
-    """protects=a change of any file that makes a reading or grades it is seen;
+def test_the_digest_moves_with_each_file_of_the_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=a change of any file that builds a request, makes a reading or
+    grades it is seen, the two writers of the cases among them, and one of the most
+    tokens a reply may hold;
     fails_when=a file of the list is not read, or one is not there;
     no_claim=that the list is whole is a person's to see.
     """
     names = architectural_request_eval.CHECK_FILES
+    assert {"world/architectural_cases.py", "world/architectural_cases_2.py"} < set(
+        names
+    )
     for name in names:
-        source = Path(architectural_request_eval.__file__).parent / name
+        source = Path(architectural_request_eval.__file__).parent.parent / name
+        (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_bytes(source.read_bytes())
     digest = architectural_request_eval.checks_sha256
     assert digest(tmp_path) == digest()
@@ -515,7 +527,9 @@ def test_the_digest_moves_with_each_file_of_the_checks(tmp_path: Path) -> None:
         (tmp_path / name).write_bytes(kept + b"#\n")
         seen.add(digest(tmp_path))
         (tmp_path / name).write_bytes(kept)
-    assert len(seen) == len(names) + 1 == 9
+    assert len(seen) == len(names) + 1 == 11
+    monkeypatch.setattr(architectural_request_eval, "MAX_TOKENS", 4_001)
+    assert digest() not in seen
 
 
 def test_no_run_is_made_without_the_check_on_needing_approval(

@@ -57,8 +57,8 @@ ignores.
 sets `dev-2`, `test-2` and `compare-2`. A run on one of them names the version of
 the fixed text it is made with, is graded by the second grader and held to its 14
 marks, and is opened in an order of its own, by `refusal_to_open_2` of the
-record. Each of its runs records a digest of the code that makes a reading and
-grades it (`CHECK_FILES`), and none is made while the check for sentences on
+record. Each of its runs records a digest of the code that builds a request,
+makes a reading and grades it (`CHECK_FILES`), and none is made while the check for sentences on
 needing approval is not in the code. `dev-2` is to it what `dev` is to the first
 file, but is never traced, and a later text than version 2 waits there for
 version 2. A run of it says plainly where the spec has the builder stop. `test-2`
@@ -117,6 +117,7 @@ from agents.architectural_request_grading_2 import (
 from agents.architectural_request_model import (
     ARCHITECTURAL_PROMPTS,
     CURRENT_ARCHITECTURAL_PROMPT,
+    MAX_TOKENS,
     ArchitecturalPrompt,
     build_request_reader,
     fixed_text_sha256,
@@ -148,6 +149,7 @@ from agents.architectural_request_record import (
     refusal_to_open,
     refusal_to_open_2,
     set_micro,
+    why_nothing_is_settled,
     why_to_stop_after_dev_2,
     write_document,
 )
@@ -218,19 +220,22 @@ MEASUREMENT_SETS = (*MEASUREMENT_ORDER, *MEASURED_SETS_2)
 # file can be run with: that one and every later one.
 BASELINE_PROMPT = ARCHITECTURAL_PROMPTS["v2"]
 SECOND_FILE_VERSIONS = tuple(name for name in ARCHITECTURAL_PROMPTS if name != "v1")
-# The files of this package that make a reading of a reply and grade it, for the
-# second golden file. What a model is sent is held by the fixed text's own hash
-# and by the golden file's. `papers.py` is not among them: a run takes its
-# documents from the golden file's writer and not from there.
+# The files that put a case's documents together, make a reading of a reply and
+# grade it, for the second golden file. The words a model is sent are held by the
+# fixed text's own hash and by the golden file's, which holds the wordings too.
+# `papers.py` is not among them: a run takes its documents from the golden file's
+# writer and not from there.
 CHECK_FILES = (
-    "architectural_request.py",
-    "silence.py",
-    "silence_words.py",
-    "silence_held.py",
-    "list_edges.py",
-    "quoting.py",
-    "architectural_request_grading.py",
-    "architectural_request_grading_2.py",
+    "agents/architectural_request.py",
+    "agents/silence.py",
+    "agents/silence_words.py",
+    "agents/silence_held.py",
+    "agents/list_edges.py",
+    "agents/quoting.py",
+    "agents/architectural_request_grading.py",
+    "agents/architectural_request_grading_2.py",
+    "world/architectural_cases.py",
+    "world/architectural_cases_2.py",
 )
 # The check the second file's measurement rests on, a function of
 # `silence_words.py`: a sentence that only says that approval is needed states no
@@ -253,11 +258,12 @@ OF_MADE_UP_REQUESTS_2 = (
 # --- What a run reads ----------------------------------------------------------------
 
 
-def checks_sha256(folder: Path = Path(__file__).parent) -> str:
+def checks_sha256(server: Path = Path(__file__).parent.parent) -> str:
     """The digest of the checks as the code has them: the SHA-256 of the name and
-    of the SHA-256 of each file of `CHECK_FILES`. Any change of one moves it, a
-    comment's too."""
-    listed = "".join(f"{name} {file_sha256(folder / name)}\n" for name in CHECK_FILES)
+    of the SHA-256 of each file of `CHECK_FILES`, and of the most tokens a reply
+    may hold. Any change of a file moves it, a comment's too."""
+    listed = "".join(f"{name} {file_sha256(server / name)}\n" for name in CHECK_FILES)
+    listed += f"reply tokens {MAX_TOKENS}\n"
     return hashlib.sha256(listed.encode("ascii")).hexdigest()
 
 
@@ -1050,6 +1056,9 @@ def run_eval(
                     last, baseline_sha256=baseline_sha256
                 ):
                     write(f"STOP: {said}")
+                doubt = why_nothing_is_settled(last, baseline_sha256=baseline_sha256)
+                if doubt is not None:
+                    write(f"NOT SETTLED: {doubt}")
         if live and limit is not None:
             write(
                 f"run {run_id} was made under --limit {limit}: it wrote no "

@@ -274,7 +274,7 @@ Set here, before any case is written. `test-2` passes only if every row holds.
 
 A right value on a wrong sentence is wrong, as today. An unconfirmed meaning counts as found, as the founder decided for the first file, and the report gives the confirmed ones apart.
 
-**They can fail.** With the trial's rates, version 2 would miss rows 5, 7 and 9 by far. `dev-2` tests that before the large run: **if version 2 already has 27 or more of the 30 of `dev-2` right, its failed calls counted as right, the cases are too easy, and nothing more is spent** until the founder has seen it.
+**They can fail.** With the trial's rates, version 2 would miss rows 5, 7 and 9 by far. `dev-2` tests that before the large run: **if version 2 already has 27 or more of the 30 of `dev-2` right, the cases are too easy, and nothing more is spent** until the founder has seen it. Where it has fewer than 27 right, but 27 or more with the cases whose call failed, that run settles nothing: version 3 is not run until another whole run of version 2 settles it.
 
 **Is version 3 better than version 2?** The marks alone do not say. So:
 

@@ -44,14 +44,15 @@ are `dev-2` for tuning, `test-2`, the one measurement of a later text, and
 opens none of them, and a run of `dev-2` none of the first file's.
 `refusal_to_open_2` says what opens each: a later text on `dev-2`, and `test-2`,
 wait for a run of `dev-2` with version 2 that did not have 27 or more of the 30
-cases right, a failed call counted as right, and stay shut after a run of `dev-2`
+cases right, and could not have had them but for calls that failed, and stay shut after a run of `dev-2`
 with a call dearer than 7 cents; `compare-2` waits for a completed pass of
 `test-2`. A closing line of `test-2` and of `compare-2` holds every case's class,
 by its id, and which of them had a call that failed, so that the two versions are
 compared from the record alone.
 
 Each opening line of a run on the second file holds `checks_sha256`, a digest of
-the code that makes a reading of a reply and grades it. Runs with another digest
+the code that puts a case's documents together, makes a reading of a reply and
+grades it. Runs with another digest
 are no runs of the same measurement, and open nothing for one another. A run of
 `dev-2` that stops, or that is made under `--limit`, writes a line with the event
 `ended` in the place of a closing line: it is no completed run, and holds the
@@ -630,21 +631,19 @@ def why_to_stop_after_dev_2(closing: Json, *, baseline_sha256: str) -> list[str]
     """What a run of `dev-2` says against spending more, each as one line that a
     person can read alone; none where it says nothing. The spec has two such
     rules: version 2 already has 27 or more of the 30 cases right, so that the
-    cases are too easy; and a call cost more than 7 cents. A call that failed
-    shows nothing of version 2, and so counts as a case it has right. A run that
-    is not completed is held to the second rule alone."""
+    cases are too easy; and a call cost more than 7 cents. A run that is not
+    completed is held to the second rule alone. What a call that failed leaves
+    open is `why_nothing_is_settled`."""
     said = []
     if (
         closing.get("event") != ENDED
         and closing.get("fixed_text_sha256") == baseline_sha256
     ):
         right = right_cases(closing)
-        failed = len(closing.get("failed_calls") or [])
-        if right + failed >= TOO_EASY:
-            beside = f", and {failed} whose call failed" if failed else ""
+        if right >= TOO_EASY:
             said.append(
                 f"version 2 has {right} of the {closing['cases']} cases of "
-                f"{DEV_SET_2} right{beside}, run {closing['run']}, and {TOO_EASY} "
+                f"{DEV_SET_2} right, run {closing['run']}, and {TOO_EASY} "
                 "or more "
                 "say that the cases are too easy: nothing more is spent until the "
                 f"founder has seen it, and {TEST_SET_2} is not opened"
@@ -659,6 +658,30 @@ def why_to_stop_after_dev_2(closing: Json, *, baseline_sha256: str) -> list[str]
             f"{TEST_SET_2} is not opened"
         )
     return said
+
+
+def why_nothing_is_settled(closing: Json, *, baseline_sha256: str) -> str | None:
+    """Why a completed run of `dev-2` with version 2 does not say whether the cases
+    are hard enough, or None where it does: it has fewer than 27 right, but with
+    the cases whose call failed it might have had as many. Such a run closes
+    nothing for good. It opens nothing either, until another run of version 2
+    settles it."""
+    if (
+        closing.get("event") == ENDED
+        or closing.get("fixed_text_sha256") != baseline_sha256
+    ):
+        return None
+    right = right_cases(closing)
+    failed = len(closing.get("failed_calls") or [])
+    if not right < TOO_EASY <= right + failed:
+        return None
+    return (
+        f"version 2 has {right} of the {closing['cases']} cases of {DEV_SET_2} "
+        f"right, run {closing['run']}, and the calls of {failed} more failed: with "
+        f"them it might have {TOO_EASY}, so the run does not say whether the cases "
+        f"are hard enough. Version 2 is run on {DEV_SET_2} again before a later "
+        "text is run"
+    )
 
 
 def refusal_to_open_2(
@@ -773,8 +796,8 @@ def _refusal_after_version_2(
     checks_sha256: str,
 ) -> str | None:
     """Why nothing is spent on a later text yet: version 2 has completed no run of
-    `dev-2` with this model, this file and these checks, or a run of `dev-2` says
-    to stop."""
+    `dev-2` with this model, this file and these checks, or none that settles
+    whether the cases are hard enough, or a run of `dev-2` says to stop."""
     of_dev_2 = [
         line
         for line in lines
@@ -800,13 +823,21 @@ def _refusal_after_version_2(
     for line in of_dev_2:
         if stops := why_to_stop_after_dev_2(line, baseline_sha256=baseline_sha256):
             return stops[0]
-    if not any(line.get("checks_sha256") == checks_sha256 for line in of_version_2):
+    with_these = [
+        line for line in of_version_2 if line.get("checks_sha256") == checks_sha256
+    ]
+    if not with_these:
         return (
             f"version 2 has completed {DEV_SET_2} only with other checks than the "
             f"code has now: it is run there again before {set_name} is opened for a "
             "later text"
         )
-    return None
+    # One run that settles it is enough, whatever another left open.
+    doubts = [
+        why_nothing_is_settled(line, baseline_sha256=baseline_sha256)
+        for line in with_these
+    ]
+    return None if None in doubts else doubts[-1]
 
 
 # --- For a person --------------------------------------------------------------------
@@ -936,7 +967,8 @@ agents checked the key: a third agent answered every case without it.
 `{DEV_SET_2}`, of {DEV_2_CASES} cases, is for tuning. `{TEST_SET_2}`, of \
 {MEASURED_CASES_2}, is run once, and
 not at all where version 2 already has {TOO_EASY} or more of the {DEV_2_CASES} of \
-`{DEV_SET_2}` right, a call that failed counted as right.
+`{DEV_SET_2}` right. Where it has fewer, and would have as many with the cases whose
+call failed, that run settles nothing and version 2 is run there again.
 `{COMPARE_SET}` is {COMPARED_CASES} cases of `{TEST_SET_2}` again, for version 2 \
 alone, after a pass. Where a call of either version failed there, version 2 counts
 as right. All of these runs are made with the same checks, by a digest of their
@@ -1401,6 +1433,7 @@ __all__ = [
     "render_document",
     "set_micro",
     "set_of_120_micro",
+    "why_nothing_is_settled",
     "why_to_stop_after_dev_2",
     "write_document",
 ]
