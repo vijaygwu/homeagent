@@ -45,7 +45,7 @@ The second set was run because the first was not fully independent. [Why, in ful
 
 ### On five real declarations
 
-**It gave no wrong deadline and never misread silence, but it left much more unanswered than on made-up documents, and it listed the wrong things to hand in for 11 of 40 requests.** This was one run, on five public declarations from four states, with 40 made-up requests.
+**It gave no wrong deadline and never misread silence. But where silence means approval it said so for only 9 of 24 requests, and it listed the wrong things to hand in for 11 of 40.** On made-up documents it had missed far less. This was one run, on five public declarations from four states, with 40 made-up requests.
 
 | What it looked for | Right | Wrong | Missed |
 |---|---:|---:|---:|
@@ -55,11 +55,12 @@ The second set was run because the first was not fully independent. [Why, in ful
 | Who maintains that part of the home | 7 | 0 | 13 |
 
 - **Half of the right deadlines are "none is stated".** Three of the five state one, 30 days. The agent gave it for two of them, and never for the third.
-- **Where silence means approval, it said so for 9 of 24 requests**, each marked as unconfirmed.
+- **Each of those 9 readings of silence was marked as unconfirmed**, so staff would still have to read the sentence.
 - **The worst mistake:** in one association it took a rule about satellite dishes for a rule about roofs, paint, doors and additions.
-- **In 18 of the 50 misses the model had the right answer and the code's own checks dropped it**, often because a title or a list in a real document does not end like a sentence. That is the first thing to fix, on made-up cases and not on these five.
+- **Where the documents say who maintains the part, it said so for 2 of 15 requests.** The other 5 right answers are "not stated".
+- **In 18 of the 50 misses the model had the right answer and the code's own checks dropped it**: 7 for a wording of approval the code does not know ("approval shall not be required"), 5 for a second number in the sentence, and 6 for a title or a list beside it. That is the first thing to fix, on made-up cases and not on these five.
 
-**An AI wrote the answers it was held to**, a model from another company, and not a person. So "wrong" means that two models differ. Five associations are too few to give a rate, and each deadline is counted once for each of its eight requests. [The whole result](docs/plans/2026-12-22-arc-on-real-declarations.md#result).
+**An AI wrote the answers it was held to**, a model from another company, and not a person. So "wrong" means that two models differ. The PDFs were turned into text outside the product, and only an AI compared that text with the scans. Five associations are too few to give a rate, and each deadline is counted once for each of its eight requests. [The whole result](docs/plans/2026-12-22-arc-on-real-declarations.md#result).
 
 ## Seven agents, tested
 
@@ -120,7 +121,7 @@ These run on made-up data, with no model behind them in daily use.
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
 
-**Next: what the real declarations showed.** The checks have to bear titles, lists and long conditions as real documents write them, and the agent has to tell a rule for one kind of change from a rule for all. Then a new trial, on declarations it has not seen.
+**Next: what the real declarations showed.** The checks have to bear the wordings, second numbers, titles and lists of real documents, and the agent has to tell a rule for one kind of change from a rule for all. Then a new trial, on declarations it has not seen.
 
 **Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 

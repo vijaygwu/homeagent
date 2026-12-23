@@ -2,7 +2,7 @@
 
 Status: approved by the founder on 2026-12-22: public declarations for this one trial, a cap of 12 dollars, and straight after the release of the ARC model. The five were collected and cleaned the same day. The one run was made that evening: see [Result](#result).
 
-**Changed by the founder later on 2026-12-22: the key is written by OpenAI's Codex and not by the founder.** Codex reads the cleaned documents and the questions alone, twice, each time without the other's answers. So, for the key, the text also goes to OpenAI, which rule 4 below did not allow; the founder asked for it. Where this plan says that a person or the founder writes the key, this paragraph stands instead. What it costs: the reason given below against an AI's key still holds. The trial then shows where two models from two companies agree, and a point on which they differ says that one of them is wrong and not which. Two readings become one key by a rule set before the third was asked: an answer both gave stands; for an association where they differ, Codex reads it a third time, blind like the others, and the answer two of the three gave stands. For one list of what to hand in, the three gave three lists, and each item that two of them hold stands; that was settled before the agent was run. Claude, which is made by the maker of the model under test, compares the readings and changes no answer. The report and the README say who wrote the key. A person who checks the points that differ would make the result worth more.
+**Changed by the founder later on 2026-12-22: the key is written by OpenAI's Codex and not by the founder.** Codex reads the cleaned documents and the questions alone, twice, each time without the other's answers. So, for the key, the text also goes to OpenAI, which rule 4 below did not allow; the founder asked for it. Where this plan says that a person or the founder writes the key, this paragraph stands instead. What it costs: the reason given below against an AI's key still holds. The trial then shows where two models from two companies agree, and a point on which they differ says that one of them is wrong and not which. Two readings become one key by a rule, written here while the third readings were being made and before two of the three were back: an answer both gave stands; for an association where they differ, Codex reads it a third time, blind like the others, and the answer two of the three gave stands. For one list of what to hand in, the three gave three lists, and each item that two of them hold stands; that was settled before the agent was run. Claude, which is made by the maker of the model under test, compares the readings and changes no answer. The report and the README say who wrote the key. A person who checks the points that differ would make the result worth more.
 
 **The five**, chosen before any reading by the agent: a condominium of 1981 and four associations of homes, of 1990, 2004, 2015 and 2020, in four states. Two have amendments that change wording. Every file was compared with its scan by an AI, and the founder looked at one of the five.
 
@@ -93,6 +93,8 @@ One run on 2026-12-22, of the model `claude-opus-5-5` with the second version of
 
 The time and silence are one answer for an association, counted once for each of its eight requests. Two associations state neither, and there the agent rightly said nothing: 16 of the 32 and 16 of the 25. Three give 30 days, after which silence is approval. Of those 24 requests the day was given for 16 and the meaning of silence for 9, each of the 9 marked as unconfirmed. No reading of silence was confirmed by code.
 
+Of the 7 right answers on who maintains the part, 5 are "not stated". Where the key names somebody, the agent did so for 2 of 15. Over all four points, 41 of the 79 right answers are that nothing is stated.
+
 **The 11 wrong answers are all of what is handed in.** In four, a rule for satellite dishes was taken for a rule for a roof, paint, a door and an addition. In the other seven the list held something the key does not have for that request, and three of them also left something out.
 
 **The 50 misses:**
@@ -100,12 +102,12 @@ The time and silence are one answer for an association, counted once for each of
 | Cause | Misses |
 |---|---:|
 | The model gave the key's answer, and a check of the code dropped it | 18 |
-| The list of what is handed in lacked something. In 8 the association asks for "exterior elevations", which the key counts as drawings | 14 |
-| The model said that silence means something other than approval or denial. The section approves on a condition: the neighbours are told, and nobody sues within 10 days. A careful reader could say the same | 8 |
+| The list of what is handed in lacked something. In 8 the association asks for "exterior elevations", which the key was told to count as drawings, while the agent is told to list a thing only where the sentence asks for it by that word: the two were given different definitions | 14 |
+| The model said that silence means something other than approval or denial. The section approves on a condition: the neighbours are told, and nobody sues within 10 days. The fixed text tells it to answer so where silence depends on a condition, so it followed its instructions | 8 |
 | The model found no sentence on who maintains the part | 7 |
 | The model gave no time to decide | 3 |
 
-Of the 18: in 6 a quotation was refused because a title or an entry of a list stands beside it with no full stop, in 5 a day was withheld because the sentence holds a second number, and in 7 the meaning of silence was held back. One of those titles was left inside its section when the PDF was turned into text, so part of this is the preparation and not the document.
+Of the 18: in 6 a quotation was refused because a title or an entry of a list stands beside it with no full stop, in 5 a day was withheld because the sentence holds a second number, and in 7 the meaning of silence was held back, since the section says that approval "shall not be required", a wording the code does not know. Of the 6, 4 come from one title that was left inside its section when the PDF was turned into text: that is the preparation and not the document.
 
 **What it does not show.** The key is an AI's. It was not checked by a person, and a point on which the two differ does not say which is wrong. Five associations and 40 requests give no rate. The text was prepared outside the product and compared with the scans by an AI.
 
