@@ -146,6 +146,7 @@ test("the tenth kind of work has the spec's words, and its page the email's own 
     question_id: null,
     submission_id: null,
     architectural_request_id: null,
+    reserve_plan_id: null,
   };
   expect(thingAddress(shownAt)).toBe(`/owner-emails/${EMAIL_ID}`);
   expect(thingAddress(shownAt)).toBe(addressOf(target({ email_id: EMAIL_ID })));

@@ -13,7 +13,7 @@ import {
 // association's pages by its tabs. It runs after the files that change the
 // world, so that a packet exists to be opened, and issues no command.
 
-// The ten tabs, in order: the words of each, the end of its address and
+// The eleven tabs, in order: the words of each, the end of its address and
 // the heading of the page it leads to.
 const TABS: [string, string, string][] = [
   ["Trial balance", "trial-balance", "Trial balance"],
@@ -22,6 +22,7 @@ const TABS: [string, string, string][] = [
   ["Close", "close", "Close desk"],
   ["Statements", "statements", "Statements"],
   ["Board packets", "board-packets", "Board packets"],
+  ["Reserve plan", "reserve-plan", "Reserve plan"],
   ["Owners", "owners", "Owners"],
   ["Documents", "documents", "Documents"],
   ["Rule sheet", "rule-sheet", "Rule sheet"],
@@ -115,7 +116,7 @@ test("an admin moves by the side navigation and by the tabs of an association", 
   ).toBeVisible();
   await expect(header.locator("nav")).toHaveCount(1);
 
-  // Into the association, by its name on its row: the ten tabs, each
+  // Into the association, by its name on its row: the eleven tabs, each
   // with this association's address, and the first marked.
   await page
     .locator("tbody tr")

@@ -113,7 +113,7 @@ test("the browser file of the vendors' invoices runs alone, after the owners' qu
 });
 
 // protects=the two photographs of this piece are numbered `122` and `123`, between the owners' questions' first two and its later two, and the file holds a run to its list;
-// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file names one of the two numbers or one above 131;
+// fails_when=the file names another photograph than the two or one twice, no longer holds what a run took to its list, or another browser file names one of the two numbers or one above 133;
 // no_claim=what a photograph shows is judged by eye.
 test("the browser file of the vendors' invoices names its two photographs", () => {
   const own = read(OWN);
@@ -135,11 +135,11 @@ test("the browser file of the vendors' invoices names its two photographs", () =
   );
   // The owners' questions' file, which runs before this one, gained two more
   // once these two were taken, and the architectural requests', which runs
-  // after it, has the four after those, and that of the insurance a vendor
-  // must carry the last two.
+  // after it, has the four after those, that of the insurance a vendor must
+  // carry the two after them, and the reserve plans' the last two.
   expect(elsewhere).not.toContain(122);
   expect(elsewhere).not.toContain(123);
-  expect([...elsewhere].sort((a, b) => a - b).slice(-7)).toEqual([
-    125, 126, 127, 128, 129, 130, 131,
+  expect([...elsewhere].sort((a, b) => a - b).slice(-9)).toEqual([
+    125, 126, 127, 128, 129, 130, 131, 132, 133,
   ]);
 });

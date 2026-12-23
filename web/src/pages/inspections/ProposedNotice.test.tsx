@@ -952,6 +952,7 @@ function queueWithAProposedNotice(): Queue {
                   question_id: null,
                   submission_id: null,
                   architectural_request_id: null,
+                  reserve_plan_id: null,
                   ...violationOf,
                 },
                 thing: {
@@ -980,6 +981,7 @@ function queueWithAProposedNotice(): Queue {
                     question_id: null,
                     submission_id: null,
                     architectural_request_id: null,
+                    reserve_plan_id: null,
                     ...violationOf,
                   },
                 },

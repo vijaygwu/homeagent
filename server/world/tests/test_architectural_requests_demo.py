@@ -3,11 +3,13 @@ with real commands, on the world of seed 1 at the small scale
 (docs/specs/m4-8-architectural-request-agent.md, "The demo and the gate";
 hosting rule 4 of CLAUDE.md).
 
-A copy that held what the first 78 steps loaded runs the whole list on that
-database at its next release: the 78 are found there, and the one step of
-this piece executes. Every release after that runs it again, on a database
-that visitors have used, and it must then end well and execute nothing: a
-release that fails is a deploy that fails.
+A copy that held what the first 78 steps loaded runs the list through this
+piece's step on that database at its next release: the 78 are found there,
+and the one step of this piece executes. The step after it, one
+association more, is server/world/tests/test_onboarding_demo.py's. Every release
+after that runs this one again, on a database that visitors have used, and
+it must then end well and execute nothing: a release that fails is a deploy
+that fails.
 
 Nothing is stubbed. The one thing that differs from a host is the scale, as
 in server/world/tests/test_owner_questions_demo.py. Every test here is
@@ -54,7 +56,7 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m5-1-association-onboarding.md), is another piece's.
 BEFORE = 78
 THROUGH = ("--steps", "79")
-ALL = 80
+ALL = 81
 SEED = "seed_architectural_requests"
 SUBMIT = "submit_architectural_request"
 DAY = "record_architectural_decide_by_day"
@@ -148,7 +150,7 @@ def by_text() -> dict[str, ArchitecturalReading]:
 def test_the_step_is_the_demos_79th() -> None:
     """protects=hosting rule 4: `load_demo` holds its new step after every
     step a hosted copy holds, and no step that exists is changed;
-    fails_when=the list holds another number of steps than 80; the step is
+    fails_when=the list holds another number of steps than 81; the step is
     missing, stands twice or anywhere but as the 79th; it is given anything
     but the folder, writes a report or is handed `--expect-replay`; one of
     the 78 before it is changed or moved; or the help or the docstring of

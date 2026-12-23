@@ -65,6 +65,7 @@ function shownAt(
     question_id: null,
     submission_id: null,
     architectural_request_id: null,
+    reserve_plan_id: null,
     ...fields,
   };
 }
@@ -806,4 +807,32 @@ test("a group of rules reads by its words and leads to the rule sheet", () => {
   expect(addressOf({ ...target, page: "rule_sheet", status: null })).toBe(
     address,
   );
+});
+
+// --- Reserve plans (docs/specs/f1-reserve-fund-planner.md) ------------------
+
+// protects=F1, "Work and the Audit log": a reserve plan is named by its name, its month and its version, as text whatever the name holds, and leads to its own address under its association;
+// fails_when=the thing is worded otherwise, a name that holds markup is set as markup, or its address is another's or holds `null`;
+// no_claim=the thing is written by the test; that the server sends such things is held by the server's tests.
+test("a reserve plan reads by its name, its month and its version and leads to its own address", () => {
+  const PLAN_ID = "01960000-0000-7000-8000-0000000000f8";
+  const plan = thing("reserve_plan", {
+    name: "<b>The roof</b> in 2029",
+    period: "2025-12",
+    version: 1,
+  });
+  expect(thingText(plan)).toBe(
+    "<b>The roof</b> in 2029 · December 2025 · version 1",
+  );
+  const drawn = render(<ThingWords thing={plan} />);
+  expect(drawn.container.textContent).toBe(thingText(plan));
+  expect(drawn.container.querySelector("b")).toBeNull();
+  expect(
+    thingAddress(
+      shownAt("reserve-plan", {
+        association_id: ASSOCIATION_ID,
+        reserve_plan_id: PLAN_ID,
+      }),
+    ),
+  ).toBe(`${UNDER}/reserve-plan/${PLAN_ID}`);
 });

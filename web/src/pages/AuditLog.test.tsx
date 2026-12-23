@@ -68,6 +68,7 @@ const VENDOR_CREATED: AuditEntry = {
       question_id: null,
       submission_id: null,
       architectural_request_id: null,
+      reserve_plan_id: null,
     },
   },
 };
@@ -701,6 +702,7 @@ function shownAt(
     question_id: null,
     submission_id: null,
     architectural_request_id: null,
+    reserve_plan_id: null,
     ...fields,
   };
 }

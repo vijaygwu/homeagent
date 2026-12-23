@@ -268,6 +268,10 @@ FENCED_TABLES = {
     "sheet_request": ("company_id", 0),
     "sheet_reading": ("company_id", 0),
     "association_rule": ("company_id", 0),
+    # Reserve plans. The fixture gains nothing: `save_reserve_plan` is not
+    # among its 57. reserves/tests/test_tables.py holds a row for each of
+    # two companies and shows that neither reads the other's.
+    "reserve_plan": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -528,6 +532,9 @@ SAME_COMPANY_REFERENCES = {
     ("association_rule", "document_id", "document"),
     ("association_rule", "reading_id", "sheet_reading"),
     ("association_rule", "staff_user_id", "staff_user"),
+    # Reserve plans: every reference the table makes.
+    ("reserve_plan", "association_id", "association"),
+    ("reserve_plan", "period_id", "ledger_period"),
 }
 
 

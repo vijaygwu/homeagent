@@ -68,6 +68,7 @@ from packets.tests.support import (
     packet_payload,
     packet_rows,
 )
+from reserves.tests.raw_rows import one_of_each as one_of_each_of_reserve_plans
 from tenancy.context import set_company
 from tenancy.models import Vendor
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
@@ -1472,6 +1473,9 @@ def test_making_a_packet_changes_no_books(
         world.company.association_ids[0],
         world.company.document_id,
     )
+    # Nor of the table of reserve plans
+    # (docs/specs/f1-reserve-fund-planner.md): it is given one.
+    one_of_each_of_reserve_plans(world.company.id)
     before = _checksums()
     assert set(before) == set(fenced_tables()) and "journal_line" in before
     assert all(count > 0 for count, _ in before.values())

@@ -31,6 +31,22 @@ export function dayInWords(day: string): string {
   return `${name} ${date.replace(/^0/, "")}, ${year}`;
 }
 
+/**
+ * A fiscal year in words: "2025" where it begins with the calendar year,
+ * and otherwise its first and last month, "July 2025 to June 2026". The
+ * owner's page of where the assessments go and the Reserve plan page both
+ * write a year by it.
+ */
+export function yearInWords(year: {
+  first_month: string;
+  last_month: string;
+}): string {
+  const [number = "", month = ""] = year.first_month.split("-");
+  return month === "01"
+    ? number
+    : `${monthInWords(year.first_month)} to ${monthInWords(year.last_month)}`;
+}
+
 // --- The money pages (docs/specs/u6-money-pages.md) --------------------------
 
 /**

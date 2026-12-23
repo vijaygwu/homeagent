@@ -29,14 +29,13 @@ accounts, the statements, the bank lines, the units, the people, the staff,
 the questionnaires, the emails, the packets, the documents, the
 reconciliations, the answer sheets, the inspection rounds, the inspection
 photographs, the violations, the owners' emails, the owners' questions, the
-invoices vendors sent, the architectural requests and the requests to read an
-association's documents. A statement's month
-and a bank line's
-statement are read in the statement that reads the row, by a join, and so
-are a reconciliation's bank account and month, a packet's month, an answer
-sheet's questionnaire with its lender and its home, a photograph's round
-with its day, its home and whether it was withdrawn, and a violation's
-home.
+invoices vendors sent, the architectural requests, the requests to read an
+association's documents and the reserve plans. A statement's month and a
+bank line's statement are read in the statement that reads the row, by a
+join, and so are a reconciliation's bank account and month, a packet's
+month, a reserve plan's month, an answer sheet's questionnaire with its
+lender and its home, a photograph's round with its day, its home and
+whether it was withdrawn, and a violation's home.
 
 This module reads. At its head it imports models, two tables of names that
 are plain code, and nothing of an API;
@@ -80,6 +79,7 @@ from ledger.models import (
 from onboarding.models import SheetRequest
 from onboarding.rules import rule_of
 from packets.models import BoardPacket
+from reserves.models import ReservePlan
 from tenancy.models import Association, Person, Unit, Vendor
 from vendorportal.models import VendorSubmission
 
@@ -108,6 +108,7 @@ ThingKind = Literal[
     "vendor_submission",
     "architectural_request",
     "rule_sheet",
+    "reserve_plan",
 ]
 # The pages a thing is shown on by itself, or as the one subject of the
 # page.
@@ -127,6 +128,7 @@ ThingPage = Literal[
     "vendor_submission",
     "architectural_request",
     "rule_sheet",
+    "reserve-plan",
 ]
 # The kinds of rule an inspection holds a home to
 # (docs/specs/m4-7-1-inspections.md, docs/specs/m4-7-3-three-more-kinds.md),
@@ -161,6 +163,8 @@ class ThingTargetOut(Schema):
     submission_id: UUID | None
     # For the page `architectural_request`: a request to change a home.
     architectural_request_id: UUID | None
+    # For the page `reserve-plan`: a reserve plan of an association.
+    reserve_plan_id: UUID | None
 
 
 class ThingOut(Schema):
@@ -188,7 +192,7 @@ class ThingOut(Schema):
     day: datetime.date | None
     # A month, written YYYY-MM.
     period: str | None
-    # A packet's version.
+    # A packet's version, or a reserve plan's.
     version: int | None
     # The kind of rule a rule line, a finding, a notice or a closing is
     # of, and null for every other thing.
@@ -217,6 +221,7 @@ class Target:
     question_id: UUID | None = None
     submission_id: UUID | None = None
     architectural_request_id: UUID | None = None
+    reserve_plan_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -494,6 +499,16 @@ def _read_packets(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     }
 
 
+def _read_reserve_plans(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The month's first day is read here, by a join.
+    return {
+        row[0]: row
+        for row in ReservePlan.objects.filter(pk__in=ids).values_list(
+            "id", "association_id", "name", "version", "period__first_day"
+        )
+    }
+
+
 def _read_documents(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     return {
         row[0]: row
@@ -598,6 +613,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "submission": _read_submissions,
     "architectural_request": _read_architectural_requests,
     "sheet_request": _read_sheet_requests,
+    "reserve_plan": _read_reserve_plans,
 }
 
 
@@ -822,6 +838,30 @@ def _make_board_packet(call: Call, rows: _Rows) -> Thing:
         version=version,
         target=Target(
             "board-packet", association_id=association_id, packet_id=packet_id
+        ),
+    )
+
+
+def _save_reserve_plan(call: Call, rows: _Rows) -> Thing:
+    """The plan the result names, read. A call that made none is named by
+    what its payload gives: the name and the month
+    (docs/specs/f1-reserve-fund-planner.md)."""
+    plan_id = _id(call.result, "reserve_plan_id")
+    plan = rows.row("reserve_plan", plan_id)
+    if plan is None:
+        return Thing(
+            "reserve_plan",
+            name=_text(call.payload, "name"),
+            period=_month(call.payload, "period"),
+        )
+    _, association_id, name, version, first_day = plan
+    return Thing(
+        "reserve_plan",
+        name=name,
+        period=_month_of(first_day),
+        version=version,
+        target=Target(
+            "reserve-plan", association_id=association_id, reserve_plan_id=plan_id
         ),
     )
 
@@ -1403,6 +1443,7 @@ RULES: dict[str, Rule] = {
     "adopt_budget": _adopt_budget,
     "close_fiscal_year": _close_fiscal_year,
     "make_board_packet": _make_board_packet,
+    "save_reserve_plan": _save_reserve_plan,
     "record_packet_given": _a_packet,
     "record_packet_ratified": _a_packet,
     "log_board_report_draft": _log_board_report_draft,

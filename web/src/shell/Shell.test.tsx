@@ -23,6 +23,7 @@ import { WAITING_KEY } from "./waiting";
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 const OTHER_ID = "01960000-0000-7000-8000-0000000000a2";
 const PACKET_ID = "01960000-0000-7000-8000-0000000000c1";
+const PLAN_ID = "01960000-0000-7000-8000-0000000000f7";
 const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000d1";
 const QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e1";
 // A made-up invoice email's id.
@@ -82,7 +83,7 @@ const MAIN_LINKS = [
   ["Staff", "/staff"],
 ];
 
-// The ten tabs of an association, in order, with their addresses.
+// The eleven tabs of an association, in order, with their addresses.
 const TAB_LINKS = [
   ["Trial balance", `${UNDER}/trial-balance`],
   ["Bills", `${UNDER}/bills`],
@@ -90,13 +91,14 @@ const TAB_LINKS = [
   ["Close", `${UNDER}/close`],
   ["Statements", `${UNDER}/statements`],
   ["Board packets", `${UNDER}/board-packets`],
+  ["Reserve plan", `${UNDER}/reserve-plan`],
   ["Owners", `${UNDER}/owners`],
   ["Documents", `${UNDER}/documents`],
   ["Rule sheet", `${UNDER}/rule-sheet`],
   ["Inspections", `${UNDER}/inspections`],
 ];
 
-// The thirty-nine routes of the staff app that draw a page inside the shell:
+// The forty-one routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -123,6 +125,15 @@ const ROUTES: [string, string, string | null, string][] = [
     "Associations",
     "Board packets",
     "Board packet",
+  ],
+  // The reserve plans, and one of them open
+  // (docs/specs/f1-reserve-fund-planner.md).
+  [`${UNDER}/reserve-plan`, "Associations", "Reserve plan", "Reserve plan"],
+  [
+    `${UNDER}/reserve-plan/${PLAN_ID}`,
+    "Associations",
+    "Reserve plan",
+    "Reserve plan",
   ],
   [`${UNDER}/documents`, "Associations", "Documents", "Documents"],
   [
@@ -263,7 +274,7 @@ function marked(nav: HTMLElement): (string | null)[] {
     });
 }
 
-// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its twelve links and one of them marked, the nine tabs of the association with the page's own marked, and the page in `main`;
+// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its twelve links and one of them marked, the eleven tabs of the association with the page's own marked, and the page in `main`;
 // fails_when=a route is drawn without the shell, a link is missing, out of order or has a wrong address, no link or two are marked, the wrong one is, the tabs show where there is no association or are inside `main`, or an icon holds text or is not hidden;
 // no_claim=every request but the session's is answered 500, so each page shows its failed state; how any of it looks is not checked here.
 test.each(ROUTES)(
@@ -567,7 +578,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(39);
+  expect(ROUTES).toHaveLength(41);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);

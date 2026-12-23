@@ -246,7 +246,11 @@ test("the browser file of the readings names its four photographs, numbered afte
               read(`${folder}/${name}`),
             )
           : read(`${folder}/${name}`);
-      expect(text, name).not.toMatch(/"1(0[2-9]|[1-9]\d)-/);
+      // The reserve plans' file has its own two, held by its own test.
+      expect(
+        text.replace(/"13[23]-reserve-plan-(form|saved)"/g, ""),
+        name,
+      ).not.toMatch(/"1(0[2-9]|[1-9]\d)-/);
     }
   }
 });

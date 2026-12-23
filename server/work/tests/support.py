@@ -154,6 +154,7 @@ def thing_target(page: str, **fields: Any) -> dict[str, Any]:
         "question_id": None,
         "submission_id": None,
         "architectural_request_id": None,
+        "reserve_plan_id": None,
         **{name: _text(value) for name, value in fields.items()},
     }
 

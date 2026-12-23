@@ -19,6 +19,7 @@ import {
 } from "./pages/inspections/reading";
 import { ownerEmailAddress } from "./pages/owner-emails/reading";
 import { ownerQuestionAddress } from "./pages/owner-questions/reading";
+import { reservePlanAddress } from "./pages/reserve-plan/reading";
 import { ruleSheetAddress } from "./pages/rule-sheet/reading";
 import { groupWords } from "./pages/rule-sheet/words";
 import { submissionAddress } from "./pages/vendor-submissions/reading";
@@ -213,5 +214,12 @@ export function thingAddress(target: ThingTarget): string {
       // The association's rule sheet, whose address the page's own file
       // writes (docs/specs/m5-1-association-onboarding.md).
       return ruleSheetAddress(String(target.association_id));
+    case "reserve-plan":
+      // A saved reserve plan's own address, which the page's own file
+      // writes (docs/specs/f1-reserve-fund-planner.md).
+      return reservePlanAddress(
+        String(target.association_id),
+        target.reserve_plan_id,
+      );
   }
 }

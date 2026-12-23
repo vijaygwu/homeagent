@@ -102,7 +102,7 @@ test("the browser file of the owners' questions runs alone, after the violations
 });
 
 // protects=the four photographs of this piece are numbered after the last of the browser files before it, `119`, around the two of the vendors' invoices, whose file took `122` and `123` first, and the file holds a run to its list;
-// fails_when=the file names another photograph than the four or one twice, no longer holds what a run took to its list, or another browser file but the three after it names a photograph numbered 120 or above, or those name others than 122 and 123, 126 to 129, and 130 and 131;
+// fails_when=the file names another photograph than the four or one twice, no longer holds what a run took to its list, or another browser file but the three after it names a photograph numbered 120 or above but the reserve plans' 132 and 133, or those name others than 122 and 123, 126 to 129, and 130 and 131;
 // no_claim=what a photograph shows is judged by eye.
 test("the browser file of the owners' questions names its four photographs", () => {
   const own = read(OWN);
@@ -127,7 +127,10 @@ test("the browser file of the owners' questions names its four photographs", () 
     (folder) => ![NEXT, LAST, INSURANCE].includes(folder),
   );
   expect(before).toHaveLength(9);
-  expect(Math.max(...before.flatMap(numbersIn))).toBe(119);
+  // The reserve plans' file has 132 and 133, held by its own test.
+  const numbers = before.flatMap(numbersIn);
+  expect(Math.max(...numbers.filter((number) => number < 132))).toBe(119);
+  expect(numbers.filter((number) => number > 131)).toEqual([132, 133]);
   expect(numbersIn(NEXT)).toEqual([122, 123]);
   expect(numbersIn(LAST)).toEqual([126, 127, 128, 129]);
   expect(numbersIn(INSURANCE)).toEqual([130, 131]);

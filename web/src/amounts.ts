@@ -1,9 +1,10 @@
 // An amount a person typed, read into whole cents
 // (docs/specs/i2-a-next-step-in-the-inbox.md). The forms
-// that record a bill, the page a vendor sends an invoice from, and the two
-// forms of the insurance a vendor must carry
-// (docs/specs/v3-insurance-required.md) read their amounts here, and nothing
-// else does.
+// that record a bill, the page a vendor sends an invoice from, the two forms
+// of the insurance a vendor must carry
+// (docs/specs/v3-insurance-required.md) and the form of a reserve plan
+// (docs/specs/f1-reserve-fund-planner.md) read their amounts here, and
+// nothing else does.
 //
 // The amount has one form: an optional dollar sign, digits with or without
 // a comma between each group of three, and either no cents or a point and

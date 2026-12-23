@@ -23,6 +23,7 @@ from conftest import ApiClient, TwoCompanies, executed, run_command
 from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
 from inspections.tests.raw_rows import one_of_each
 from onboarding.tests.raw_rows import one_of_each as one_of_each_of_rule_sheet
+from reserves.tests.raw_rows import one_of_each as one_of_each_of_reserve_plans
 from tenancy.context import set_company
 from tenancy.models import Vendor
 from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
@@ -198,6 +199,10 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     # Nor of the three tables of an association's rule sheet
     # (docs/specs/m5-1-association-onboarding.md): B is given one of each.
     one_of_each_of_rule_sheet(b.id, b.association_ids[0], b.document_id)
+    # Nor of the table of reserve plans
+    # (docs/specs/f1-reserve-fund-planner.md): B is given one, from the
+    # month it has closed.
+    one_of_each_of_reserve_plans(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

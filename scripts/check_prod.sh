@@ -121,6 +121,10 @@
 # assoc-003, whose owner it gives a login, and one of assoc-001, each read
 # by the architectural request agent's stand-in, with a day to decide by
 # waiting as a proposal, and no day and no decision recorded;
+# and one reserve plan, which the demo's 81st step leaves
+# (docs/specs/f1-reserve-fund-planner.md): of assoc-002, from December
+# 2025, by the manager the world assigns, with the closings the spec works
+# out by hand;
 # the settings a host's services load take in no photograph
 # from a person; the probe asks the
 # running app as a host's edge would; a person signs in through a real
@@ -216,6 +220,9 @@
 # proposed day that is not that agent's or does not wait, or a day or a
 # decision recorded; or the association of its 80th is not there once,
 # with 82 homes, six documents and nothing asked for, read or recorded;
+# or the reserve plans are not what its 81st leaves, once: another number
+# of plans than one, or one of another association, month, version or
+# maker, or whose 2029 or 2030 ends with another figure;
 # or another number of proposals that wait than 49; or a small document
 # sent by hand is not answered 409 `document_entry_off`, a large one is
 # answered anything else and its connection is not dropped, or one of them
@@ -278,7 +285,10 @@
 # server/world/tests/test_architectural_requests_demo.py's, at the small
 # scale; that of one that holds the first 79, and of one where a visitor
 # used the name of the 80th step's association, is
-# server/world/tests/test_onboarding_demo.py's;
+# server/world/tests/test_onboarding_demo.py's; that of one that holds
+# the first 80, and of one where a visitor saved a plan of their own,
+# recorded an amendment of a section the plan cites or took its maker's
+# role away, is server/world/tests/test_reserve_plan_demo.py's;
 # the 49 proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
@@ -566,6 +576,12 @@ $C up -d --wait prod-app
 # step leaves 89 audit entries at the first load, one for the association,
 # one for each home and one for each document, and none after it, so the 28
 # and the 0 are what they were.
+# And the reserve plan, as the 81st step leaves it
+# (docs/specs/f1-reserve-fund-planner.md): one plan of assoc-002, its first
+# version, from December 2025, saved by the manager the world assigns that
+# association. As it is, 2029 ends with 9,451.85 and 2030 with 4,503.56
+# below zero. No proposal waits for it. The step leaves 1 audit entry at the
+# first load and none after it, so the 28 and the 0 are what they were.
 # And the
 # inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
@@ -625,6 +641,7 @@ from onboarding.models import AssociationRule, SheetReading, SheetRequest
 from tenancy.models import Association, Unit
 from packets.models import BoardPacket
 from portal.models import PortalUser
+from reserves.models import ReservePlan
 from signoffs.models import AnswerSheetDelivery, PacketDelivery, PacketRatification, ReconciliationReview
 from tenancy.context import set_company
 from vendors.models import VendorInsuranceCertificate, VendorLicense, VendorTaxForm
@@ -641,6 +658,7 @@ third = ids['associations']['assoc-003']
 seven = ['match_bank_statement', 'record_bank_item', 'reconcile_bank_account', 'match_bank_statement', 'record_bank_item', 'reconcile_bank_account', 'close_period']
 homes = [ids['units'][min(unit['key'] for unit in world['units'] if unit['association'] == key)] for key in ('assoc-001', 'assoc-002')] + [ids['units'][sorted(unit['key'] for unit in world['units'] if unit['association'] == 'assoc-002')[1]]]
 assigned = [row['staff'] for row in world['staff_assignments'] if row['association'] == 'assoc-001']
+assigned_second = [row['staff'] for row in world['staff_assignments'] if row['association'] == 'assoc-002']
 with transaction.atomic():
     set_company(UUID(ids['company']))
     packets = [
@@ -732,9 +750,13 @@ with transaction.atomic():
     budgets = sorted((str(of), str(first_month), str(adopted_on), by) for of, first_month, adopted_on, by in Budget.objects.values_list('association_id', 'first_month', 'adopted_on', 'adopted_by_type'))
     added = [(Unit.objects.filter(association_id=one).count(), Document.objects.filter(association_id=one).count()) for one in Association.objects.filter(name='Quillmere Commons').values_list('id', flat=True)]
     rule_sheets = (Association.objects.count(), SheetRequest.objects.count(), SheetReading.objects.count(), AssociationRule.objects.count())
+    reserve_plans = [
+        (str(plan.association_id), str(plan.period.first_day), plan.version, plan.name, plan.made_by_type, str(plan.made_by_id), [(year['year'], year['closing_cents']) for year in plan.content['as_it_is']['years'] if year['year'] in (2029, 2030)])
+        for plan in ReservePlan.objects.select_related('period')
+    ]
 made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
-found = {'the homes and the documents of the association added last': added, 'associations, and what of their documents was asked for, read and recorded': rule_sheets, 'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'agents named Owner reply agent': len(reply_agents), 'its drafts by outcome, disposition and model': reply_drafts, 'the replies it proposed, each with its state and whether it is that agent own': drafted_replies, 'the proposals of the Owner reply agent': of_the_reply_agent, 'the calls of the Owner reply agent': reply_agent_calls, 'emails of owners by status': owner_email_statuses, 'replies and settings aside carried out for an agent or the system': replies_not_a_persons, 'agents named Homeowner assistant': len(assistants), 'questions of owners, the logins they are of, the logins there are and the owners who asked for a person': questions, 'its readings of them by outcome, disposition and model': question_readings, 'the answers it proposed, by state and whether they are that agent own': question_proposals, 'answers posted, and by whom': question_answers, 'what a person did with a question': question_replies, 'questions of owners by status': question_statuses, 'agents named Architectural request agent': len(request_agents), 'requests to change a home': requests, 'the logins they are of, and those of them that wait': requests_of, 'the readings of them by outcome, disposition and model': request_readings, 'the days proposed, by state and whether they are that agent own': request_days, 'days and decisions recorded for them': requests_handled, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets}
+found = {'the homes and the documents of the association added last': added, 'associations, and what of their documents was asked for, read and recorded': rule_sheets, 'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'agents named Owner reply agent': len(reply_agents), 'its drafts by outcome, disposition and model': reply_drafts, 'the replies it proposed, each with its state and whether it is that agent own': drafted_replies, 'the proposals of the Owner reply agent': of_the_reply_agent, 'the calls of the Owner reply agent': reply_agent_calls, 'emails of owners by status': owner_email_statuses, 'replies and settings aside carried out for an agent or the system': replies_not_a_persons, 'agents named Homeowner assistant': len(assistants), 'questions of owners, the logins they are of, the logins there are and the owners who asked for a person': questions, 'its readings of them by outcome, disposition and model': question_readings, 'the answers it proposed, by state and whether they are that agent own': question_proposals, 'answers posted, and by whom': question_answers, 'what a person did with a question': question_replies, 'questions of owners by status': question_statuses, 'agents named Architectural request agent': len(request_agents), 'requests to change a home': requests, 'the logins they are of, and those of them that wait': requests_of, 'the readings of them by outcome, disposition and model': request_readings, 'the days proposed, by state and whether they are that agent own': request_days, 'days and decisions recorded for them': requests_handled, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets, 'reserve plans, each with who saved it and what 2029 and 2030 end with': reserve_plans}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -804,6 +826,7 @@ wanted = {
         (second, '2026-01-01', '2026-01-01', 'system'),
         (third, '2025-01-01', '2025-01-01', 'system'),
     ]),
+    'reserve plans, each with who saved it and what 2029 and 2030 end with': [(second, '2025-12-01', 1, 'The roof in 2029', 'staff', ids['staff'][assigned_second[0]], [(2029, 945185), (2030, -450356)])],
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)

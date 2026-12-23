@@ -26,7 +26,7 @@ The side navigation has twelve places ([`web/src/shell/Shell.tsx`](../web/src/sh
 | Audit log | Every command call that reached the action layer |
 | Staff | The people who sign in, with name, email and role |
 
-Inside an association there are ten tabs: Trial balance, Bills, Bank, Close, Statements, Board packets, Owners, Documents, Rule sheet and Inspections.
+Inside an association there are eleven tabs: Trial balance, Bills, Bank, Close, Statements, Board packets, Reserve plan, Owners, Documents, Rule sheet and Inspections.
 
 </details>
 
@@ -120,6 +120,7 @@ From [`server/uv.lock`](../server/uv.lock), [`web/package-lock.json`](../web/pac
 │   ├── agents/               the nine agents and worker
 │   ├── packets/              board packets
 │   ├── documents/            association documents, in sections
+│   ├── reserves/             reserve plans, year by year
 │   ├── vendors/              vendor tax, insurance, license records
 │   ├── signoffs/             who checked, what was sent
 │   ├── inspections/          rounds, photographs, violations, notices
@@ -221,7 +222,7 @@ A level is set per command, for one association or the whole company; `autonomy_
 
 Two lists in the code limit agents whatever level is set.
 
-- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 48 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
+- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 49 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
 - **Never.** The 21 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](../server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the ones by which the system speaks for a signed-in owner or vendor, `ask_owner_question`, `submit_architectural_request` and `submit_vendor_invoice` among them.
 
 </details>
@@ -571,10 +572,10 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-22) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 477 `test_*.py` files in 20 `tests/` folders, holding 3,855 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 484 `test_*.py` files in 21 `tests/` folders, holding 3,914 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
-| Screens tests | Vitest | 142 `*.test.ts(x)` files under `web/src` |
-| Browser tests | Playwright, 13 configs: one main (`web/e2e`) and twelve that each run one folder alone | 42 `*.spec.ts` files, 30 of them in `web/e2e` |
+| Screens tests | Vitest | 149 `*.test.ts(x)` files under `web/src` |
+| Browser tests | Playwright, 13 configs: one main (`web/e2e`) and twelve that each run one folder alone | 43 `*.spec.ts` files, 31 of them in `web/e2e` |
 | End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 23 scripts; `make check` runs 21 |
 | Production image | `scripts/check_prod.sh`, by `make check-prod` | 1 script, outside `make check` |
 | All 24 months | `scripts/check_all_months.sh`, by `make check-years` | 1 script, outside `make check` |
@@ -594,7 +595,7 @@ The tuning harness in [`server/tuning/`](../server/tuning/) uses DSPy's GEPA opt
 
 ## Where to read next
 
-- [`docs/specs/`](specs/): 61 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/specs/`](specs/): 62 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
 - [`docs/decision-logs/`](decision-logs/): 89 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](../CLAUDE.md): the working rules, written for coding agents; long, so search it.
 

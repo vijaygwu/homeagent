@@ -50,7 +50,7 @@ from world.tests.test_load_demo import expected_steps
 # four of three more kinds (docs/specs/m4-7-3-three-more-kinds.md) last.
 # Written out here, not taken from the code.
 BEFORE = 62
-ALL = 80
+ALL = 81
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
@@ -178,7 +178,7 @@ def test_the_two_steps_follow_the_62_and_stand_before_who_checked() -> None:
         ("build_staff_names", ["--dir", str(folder)], None),
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 16
+    assert len(lines[BEFORE + 2 :]) == 17
     assert REPORT_FILE == "staff-names-report.json"
     # The 62 before them are as they were, the vendors' records' two the
     # 60th and the 61st, and the step of the questionnaire with a

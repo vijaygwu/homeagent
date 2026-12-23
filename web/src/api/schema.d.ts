@@ -697,6 +697,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/reserve-plan-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reserve Plan Start
+         * @description What the reserve fund held at the end of a closed month, the latest
+         *     where none is asked, and the years a plan from it can show.
+         */
+        get: operations["reserves_api_reserve_plan_start"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/reserve-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reserve Plans
+         * @description The plans saved for an association, the newest first.
+         */
+        get: operations["reserves_api_list_reserve_plans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/reserve-plans/work-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Work Out Reserve Plan
+         * @description The plan `save_reserve_plan` would save for the same inputs, or the
+         *     same refusal. It saves nothing and writes nothing.
+         */
+        post: operations["reserves_api_work_out_reserve_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/rule-sheet": {
         parameters: {
             query?: never;
@@ -2410,6 +2472,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/save_reserve_plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Save Reserve Plan
+         * @description Run the save_reserve_plan command as the signed-in staff user.
+         */
+        post: operations["command_save_reserve_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/set_autonomy_level": {
         parameters: {
             query?: never;
@@ -3448,6 +3530,27 @@ export interface paths {
          * @description The company's proposals, newest first, one page at a time.
          */
         get: operations["actions_api_list_proposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-plans/{reserve_plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reserve Plan
+         * @description One plan as it was saved, the sections it names as they are today,
+         *     and what the books have shown since.
+         */
+        get: operations["reserves_api_reserve_plan"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7398,6 +7501,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["ReviewBankReconciliationResult"];
+        };
+        /** Command_save_reserve_plan_Body */
+        Command_save_reserve_plan_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SaveReservePlanPayload"];
+        };
+        /** Command_save_reserve_plan_Response */
+        Command_save_reserve_plan_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SaveReservePlanResult"];
         };
         /** Command_set_autonomy_level_Body */
         Command_set_autonomy_level_Body: {
@@ -12679,6 +12802,448 @@ export interface components {
              */
             request_id: string;
         };
+        /** ReserveAnswerOut */
+        ReserveAnswerOut: {
+            /** Also */
+            also: number[];
+            /** Below Floor Cents */
+            below_floor_cents: number | null;
+            /** Closing Cents */
+            closing_cents: number;
+            /** Component */
+            component: number;
+            /** Dues Cents */
+            dues_cents: number;
+            earlier_below_floor: components["schemas"]["ReserveYearCentsOut"] | null;
+            earlier_below_zero: components["schemas"]["ReserveYearCentsOut"] | null;
+            /** Interest Cents */
+            interest_cents: number;
+            later_below_floor: components["schemas"]["ReserveYearCentsOut"] | null;
+            later_below_zero: components["schemas"]["ReserveYearCentsOut"] | null;
+            /** Opening Cents */
+            opening_cents: number;
+            /** Special Cents */
+            special_cents: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_covered_before" | "not_covered" | "covered" | "covered_with_special" | "covered_with_dues";
+            /** Work Cents */
+            work_cents: number;
+            /** Year */
+            year: number;
+        };
+        /**
+         * ReserveBillOut
+         * @description The homes billed alike for the latest bill.
+         */
+        ReserveBillOut: {
+            /** Assessment Cents */
+            assessment_cents: number;
+            /** Homes */
+            homes: number;
+            /** Reserve Cents */
+            reserve_cents: number;
+        };
+        /** ReserveBudgetOut */
+        ReserveBudgetOut: {
+            /** Contribution Cents */
+            contribution_cents: number;
+            /** First Month */
+            first_month: string;
+        };
+        /** ReserveChargeOut */
+        ReserveChargeOut: {
+            answer: components["schemas"]["ReserveAnswerOut"] | null;
+            /** Asked Cents */
+            asked_cents: number | null;
+            /** Counted Cents */
+            counted_cents: number | null;
+            lowest: components["schemas"]["ReserveYearCentsOut"] | null;
+            /** None */
+            none: ("too_late" | "out_of_reach") | null;
+            /** Not Counted */
+            not_counted: number[];
+            /** Parts */
+            parts: components["schemas"]["ReservePartOut"][] | null;
+            /** Worked Out */
+            worked_out: boolean;
+            /** Years */
+            years: components["schemas"]["ReserveProjectedYearOut"][];
+        };
+        /**
+         * ReserveComponent
+         * @description A thing to be replaced.
+         */
+        ReserveComponent: {
+            /** Cost Cents */
+            cost_cents: number;
+            /** Cost Year */
+            cost_year: number;
+            /** Document Id */
+            document_id: string | null;
+            /** Due Year */
+            due_year: number;
+            /** Every Years */
+            every_years: number | null;
+            /** Name */
+            name: string;
+            /** Section Number */
+            section_number: string | null;
+            /** Source Gives Cost Year */
+            source_gives_cost_year: boolean | null;
+        };
+        /** ReserveComponentOut */
+        ReserveComponentOut: {
+            /** Cost Cents */
+            cost_cents: number;
+            /** Cost Year */
+            cost_year: number;
+            /** Document Id */
+            document_id: string | null;
+            /** Due Year */
+            due_year: number;
+            /** Every Years */
+            every_years: number | null;
+            /** Name */
+            name: string;
+            /** Section Number */
+            section_number: string | null;
+            /** Source Gives Cost Year */
+            source_gives_cost_year: boolean | null;
+        };
+        /**
+         * ReserveInputsOut
+         * @description What was typed, as it was typed.
+         */
+        ReserveInputsOut: {
+            /** Components */
+            components: components["schemas"]["ReserveComponentOut"][];
+            /** Contribution Change Bps */
+            contribution_change_bps: number;
+            /** Contribution Yearly Cents */
+            contribution_yearly_cents: number;
+            /** Cost Change Bps */
+            cost_change_bps: number;
+            /** Floor Cents */
+            floor_cents: number | null;
+            /** Interest Bps */
+            interest_bps: number;
+            /** Last Year */
+            last_year: number;
+            /** Question */
+            question: number;
+            raise_dues: components["schemas"]["ReserveRaiseDuesOut"] | null;
+            special_assessment: components["schemas"]["ReserveSpecialAssessmentOut"] | null;
+            wait: components["schemas"]["ReserveWaitOut"] | null;
+        };
+        /** ReservePartOut */
+        ReservePartOut: {
+            /** Assessment Cents */
+            assessment_cents: number;
+            /** Homes */
+            homes: number;
+            /** Part Cents */
+            part_cents: number;
+            /** Through Last Year Cents */
+            through_last_year_cents: number;
+        };
+        /** ReservePlanItemOut */
+        ReservePlanItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Made At */
+            made_at: string;
+            made_by: components["schemas"]["ActorOut"];
+            /** Name */
+            name: string;
+            /** Period */
+            period: string;
+            /** Version */
+            version: number;
+        };
+        /** ReservePlanList */
+        ReservePlanList: {
+            /** Items */
+            items: components["schemas"]["ReservePlanItemOut"][];
+        };
+        /** ReservePlanOut */
+        ReservePlanOut: {
+            as_it_is: components["schemas"]["ReserveProjectionOut"];
+            inputs: components["schemas"]["ReserveInputsOut"];
+            raise_dues: components["schemas"]["ReserveChargeOut"] | null;
+            special_assessment: components["schemas"]["ReserveChargeOut"] | null;
+            start: components["schemas"]["ReserveStartOut"];
+            wait: components["schemas"]["ReserveWaitingOut"] | null;
+        };
+        /** ReservePlanReading */
+        ReservePlanReading: {
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Made At */
+            made_at: string;
+            made_by: components["schemas"]["ActorOut"];
+            /** Name */
+            name: string;
+            /** Period */
+            period: string;
+            plan: components["schemas"]["ReservePlanOut"];
+            since: components["schemas"]["ReserveSinceOut"];
+            /** Sources */
+            sources: components["schemas"]["ReserveSourceOut"][];
+            /** Version */
+            version: number;
+        };
+        /** ReservePlanRefusedOut */
+        ReservePlanRefusedOut: {
+            /** About */
+            about: string | null;
+            /** Detail */
+            detail: string;
+        };
+        /** ReservePlanWorkedOut */
+        ReservePlanWorkedOut: {
+            plan: components["schemas"]["ReservePlanOut"];
+            /** Sources */
+            sources: components["schemas"]["ReserveSourceOut"][];
+        };
+        /** ReserveProjectedYearOut */
+        ReserveProjectedYearOut: {
+            /** Added Cents */
+            added_cents: number;
+            /** Before Dues Cents */
+            before_dues_cents: number;
+            /** Closing Cents */
+            closing_cents: number;
+            /** Contribution Cents */
+            contribution_cents: number;
+            /** Depends On Timing */
+            depends_on_timing: boolean;
+            /** First Month */
+            first_month: string;
+            /** Interest Cents */
+            interest_cents: number;
+            /** Last Month */
+            last_month: string;
+            /** Months */
+            months: number;
+            /** Opening Cents */
+            opening_cents: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "below_floor" | "below_zero";
+            /** Work */
+            work: components["schemas"]["ReserveWorkOut"][];
+            /** Work Cents */
+            work_cents: number;
+            /** Year */
+            year: number;
+        };
+        /** ReserveProjectionOut */
+        ReserveProjectionOut: {
+            answer: components["schemas"]["ReserveAnswerOut"] | null;
+            lowest: components["schemas"]["ReserveYearCentsOut"] | null;
+            /** Not Counted */
+            not_counted: number[];
+            /** Years */
+            years: components["schemas"]["ReserveProjectedYearOut"][];
+        };
+        /** ReserveRaiseDues */
+        ReserveRaiseDues: {
+            /** From Year */
+            from_year: number;
+            /** Yearly Cents */
+            yearly_cents: number | null;
+        };
+        /** ReserveRaiseDuesOut */
+        ReserveRaiseDuesOut: {
+            /** From Year */
+            from_year: number;
+            /** Yearly Cents */
+            yearly_cents: number | null;
+        };
+        /** ReserveSinceOut */
+        ReserveSinceOut: {
+            /** Balance Cents */
+            balance_cents: number;
+            /** Closed Through */
+            closed_through: string;
+            /** Years */
+            years: components["schemas"]["ReserveYearSinceOut"][];
+        };
+        /**
+         * ReserveSourceOut
+         * @description A section the inputs name, as the documents hold it today.
+         */
+        ReserveSourceOut: {
+            /** Body */
+            body: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Heading */
+            heading: string;
+            /** Kind */
+            kind: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Section Number */
+            section_number: string;
+            /** Title */
+            title: string;
+        };
+        /** ReserveSpecialAssessment */
+        ReserveSpecialAssessment: {
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Document Id */
+            document_id: string | null;
+            /** Section Number */
+            section_number: string | null;
+            /** Year */
+            year: number;
+        };
+        /** ReserveSpecialAssessmentOut */
+        ReserveSpecialAssessmentOut: {
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Document Id */
+            document_id: string | null;
+            /** Section Number */
+            section_number: string | null;
+            /** Year */
+            year: number;
+        };
+        /** ReserveStartOut */
+        ReserveStartOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Balance Cents */
+            balance_cents: number;
+            /** Bills */
+            bills: components["schemas"]["ReserveBillOut"][] | null;
+            /** Bills A Year */
+            bills_a_year: (12 | 4 | 1) | null;
+            /** Cash Cents */
+            cash_cents: number;
+            /** Homes */
+            homes: number;
+            /** Latest Bill */
+            latest_bill: string | null;
+            /** Months Left */
+            months_left: number;
+            /** Owed By Operating Cents */
+            owed_by_operating_cents: number;
+            /** Owed To Vendors Cents */
+            owed_to_vendors_cents: number;
+            /** Period */
+            period: string;
+            /** Year Billed Cents */
+            year_billed_cents: number;
+            /** Year First Month */
+            year_first_month: string;
+            /** Year Interest Cents */
+            year_interest_cents: number;
+            /** Year Spent Cents */
+            year_spent_cents: number;
+        };
+        /** ReserveStartReading */
+        ReserveStartReading: {
+            budget: components["schemas"]["ReserveBudgetOut"] | null;
+            /** Closed */
+            closed: string[];
+            start: components["schemas"]["ReserveStartOut"] | null;
+            /** Years */
+            years: components["schemas"]["ReserveYearOut"][];
+        };
+        /** ReserveWait */
+        ReserveWait: {
+            /** Added Cents */
+            added_cents: number;
+            /** Until Year */
+            until_year: number;
+        };
+        /** ReserveWaitOut */
+        ReserveWaitOut: {
+            /** Added Cents */
+            added_cents: number;
+            /** Until Year */
+            until_year: number;
+        };
+        /** ReserveWaitingOut */
+        ReserveWaitingOut: {
+            answer: components["schemas"]["ReserveAnswerOut"] | null;
+            /** By Cost Change Cents */
+            by_cost_change_cents: number;
+            /** By Waiting Cents */
+            by_waiting_cents: number;
+            /** Cost After Cents */
+            cost_after_cents: number;
+            /** Cost Before Cents */
+            cost_before_cents: number;
+            lowest: components["schemas"]["ReserveYearCentsOut"] | null;
+            /** More Cents */
+            more_cents: number;
+            /** Not Counted */
+            not_counted: number[];
+            /** Years */
+            years: components["schemas"]["ReserveProjectedYearOut"][];
+        };
+        /** ReserveWorkOut */
+        ReserveWorkOut: {
+            /** Cents */
+            cents: number;
+            /** Component */
+            component: number;
+        };
+        /** ReserveYearCentsOut */
+        ReserveYearCentsOut: {
+            /** Cents */
+            cents: number;
+            /** Year */
+            year: number;
+        };
+        /** ReserveYearOut */
+        ReserveYearOut: {
+            /** First Month */
+            first_month: string;
+            /** Last Month */
+            last_month: string;
+            /** Months */
+            months: number;
+            /** Year */
+            year: number;
+        };
+        /** ReserveYearSinceOut */
+        ReserveYearSinceOut: {
+            /** Came In Cents */
+            came_in_cents: number;
+            /** Closing Cents */
+            closing_cents: number;
+            /** Closing Less Plan Cents */
+            closing_less_plan_cents: number;
+            /** Interest Cents */
+            interest_cents: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Year */
+            year: number;
+        };
         /** ReturnVendorSubmissionPayload */
         ReturnVendorSubmissionPayload: {
             /** Reason */
@@ -13166,6 +13731,47 @@ export interface components {
              * @enum {string}
              */
             outcome: "executed" | "proposed" | "held_over_cap" | "blocked_off" | "denied_permission" | "rejected_invalid" | "failed";
+        };
+        /** SaveReservePlanPayload */
+        SaveReservePlanPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Components */
+            components: components["schemas"]["ReserveComponent"][];
+            /** Contribution Change Bps */
+            contribution_change_bps: number;
+            /** Contribution Yearly Cents */
+            contribution_yearly_cents: number;
+            /** Cost Change Bps */
+            cost_change_bps: number;
+            /** Floor Cents */
+            floor_cents: number | null;
+            /** Interest Bps */
+            interest_bps: number;
+            /** Last Year */
+            last_year: number;
+            /** Name */
+            name: string;
+            /** Period */
+            period: string;
+            /** Question */
+            question: number;
+            raise_dues: components["schemas"]["ReserveRaiseDues"] | null;
+            special_assessment: components["schemas"]["ReserveSpecialAssessment"] | null;
+            wait: components["schemas"]["ReserveWait"] | null;
+        };
+        /** SaveReservePlanResult */
+        SaveReservePlanResult: {
+            /**
+             * Reserve Plan Id
+             * Format: uuid
+             */
+            reserve_plan_id: string;
+            /** Version */
+            version: number;
         };
         /**
          * SectionSourcePayload
@@ -13874,7 +14480,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet";
+            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet" | "reserve_plan";
             /** Name */
             name: string | null;
             /** Name Set */
@@ -13909,7 +14515,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet";
+            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet" | "reserve-plan";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -13918,6 +14524,8 @@ export interface components {
             question_id: string | null;
             /** Questionnaire Id */
             questionnaire_id: string | null;
+            /** Reserve Plan Id */
+            reserve_plan_id: string | null;
             /** Round Id */
             round_id: string | null;
             /** Submission Id */
@@ -15115,6 +15723,33 @@ export interface components {
              */
             kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
         };
+        /**
+         * WorkOutReservePlanBody
+         * @description The command's payload without the association and the name.
+         */
+        WorkOutReservePlanBody: {
+            /** Components */
+            components: components["schemas"]["ReserveComponent"][];
+            /** Contribution Change Bps */
+            contribution_change_bps: number;
+            /** Contribution Yearly Cents */
+            contribution_yearly_cents: number;
+            /** Cost Change Bps */
+            cost_change_bps: number;
+            /** Floor Cents */
+            floor_cents: number | null;
+            /** Interest Bps */
+            interest_bps: number;
+            /** Last Year */
+            last_year: number;
+            /** Period */
+            period: string;
+            /** Question */
+            question: number;
+            raise_dues: components["schemas"]["ReserveRaiseDues"] | null;
+            special_assessment: components["schemas"]["ReserveSpecialAssessment"] | null;
+            wait: components["schemas"]["ReserveWait"] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -16195,6 +16830,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    reserves_api_reserve_plan_start: {
+        parameters: {
+            query?: {
+                period?: string | null;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveStartReading"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    reserves_api_list_reserve_plans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservePlanList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    reserves_api_work_out_reserve_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOutReservePlanBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservePlanWorkedOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservePlanRefusedOut"];
                 };
             };
         };
@@ -21527,6 +22279,75 @@ export interface operations {
             };
         };
     };
+    command_save_reserve_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_save_reserve_plan_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_save_reserve_plan_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_set_autonomy_level: {
         parameters: {
             query?: never;
@@ -23792,6 +24613,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+        };
+    };
+    reserves_api_reserve_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reserve_plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservePlanReading"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

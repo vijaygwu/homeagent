@@ -75,6 +75,7 @@ from ledger.tests.payments import approve, new_bill
 from portal import logins
 from portal.models import PortalUser
 from portal.ownership import database_date
+from reserves.tests.support import save_payload
 from tenancy.context import set_company
 from tenancy.models import Association
 from vendorportal import logins as vendor_logins
@@ -543,6 +544,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "question_id": None,
             "submission_id": None,
             "architectural_request_id": None,
+            "reserve_plan_id": None,
         },
     }
     assert shown[5]["thing"] == {
@@ -573,6 +575,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "question_id": None,
             "submission_id": None,
             "architectural_request_id": None,
+            "reserve_plan_id": None,
         },
     }
     assert [entry["period"] for entry in shown] == [None] * 11
@@ -2260,6 +2263,28 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "rule_sheet", name="money", target=its_sheet
     )
 
+    # --- The reserve plans --------------------------------------------------------------
+    # One saved from the second association's closed January: its name, its
+    # version and that month, and no figure and nothing else a person typed.
+    saved = did(
+        "save_reserve_plan",
+        {
+            **save_payload(company.association_ids[1]),
+            "name": "The roof of things",
+        },
+    )["reserve_plan_id"]
+    expected["save_reserve_plan"] = thing(
+        "reserve_plan",
+        name="The roof of things",
+        period="2025-01",
+        version=1,
+        target=thing_target(
+            "reserve-plan",
+            association_id=company.association_ids[1],
+            reserve_plan_id=saved,
+        ),
+    )
+
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.
     assert set(ids) == set(expected)
@@ -2270,7 +2295,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for name, entry_id in ids.items():
         assert entries[entry_id]["command_name"] == name
         assert entries[entry_id]["thing"] == expected[name], name
-    # The twenty-four kinds, each held by an entry here.
+    # The twenty-five kinds, each held by an entry here.
     assert {named["kind"] for named in expected.values()} == {
         "bill",
         "bank_month",
@@ -2296,6 +2321,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "vendor_submission",
         "architectural_request",
         "rule_sheet",
+        "reserve_plan",
     }
 
     # The entry the approval wrote for the stored command has no key: it

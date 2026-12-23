@@ -24,6 +24,7 @@ from onboarding.api import router as onboarding_router
 from onboarding.sheet_api import router as rule_sheet_router
 from packets.api import router as packets_router
 from portal.api import router as portal_router
+from reserves.api import router as reserves_router
 from tenancy.api import router as tenancy_router
 from vendorportal.api import router as vendor_portal_router
 from vendors.api import router as liability_router
@@ -51,6 +52,7 @@ api.add_router("", assistant_router)
 api.add_router("", architectural_router)
 api.add_router("", onboarding_router)
 api.add_router("", rule_sheet_router)
+api.add_router("", reserves_router)
 api.add_router("", work_router)
 # One POST /commands/<name> per registered command.
 add_command_operations(api.default_router)

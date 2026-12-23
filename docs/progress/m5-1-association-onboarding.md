@@ -38,15 +38,15 @@ A is `AddAssociation.test.tsx`, D `add-document/draft.test.ts`, F `add-document/
 | 19 | R `each state of the sheet is said in its words, with its button`, `a recorded rule says by whom, its earlier values and what became of its section` | |
 | 20 | | `test_sheet_api.py` |
 | 21 | R `a row shows its value, its sentence and markup as text`; F `the sections are shown as text and saved whole by one press` | `test_sheet_api.py` |
-| 22 | `web/e2e-onboarding/onboarding.spec.ts`, TODO-RUN | `make check`, `make check-prod`, TODO-RUN |
+| 22 | `web/e2e-onboarding/onboarding.spec.ts`, passed | `make check`, `make check-prod`, both passed on `eb14a0d` |
 | 23 to 26 | Build 3, not begun | |
 
 ## The gates and the counts
 
 | What | Result |
 |---|---|
-| `make check` | TODO-RUN |
-| `make check-prod` | TODO-RUN |
+| `make check` | Passed on `eb14a0d`, 2026-12-22, 13:39: 7,190 server tests, 1,977 web tests, 116 tests of `web/e2e` and every later browser file |
+| `make check-prod` | Passed on `eb14a0d`, 2026-12-22, 13:42 |
 | Server tests | 7,190 passed, 7,101 of them side by side in 4 workers and 89 one after another, in 477 files, in 1,814 seconds |
 | Web tests | 1,977 passed, in 142 files |
 | Browser tests | 2 in onboarding's file, which runs last |

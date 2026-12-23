@@ -7,6 +7,7 @@ import {
   daysBetween,
   monthInWords,
   termsInWords,
+  yearInWords,
 } from "./dates";
 import datesSource from "./dates.ts?raw";
 import { monthInWords as packetMonthInWords } from "./pages/packetText";
@@ -228,4 +229,18 @@ test("a bill's terms are written from its days and from whether its day is store
   expect(datesSource).toContain("termsInWords");
   expect(datesSource).not.toMatch(/\bDate\b/);
   expect(datesSource).not.toMatch(/Intl|toLocale/);
+});
+
+// --- A fiscal year in words (docs/specs/f1-reserve-fund-planner.md) ----------
+
+// protects=a fiscal year reads alike on the owner's page of the assessments and on the Reserve plan page: by its number where it runs from January, and by its first and last month otherwise, from the two texts alone;
+// fails_when=a year from January is written with its months, another is written by its number, or a month is printed as stored;
+// no_claim=the rest of a year is the Reserve plan page's own words.
+test("a fiscal year is its number from January, and its two months otherwise", () => {
+  expect(yearInWords({ first_month: "2025-01", last_month: "2025-12" })).toBe(
+    "2025",
+  );
+  expect(yearInWords({ first_month: "2025-07", last_month: "2026-06" })).toBe(
+    "July 2025 to June 2026",
+  );
 });

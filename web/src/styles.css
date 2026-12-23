@@ -7400,6 +7400,470 @@ h1 + .list-note {
   width: 100%;
   min-width: 0;
 }
+/* --- The reserve plan ---------------------------------------------------- */
+
+/* The page of an association's reserve fund, year by year
+   (docs/specs/f1-reserve-fund-planner.md). Every rule of it begins with
+   the page's own class. */
+.reserve-plan .plan-page-title {
+  margin-bottom: 18px;
+}
+
+.reserve-plan .plan-make p,
+.reserve-plan .plan-saved p {
+  max-width: 76ch;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.reserve-plan .plan-quiet {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.reserve-plan .plan-list {
+  margin-top: 26px;
+}
+
+.reserve-plan .plan-list th.row-heading {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The row of the plan that is open. */
+.reserve-plan .plan-list tr:has(a[aria-current="page"]) > * {
+  background: var(--primary-tint);
+}
+
+/* The form and the row that saves are cards. Every field and every button
+   of them is as high as a finger needs, in every window. */
+.reserve-plan .plan-form,
+.reserve-plan .plan-save {
+  margin-bottom: 22px;
+  padding: 20px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.reserve-plan .plan-box,
+.reserve-plan form.plan-form button,
+.reserve-plan form.plan-save button,
+.reserve-plan p.plan-open button,
+.reserve-plan p.plan-actions button {
+  min-height: 44px;
+}
+
+/* A button that waits for an answer keeps the keyboard's place, and looks
+   as one that is switched off. */
+.reserve-plan button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.reserve-plan .plan-save {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.reserve-plan .plan-save > p {
+  margin: 0;
+}
+
+.reserve-plan fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reserve-plan .plan-fields {
+  margin-top: 22px;
+}
+
+/* A legend is drawn as the heading of its part, with a line over it. */
+.reserve-plan .plan-fields > legend {
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.reserve-plan .plan-field {
+  max-width: 440px;
+  margin-bottom: 14px;
+}
+
+.reserve-plan .plan-box {
+  width: 100%;
+}
+
+/* The box of a plan's name, which can be long. */
+.reserve-plan .plan-wide {
+  width: 100%;
+  max-width: 640px;
+}
+
+.reserve-plan .plan-field p {
+  margin: 5px 0 0;
+}
+
+.reserve-plan .plan-problem {
+  font-size: 13px;
+}
+
+.reserve-plan .plan-box[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+/* The things that will be replaced, and beside them what the study says. */
+.reserve-plan .plan-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 22px;
+}
+
+.reserve-plan .plan-thing {
+  margin-bottom: 14px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.reserve-plan .plan-thing > legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Short fields stand side by side, their boxes in one line though one
+   label takes two. */
+.reserve-plan .plan-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+  column-gap: 14px;
+}
+
+.reserve-plan .plan-study {
+  padding: 14px 16px;
+  border-left: 3px solid var(--line);
+}
+
+.reserve-plan .plan-study h3,
+.reserve-plan .plan-study h4 {
+  margin-bottom: 8px;
+}
+
+.reserve-plan .plan-study h4 {
+  font-size: 13px;
+}
+
+/* A document's own words, with its own line breaks. */
+.reserve-plan .plan-section-words {
+  margin: 0 0 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A round button or a box, with its words beside it: the whole line can be
+   pressed. */
+.reserve-plan .plan-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.reserve-plan .plan-tick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+}
+
+.reserve-plan .plan-choice {
+  margin-bottom: 14px;
+}
+
+.reserve-plan .plan-choice > legend {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.reserve-plan .plan-option-typed {
+  margin-bottom: 8px;
+}
+
+.reserve-plan .plan-option-fields {
+  margin: 4px 0 14px 8px;
+  padding-left: 20px;
+  border-left: 3px solid var(--line);
+}
+
+/* A plan, a saved one and a result alike. */
+.reserve-plan .plan-head h2 {
+  margin-bottom: 4px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.reserve-plan .plan-version {
+  color: var(--muted);
+}
+
+.reserve-plan .plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.reserve-plan .plan-actions a {
+  padding: 11px 0;
+}
+
+/* A result of a form that has changed since: marked along its whole length. */
+.reserve-plan .plan-old {
+  padding-left: 18px;
+  border-left: 4px solid var(--amber-ink);
+}
+
+.reserve-plan .plan-old-note {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-weight: 600;
+  color: var(--amber-ink);
+  background: var(--amber-tint);
+}
+
+.reserve-plan .plan-part {
+  margin-bottom: 28px;
+}
+
+.reserve-plan .plan-part-title {
+  margin-bottom: 10px;
+  font-size: 17px;
+}
+
+.reserve-plan .plan-part h4 {
+  margin: 16px 0 6px;
+}
+
+.reserve-plan .plan-answer {
+  padding: 18px 22px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.reserve-plan .plan-question {
+  margin-bottom: 8px;
+  font-size: 15px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.reserve-plan .plan-first {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The drawing of the years. Each line has its own dash and its own point,
+   so that it reads without its colour, and no line has the colour of a
+   state. It is made in two sizes, and a small window shows the small one. */
+.reserve-plan .plan-lines {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  margin: 0 0 8px;
+}
+
+.reserve-plan .plan-lines-small {
+  display: none;
+  max-width: 480px;
+}
+
+.reserve-plan .plan-year-mark {
+  font-size: 12px;
+  text-anchor: middle;
+  fill: var(--muted);
+}
+
+.reserve-plan .plan-mark {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.reserve-plan .plan-year-line {
+  fill: none;
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.reserve-plan .plan-level {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.5;
+}
+
+.reserve-plan .plan-level-floor {
+  stroke-dasharray: 2 4;
+}
+
+.reserve-plan .plan-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.reserve-plan .plan-point {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.reserve-plan .plan-line-as_it_is {
+  stroke: var(--ink);
+}
+
+.reserve-plan .plan-point-as_it_is {
+  fill: var(--ink);
+}
+
+.reserve-plan .plan-line-raise_dues {
+  stroke: var(--primary);
+  stroke-dasharray: 9 5;
+}
+
+.reserve-plan .plan-point-raise_dues {
+  fill: var(--primary);
+}
+
+.reserve-plan .plan-line-special {
+  stroke: var(--muted);
+  stroke-dasharray: 2 3;
+}
+
+.reserve-plan .plan-point-special {
+  fill: var(--muted);
+}
+
+/* The nearest colour to it is that of the plan as it is, whose line is
+   whole and whose point is filled. */
+.reserve-plan .plan-line-wait {
+  stroke: var(--text);
+  stroke-dasharray: 12 4 2 4;
+}
+
+.reserve-plan .plan-point-wait {
+  fill: var(--surface);
+  stroke: var(--text);
+}
+
+.reserve-plan .plan-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The name of an option over its column, as it is written elsewhere. */
+.reserve-plan .plan-column {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}
+
+.reserve-plan .plan-sheet tbody {
+  vertical-align: top;
+}
+
+.reserve-plan .plan-figure,
+.reserve-plan .plan-work,
+.reserve-plan .plan-basis,
+.reserve-plan .plan-timing {
+  display: block;
+}
+
+.reserve-plan .plan-work,
+.reserve-plan .plan-basis,
+.reserve-plan .plan-timing {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: normal;
+}
+
+.reserve-plan .plan-timing {
+  max-width: 24ch;
+  margin-left: auto;
+}
+
+.reserve-plan .plan-years .pill {
+  margin-top: 3px;
+}
+
+.reserve-plan .plan-ask,
+.reserve-plan .plan-asks th.row-heading,
+.reserve-plan .plan-things th.row-heading {
+  min-width: 150px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.reserve-plan .plan-long {
+  white-space: normal;
+}
+
+.reserve-plan .plan-section .plan-section-words {
+  max-width: 76ch;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+.reserve-plan .plan-facts {
+  margin: 0 0 16px;
+}
+
+.reserve-plan .plan-fact {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 2px 18px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.reserve-plan .plan-facts dt {
+  color: var(--muted);
+}
+
+.reserve-plan .plan-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -7519,6 +7983,11 @@ h1 + .list-note {
   .architectural-requests .architectural-pane button {
     min-height: 44px;
   }
+
+  /* What the study says stands under the things that are typed. */
+  .reserve-plan .plan-beside {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
@@ -7565,6 +8034,10 @@ h1 + .list-note {
     border-bottom: 0;
     scrollbar-width: none;
     scroll-padding-inline: 4px;
+  }
+
+  .app-header.side nav,
+  .reserve-plan .plan-table {
     /* The row shows that it goes on. At each of its edges a shade stands
        behind the links, 12px wide, the faint value at the edge fading to
        nothing, and stays there. Over each shade lies a cover of the
@@ -7576,7 +8049,8 @@ h1 + .list-note {
        row's top and of its foot: a row is not always a whole number of
        pixels tall, and what moves with the links is then drawn a part of
        a pixel shorter than the row, which would leave a hairline of a
-       shade of the row's own height under its cover. */
+       shade of the row's own height under its cover. A table of the
+       reserve plan that is wider than its card has the same. */
     background:
       linear-gradient(var(--surface), var(--surface)) left center / 12px 100%
       no-repeat local,
@@ -7728,6 +8202,44 @@ h1 + .list-note {
   .insurance-form input[type="text"],
   .insurance-card input:not([type="checkbox"]) {
     width: 100%;
+  }
+
+  /* The form of a reserve plan is one column, and a link of the page is as
+     high as a finger needs. */
+  .reserve-plan .plan-field {
+    max-width: none;
+  }
+
+  .reserve-plan .plan-pair,
+  .reserve-plan .plan-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reserve-plan .plan-list .row-link,
+  .reserve-plan .plan-form p > a,
+  .reserve-plan .plan-section p > a,
+  .reserve-plan .plan-source {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .reserve-plan .error button {
+    min-height: 44px;
+  }
+
+  /* The shade above, on the card's own ground. */
+  .reserve-plan .plan-table {
+    background-color: var(--surface);
+  }
+
+  /* The large drawing would be too small to read. */
+  .reserve-plan .plan-lines-large {
+    display: none;
+  }
+
+  .reserve-plan .plan-lines-small {
+    display: block;
   }
 }
 
@@ -8302,5 +8814,64 @@ h1 + .list-note {
   .add-document,
   .add-document-open {
     display: none;
+  }
+
+  /* Of the reserve plan (docs/specs/f1-reserve-fund-planner.md) a saved
+     plan is printed whole, at the edge of the paper: not the page's title,
+     its list, the form with what was worked out and not saved, a button or
+     the link "Close". The answer does not scroll, so it is named here: on
+     paper it is no card. */
+  .reserve-plan .plan-page-title,
+  .reserve-plan .plan-screen,
+  .reserve-plan .plan-list,
+  .reserve-plan .plan-make {
+    display: none;
+  }
+
+  .reserve-plan .plan-answer {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .reserve-plan .plan-table {
+    background: none;
+  }
+
+  /* Paper is narrower than a small window, and shows the large drawing. */
+  .reserve-plan .plan-lines-large {
+    display: block;
+  }
+
+  .reserve-plan .plan-lines-small {
+    display: none;
+  }
+
+  /* A wide table keeps to the paper: its headings may break. */
+  .reserve-plan .plan-sheet th,
+  .reserve-plan .plan-sheet td {
+    padding: 5px 8px;
+    white-space: normal;
+  }
+
+  .reserve-plan .plan-sheet .plan-figure,
+  .reserve-plan .plan-sheet .plan-about .number {
+    white-space: nowrap;
+  }
+
+  .reserve-plan .plan-sheet .plan-work {
+    white-space: normal;
+  }
+
+  .reserve-plan .plan-sheet tr,
+  .reserve-plan .plan-lines,
+  .reserve-plan .plan-answer {
+    break-inside: avoid;
+  }
+
+  .reserve-plan .plan-part-title {
+    break-after: avoid;
   }
 }

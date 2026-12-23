@@ -8497,6 +8497,49 @@
         "title": "Command_review_bank_reconciliation_Response",
         "type": "object"
       },
+      "Command_save_reserve_plan_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SaveReservePlanPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_save_reserve_plan_Body",
+        "type": "object"
+      },
+      "Command_save_reserve_plan_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SaveReservePlanResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_save_reserve_plan_Response",
+        "type": "object"
+      },
       "Command_set_autonomy_level_Body": {
         "properties": {
           "idempotency_key": {
@@ -21770,6 +21813,1506 @@
         "title": "RequestSheetReadingResult",
         "type": "object"
       },
+      "ReserveAnswerOut": {
+        "properties": {
+          "also": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Also",
+            "type": "array"
+          },
+          "below_floor_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below Floor Cents"
+          },
+          "closing_cents": {
+            "title": "Closing Cents",
+            "type": "integer"
+          },
+          "component": {
+            "title": "Component",
+            "type": "integer"
+          },
+          "dues_cents": {
+            "title": "Dues Cents",
+            "type": "integer"
+          },
+          "earlier_below_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveYearCentsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earlier_below_zero": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveYearCentsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interest_cents": {
+            "title": "Interest Cents",
+            "type": "integer"
+          },
+          "later_below_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveYearCentsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "later_below_zero": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveYearCentsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_cents": {
+            "title": "Opening Cents",
+            "type": "integer"
+          },
+          "special_cents": {
+            "title": "Special Cents",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "not_covered_before",
+              "not_covered",
+              "covered",
+              "covered_with_special",
+              "covered_with_dues"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "work_cents": {
+            "title": "Work Cents",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "component",
+          "year",
+          "state",
+          "opening_cents",
+          "work_cents",
+          "closing_cents",
+          "dues_cents",
+          "interest_cents",
+          "special_cents",
+          "below_floor_cents",
+          "earlier_below_zero",
+          "earlier_below_floor",
+          "later_below_zero",
+          "later_below_floor",
+          "also"
+        ],
+        "title": "ReserveAnswerOut",
+        "type": "object"
+      },
+      "ReserveBillOut": {
+        "description": "The homes billed alike for the latest bill.",
+        "properties": {
+          "assessment_cents": {
+            "title": "Assessment Cents",
+            "type": "integer"
+          },
+          "homes": {
+            "title": "Homes",
+            "type": "integer"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "homes",
+          "assessment_cents",
+          "reserve_cents"
+        ],
+        "title": "ReserveBillOut",
+        "type": "object"
+      },
+      "ReserveBudgetOut": {
+        "properties": {
+          "contribution_cents": {
+            "title": "Contribution Cents",
+            "type": "integer"
+          },
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_month",
+          "contribution_cents"
+        ],
+        "title": "ReserveBudgetOut",
+        "type": "object"
+      },
+      "ReserveChargeOut": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked Cents"
+          },
+          "counted_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted Cents"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveYearCentsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "none": {
+            "anyOf": [
+              {
+                "enum": [
+                  "too_late",
+                  "out_of_reach"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "None"
+          },
+          "not_counted": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Not Counted",
+            "type": "array"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReservePartOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
+          "worked_out": {
+            "title": "Worked Out",
+            "type": "boolean"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveProjectedYearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "lowest",
+          "answer",
+          "not_counted",
+          "asked_cents",
+          "counted_cents",
+          "worked_out",
+          "none",
+          "parts"
+        ],
+        "title": "ReserveChargeOut",
+        "type": "object"
+      },
+      "ReserveComponent": {
+        "additionalProperties": false,
+        "description": "A thing to be replaced.",
+        "properties": {
+          "cost_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Cost Cents",
+            "type": "integer"
+          },
+          "cost_year": {
+            "title": "Cost Year",
+            "type": "integer"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "due_year": {
+            "title": "Due Year",
+            "type": "integer"
+          },
+          "every_years": {
+            "anyOf": [
+              {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Every Years"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "section_number": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9.]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Number"
+          },
+          "source_gives_cost_year": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gives Cost Year"
+          }
+        },
+        "required": [
+          "name",
+          "cost_cents",
+          "cost_year",
+          "due_year",
+          "every_years",
+          "document_id",
+          "section_number",
+          "source_gives_cost_year"
+        ],
+        "title": "ReserveComponent",
+        "type": "object"
+      },
+      "ReserveComponentOut": {
+        "properties": {
+          "cost_cents": {
+            "title": "Cost Cents",
+            "type": "integer"
+          },
+          "cost_year": {
+            "title": "Cost Year",
+            "type": "integer"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "due_year": {
+            "title": "Due Year",
+            "type": "integer"
+          },
+          "every_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Every Years"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "section_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Number"
+          },
+          "source_gives_cost_year": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gives Cost Year"
+          }
+        },
+        "required": [
+          "name",
+          "cost_cents",
+          "cost_year",
+          "due_year",
+          "every_years",
+          "document_id",
+          "section_number",
+          "source_gives_cost_year"
+        ],
+        "title": "ReserveComponentOut",
+        "type": "object"
+      },
+      "ReserveInputsOut": {
+        "description": "What was typed, as it was typed.",
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveComponentOut"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "contribution_change_bps": {
+            "title": "Contribution Change Bps",
+            "type": "integer"
+          },
+          "contribution_yearly_cents": {
+            "title": "Contribution Yearly Cents",
+            "type": "integer"
+          },
+          "cost_change_bps": {
+            "title": "Cost Change Bps",
+            "type": "integer"
+          },
+          "floor_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Cents"
+          },
+          "interest_bps": {
+            "title": "Interest Bps",
+            "type": "integer"
+          },
+          "last_year": {
+            "title": "Last Year",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "integer"
+          },
+          "raise_dues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveRaiseDuesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "special_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveSpecialAssessmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveWaitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "last_year",
+          "floor_cents",
+          "contribution_yearly_cents",
+          "contribution_change_bps",
+          "interest_bps",
+          "cost_change_bps",
+          "components",
+          "question",
+          "raise_dues",
+          "special_assessment",
+          "wait"
+        ],
+        "title": "ReserveInputsOut",
+        "type": "object"
+      },
+      "ReservePartOut": {
+        "properties": {
+          "assessment_cents": {
+            "title": "Assessment Cents",
+            "type": "integer"
+          },
+          "homes": {
+            "title": "Homes",
+            "type": "integer"
+          },
+          "part_cents": {
+            "title": "Part Cents",
+            "type": "integer"
+          },
+          "through_last_year_cents": {
+            "title": "Through Last Year Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "homes",
+          "assessment_cents",
+          "part_cents",
+          "through_last_year_cents"
+        ],
+        "title": "ReservePartOut",
+        "type": "object"
+      },
+      "ReservePlanItemOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "made_at": {
+            "title": "Made At",
+            "type": "string"
+          },
+          "made_by": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "period",
+          "made_by",
+          "made_at"
+        ],
+        "title": "ReservePlanItemOut",
+        "type": "object"
+      },
+      "ReservePlanList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReservePlanItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReservePlanList",
+        "type": "object"
+      },
+      "ReservePlanOut": {
+        "properties": {
+          "as_it_is": {
+            "$ref": "#/components/schemas/ReserveProjectionOut"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/ReserveInputsOut"
+          },
+          "raise_dues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveChargeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "special_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveChargeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "$ref": "#/components/schemas/ReserveStartOut"
+          },
+          "wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveWaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "inputs",
+          "start",
+          "as_it_is",
+          "raise_dues",
+          "special_assessment",
+          "wait"
+        ],
+        "title": "ReservePlanOut",
+        "type": "object"
+      },
+      "ReservePlanReading": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "made_at": {
+            "title": "Made At",
+            "type": "string"
+          },
+          "made_by": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ReservePlanOut"
+          },
+          "since": {
+            "$ref": "#/components/schemas/ReserveSinceOut"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "period",
+          "made_by",
+          "made_at",
+          "association",
+          "plan",
+          "sources",
+          "since"
+        ],
+        "title": "ReservePlanReading",
+        "type": "object"
+      },
+      "ReservePlanRefusedOut": {
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "about"
+        ],
+        "title": "ReservePlanRefusedOut",
+        "type": "object"
+      },
+      "ReservePlanWorkedOut": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/ReservePlanOut"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan",
+          "sources"
+        ],
+        "title": "ReservePlanWorkedOut",
+        "type": "object"
+      },
+      "ReserveProjectedYearOut": {
+        "properties": {
+          "added_cents": {
+            "title": "Added Cents",
+            "type": "integer"
+          },
+          "before_dues_cents": {
+            "title": "Before Dues Cents",
+            "type": "integer"
+          },
+          "closing_cents": {
+            "title": "Closing Cents",
+            "type": "integer"
+          },
+          "contribution_cents": {
+            "title": "Contribution Cents",
+            "type": "integer"
+          },
+          "depends_on_timing": {
+            "title": "Depends On Timing",
+            "type": "boolean"
+          },
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          },
+          "interest_cents": {
+            "title": "Interest Cents",
+            "type": "integer"
+          },
+          "last_month": {
+            "title": "Last Month",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "opening_cents": {
+            "title": "Opening Cents",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "below_floor",
+              "below_zero"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveWorkOut"
+            },
+            "title": "Work",
+            "type": "array"
+          },
+          "work_cents": {
+            "title": "Work Cents",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "first_month",
+          "last_month",
+          "months",
+          "opening_cents",
+          "interest_cents",
+          "contribution_cents",
+          "added_cents",
+          "work",
+          "work_cents",
+          "closing_cents",
+          "before_dues_cents",
+          "state",
+          "depends_on_timing"
+        ],
+        "title": "ReserveProjectedYearOut",
+        "type": "object"
+      },
+      "ReserveProjectionOut": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveYearCentsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_counted": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Not Counted",
+            "type": "array"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveProjectedYearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "lowest",
+          "answer",
+          "not_counted"
+        ],
+        "title": "ReserveProjectionOut",
+        "type": "object"
+      },
+      "ReserveRaiseDues": {
+        "additionalProperties": false,
+        "properties": {
+          "from_year": {
+            "title": "From Year",
+            "type": "integer"
+          },
+          "yearly_cents": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Cents"
+          }
+        },
+        "required": [
+          "from_year",
+          "yearly_cents"
+        ],
+        "title": "ReserveRaiseDues",
+        "type": "object"
+      },
+      "ReserveRaiseDuesOut": {
+        "properties": {
+          "from_year": {
+            "title": "From Year",
+            "type": "integer"
+          },
+          "yearly_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Cents"
+          }
+        },
+        "required": [
+          "from_year",
+          "yearly_cents"
+        ],
+        "title": "ReserveRaiseDuesOut",
+        "type": "object"
+      },
+      "ReserveSinceOut": {
+        "properties": {
+          "balance_cents": {
+            "title": "Balance Cents",
+            "type": "integer"
+          },
+          "closed_through": {
+            "title": "Closed Through",
+            "type": "string"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveYearSinceOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "closed_through",
+          "balance_cents",
+          "years"
+        ],
+        "title": "ReserveSinceOut",
+        "type": "object"
+      },
+      "ReserveSourceOut": {
+        "description": "A section the inputs name, as the documents hold it today.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "section_number": {
+            "title": "Section Number",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "section_number",
+          "kind",
+          "title",
+          "heading",
+          "body",
+          "replaced"
+        ],
+        "title": "ReserveSourceOut",
+        "type": "object"
+      },
+      "ReserveSpecialAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "section_number": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9.]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "amount_cents",
+          "document_id",
+          "section_number"
+        ],
+        "title": "ReserveSpecialAssessment",
+        "type": "object"
+      },
+      "ReserveSpecialAssessmentOut": {
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "section_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "amount_cents",
+          "document_id",
+          "section_number"
+        ],
+        "title": "ReserveSpecialAssessmentOut",
+        "type": "object"
+      },
+      "ReserveStartOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "balance_cents": {
+            "title": "Balance Cents",
+            "type": "integer"
+          },
+          "bills": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReserveBillOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bills"
+          },
+          "bills_a_year": {
+            "anyOf": [
+              {
+                "enum": [
+                  12,
+                  4,
+                  1
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bills A Year"
+          },
+          "cash_cents": {
+            "title": "Cash Cents",
+            "type": "integer"
+          },
+          "homes": {
+            "title": "Homes",
+            "type": "integer"
+          },
+          "latest_bill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Bill"
+          },
+          "months_left": {
+            "title": "Months Left",
+            "type": "integer"
+          },
+          "owed_by_operating_cents": {
+            "title": "Owed By Operating Cents",
+            "type": "integer"
+          },
+          "owed_to_vendors_cents": {
+            "title": "Owed To Vendors Cents",
+            "type": "integer"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "year_billed_cents": {
+            "title": "Year Billed Cents",
+            "type": "integer"
+          },
+          "year_first_month": {
+            "title": "Year First Month",
+            "type": "string"
+          },
+          "year_interest_cents": {
+            "title": "Year Interest Cents",
+            "type": "integer"
+          },
+          "year_spent_cents": {
+            "title": "Year Spent Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "as_of",
+          "months_left",
+          "cash_cents",
+          "owed_by_operating_cents",
+          "owed_to_vendors_cents",
+          "balance_cents",
+          "year_first_month",
+          "year_billed_cents",
+          "year_interest_cents",
+          "year_spent_cents",
+          "homes",
+          "latest_bill",
+          "bills_a_year",
+          "bills"
+        ],
+        "title": "ReserveStartOut",
+        "type": "object"
+      },
+      "ReserveStartReading": {
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveBudgetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Closed",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveStartOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveYearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "closed",
+          "start",
+          "budget",
+          "years"
+        ],
+        "title": "ReserveStartReading",
+        "type": "object"
+      },
+      "ReserveWait": {
+        "additionalProperties": false,
+        "properties": {
+          "added_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Added Cents",
+            "type": "integer"
+          },
+          "until_year": {
+            "title": "Until Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "until_year",
+          "added_cents"
+        ],
+        "title": "ReserveWait",
+        "type": "object"
+      },
+      "ReserveWaitOut": {
+        "properties": {
+          "added_cents": {
+            "title": "Added Cents",
+            "type": "integer"
+          },
+          "until_year": {
+            "title": "Until Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "until_year",
+          "added_cents"
+        ],
+        "title": "ReserveWaitOut",
+        "type": "object"
+      },
+      "ReserveWaitingOut": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by_cost_change_cents": {
+            "title": "By Cost Change Cents",
+            "type": "integer"
+          },
+          "by_waiting_cents": {
+            "title": "By Waiting Cents",
+            "type": "integer"
+          },
+          "cost_after_cents": {
+            "title": "Cost After Cents",
+            "type": "integer"
+          },
+          "cost_before_cents": {
+            "title": "Cost Before Cents",
+            "type": "integer"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveYearCentsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "more_cents": {
+            "title": "More Cents",
+            "type": "integer"
+          },
+          "not_counted": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Not Counted",
+            "type": "array"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveProjectedYearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "lowest",
+          "answer",
+          "not_counted",
+          "cost_before_cents",
+          "cost_after_cents",
+          "more_cents",
+          "by_cost_change_cents",
+          "by_waiting_cents"
+        ],
+        "title": "ReserveWaitingOut",
+        "type": "object"
+      },
+      "ReserveWorkOut": {
+        "properties": {
+          "cents": {
+            "title": "Cents",
+            "type": "integer"
+          },
+          "component": {
+            "title": "Component",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "component",
+          "cents"
+        ],
+        "title": "ReserveWorkOut",
+        "type": "object"
+      },
+      "ReserveYearCentsOut": {
+        "properties": {
+          "cents": {
+            "title": "Cents",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "cents"
+        ],
+        "title": "ReserveYearCentsOut",
+        "type": "object"
+      },
+      "ReserveYearOut": {
+        "properties": {
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          },
+          "last_month": {
+            "title": "Last Month",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "first_month",
+          "last_month",
+          "months"
+        ],
+        "title": "ReserveYearOut",
+        "type": "object"
+      },
+      "ReserveYearSinceOut": {
+        "properties": {
+          "came_in_cents": {
+            "title": "Came In Cents",
+            "type": "integer"
+          },
+          "closing_cents": {
+            "title": "Closing Cents",
+            "type": "integer"
+          },
+          "closing_less_plan_cents": {
+            "title": "Closing Less Plan Cents",
+            "type": "integer"
+          },
+          "interest_cents": {
+            "title": "Interest Cents",
+            "type": "integer"
+          },
+          "spent_cents": {
+            "title": "Spent Cents",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "came_in_cents",
+          "interest_cents",
+          "spent_cents",
+          "closing_cents",
+          "closing_less_plan_cents"
+        ],
+        "title": "ReserveYearSinceOut",
+        "type": "object"
+      },
       "ReturnVendorSubmissionPayload": {
         "additionalProperties": false,
         "properties": {
@@ -22929,6 +24472,150 @@
           "outcome"
         ],
         "title": "RunTrailEntryOut",
+        "type": "object"
+      },
+      "SaveReservePlanPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveComponent"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Components",
+            "type": "array"
+          },
+          "contribution_change_bps": {
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Contribution Change Bps",
+            "type": "integer"
+          },
+          "contribution_yearly_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Contribution Yearly Cents",
+            "type": "integer"
+          },
+          "cost_change_bps": {
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Cost Change Bps",
+            "type": "integer"
+          },
+          "floor_cents": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Cents"
+          },
+          "interest_bps": {
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Interest Bps",
+            "type": "integer"
+          },
+          "last_year": {
+            "maximum": 2150,
+            "minimum": 2000,
+            "title": "Last Year",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "integer"
+          },
+          "raise_dues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveRaiseDues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "special_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveSpecialAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveWait"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "last_year",
+          "floor_cents",
+          "contribution_yearly_cents",
+          "contribution_change_bps",
+          "interest_bps",
+          "cost_change_bps",
+          "components",
+          "question",
+          "raise_dues",
+          "special_assessment",
+          "wait",
+          "association_id",
+          "period",
+          "name"
+        ],
+        "title": "SaveReservePlanPayload",
+        "type": "object"
+      },
+      "SaveReservePlanResult": {
+        "properties": {
+          "reserve_plan_id": {
+            "format": "uuid",
+            "title": "Reserve Plan Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reserve_plan_id",
+          "version"
+        ],
+        "title": "SaveReservePlanResult",
         "type": "object"
       },
       "SectionSourcePayload": {
@@ -24888,7 +26575,8 @@
               "owner_question",
               "vendor_submission",
               "architectural_request",
-              "rule_sheet"
+              "rule_sheet",
+              "reserve_plan"
             ],
             "title": "Kind",
             "type": "string"
@@ -25073,7 +26761,8 @@
               "owner_question",
               "vendor_submission",
               "architectural_request",
-              "rule_sheet"
+              "rule_sheet",
+              "reserve-plan"
             ],
             "title": "Page",
             "type": "string"
@@ -25124,6 +26813,18 @@
               }
             ],
             "title": "Questionnaire Id"
+          },
+          "reserve_plan_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Plan Id"
           },
           "round_id": {
             "anyOf": [
@@ -25189,7 +26890,8 @@
           "violation_id",
           "question_id",
           "submission_id",
-          "architectural_request_id"
+          "architectural_request_id",
+          "reserve_plan_id"
         ],
         "title": "ThingTargetOut",
         "type": "object"
@@ -28496,6 +30198,119 @@
         ],
         "title": "WorkKindOut",
         "type": "object"
+      },
+      "WorkOutReservePlanBody": {
+        "additionalProperties": false,
+        "description": "The command's payload without the association and the name.",
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveComponent"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Components",
+            "type": "array"
+          },
+          "contribution_change_bps": {
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Contribution Change Bps",
+            "type": "integer"
+          },
+          "contribution_yearly_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Contribution Yearly Cents",
+            "type": "integer"
+          },
+          "cost_change_bps": {
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Cost Change Bps",
+            "type": "integer"
+          },
+          "floor_cents": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Cents"
+          },
+          "interest_bps": {
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Interest Bps",
+            "type": "integer"
+          },
+          "last_year": {
+            "maximum": 2150,
+            "minimum": 2000,
+            "title": "Last Year",
+            "type": "integer"
+          },
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "integer"
+          },
+          "raise_dues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveRaiseDues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "special_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveSpecialAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveWait"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "last_year",
+          "floor_cents",
+          "contribution_yearly_cents",
+          "contribution_change_bps",
+          "interest_bps",
+          "cost_change_bps",
+          "components",
+          "question",
+          "raise_dues",
+          "special_assessment",
+          "wait",
+          "period"
+        ],
+        "title": "WorkOutReservePlanBody",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -30371,6 +32186,191 @@
           }
         ],
         "summary": "Receivables Aging"
+      }
+    },
+    "/api/associations/{association_id}/reserve-plan-start": {
+      "get": {
+        "description": "What the reserve fund held at the end of a closed month, the latest\nwhere none is asked, and the years a plan from it can show.",
+        "operationId": "reserves_api_reserve_plan_start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReserveStartReading"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Reserve Plan Start"
+      }
+    },
+    "/api/associations/{association_id}/reserve-plans": {
+      "get": {
+        "description": "The plans saved for an association, the newest first.",
+        "operationId": "reserves_api_list_reserve_plans",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservePlanList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Reserve Plans"
+      }
+    },
+    "/api/associations/{association_id}/reserve-plans/work-out": {
+      "post": {
+        "description": "The plan `save_reserve_plan` would save for the same inputs, or the\nsame refusal. It saves nothing and writes nothing.",
+        "operationId": "reserves_api_work_out_reserve_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOutReservePlanBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservePlanWorkedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservePlanRefusedOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Work Out Reserve Plan"
       }
     },
     "/api/associations/{association_id}/rule-sheet": {
@@ -37176,6 +39176,91 @@
         "summary": "Command Review Bank Reconciliation"
       }
     },
+    "/api/commands/save_reserve_plan": {
+      "post": {
+        "description": "Run the save_reserve_plan command as the signed-in staff user.",
+        "operationId": "command_save_reserve_plan",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_save_reserve_plan_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_save_reserve_plan_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Save Reserve Plan"
+      }
+    },
     "/api/commands/set_autonomy_level": {
       "post": {
         "description": "Run the set_autonomy_level command as the signed-in staff user.",
@@ -40480,6 +42565,52 @@
           }
         ],
         "summary": "List Proposals"
+      }
+    },
+    "/api/reserve-plans/{reserve_plan_id}": {
+      "get": {
+        "description": "One plan as it was saved, the sections it names as they are today,\nand what the books have shown since.",
+        "operationId": "reserves_api_reserve_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reserve_plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reserve Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservePlanReading"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Reserve Plan"
       }
     },
     "/api/staff": {

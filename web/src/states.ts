@@ -875,6 +875,17 @@ export function weekdayInWords(weekday: number | null | undefined): string {
     : "";
 }
 
+/**
+ * A year of a reserve plan (docs/specs/f1-reserve-fund-planner.md) that ends
+ * below the least the board wants in the fund, or below zero: a person
+ * decides what to do about it. A year at or above both has no state and no
+ * pill.
+ */
+export const RESERVE_YEAR: Record<"below_floor" | "below_zero", State> = {
+  below_floor: { text: "Below the floor", colour: "amber" },
+  below_zero: { text: "Below zero", colour: "amber" },
+};
+
 /** Every table of states that holds words, by a name for each. */
 export const STATES = {
   bill: BILL,
@@ -910,6 +921,7 @@ export const STATES = {
   silenceApproves: SILENCE_APPROVES,
   architecturalReading: ARCHITECTURAL_READING,
   sheetReading: SHEET_READING,
+  reserveYear: RESERVE_YEAR,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */
