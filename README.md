@@ -8,7 +8,7 @@ They are for the reading that is slow, and costly to get wrong: ARC deadlines, l
 
 Seven agents have passed a test with a real model, Claude Opus 5.5. The demo runs code in its place, and no agent does daily work yet. **This is private and pre-release: no real association has used it, every document, name and case here is made up, and it reads text, not yet PDFs or scans.**
 
-It has its own ledger and portals, so the agents have something to work in. It is not yet a layer on the software a company already uses. The ARC agent reads only the documents and the request, and nothing from the ledger.
+**It is meant to work alongside the software a company already uses, not to replace it.** No connection to that software is built yet. The ledger and portals here give the agents something to work in. The ARC agent needs neither: it reads only the documents and the request.
 
 [An ARC request](#an-arc-request-that-is-deemed-approved-if-nobody-answers) · [Test results](#seven-agents-tested) · [What limits an agent](#what-limits-an-agent) · [What works](#what-works-today) · [What is missing](#what-is-missing)
 
@@ -95,7 +95,7 @@ These run on made-up data, with no model behind them in daily use.
 ## What is missing
 
 - **PDFs and scans.** Documents and invoices come in as text, so a scanned declaration has to be turned into text first
-- **A connection to the software a company uses today**, or an import from it
+- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs
 - **Resale certificates and estoppels**, and filling in a lender's own form
 - **State law**, which a person has to know
 - **Fines and hearings**, and **returned (NSF) owner payments**
