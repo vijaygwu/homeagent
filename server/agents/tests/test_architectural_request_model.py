@@ -36,6 +36,7 @@ from agents.architectural_request_model import (
     FRAME,
     INSTRUCTIONS_V1,
     INSTRUCTIONS_V2,
+    INSTRUCTIONS_V3,
     AnthropicRequestReader,
     ArchitecturalPrompt,
     build_request_reader,
@@ -66,6 +67,12 @@ from world.upkeep import UPKEEP_SECTIONS, UPKEEP_TITLE
 Json = dict[str, Any]
 
 MODEL = "claude-opus-5-5"
+SPEC_OF_V3 = (
+    Path(__file__).resolve().parents[3]
+    / "docs"
+    / "specs"
+    / "m4-8-4-instructions-after-the-trial.md"
+)
 LIMIT = "The board answers a request within 33 days."
 REPLACED = "The board answers a request within 99 days."
 DOCUMENTS = (
@@ -304,6 +311,7 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     assert ARCHITECTURAL_PROMPTS == {
         "v1": ArchitecturalPrompt("v1", "medium", INSTRUCTIONS_V1),
         "v2": ArchitecturalPrompt("v2", "medium", INSTRUCTIONS_V2),
+        "v3": ArchitecturalPrompt("v3", "medium", INSTRUCTIONS_V3),
     }
     assert prompt is ARCHITECTURAL_PROMPTS["v2"]
     text = fixed_text(prompt)
@@ -384,7 +392,40 @@ def test_the_second_version_is_the_first_with_two_places_more() -> None:
     begins = text.index(SILENCE_RULE_BEGINS)
     ends = text.index(SILENCE_RULE_ENDS) + len(SILENCE_RULE_ENDS)
     assert text[:begins] + text[ends:] == first.instructions
-    assert list(ARCHITECTURAL_PROMPTS) == ["v1", "v2"]
+    assert list(ARCHITECTURAL_PROMPTS) == ["v1", "v2", "v3"]
+    assert CURRENT_ARCHITECTURAL_PROMPT is second
+
+
+def _places_of_the_spec() -> list[tuple[str, str]]:
+    """The old and the new text of each replacement, as section 1 of the spec
+    quotes them, in its order. A new text that is "the same sentence, then a new
+    paragraph" is quoted without the old one."""
+    text = SPEC_OF_V3.read_text(encoding="utf-8")
+    section = text[text.index("### Place 1") : text.index("### What is not changed")]
+    quoted = [line[2:] for line in section.splitlines() if line.startswith("> ")]
+    return list(zip(quoted[::2], quoted[1::2], strict=True))
+
+
+def test_the_third_version_is_the_second_with_the_specs_places_changed() -> None:
+    """protects=version 3 is version 2 with the spec's four places changed, by five
+    replacements, each to the letter; the effort is the same; and version 2 stays
+    in use;
+    fails_when=a place is missing or worded otherwise than the spec, anything else
+    of the text moved, or version 3 is in use before it was measured;
+    no_claim=whether the changes help is the eval's to show.
+    """
+    places = _places_of_the_spec()
+    assert len(places) == 5
+    text = INSTRUCTIONS_V2
+    for old, new in places:
+        assert text.count(old) == 1, old
+        if new.startswith("Which rules count."):
+            new = f"{old}\n\n{new}"
+        text = text.replace(old, new)
+    assert text == INSTRUCTIONS_V3
+    second, third = ARCHITECTURAL_PROMPTS["v2"], ARCHITECTURAL_PROMPTS["v3"]
+    assert third.effort == second.effort
+    assert fixed_text_sha256(third) not in (V1_SHA256, V2_SHA256)
     assert CURRENT_ARCHITECTURAL_PROMPT is second
 
 
@@ -507,5 +548,46 @@ def test_the_instructions_say_the_rules_and_name_nothing_of_the_world_or_the_set
     names += [entry["name"] for entry in world["vendors"]]
     names += [unit["street"].split(" ", 1)[1] for unit in world["units"]]
     assert len(names) > 100
+    for name in names:
+        assert name.lower() not in lowered, name
+
+
+def test_the_third_version_names_nothing_of_the_world_or_of_the_first_file(
+    tmp_path: Path,
+) -> None:
+    """protects=version 3 is as free of the made-up world and of the first golden
+    file as version 2 is, and still says each rule that no place of it changes;
+    fails_when=it holds six words in a row of any wording of the first file, a
+    heading of the world's documents or a name of a generated world, or lost a
+    rule;
+    no_claim=the second file's wordings are compared in a test of their own, since
+    they are another writer's.
+    """
+    lowered = " ".join(INSTRUCTIONS_V3.lower().split())
+    replaced = ("at most three", "Where no section says who maintains")
+    for rule in RULES:
+        if not rule.startswith(replaced):
+            assert " ".join(rule.lower().split()) in lowered, rule
+    own = _runs(INSTRUCTIONS_V3)
+    # Places alone, so that a failure prints no wording.
+    led_by = [
+        place
+        for place, text in _golden_wordings()
+        if own & _runs(text)
+        or (len(text.split()) > 2 and " ".join(text.lower().split()) in lowered)
+    ]
+    assert led_by == []
+    headings = [one.heading for one in world_documents.SECTIONS if one.heading]
+    headings += [heading for _, heading, _, _ in UPKEEP_SECTIONS]
+    # "its outside walls" is in the spec's fourth place, and is also a heading of
+    # the world's documents on upkeep. The second golden file takes those out.
+    for heading in {UPKEEP_TITLE, *headings} - {"Painting", "Outside Walls"}:
+        assert not found(heading.lower(), lowered), heading
+    write_world(tmp_path, 1, "small")
+    world = json.loads((tmp_path / WORLD_FILE).read_bytes())
+    names = [world["company"]["name"]]
+    names += [entry["name"] for entry in world["associations"]]
+    names += [entry["full_name"] for entry in world["persons"]]
+    names += [entry["name"] for entry in world["vendors"]]
     for name in names:
         assert name.lower() not in lowered, name
