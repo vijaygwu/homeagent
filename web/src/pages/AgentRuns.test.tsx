@@ -221,6 +221,8 @@ test("the list shows each run with its agent, subject, outcome and time", async 
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([
+    // Beside the title, the way to the page Track record.
+    ["Track record", "/agents/record"],
     ["Invoice DEMO-0001", `/agents/${APPROVED_ID}`],
     ["(no subject)", `/agents/${HANDED_ID}`],
   ]);
@@ -275,7 +277,7 @@ test("with no run the list says so, and a list that could not be loaded says so"
     within(alert).getByRole("button", { name: "Try again" }),
   );
   expect(await within(main).findByText("No agent has run yet.")).toBeTruthy();
-  expect(main.textContent).toBe("AgentsNo agent has run yet.");
+  expect(main.textContent).toBe("AgentsTrack recordNo agent has run yet.");
   expect(main.querySelector("table")).toBeNull();
 });
 
@@ -828,12 +830,13 @@ test("the list shows the runs of every kind with their agents' own words and pil
     within(main)
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual(
-    PAIRS.map(([kind], index) => [
+  ).toEqual([
+    ["Track record", "/agents/record"],
+    ...PAIRS.map(([kind], index) => [
       LISTED_AS[kind].words,
       `/agents/${runId(kind, index + 1)}`,
     ]),
-  );
+  ]);
   // The outcome: a pill that holds the state and nothing else.
   const pills = Array.from(main.querySelectorAll("td:nth-child(3)")).map(
     (cell) => {
@@ -2447,7 +2450,7 @@ test("above the runs a card for each agent says what became of its proposals", a
   // From its top: the title, the heading, the cards, the line under them,
   // the heading of the runs and the runs' card.
   expect(partsOf(main)).toEqual([
-    "H1",
+    "DIV.title-row",
     "H2.records-heading",
     "DIV.agent-cards",
     "P.records-note",
@@ -2660,7 +2663,7 @@ test("a kind the page does not know has a card with no line, and a name is text"
   expect(main.querySelector(".agent-card b")).toBeNull();
   // With no run the cards stand above the words that say so.
   expect(partsOf(main)).toEqual([
-    "H1",
+    "DIV.title-row",
     "H2.records-heading",
     "DIV.agent-cards",
     "P.records-note",
@@ -2752,7 +2755,7 @@ test("records that could not be loaded say so, and with none the page reads as i
   );
   // The line stands in the cards' place, and the runs are as they are.
   expect(partsOf(main)).toEqual([
-    "H1",
+    "DIV.title-row",
     "P.error records-error",
     "DIV.table-card runs-card",
   ]);
@@ -2788,7 +2791,7 @@ test("records that could not be loaded say so, and with none the page reads as i
   main = await screen.findByRole("main");
   await within(main).findByText("Invoice DEMO-0001");
   expect(empty.seen()).toContain("GET /api/agent-records");
-  expect(partsOf(main)).toEqual(["H1", "DIV.table-card runs-card"]);
+  expect(partsOf(main)).toEqual(["DIV.title-row", "DIV.table-card runs-card"]);
   expect(within(main).queryAllByRole("heading", { level: 2 })).toEqual([]);
   expect(main.querySelector(".agent-card, .records-note")).toBeNull();
   expect(within(main).queryByRole("alert")).toBeNull();
@@ -3152,12 +3155,13 @@ test("a reading's run is listed with its photograph as its subject and its photo
     within(main)
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual(
-    READINGS_LISTED.map((_, index) => [
+  ).toEqual([
+    ["Track record", "/agents/record"],
+    ...READINGS_LISTED.map((_, index) => [
       "Taylor Homeowners Association · 0042 · Mar 3, 2025",
       `/agents/${runId("photograph_reading", index + 1)}`,
     ]),
-  );
+  ]);
   // The outcome: a pill that holds the state and nothing else, with the
   // words and the class written out above.
   const pills = Array.from(main.querySelectorAll("td:nth-child(3)")).map(

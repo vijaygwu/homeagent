@@ -187,10 +187,10 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
 
 def _of_the_pages(client: ApiClient) -> dict[str, int]:
     """What the seven readings count for the person who asks: the sum of the
-    queue's thirteen counts under no scope, and the items each of the six
+    queue's fourteen counts under no scope, and the items each of the six
     lists gives under `waiting`, paged to its end."""
     counts = [kind["count"] for kind in queue(client)["kinds"]]
-    assert len(counts) == 13
+    assert len(counts) == 14
     return {
         "work": sum(counts),
         "invoice_emails": len(_paged(client, EMAILS)),
@@ -209,7 +209,7 @@ def test_each_count_is_the_number_its_page_counts(
     """protects=U5-11: the number beside Work, beside Invoice inbox and
     beside Lender questionnaires is the number its own page shows, for the
     person who asks;
-    fails_when=`work` is not the sum of the thirteen counts of the queue
+    fails_when=`work` is not the sum of the fourteen counts of the queue
     asked with no scope, or not the sum of the board's totals; for a
     manager with one association assigned it is the count of `all`, or
     holds another person's bills; `invoice_emails` is not the number of

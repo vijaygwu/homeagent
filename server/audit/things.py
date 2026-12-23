@@ -30,12 +30,13 @@ the questionnaires, the emails, the packets, the documents, the
 reconciliations, the answer sheets, the inspection rounds, the inspection
 photographs, the violations, the owners' emails, the owners' questions, the
 invoices vendors sent, the architectural requests, the requests to read an
-association's documents and the reserve plans. A statement's month and a
-bank line's statement are read in the statement that reads the row, by a
-join, and so are a reconciliation's bank account and month, a packet's
-month, a reserve plan's month, an answer sheet's questionnaire with its
-lender and its home, a photograph's round with its day, its home and
-whether it was withdrawn, and a violation's home.
+association's documents, the reserve plans and the checks of what the
+invoice agent read. A statement's month and a bank line's statement are read
+in the statement that reads the row, by a join, and so are a
+reconciliation's bank account and month, a packet's month, a reserve plan's
+month, an answer sheet's questionnaire with its lender and its home, a
+photograph's round with its day, its home and whether it was withdrawn, a
+violation's home, and a check's email with its subject.
 
 This module reads. At its head it imports models, two tables of names that
 are plain code, and nothing of an API;
@@ -57,7 +58,12 @@ from ninja import Schema
 
 from accounts.models import StaffUser
 from actions.models import Proposal
-from agents.models import InboundEmail, LenderQuestionnaire, QuestionnaireAnswerSheet
+from agents.models import (
+    InboundEmail,
+    InvoiceCheck,
+    LenderQuestionnaire,
+    QuestionnaireAnswerSheet,
+)
 from architectural.models import ArchitecturalRequest
 from assistant.models import OwnerQuestion
 from correspondence.models import OwnerEmail
@@ -436,6 +442,17 @@ def _read_emails(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     }
 
 
+def _read_checks(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The check's email, with its subject, is read here, by a join, and
+    # nothing a person entered.
+    return {
+        row[0]: row
+        for row in InvoiceCheck.objects.filter(pk__in=ids).values_list(
+            "id", "email_id", "email__subject"
+        )
+    }
+
+
 def _read_owner_emails(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     # An owner's email's subject and the day it was received, and nothing
     # of its text or of its sender's line.
@@ -614,6 +631,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "architectural_request": _read_architectural_requests,
     "sheet_request": _read_sheet_requests,
     "reserve_plan": _read_reserve_plans,
+    "invoice_check": _read_checks,
 }
 
 
@@ -977,6 +995,18 @@ def _an_email(call: Call, rows: _Rows) -> Thing:
     # An email with no subject has its target and no name.
     return Thing(
         "email", name=email[1] or None, target=Target("invoices", email_id=email_id)
+    )
+
+
+def _a_check(call: Call, rows: _Rows) -> Thing:
+    """The email of the check the payload names, read: its subject, as for
+    the inbox's other commands."""
+    check = rows.row("invoice_check", _id(call.payload, "check_id"))
+    if check is None:
+        return Thing("email")
+    _, email_id, subject = check
+    return Thing(
+        "email", name=subject or None, target=Target("invoices", email_id=email_id)
     )
 
 
@@ -1457,6 +1487,9 @@ RULES: dict[str, Rule] = {
     "mark_email_recorded": _an_email,
     "mark_email_set_aside": _an_email,
     "mark_emails_different": _an_email,
+    "check_invoice_coding": _an_email,
+    "settle_invoice_check": _a_check,
+    "report_invoice_mistake": _an_email,
     "create_vendor": _create_vendor,
     "update_vendor": _a_vendor,
     "record_vendor_tax_form": _a_vendor,

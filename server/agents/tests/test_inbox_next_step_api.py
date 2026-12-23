@@ -197,6 +197,7 @@ def test_what_the_inboxs_readings_send(inbox: Inbox) -> None:
             "status",
             *FOUR,
             "possible_duplicates",
+            "to_check",
         }
     # Each of the seven names its twin, which is new, and each twin names
     # the first with the status the list gives it.
@@ -276,6 +277,12 @@ def test_what_the_inboxs_readings_send(inbox: Inbox) -> None:
             "handling",
             "unlinked_bill",
             "duplicate_details",
+            "to_check",
+            "check_state",
+            "check",
+            "mistake",
+            "can_report_mistake",
+            "books_differ",
         }, state
         assert shown["status"] == state
         assert shown["bill_key"] == f"invoice-inbox:bill:{emails[state]}"

@@ -80,6 +80,7 @@ WorkKind = Literal[
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "bill_to_check",
 ]
 TargetPage = Literal[
     "invoices",
@@ -97,9 +98,11 @@ TargetPage = Literal[
     "vendor_submission",
     "architectural_request",
     "rule_sheet",
+    "track_record",
 ]
 # The pages of an association: a target of one of these names it. A
-# questionnaire's page is a page of the company, as the inbox is, and so is
+# questionnaire's page is a page of the company, as the inbox and the agents'
+# track record are, and so is
 # an owner's email's, an owner's question's, a vendor's submission's and an
 # architectural request's.
 _ASSOCIATION_PAGES = (
@@ -203,7 +206,7 @@ class WorkItemOut(Schema):
 
     # Null for an item of no association.
     association: WorkAssociationOut | None
-    # Null for a line of bills, and for no other item.
+    # Null for a line, but for one of photographs, and for no other item.
     date: datetime.date | None
     title: str | None
     agent: str | None
@@ -212,7 +215,8 @@ class WorkItemOut(Schema):
     period: str | None
     reconciliation: Literal["none", "stale"] | None
     # How many things the item stands for: 1, but for a line of bills,
-    # where it is the number of the association's bills of that state.
+    # where it is the number of the association's bills of that state, and
+    # for the line of the bills to check, where it is how many they are.
     count: int
     target: TargetOut
     # What a proposal is about: the thing its stored command and payload
@@ -252,6 +256,7 @@ class WorkKindOut(Schema):
     # every one of them, by the association's name and then by the day the
     # round was walked, which the line carries as its `date`; the kind's
     # count is of photographs and not of lines.
+    # For the bills to check, one line, with how many, and no association.
     items: list[WorkItemOut]
 
 
@@ -260,7 +265,7 @@ class QueueOut(Schema):
     scope: ScopeName
     # The association that was asked for, or null.
     association: WorkAssociationOut | None
-    # The thirteen kinds, in order.
+    # The fourteen kinds, in order.
     kinds: list[WorkKindOut]
 
 

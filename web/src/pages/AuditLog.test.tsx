@@ -41,6 +41,7 @@ const VENDOR_CREATED: AuditEntry = {
   proposal_id: null,
   error_code: null,
   error_detail: null,
+  withheld: false,
   // The vendor the call made, by the name its payload holds, and its page.
   thing: {
     kind: "named",
@@ -86,6 +87,7 @@ const UNIT_PROPOSED: AuditEntry = {
   proposal_id: "01960000-0000-7000-8000-0000000000c1",
   error_code: null,
   error_detail: null,
+  withheld: false,
   // A home is one row among many on its page: a thing with no target.
   thing: {
     kind: "home",
@@ -2358,4 +2360,81 @@ test("the two commands of a vendor's insurance read as their phrases", async () 
     expect(cell?.textContent).toBe("");
     expect(cell?.children).toHaveLength(0);
   }
+});
+
+// --- A bill that is still to be checked (docs/specs/a1-agent-track-record.md)
+
+// protects=the blind check in the Audit log: an entry of a bill that a person is still to check stands in its place with its time, its actor, its action and its outcome, and says "Shown after the check" for what it touched and for the association, on the page and in the file; and once it is checked the entry reads as any other;
+// fails_when=the entry is left out, reads "Company", which would be a guess, has an empty cell for what it touched, leads anywhere, or the file says otherwise than the page;
+// no_claim=that the server withholds the payload, the association and the thing is `server/audit/tests/`'s: the page draws none of a thing that came by mistake, and has no place where it draws a payload.
+test("an entry of a bill to check says that it is shown after the check, on the page and in the file", async () => {
+  const words = "Shown after the check";
+  const covered: AuditEntry = {
+    ...UNIT_PROPOSED,
+    command_name: "record_vendor_invoice",
+    association_id: null,
+    association_name: null,
+    payload: null,
+    thing: null,
+    withheld: true,
+  };
+  // The worst case: a server that says it withholds and sends the thing.
+  const leaking: AuditEntry = {
+    ...VENDOR_CREATED,
+    association_name: "Abbott Townhomes",
+    withheld: true,
+  };
+  let items = [covered, leaking, UNIT_PROPOSED];
+  stubFetch({
+    "GET /api/audit": () => json(200, { items, next_cursor: null }),
+    "GET /api/audit/commands": () => json(200, { items: [] }),
+    "GET /api/audit/actors": () => json(200, { items: [] }),
+  });
+  renderAt("/audit", <AuditLog />);
+  await screen.findByText("Record a bill");
+  const rows = () =>
+    within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.textContent),
+      );
+  expect(rows()).toEqual([
+    [
+      UNIT_ROW[0],
+      "Intake Agent",
+      "Record a bill record_vendor_invoice",
+      words,
+      "Proposed",
+      words,
+    ],
+    [VENDOR_ROW[0], VENDOR_ROW[1], VENDOR_ROW[2], words, "Done", words],
+    UNIT_ROW,
+  ]);
+  const table = screen.getByRole("table");
+  expect(within(table).queryAllByRole("link")).toEqual([]);
+  expect(table.textContent).not.toContain("Green Lawn Co");
+
+  await userEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+  await vi.waitFor(() => expect(handed.files).toHaveLength(1));
+  const file = new TextDecoder().decode(handed.files[0]?.bytes);
+  const lines = file.split("\r\n");
+  expect(lines[1]).toMatch(
+    /,Record a bill,record_vendor_invoice,Proposed,Shown after the check,Shown after the check,,,,,,$/,
+  );
+  expect(lines[2]).toMatch(
+    /,Shown after the check,Shown after the check,,,,,,$/,
+  );
+  expect(file).not.toContain("Green Lawn Co");
+  expect(lines[3]).toContain("Abbott Townhomes");
+
+  // Checked: the entry reads as it did before there were checks.
+  items = [
+    { ...covered, association_name: "Abbott Townhomes", withheld: false },
+  ];
+  await userEvent.selectOptions(screen.getByLabelText("Outcome"), "proposed");
+  await vi.waitFor(() => expect(rows()[0]?.[5]).toBe("Abbott Townhomes"));
+  expect(rows()[0]?.[3]).toBe("");
 });

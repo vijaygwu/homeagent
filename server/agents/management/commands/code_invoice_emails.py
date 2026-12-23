@@ -3,12 +3,15 @@ coding yet, that no person has finished and from which no person has
 recorded a bill by hand."""
 
 from argparse import ArgumentParser
+from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from actions.draw import drawn
+from agents import handling
 from agents.files import agent_files
 from agents.invoice import Coded, RunStopped, code_emails, uncoded_email_ids
 from agents.model import CURRENT_PROMPT, ModelError, build_model, is_live
@@ -75,6 +78,9 @@ class Command(BaseCommand):
             self.stdout.write("no email to code")
             return
         guard = None
+        # Which proposals are picked for a blind check. The stand-in's are not:
+        # it is no agent to be judged.
+        draw: Callable[[UUID], bool] | None = None
         try:
             if is_live(model_id):
                 files = agent_files()
@@ -86,6 +92,10 @@ class Command(BaseCommand):
                 guard.lock()
                 guard.ready()
                 model = build_model(model_id, guard)
+
+                def draw(email_id: UUID) -> bool:
+                    return drawn(company_id, handling.agent_key(email_id))
+
                 append_inbox(
                     files.runs_record,
                     at=guard.clock().isoformat(),
@@ -100,6 +110,7 @@ class Command(BaseCommand):
                 email_ids,
                 model,
                 on_coded=lambda coded: self.stdout.write(coded_line(coded)),
+                draw=draw,
             )
         except UnknownPrice as exc:
             raise CommandError(f"{exc.model} cannot be called: {exc.reason}") from None

@@ -6,7 +6,7 @@ sends, and Work, the shell's count and the Audit log as a test reads them.
 
 Not a test module. Every name, address and text here is made up.
 
-The lists of Work written out here are this app's own: the thirteen kinds
+The lists of Work written out here are this app's own: the fourteen kinds
 and the seven counts as they stand today. Nothing here is taken from
 another app's test files but the portal's sign-in, which is its support's.
 """
@@ -49,7 +49,7 @@ MISSING = UUID("01960000-0000-7000-8000-00000000dead")
 NOT_FOUND = {"detail": "not found"}
 UNAUTHORIZED = {"detail": "Unauthorized"}
 
-# The thirteen kinds of work, in the order the queue gives them, written out
+# The fourteen kinds of work, in the order the queue gives them, written out
 # here and not imported: an owner's request to change a home is the last.
 KINDS = [
     "proposal",
@@ -65,6 +65,7 @@ KINDS = [
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "bill_to_check",
 ]
 
 # The words a statement that changes a row begins with, and those by which
@@ -291,7 +292,7 @@ def writes(sent: list[str]) -> list[str]:
 
 
 def queue_of(client: ApiClient, **query: Any) -> dict[str, Any]:
-    """The queue, which must answer 200 with the thirteen kinds in order."""
+    """The queue, which must answer 200 with the fourteen kinds in order."""
     response = client.get(QUEUE, query)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()

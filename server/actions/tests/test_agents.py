@@ -10,6 +10,7 @@ from actions.execute import autonomy_level, spend_cap_cents
 from actions.models import Agent, AutonomySetting, Proposal, SpendCap
 from actions.registry import CONTROL_COMMANDS
 from actions.tests.world import World, audit_entry_of, table_counts
+from agents.tests.check_rows import one_of_each as one_of_each_of_checks
 from architectural.tests.raw_rows import request_row
 from assistant.tests.raw_rows import a_login, question_row
 from conftest import TwoCompanies, agent_actor, executed, run_command, staff_actor
@@ -285,6 +286,9 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
         "log_architectural_reading",
         "request_sheet_reading",
         "log_sheet_reading",
+        "check_invoice_coding",
+        "settle_invoice_check",
+        "report_invoice_mistake",
     }
     # The payload validator refuses an autonomy row for a control command,
     # so the rows that try to open the door are inserted through the ORM.
@@ -320,6 +324,8 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
             [world.company.document_id],
         ),
     )
+    # And a check of what the invoice agent read, with its email.
+    checked = one_of_each_of_checks(world.company.id)
     about_a_question = {
         "request_sheet_reading": {
             "association_id": str(world.company.association_ids[0])
@@ -335,6 +341,20 @@ def test_agent_cannot_call_control_commands(world: World) -> None:
             "output_tokens": 0,
             "cache_read_tokens": 0,
             "cache_write_tokens": 0,
+        },
+        "check_invoice_coding": {
+            "email_id": str(checked["inbound_email"]),
+            "not_a_bill": True,
+            "bill": None,
+        },
+        "settle_invoice_check": {
+            "check_id": str(checked["invoice_check"]),
+            "verdict": "agent_right",
+        },
+        "report_invoice_mistake": {
+            "email_id": str(checked["inbound_email"]),
+            "fields": ["amount"],
+            "note": None,
         },
         "ask_owner_question": {
             "portal_user_id": str(login_id),

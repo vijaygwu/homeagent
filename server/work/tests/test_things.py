@@ -36,6 +36,7 @@ from agents.questionnaire import draft_questionnaires
 from agents.questionnaire_model import StandInQuestionnaireModel
 from agents.report import draft_reports
 from agents.report_model import StandInReportModel
+from agents.tests.check_support import read_bill
 from agents.tests.close_support import build_desk as build_close_desk
 from agents.tests.close_support import preparations, proposals_of
 from agents.tests.lender_support import build_desk
@@ -287,7 +288,8 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     # Work of every other kind: an open bill and an approved one, a month
     # that is ready to close, a violation that waits for a notice, a
     # photograph that needs a person, an owner's email, an owner's
-    # question and a vendor's invoice that are not finished, and, with the desk's two statements
+    # question and a vendor's invoice that are not finished, a bill to
+    # check, and, with the desk's two statements
     # that are not reconciled, the office's closed January that has no
     # packet and the fixture's email, an item of each kind.
     billed = new_books(admin, operating=100_000)
@@ -355,6 +357,9 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     # The invoice a vendor sent that is not finished.
     sender = insert_vendor_login(company.id, company.vendor_id)
     insert("vendor_submission", submission_row(company.id, sender, company.vendor_id))
+    # The bill the invoice agent read that waits for a blind check. Its
+    # proposal is on no list of proposals until then.
+    read_bill(inbox)
     # A second vendor with an address, made after the inbox's: the newest
     # vendor with an address is never the one the first email is from.
     executed(
@@ -1913,6 +1918,56 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "email",
         name="Invoice TH-0003",
         target=thing_target("invoices", email_id=by_hand),
+    )
+
+    # --- The checks of what the invoice agent read ------------------------------------
+    # A bill the agent proposed that was picked for a check: a person says
+    # that the email holds none, rules for the agent, approves the bill and
+    # reports a mistake in it. Each entry names the email.
+    checked = another_email("things:5", "Invoice TH-0005", "TH-0005")
+    proposed = world.propose(
+        "record_vendor_invoice",
+        {
+            "association_id": court,
+            "vendor_id": vendor_id,
+            "invoice_number": "TH-0005",
+            "invoice_date": "2025-02-21",
+            "amount_cents": 5_432,
+            "expense_account_id": books.account_id("expense_plumbing"),
+            "description": "Things plumbing, read by the agent",
+        },
+    )
+    _call(
+        "log_invoice_coding",
+        {
+            "email_id": checked,
+            "agent_id": str(company.agent_id),
+            "outcome": "proposed",
+            "disposition": "coded",
+            "proposal_id": str(proposed),
+            "drawn": True,
+            **_NO_TOKENS,
+        },
+        system,
+    )
+    check = did(
+        "check_invoice_coding", {"email_id": checked, "not_a_bill": True, "bill": None}
+    )
+    did(
+        "settle_invoice_check",
+        {"check_id": check["check_id"], "verdict": "agent_right"},
+    )
+    _call("approve_proposal", {"proposal_id": str(proposed)}, admin)
+    did(
+        "report_invoice_mistake",
+        {"email_id": checked, "fields": ["account"], "note": None},
+    )
+    expected["check_invoice_coding"] = expected["settle_invoice_check"] = expected[
+        "report_invoice_mistake"
+    ] = thing(
+        "email",
+        name="Invoice TH-0005",
+        target=thing_target("invoices", email_id=checked),
     )
 
     # --- The owners' emails -----------------------------------------------------------

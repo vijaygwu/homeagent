@@ -125,7 +125,8 @@ def test_emails_and_codings_cannot_be_changed_by_the_app_role(
         InboundEmail.objects.update(body="changed")
     with pytest.raises(ProgrammingError), transaction.atomic():
         InvoiceCoding.objects.update(reason="changed")
-    # Nothing references a coding, so the ORM gets as far as the database.
+    # What references a coding is asked first, and no check does, so the ORM
+    # gets as far as the database.
     with pytest.raises(ProgrammingError), transaction.atomic():
         InvoiceCoding.objects.all().delete()
     assert _rows() == stored
@@ -199,12 +200,17 @@ def test_owner_role_cannot_truncate_an_email_or_a_coding() -> None:
     No row is inserted here: a truncate in the transaction of an insert
     fails earlier, on pending trigger events."""
     by_trigger = [
-        ("invoice_coding", "TRUNCATE invoice_coding"),
+        (
+            "invoice_coding",
+            "TRUNCATE invoice_coding, invoice_check, invoice_check_ruling",
+        ),
+        ("invoice_coding", "TRUNCATE invoice_coding CASCADE"),
         (
             "inbound_email",
             (
                 "TRUNCATE inbound_email, invoice_coding, email_handling, "
-                "different_invoices"
+                "different_invoices, invoice_check, invoice_check_ruling, "
+                "invoice_mistake"
             ),
         ),
         ("inbound_email", "TRUNCATE inbound_email CASCADE"),
@@ -216,13 +222,23 @@ def test_owner_role_cannot_truncate_an_email_or_a_coding() -> None:
         ):
             run_sql(sql, using="owner")
     # An email is referenced by its coding and by what a person did with
-    # it, so PostgreSQL refuses to truncate the emails alone before it asks
-    # any trigger.
-    with (
-        pytest.raises(NotSupportedError, match="foreign key"),
-        transaction.atomic(using="owner"),
+    # it, and a coding by its check, so PostgreSQL refuses to truncate either
+    # alone before it asks any trigger; and so with every table of the
+    # track record but one.
+    for sql in (
+        "TRUNCATE inbound_email",
+        "TRUNCATE invoice_coding",
+        "TRUNCATE invoice_coding, invoice_check",
+        (
+            "TRUNCATE inbound_email, invoice_coding, email_handling, "
+            "different_invoices, invoice_check, invoice_check_ruling"
+        ),
     ):
-        run_sql("TRUNCATE inbound_email", using="owner")
+        with (
+            pytest.raises(NotSupportedError, match="foreign key"),
+            transaction.atomic(using="owner"),
+        ):
+            run_sql(sql, using="owner")
 
 
 @pytest.mark.django_db

@@ -43,9 +43,11 @@ docs/specs/m4-8-architectural-request-agent.md, in which that owner and one
 of assoc-003 each ask to change their home, and a stand-in reads what the
 documents say of it and proposes the day to decide by, the one of
 docs/specs/m5-1-association-onboarding.md, which adds one association more
-with its homes and its documents, and reads none of them, and the one of
+with its homes and its documents, and reads none of them, the one of
 docs/specs/f1-reserve-fund-planner.md, which saves one reserve plan for
-assoc-002 as the staff member the world assigns it).
+assoc-002 as the staff member the world assigns it, and the one of
+docs/specs/a1-agent-track-record.md, in which the stand-in reads three more
+emails whose bills wait for a blind check).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -72,8 +74,9 @@ them, `--steps 69` what it held before it gained its owners' emails,
 its owners' emails, `--steps 77` what it held before an owner asked
 questions in the portal, `--steps 78` what it held before an owner
 asked to change their home, `--steps 79` what it held before it gained
-an association whose documents nobody has read, and `--steps 80` what it
-held before it gained its reserve plan.
+an association whose documents nobody has read, `--steps 80` what it
+held before it gained its reserve plan, and `--steps 81` what it held
+before its three bills to check.
 """
 
 from argparse import ArgumentParser
@@ -169,7 +172,9 @@ class Command(BaseCommand):
         "association more, with 82 homes, five documents and an amendment, "
         "none of them read. Then one "
         "reserve plan of assoc-002 from December 2025, with its roof done "
-        "in 2029, saved as the staff member the world assigns it. On a "
+        "in 2029, saved as the staff member the world assigns it. And "
+        "three more invoice emails, read by the stand-in, whose bills "
+        "wait for a person to check them blind. On a "
         "database "
         "that holds the demo it loads nothing, and leaves a name a visitor "
         "has changed and a record a visitor has made as they are, and "
@@ -205,8 +210,9 @@ class Command(BaseCommand):
         "held before an owner asked questions in the portal, --steps 78 "
         "what it held before an owner asked to change their home, --steps "
         "79 what it held before it gained an association whose documents "
-        "nobody has read, and --steps 80 what it held before it gained its "
-        "reserve plan. "
+        "nobody has read, --steps 80 what it held before it gained its "
+        "reserve plan, and --steps 81 what it held before its three bills "
+        "to check. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets for "
         "2025, the documents, the vendors' records, the staff's names, the "

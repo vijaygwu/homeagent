@@ -54,7 +54,7 @@ FEBRUARY, MARCH, APRIL = "2025-02-12", "2025-03-12", "2025-04-09"
 # to put it right.
 SOON = ("2025-02-14", "2025-02-28")
 LATER = ("2025-04-11", "2025-04-25")
-# The thirteen kinds of work, written out here.
+# The fourteen kinds of work, written out here.
 NINE_KINDS = (
     "proposal",
     "invoice_email",
@@ -69,6 +69,7 @@ NINE_KINDS = (
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "bill_to_check",
 )
 # The twelve names of an item, written out here.
 ITEM_NAMES = {
@@ -241,12 +242,12 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     """protects=work rule 3 and the spec's paragraph Work: the violations
     that wait for a notice are the eighth kind of work, the last but for
     the photographs that need a person, the owners' emails, the owners'
-    questions, the invoices vendors sent and the architectural requests,
-    which came after it, and a kind whose items are lines, and a target
+    questions, the invoices vendors sent, the architectural requests and
+    the bills to check, which came after it, and a kind whose items are lines, and a target
     can name the page `inspections` and the status `to_notice`;
     fails_when=`KINDS` of server/work/items.py is another list than the
-    thirteen written out here, `violation_to_notice` is not its eighth or is
-    not among `LINE_KINDS`, `LINE_KINDS` is another list than the four
+    fourteen written out here, `violation_to_notice` is not its eighth or is
+    not among `LINE_KINDS`, `LINE_KINDS` is another list than the five
     written out here, or `WorkKind`, `TargetPage` or the values of a
     target's `status` in server/work/api.py are others than those written
     out here;
@@ -261,6 +262,7 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
         "bill_to_pay",
         "violation_to_notice",
         "photograph_to_look_at",
+        "bill_to_check",
     )
     assert get_args(work_api.WorkKind) == NINE_KINDS
     assert get_args(work_api.TargetPage) == (
@@ -279,6 +281,7 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
         "vendor_submission",
         "architectural_request",
         "rule_sheet",
+        "track_record",
     )
     # A target's status is one of the two of the bills, the one of the
     # violations, the one of a round's photographs, or none.

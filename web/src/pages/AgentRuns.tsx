@@ -114,6 +114,7 @@ import { ownerQuestionAddress } from "./owner-questions/reading";
 import { whyWords } from "./owner-questions/words";
 import { ruleSheetAddress } from "./rule-sheet/reading";
 import { groupWords, readingEnded } from "./rule-sheet/words";
+import { TRACK_RECORD_ADDRESS } from "./trackRecordAddress";
 
 type RunPage = components["schemas"]["AgentRunPage"];
 type RunItem = components["schemas"]["AgentRunOut"];
@@ -1288,11 +1289,21 @@ export function AgentRuns() {
   const { runId } = useParams();
   return (
     <section>
-      <h1>Agents</h1>
       {runId === undefined ? (
-        <RunList />
+        <>
+          {/* The page that says how often an agent is right stands beside
+              the heading (docs/specs/a1-agent-track-record.md). */}
+          <div className="title-row">
+            <h1>Agents</h1>
+            <Link to={TRACK_RECORD_ADDRESS}>Track record</Link>
+          </div>
+          <RunList />
+        </>
       ) : (
-        <RunView key={runId} runId={runId} />
+        <>
+          <h1>Agents</h1>
+          <RunView key={runId} runId={runId} />
+        </>
       )}
     </section>
   );

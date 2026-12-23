@@ -13,6 +13,12 @@ GET /api/audit/actors, the actors the company's log holds, for the filter
 of the log's page. An entry of a staff member holds the person's email
 address beside the label, `actor_email`, so that the log never rests on a
 name.
+
+Every entry is listed. While the answer of the invoice agent that an entry
+belongs to waits for a person's blind check, by the one rule of
+`agents/checks.py`, the entry is sent without its payload, its association
+and its thing, and says so: `withheld`
+(docs/specs/a1-agent-track-record.md). What is stored is whole.
 """
 
 import base64
@@ -33,6 +39,7 @@ from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
 from actions.models import Agent, CommandResult
 from actions.registry import IsoDate
+from agents import checks
 from audit.models import AuditEntry
 from audit.things import Call, ThingOut, things_of
 from tenancy.models import Association
@@ -118,6 +125,8 @@ ActorType = Literal["staff", "agent", "system"]
 
 
 class AuditListParams(Schema):
+    # The entries of that association, but for those that are withheld: one
+    # that is shown under it would tell whose it is.
     association_id: UUID | None = None
     command_name: str | None = None
     outcome: Outcome | None = None
@@ -156,6 +165,11 @@ class AuditEntryOut(Schema):
     # What the entry's command touched, or null for an entry that names
     # nothing.
     thing: ThingOut | None
+    # Whether the entry belongs to a bill the invoice agent read that waits
+    # for a person's blind check. Its `payload`, `association_id`,
+    # `association_name` and `thing` are then null, whatever is stored, and
+    # are sent again once the bill is checked or decided.
+    withheld: bool
 
 
 class AuditPage(Schema):
@@ -295,7 +309,9 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
     """The company's audit entries, newest first, one page at a time. The
     filters join by "and", and each is one more condition of the one
     statement that reads the entries: an association, a command, an
-    outcome, an actor and two days of UTC. The reading reads no clock."""
+    outcome, an actor and two days of UTC. The reading reads no clock.
+    An entry of a bill that waits for its blind check is listed with its
+    details withheld, and by no association."""
     # An id names one actor of a type, so it is asked with the type of a
     # staff member or of an agent: the system has no id.
     if params.actor_id is not None and params.actor_type not in ("staff", "agent"):
@@ -310,7 +326,9 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
         )
     entries = AuditEntry.objects.all()
     if params.association_id is not None:
-        entries = entries.filter(association_id=params.association_id)
+        entries = entries.filter(
+            ~checks.entry_is_covered(), association_id=params.association_id
+        )
     if params.command_name is not None:
         entries = entries.filter(command_name=params.command_name)
     if params.outcome is not None:
@@ -334,33 +352,42 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
     # The addresses are read beside the labels and not through them: one
     # statement more for a page, whatever its length.
     emails = actor_emails(page)
+    # One statement more for a page, whatever it holds. Nothing is looked up
+    # for an entry that is withheld.
+    withheld = checks.covered_entries(page)
+    shown = [entry for entry in page if entry.id not in withheld]
     association_names = dict(
         Association.objects.filter(
-            pk__in={e.association_id for e in page if e.association_id}
+            pk__in={e.association_id for e in shown if e.association_id}
         ).values_list("id", "name")
     )
-    things = things_of(_calls(page))
+    things = {
+        entry.id: thing.out()
+        for entry, thing in zip(shown, things_of(_calls(shown)), strict=True)
+        if thing is not None
+    }
     items = [
         {
             "id": entry.id,
             "occurred_at": iso_utc(entry.occurred_at),
-            "association_id": entry.association_id,
+            "association_id": None if entry.id in withheld else entry.association_id,
             "association_name": association_names.get(entry.association_id)
-            if entry.association_id
+            if entry.association_id and entry.id not in withheld
             else None,
             "actor_type": entry.actor_type,
             "actor_id": entry.actor_id,
             "actor_label": labels[entry.id],
             "actor_email": emails.get(entry.id),
             "command_name": entry.command_name,
-            "payload": entry.payload,
+            "payload": None if entry.id in withheld else entry.payload,
             "outcome": entry.outcome,
             "proposal_id": entry.proposal_id,
             "error_code": entry.error_code,
             "error_detail": entry.error_detail,
-            "thing": None if thing is None else thing.out(),
+            "thing": things.get(entry.id),
+            "withheld": entry.id in withheld,
         }
-        for entry, thing in zip(page, things, strict=True)
+        for entry in page
     ]
     return {"items": items, "next_cursor": next_cursor}
 

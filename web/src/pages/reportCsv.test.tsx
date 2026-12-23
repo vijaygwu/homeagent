@@ -1545,6 +1545,7 @@ function logEntry(
     proposal_id: null,
     error_code: null,
     error_detail: null,
+    withheld: false,
     thing: null,
     ...given,
   };

@@ -28,6 +28,7 @@ from actions.tests.world import (
     post_command,
     table_counts,
 )
+from agents.tests.check_rows import one_of_each as one_of_each_of_checks
 from architectural.tests.raw_rows import (
     one_of_each as one_of_each_of_architectural_requests,
 )
@@ -1476,6 +1477,9 @@ def test_making_a_packet_changes_no_books(
     # Nor of the table of reserve plans
     # (docs/specs/f1-reserve-fund-planner.md): it is given one.
     one_of_each_of_reserve_plans(world.company.id)
+    # Nor of the three tables of the invoice agent's track record
+    # (docs/specs/a1-agent-track-record.md): it is given one of each.
+    one_of_each_of_checks(world.company.id)
     before = _checksums()
     assert set(before) == set(fenced_tables()) and "journal_line" in before
     assert all(count > 0 for count, _ in before.values())

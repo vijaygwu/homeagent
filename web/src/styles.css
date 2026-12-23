@@ -1988,6 +1988,269 @@ p.vendor-status + .vendor-figures {
   overflow-wrap: anywhere;
 }
 
+/* --- The check of a bill the agent read
+   (docs/specs/a1-agent-track-record.md) ------------------------------------ */
+
+/* The card of the check, beside the email in the place of the list, and
+   under it where the two stand one under the other. The two are as wide as
+   each other, since they are read across. */
+.inbox-check {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.inbox:has(> .inbox-check) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* That the email goes on below the edge of its card: only a small window
+   gives the card a height of its own. */
+.email-longer {
+  display: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.inbox-check h2 {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.check-body {
+  display: grid;
+  gap: 12px;
+  padding: 16px 22px 20px;
+}
+
+.check-line {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* The two answers side by side. Its columns are shared out and a long name
+   breaks, so that it never scrolls sideways and both values are always in
+   view. */
+.check-compare {
+  table-layout: fixed;
+  font-size: 14px;
+}
+
+.check-compare th,
+.check-compare td {
+  padding: 9px 10px;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A field that differs says so in a word, and stands on the amber ground. */
+.check-compare .differs > * {
+  background: var(--amber-tint);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.check-differs {
+  display: block;
+  color: var(--amber-ink);
+}
+
+/* What came of a check, and a mistake that was reported, in the pane. */
+.check-result {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 14px 22px 16px;
+  font-size: 14px;
+}
+
+.check-note {
+  white-space: pre-wrap;
+}
+
+.check-result p,
+.next-step .check-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.check-result .check-warning {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--red-tint);
+  font-weight: 500;
+  color: var(--red);
+}
+
+/* What the agent wrote, where a person found it wrong: the names and values
+   of its answer with no tick and on no ground. */
+.check-wrong dt::before {
+  content: none;
+}
+
+.check-wrong dd {
+  background: none;
+  color: var(--ink);
+}
+
+/* The report of a mistake: one box for each field, and the words. */
+.check-report fieldset {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.check-report legend {
+  padding: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.check-report .check-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.check-report textarea {
+  width: 100%;
+}
+
+/* --- The page Track record
+   (docs/specs/a1-agent-track-record.md) ------------------------------------ */
+
+/* A page's title with a link of the page at its other end. */
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+}
+
+.title-row > a {
+  padding: 10px 0;
+  font-weight: 500;
+}
+
+.record-card {
+  margin: 0 0 22px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.record-card p {
+  max-width: 46rem;
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.record-card h3 {
+  margin: 22px 0 0;
+  font-size: 15px;
+}
+
+.record-card h4 {
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+
+.record-card .record-count {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.record-card ul {
+  max-width: 46rem;
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.record-card .record-rows {
+  padding: 0;
+  list-style: none;
+}
+
+.record-todo li,
+.record-differs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.record-todo a,
+.record-differs a {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.record-day {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.record-differs {
+  margin-top: 20px;
+  padding: 2px 16px 12px;
+  border-radius: 10px;
+  background: var(--red-tint);
+}
+
+.record-rests {
+  margin-top: 8px;
+}
+
+.record-card summary {
+  cursor: pointer;
+  color: var(--primary-ink);
+}
+
+.record-kinds > summary {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* The tables stand inside a card: they have no shadow of their own. */
+.record-card .table-card {
+  margin: 14px 0 0;
+  box-shadow: none;
+}
+
+.record-card tbody {
+  vertical-align: top;
+}
+
+.record-wrong td:nth-child(5) {
+  min-width: 12rem;
+}
+
+.record-card .record-note {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  color: var(--muted);
+}
+
 /* --- The owner's home ----------------------------------------------------
    (docs/specs/m2-3-architectural-requests.md). A home: its street and its
    association across the page; under them, on the left, what it owes, what
@@ -7979,6 +8242,81 @@ h1 + .list-note {
     order: -1;
   }
 
+  /* The check of a bill, the same way: one column, named with its card as
+     well, and the email before it. The email keeps in view, in less than
+     half of the window, while the two answers are read and a ruling is
+     confirmed; it does not while a person types, when a telephone's
+     keyboard leaves no room for both. */
+  .inbox:has(> .inbox-check) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inbox:has(> .inbox-check .check-body) > .inbox-detail {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    max-height: 45vh;
+    overflow: auto;
+  }
+
+  /* Of the email its subject and its own text alone, so that the text begins
+     at the top of what is in view: who sent it, its state and its marks come
+     back once the ruling is made. */
+  .inbox:has(> .inbox-check .check-body)
+    > .inbox-detail
+    > :not(.pane-head, h2, .email-body, .error) {
+    display: none;
+  }
+
+  .inbox-check h2 {
+    scroll-margin-top: 46vh;
+  }
+
+  /* Said directly under the email's card, and kept there with it, where
+     some of its text is below the card's edge. */
+  .email-longer {
+    display: block;
+    order: -1;
+    position: sticky;
+    top: 45vh;
+    z-index: 1;
+    margin: -20px 0 0;
+    padding: 8px 22px;
+    background: var(--page);
+  }
+
+  .email-longer ~ .inbox-check h2 {
+    scroll-margin-top: calc(46vh + 64px);
+  }
+
+  /* What can be pressed or filled in a check, in the email beside it and on
+     the page Track record is as high as a finger needs. */
+  .title-row > a,
+  .inbox-check button,
+  .inbox-detail button,
+  .track-record button,
+  .track-record summary,
+  .inbox form button,
+  .inbox form input:not([type="checkbox"]),
+  .inbox form select,
+  .inbox-detail .check-field {
+    min-height: 44px;
+  }
+
+  .track-record summary {
+    padding: 11px 0;
+  }
+
+  .record-todo a,
+  .record-differs a,
+  .record-wrong a,
+  .track-record .page-links a,
+  .inbox-detail .pane-close a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   /* What can be pressed in an open request is as high as a finger needs. */
   .architectural-requests .architectural-pane button {
     min-height: 44px;
@@ -8616,7 +8954,9 @@ h1 + .list-note {
 
   /* The card of the form that records a bill by hand is no card on paper,
      as no card is. Printing the inbox is not designed. */
-  .inbox-record {
+  .inbox-record,
+  .inbox-check,
+  .record-card {
     overflow: visible;
     border: 0;
     border-radius: 0;

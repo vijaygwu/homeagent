@@ -70,6 +70,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-track-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agent Track Record
+         * @description The checks of what the invoice agent read, by version; the bills
+         *     people found wrong or turned down; and what became of each kind of
+         *     proposal. It needs a staff session and no role, and writes nothing.
+         */
+        get: operations["agents_track_agent_track_record"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/architectural-requests": {
         parameters: {
             query?: never;
@@ -838,6 +860,8 @@ export interface paths {
          *     filters join by "and", and each is one more condition of the one
          *     statement that reads the entries: an association, a command, an
          *     outcome, an actor and two days of UTC. The reading reads no clock.
+         *     An entry of a bill that waits for its blind check is listed with its
+         *     details withheld, and by no association.
          */
         get: operations["audit_api_list_audit"];
         put?: never;
@@ -1186,6 +1210,26 @@ export interface paths {
          * @description Run the bill_assessment command as the signed-in staff user.
          */
         post: operations["command_bill_assessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/check_invoice_coding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Check Invoice Coding
+         * @description Run the check_invoice_coding command as the signed-in staff user.
+         */
+        post: operations["command_check_invoice_coding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2392,6 +2436,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/report_invoice_mistake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Report Invoice Mistake
+         * @description Run the report_invoice_mistake command as the signed-in staff user.
+         */
+        post: operations["command_report_invoice_mistake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/request_sheet_reading": {
         parameters: {
             query?: never;
@@ -2712,6 +2776,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/settle_invoice_check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Settle Invoice Check
+         * @description Run the settle_invoice_check command as the signed-in staff user.
+         */
+        post: operations["command_settle_invoice_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/start_inspection_round": {
         parameters: {
             query?: never;
@@ -2983,7 +3067,10 @@ export interface paths {
          * Get Invoice Email
          * @description One email with its coding, what a person did with it, the bill that
          *     stands under its key where the email does not name it yet, and its
-         *     possible duplicates, each with the bill it led to. An email of another
+         *     possible duplicates, each with the bill it led to; and its blind check,
+         *     where it was picked for one. Until a person has checked it the answer is
+         *     hidden: the coding's proposal is left out, and so is each possible
+         *     duplicate's bill. An email of another
          *     company and an id that is no email's both answer 404. It asks the
          *     database once more for each possible duplicate, to find that bill.
          */
@@ -3527,7 +3614,8 @@ export interface paths {
         };
         /**
          * List Proposals
-         * @description The company's proposals, newest first, one page at a time.
+         * @description The company's proposals, newest first, one page at a time. One that
+         *     waits for its blind check is listed with its details withheld.
          */
         get: operations["actions_api_list_proposals"];
         put?: never;
@@ -4363,6 +4451,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** AgentTrackRecordOut */
+        AgentTrackRecordOut: {
+            checks: components["schemas"]["ChecksOut"];
+            /** Kinds */
+            kinds: components["schemas"]["ProposalKindOut"][];
+            on_auto: components["schemas"]["OnAutoOut"];
+        };
         /** AmendedDocumentOut */
         AmendedDocumentOut: {
             /**
@@ -5157,6 +5252,8 @@ export interface components {
             /** Proposal Id */
             proposal_id: string | null;
             thing: components["schemas"]["ThingOut"] | null;
+            /** Withheld */
+            withheld: boolean;
         };
         /** AuditListParams */
         AuditListParams: {
@@ -5663,6 +5760,47 @@ export interface components {
             /** Status */
             status: ("pending" | "approved" | "rejected") | null;
         };
+        /**
+         * BookDiffersOut
+         * @description A bill in the books that is not the answer of the ruling that
+         *     stands, as the books hold it.
+         */
+        BookDiffersOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            association: components["schemas"]["NamedOut"];
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Differs */
+            differs: ("association" | "vendor" | "invoice_number" | "invoice_date" | "amount" | "account" | "not_a_bill")[];
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Subject */
+            subject: string;
+            vendor: components["schemas"]["NamedOut"];
+        };
+        /**
+         * BooksDifferOut
+         * @description The bill in the books that is not the answer of the ruling that
+         *     stands, and in what.
+         */
+        BooksDifferOut: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Differs */
+            differs: ("association" | "vendor" | "invoice_number" | "invoice_date" | "amount" | "account" | "not_a_bill")[];
+        };
         /** CashAccountOut */
         CashAccountOut: {
             account: components["schemas"]["CodeAndNameOut"];
@@ -5690,6 +5828,46 @@ export interface components {
              * Format: date
              */
             on: string;
+        };
+        /**
+         * CheckEmailOut
+         * @description An email of a list to work through, and nothing the agent made of
+         *     it.
+         */
+        CheckEmailOut: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Subject */
+            subject: string;
+        };
+        /** CheckInvoiceCodingPayload */
+        CheckInvoiceCodingPayload: {
+            bill: components["schemas"]["CheckedBill"] | null;
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Not A Bill */
+            not_a_bill: boolean;
+        };
+        /** CheckInvoiceCodingResult */
+        CheckInvoiceCodingResult: {
+            /**
+             * Check Id
+             * Format: uuid
+             */
+            check_id: string;
+            /** Differs */
+            differs: ("association" | "vendor" | "invoice_number" | "invoice_date" | "amount" | "account" | "not_a_bill")[];
         };
         /** CheckRegisterAccountOut */
         CheckRegisterAccountOut: {
@@ -5743,6 +5921,128 @@ export interface components {
             /** Max Lines */
             max_lines: number;
             period: components["schemas"]["PeriodOut"];
+        };
+        /**
+         * CheckVersionOut
+         * @description All checks of one version, the oldest and the worst too.
+         */
+        CheckVersionOut: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "model" | "stand_in";
+            /** Checked */
+            checked: number;
+            /** First On */
+            first_on: string | null;
+            /** Last On */
+            last_on: string | null;
+            /** Model */
+            model: string;
+            /** Most In 100 */
+            most_in_100: number | null;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Right */
+            right: number;
+            /** Ruled Right */
+            ruled_right: number;
+            /** Running */
+            running: boolean;
+            /** Skipped */
+            skipped: number;
+            /** To Check */
+            to_check: number;
+            /** To Settle */
+            to_settle: number;
+            /** Turned Right */
+            turned_right: number;
+            /** Turned Wrong */
+            turned_wrong: number;
+            /** Wrong */
+            wrong: number;
+        };
+        /** CheckedAccountOut */
+        CheckedAccountOut: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * CheckedBill
+         * @description The bill as the person read it: the parts `record_vendor_invoice`
+         *     takes, but for the description, which is not compared.
+         */
+        CheckedBill: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Expense Account Id
+             * Format: uuid
+             */
+            expense_account_id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /**
+         * CheckedBillOut
+         * @description The bill a person entered in a check, before seeing the agent's.
+         */
+        CheckedBillOut: {
+            account: components["schemas"]["CheckedAccountOut"];
+            /** Amount Cents */
+            amount_cents: number;
+            association: components["schemas"]["InvoiceNamedOut"];
+            fund: components["schemas"]["InvoiceCodedOut"];
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            vendor: components["schemas"]["InvoiceNamedOut"];
+        };
+        /** ChecksOut */
+        ChecksOut: {
+            /** Books Differ */
+            books_differ: components["schemas"]["BookDiffersOut"][];
+            /** Books Differ Total */
+            books_differ_total: number;
+            /** One In */
+            one_in: number;
+            /** To Check */
+            to_check: components["schemas"]["CheckEmailOut"][];
+            /** To Check Total */
+            to_check_total: number;
+            /** To Settle */
+            to_settle: components["schemas"]["CheckEmailOut"][];
+            /** To Settle Total */
+            to_settle_total: number;
+            /** Versions */
+            versions: components["schemas"]["CheckVersionOut"][];
         };
         /** CloseAccountOut */
         CloseAccountOut: {
@@ -6227,6 +6527,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["BillAssessmentResult"];
+        };
+        /** Command_check_invoice_coding_Body */
+        Command_check_invoice_coding_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["CheckInvoiceCodingPayload"];
+        };
+        /** Command_check_invoice_coding_Response */
+        Command_check_invoice_coding_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["CheckInvoiceCodingResult"];
         };
         /** Command_close_fiscal_year_Body */
         Command_close_fiscal_year_Body: {
@@ -7428,6 +7748,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["ReplyToOwnerQuestionResult"];
         };
+        /** Command_report_invoice_mistake_Body */
+        Command_report_invoice_mistake_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReportInvoiceMistakePayload"];
+        };
+        /** Command_report_invoice_mistake_Response */
+        Command_report_invoice_mistake_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReportInvoiceMistakeResult"];
+        };
         /** Command_request_sheet_reading_Body */
         Command_request_sheet_reading_Body: {
             /** Idempotency Key */
@@ -7747,6 +8087,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["SetVendorPortalAccessResult"];
+        };
+        /** Command_settle_invoice_check_Body */
+        Command_settle_invoice_check_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SettleInvoiceCheckPayload"];
+        };
+        /** Command_settle_invoice_check_Response */
+        Command_settle_invoice_check_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SettleInvoiceCheckResult"];
         };
         /** Command_start_inspection_round_Body */
         Command_start_inspection_round_Body: {
@@ -8962,6 +9322,32 @@ export interface components {
             invoice_number: string;
             vendor: components["schemas"]["InvoiceNamedOut"];
         };
+        /** InvoiceCheckOut */
+        InvoiceCheckOut: {
+            /** At */
+            at: string;
+            bill: components["schemas"]["CheckedBillOut"] | null;
+            /** By */
+            by: string;
+            /**
+             * By Id
+             * Format: uuid
+             */
+            by_id: string;
+            /** Differs */
+            differs: ("association" | "vendor" | "invoice_number" | "invoice_date" | "amount" | "account" | "not_a_bill")[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Not A Bill */
+            not_a_bill: boolean;
+            /** Ruling Key */
+            ruling_key: string | null;
+            /** Rulings */
+            rulings: components["schemas"]["InvoiceRulingOut"][];
+        };
         /**
          * InvoiceCodedOut
          * @description An account or a fund, by code and name.
@@ -8993,6 +9379,12 @@ export interface components {
             bill_key: string;
             /** Body */
             body: string;
+            books_differ: components["schemas"]["BooksDifferOut"] | null;
+            /** Can Report Mistake */
+            can_report_mistake: boolean;
+            check: components["schemas"]["InvoiceCheckOut"] | null;
+            /** Check State */
+            check_state: ("skipped" | "to_check" | "wrong" | "to_settle" | "right") | null;
             coding: components["schemas"]["InvoiceCodingOut"] | null;
             /** Duplicate Details */
             duplicate_details: components["schemas"]["DuplicateDetailOut"][];
@@ -9004,6 +9396,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            mistake: components["schemas"]["InvoiceMistakeOut"] | null;
             /**
              * Received Date
              * Format: date
@@ -9016,6 +9409,8 @@ export interface components {
             status: "new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside";
             /** Subject */
             subject: string;
+            /** To Check */
+            to_check: boolean;
             unlinked_bill: components["schemas"]["InvoiceBillOut"] | null;
         };
         /** InvoiceEmailListParams */
@@ -9058,6 +9453,8 @@ export interface components {
             status: "new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside";
             /** Subject */
             subject: string;
+            /** To Check */
+            to_check: boolean;
             vendor: components["schemas"]["InvoiceNamedOut"] | null;
         };
         /** InvoiceEmailPage */
@@ -9086,6 +9483,30 @@ export interface components {
             note: string | null;
             /** Reason */
             reason: ("not_invoice" | "duplicate" | "wrong_company" | "other") | null;
+        };
+        /**
+         * InvoiceMistakeOut
+         * @description A mistake a person reported in a bill recorded from the reading.
+         */
+        InvoiceMistakeOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * By Id
+             * Format: uuid
+             */
+            by_id: string;
+            /** Fields */
+            fields: ("association" | "vendor" | "invoice_number" | "invoice_date" | "amount" | "account" | "not_a_bill")[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
         };
         /**
          * InvoiceNamedOut
@@ -9128,6 +9549,57 @@ export interface components {
              */
             status: "pending" | "approved" | "rejected";
             vendor: components["schemas"]["InvoiceNamedOut"];
+        };
+        /**
+         * InvoiceRulingOut
+         * @description Who was right where the two differ, by one person.
+         */
+        InvoiceRulingOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * By Id
+             * Format: uuid
+             */
+            by_id: string;
+            /** Counts */
+            counts: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "agent_right" | "agent_wrong";
+        };
+        /** KindVersionOut */
+        KindVersionOut: {
+            /** As Proposed */
+            as_proposed: number;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "model" | "stand_in" | "code";
+            /** Changed */
+            changed: number | null;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Rejected */
+            rejected: number;
+            /** Running */
+            running: boolean;
+            /** Waiting */
+            waiting: number;
         };
         /** LaterPhotographOut */
         LaterPhotographOut: {
@@ -9449,6 +9921,8 @@ export interface components {
              * @enum {string}
              */
             disposition: "coded" | "declined" | "invalid_answer" | "refused" | "truncated" | "unparsed" | "blocked";
+            /** Drawn */
+            drawn?: boolean | null;
             /**
              * Email Id
              * Format: uuid
@@ -9871,6 +10345,43 @@ export interface components {
             /** Unmatched */
             unmatched: number;
         };
+        /** MeasuredOut */
+        MeasuredOut: {
+            missed_since: components["schemas"]["MissedOut"] | null;
+            /** Model */
+            model: string;
+            /** Of */
+            of: number;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Right */
+            right: number;
+        };
+        /** MissedOut */
+        MissedOut: {
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Prompt Version */
+            prompt_version: string;
+        };
+        /** NamedOut */
+        NamedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * NamedSectionOut
          * @description A section a text says it changes, and the first sentence that says so,
@@ -9928,6 +10439,82 @@ export interface components {
         NoticeRefusedOut: {
             /** Error Code */
             error_code: string;
+        };
+        /**
+         * OnAutoBillOut
+         * @description A bill the agent proposed that a person found wrong or turned down,
+         *     with what the agent proposed.
+         */
+        OnAutoBillOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            association: components["schemas"]["NamedOut"];
+            /** By */
+            by: string;
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Fields */
+            fields: ("association" | "vendor" | "invoice_number" | "invoice_date" | "amount" | "account" | "not_a_bill")[];
+            /**
+             * Made By
+             * @enum {string}
+             */
+            made_by: "model" | "stand_in";
+            /** Model */
+            model: string;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Reason */
+            reason: string | null;
+            /** Subject */
+            subject: string;
+            vendor: components["schemas"]["NamedOut"];
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "turned_down" | "found_wrong" | "reported" | "turned_down_then_right";
+        };
+        /** OnAutoOut */
+        OnAutoOut: {
+            /** Bills */
+            bills: components["schemas"]["OnAutoBillOut"][];
+            /** Sums */
+            sums: components["schemas"]["OnAutoSumOut"][];
+        };
+        /**
+         * OnAutoSumOut
+         * @description All such bills that a real model read, or that the stand-in did, and
+         *     not only those of the list.
+         */
+        OnAutoSumOut: {
+            /**
+             * Made By
+             * @enum {string}
+             */
+            made_by: "model" | "stand_in";
+            /** Refused Anyway */
+            refused_anyway: number;
+            /** Reported */
+            reported: number;
+            /** Reported Cents */
+            reported_cents: number;
+            /** Then Right */
+            then_right: number;
+            /** Then Right Cents */
+            then_right_cents: number;
+            /** Total */
+            total: number;
+            /** Total Cents */
+            total_cents: number;
         };
         /** OpenBankAccountPayload */
         OpenBankAccountPayload: {
@@ -11354,6 +11941,21 @@ export interface components {
             recorded: components["schemas"]["FactValueOut"];
             source: components["schemas"]["RuleSourceOut"];
         };
+        /** ProposalKindOut */
+        ProposalKindOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * Auto
+             * @enum {string}
+             */
+            auto: "not_yet" | "only_proposes" | "runner_refuses";
+            /** Command */
+            command: string;
+            measured: components["schemas"]["MeasuredOut"] | null;
+            /** Versions */
+            versions: components["schemas"]["KindVersionOut"][];
+        };
         /** ProposalListParams */
         ProposalListParams: {
             /** Cursor */
@@ -11392,6 +11994,8 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "approved" | "rejected";
+            /** Withheld */
+            withheld: boolean;
         };
         /** ProposalPage */
         ProposalPage: {
@@ -12752,6 +13356,26 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** ReportInvoiceMistakePayload */
+        ReportInvoiceMistakePayload: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Fields */
+            fields: ("association" | "vendor" | "invoice_number" | "invoice_date" | "amount" | "account" | "not_a_bill")[];
+            /** Note */
+            note: string | null;
+        };
+        /** ReportInvoiceMistakeResult */
+        ReportInvoiceMistakeResult: {
+            /**
+             * Mistake Id
+             * Format: uuid
+             */
+            mistake_id: string;
+        };
         /** ReportMonthOut */
         ReportMonthOut: {
             /**
@@ -14066,6 +14690,27 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /** SettleInvoiceCheckPayload */
+        SettleInvoiceCheckPayload: {
+            /**
+             * Check Id
+             * Format: uuid
+             */
+            check_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "agent_right" | "agent_wrong";
+        };
+        /** SettleInvoiceCheckResult */
+        SettleInvoiceCheckResult: {
+            /**
+             * Ruling Id
+             * Format: uuid
+             */
+            ruling_id: string;
+        };
         /** SettledOut */
         SettledOut: {
             /** At */
@@ -14450,7 +15095,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "rule_sheet" | "track_record";
             /** Period */
             period: string | null;
             /** Photograph Id */
@@ -15729,7 +16374,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request";
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at" | "owner_email" | "owner_question" | "vendor_submission" | "architectural_request" | "bill_to_check";
         };
         /**
          * WorkOutReservePlanBody
@@ -15837,6 +16482,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    agents_track_agent_track_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTrackRecordOut"];
                 };
             };
         };
@@ -17822,6 +18487,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_bill_assessment_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_check_invoice_coding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_check_invoice_coding_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_check_invoice_coding_Response"];
                 };
             };
             /** @description Forbidden */
@@ -22011,6 +22745,75 @@ export interface operations {
             };
         };
     };
+    command_report_invoice_mistake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_report_invoice_mistake_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_report_invoice_mistake_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_request_sheet_reading: {
         parameters: {
             query?: never;
@@ -23066,6 +23869,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_set_vendor_portal_access_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_settle_invoice_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_settle_invoice_check_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_settle_invoice_check_Response"];
                 };
             };
             /** @description Forbidden */

@@ -180,14 +180,15 @@ NOT_READ_BY_IT: dict[str, int | None] = dict.fromkeys(
 # beside the rows it makes.
 MADE: Counted = {
     # One coding waits; one was approved, and one more was approved before
-    # a person finished its email; one was rejected; four stopped, and of
+    # a person finished its email; one was rejected; one was rejected and
+    # its bill then recorded by hand, which is a change; four stopped, and of
     # those a person recorded one by hand and set two aside, so that the
     # two counts differ and one read in the other's place is seen. The
     # email with no coding that a person set aside is in no count.
     "invoice_coding": {
         "waiting": 1,
         "as_proposed": 2,
-        "changed": None,
+        "changed": 1,
         "rejected": 1,
         "needs_person": 4,
         "then_by_hand": 1,
@@ -458,10 +459,15 @@ def counted_from_the_tables() -> Counted:
     )
     place = {"pending": "waiting", "approved": "as_proposed", "rejected": "rejected"}
 
-    invoice = _nothing(changed=None)
+    invoice = _nothing()
     for coding in InvoiceCoding.objects.all():
         if coding.proposal_id is not None:
-            _add(invoice, place[statuses[coding.proposal_id]])
+            status = statuses[coding.proposal_id]
+            by_hand = handled.get(coding.email_id) == "recorded_by_hand"
+            if status == "rejected" and by_hand:
+                _add(invoice, "changed")
+            else:
+                _add(invoice, place[status])
         if coding.outcome == "needs_person":
             _add(invoice, "needs_person")
             did = handled.get(coding.email_id)
@@ -643,17 +649,19 @@ def _set_aside(inbox: Inbox, email_id: UUID) -> None:
 
 
 def _invoice_rows(inbox: Inbox, tag: str) -> None:
-    """Nine emails. Eight are coded by the stand-in: one coding waits, one
-    is approved, one is rejected, one is approved and its email then
+    """Ten emails. Nine are coded by the stand-in: one coding waits, one
+    is approved, one is rejected, one is rejected and its bill then
+    recorded by hand, one is approved and its email then
     finished by a person who recorded a bill under its key, as **Finish
     this email** leaves one, and four need a person, of which a person
-    records the bill of one by hand and sets two aside. The ninth has no
+    records the bill of one by hand and sets two aside. The tenth has no
     coding, and a person sets it aside."""
     world = inbox.world
     emails = {
         "waits": inbox.take_in(number=f"{tag}-P"),
         "approved": inbox.take_in(number=f"{tag}-A"),
         "rejected": inbox.take_in(number=f"{tag}-R"),
+        "changed": inbox.take_in(number=f"{tag}-C"),
         "finished": inbox.take_in(number=f"{tag}-F"),
     }
     stopped = [
@@ -663,10 +671,12 @@ def _invoice_rows(inbox: Inbox, tag: str) -> None:
     done = code_emails(
         inbox.company_id, [*emails.values(), *stopped], StandInInvoiceModel()
     )
-    assert [one.outcome for one in done] == ["proposed"] * 4 + ["needs_person"] * 4
+    assert [one.outcome for one in done] == ["proposed"] * 5 + ["needs_person"] * 4
     proposals = dict(InvoiceCoding.objects.values_list("email_id", "proposal_id"))
     _approve(world, proposals[emails["approved"]], "accountant")
     _reject(world, proposals[emails["rejected"]], "manager")
+    _reject(world, proposals[emails["changed"]], "manager")
+    _record_by_hand(inbox, emails["changed"], f"{tag}-C")
     _approve(world, proposals[emails["finished"]], "accountant")
     _record_by_hand(inbox, emails["finished"], f"{tag}-F-HAND")
     _record_by_hand(inbox, stopped[0], f"{tag}-H1-HAND")
@@ -836,7 +846,8 @@ def test_the_counts_are_the_rows(inbox: Inbox, desk: Desk) -> None:
     aside is counted under `then_set_aside`; an approved coding whose
     email a person then finished is counted under `then_by_hand`; an email
     that was set aside is counted as recorded by hand, or one recorded by
-    hand as set aside; a step
+    hand as set aside; a rejected coding whose bill a person then recorded
+    by hand is counted as rejected; a step
     of a close is counted as a month, or a month as a step; or the
     fixture's own rows are left out;
     no_claim=the stand-ins and scripted models make the rows; nothing is
@@ -895,11 +906,10 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
     """protects=N1-35 and rule 6: a count the stored rows cannot tell apart
     is null and not a nought, and a change is a label, a sentence or a
     value that differs;
-    fails_when=`changed` is a number for the invoice agent, the board
-    report agent, the close agent, the Inspection agent, the Homeowner
-    assistant, the Architectural request agent or the Onboarding agent, with
-    rows or with none,
-    or null for the lender questionnaire agent or the Owner
+    fails_when=`changed` is a number for the board report agent, the close
+    agent, the Inspection agent, the Homeowner assistant, the Architectural
+    request agent or the Onboarding agent, with rows or with none, or null
+    for the invoice agent, the lender questionnaire agent or the Owner
     reply agent; `then_by_hand` or `then_set_aside` is null for the
     invoice agent or the Owner reply agent, or a number for one of the
     seven others; one of the five counts of the Inspection agent's card is
@@ -926,7 +936,6 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
 
     for counts in (before, with_rows, bare):
         for kind in (
-            "invoice_coding",
             "board_report_draft",
             "close_preparation",
             "photograph_reading",
@@ -935,6 +944,7 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
             "sheet_reading",
         ):
             assert counts[kind]["changed"] is None, kind
+        assert isinstance(counts["invoice_coding"]["changed"], int)
         assert isinstance(counts["questionnaire_draft"]["changed"], int)
         assert isinstance(counts["owner_reply_draft"]["changed"], int)
         for name in ("then_by_hand", "then_set_aside"):
@@ -966,7 +976,7 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
                 assert isinstance(counts[kind][name], int), (kind, name)
     # A company with no row of an agent: noughts, and the nulls.
     assert bare == {
-        "invoice_coding": _nothing(changed=None),
+        "invoice_coding": _nothing(),
         "questionnaire_draft": _nothing(then_by_hand=None, then_set_aside=None),
         "board_report_draft": _nothing(
             changed=None, then_by_hand=None, then_set_aside=None

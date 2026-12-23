@@ -8,7 +8,7 @@ from uuid import UUID
 
 import pytest
 
-from actions.models import Proposal
+from actions.models import AutonomySetting, Proposal
 from actions.tests.world import table_counts, table_rows
 from agents import model as model_module
 from agents.files import AgentFiles
@@ -241,6 +241,74 @@ def test_seed_invoice_inbox_exits_1_when_the_three_come_to_anything_else(
     ran = manage("seed_invoice_inbox", "--dir", str(tmp_path / "no-world"))
     assert ran.exit_code == 1
     assert "does not exist; run generate_world first" in ran.output
+
+
+@pytest.mark.django_db
+def test_seed_invoice_inbox_ends_well_at_auto(inbox: Inbox, tmp_path: Path) -> None:
+    """protects=hosting rule 4: a visitor who set `record_vendor_invoice` to
+    `auto` fails no release at this step, and nothing is read under it;
+    fails_when=at `auto`, before the step first ran, it exits other than 0,
+    takes in or codes an email, writes any row or says anything but its one
+    line; `code_invoice_emails` then codes the email that waits or exits 0;
+    the level is changed; once the level is back the step does not code its
+    three; or at `auto` with the three coded it exits other than 0, writes a
+    row or says that it was held back;
+    no_claim=the level is set for the company; the one of an association is
+    held by the runner's test.
+    """
+    folder = demo_world(tmp_path / "world", inbox, inbox.vendor_email)
+
+    def set_level(level: str) -> None:
+        executed(
+            "set_autonomy_level",
+            {"command_name": "record_vendor_invoice", "level": level},
+            inbox.admin,
+        )
+
+    def stored_level() -> list[str]:
+        return list(
+            AutonomySetting.objects.filter(
+                command_name="record_vendor_invoice"
+            ).values_list("level", flat=True)
+        )
+
+    waits = inbox.take_in()
+    set_level("auto")
+    before = table_counts()
+    ran = manage("seed_invoice_inbox", "--dir", str(folder))
+    assert (ran.exit_code, ran.output.splitlines()) == (
+        0,
+        [
+            (
+                "invoice inbox: the level of record_vendor_invoice is auto, for the "
+                "company or for an association; no email was taken in or read"
+            )
+        ],
+    )
+    by_a_person = manage(
+        "code_invoice_emails", "--company", str(inbox.company_id), "--model", "stand-in"
+    )
+    assert by_a_person.exit_code == 1
+    assert "is auto" in by_a_person.output
+    assert table_counts() == before
+    assert not InvoiceCoding.objects.filter(email_id=waits).exists()
+    assert stored_level() == ["auto"]
+
+    set_level("suggest")
+    ran = manage("seed_invoice_inbox", "--dir", str(folder))
+    assert ran.exit_code == 0, ran.output
+    coded = InvoiceCoding.objects.filter(email__source_key__startswith="demo:")
+    assert coded.count() == 3
+
+    set_level("auto")
+    before = table_counts()
+    again = manage("seed_invoice_inbox", "--dir", str(folder))
+    assert again.exit_code == 0, again.output
+    assert [line.split(": ")[1] for line in again.output.splitlines()] == [
+        "already coded"
+    ] * 3
+    assert table_counts() == before
+    assert stored_level() == ["auto"]
 
 
 @pytest.mark.django_db

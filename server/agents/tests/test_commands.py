@@ -43,6 +43,10 @@ AGENT_ROLE_TABLE: dict[str, frozenset[str]] = {
     "mark_email_recorded": frozenset({"admin", "manager", "accountant"}),
     "mark_email_set_aside": frozenset({"admin", "manager", "accountant"}),
     "mark_emails_different": frozenset({"admin", "manager", "accountant"}),
+    # The agents' track record, from docs/specs/a1-agent-track-record.md.
+    "check_invoice_coding": frozenset({"admin", "manager", "accountant"}),
+    "settle_invoice_check": frozenset({"admin", "manager", "accountant"}),
+    "report_invoice_mistake": frozenset({"admin", "manager", "accountant"}),
 }
 
 
@@ -54,11 +58,12 @@ def _agent_commands() -> dict[str, Any]:
     }
 
 
-def test_registry_holds_exactly_the_ten_agent_commands() -> None:
-    """The agents app registers its ten commands and no other, each under
+def test_registry_holds_exactly_the_thirteen_agent_commands() -> None:
+    """The agents app registers its thirteen commands and no other, each under
     its own name and for the roles the spec gives it. None moves money.
     The four that log what an agent did are control commands, which keeps
-    every agent out; the other six are not. The three of the inbox's next
+    every agent out, and so are the three by which a person says how right
+    the invoice agent was; the other six are not. The three of the inbox's next
     step are kept from an agent the other way: each sets
     `agent_may_execute` to false, so an agent may propose one and no
     more."""
@@ -72,6 +77,13 @@ def test_registry_holds_exactly_the_ten_agent_commands() -> None:
     assert "log_questionnaire_draft" in CONTROL_COMMANDS
     assert "log_board_report_draft" in CONTROL_COMMANDS
     assert "log_close_preparation" in CONTROL_COMMANDS
+    for name in (
+        "check_invoice_coding",
+        "settle_invoice_check",
+        "report_invoice_mistake",
+    ):
+        assert name in CONTROL_COMMANDS
+        assert commands[name].agent_may_execute is False
     assert "receive_invoice_email" not in CONTROL_COMMANDS
     assert "receive_lender_questionnaire" not in CONTROL_COMMANDS
     assert "finalize_lender_questionnaire" not in CONTROL_COMMANDS
@@ -85,7 +97,8 @@ def test_registry_holds_exactly_the_ten_agent_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_agent_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the two commands when Django starts,
+    """A new Python process registers the thirteen commands when Django
+    starts,
     with and without TESTING."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
     env["DJANGO_SETTINGS_MODULE"] = "homeagent.settings"
@@ -105,6 +118,7 @@ def test_agent_commands_register_at_start_up(testing: bool) -> None:
         check=True,
     )
     assert done.stdout.split() == [
+        "check_invoice_coding",
         "finalize_lender_questionnaire",
         "log_board_report_draft",
         "log_close_preparation",
@@ -115,6 +129,8 @@ def test_agent_commands_register_at_start_up(testing: bool) -> None:
         "mark_emails_different",
         "receive_invoice_email",
         "receive_lender_questionnaire",
+        "report_invoice_mistake",
+        "settle_invoice_check",
     ]
 
 

@@ -26,7 +26,7 @@ import { amount, type Cell, day, NOTHING, text } from "../csv";
 import { OUTCOME } from "../states";
 import { thingNames } from "../things";
 import { utcTitle } from "../times";
-import { associationText } from "./AuditLog";
+import { associationText, WITHHELD } from "./AuditLog";
 import {
   type CheckRegisterData,
   CLOSING_BALANCE,
@@ -476,7 +476,7 @@ export function auditLogCsv(entries: AuditEntry[]): CsvTable {
       if (time === undefined) {
         throw new RangeError(`not a time: ${entry.occurred_at}`);
       }
-      const { thing } = entry;
+      const thing = entry.withheld ? null : entry.thing;
       return [
         text(time),
         text(entry.actor_label),
@@ -485,7 +485,11 @@ export function auditLogCsv(entries: AuditEntry[]): CsvTable {
         text(entry.command_name),
         text(OUTCOME[entry.outcome].text),
         text(associationText(entry)),
-        textOrNothing(thing === null ? null : thingNames(thing)),
+        // A bill that a person is still to check: the words of the page, and
+        // no value of the thing in any column.
+        textOrNothing(
+          entry.withheld ? WITHHELD : thing === null ? null : thingNames(thing),
+        ),
         textOrNothing(thing?.invoice_number),
         thing === null || thing.amount_cents === null
           ? NOTHING

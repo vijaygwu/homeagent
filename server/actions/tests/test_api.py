@@ -14,6 +14,7 @@ from actions.tests.world import (
     table_counts,
     table_rows,
 )
+from agents.tests.check_rows import one_of_each as one_of_each_of_checks
 from architectural.tests.raw_rows import (
     one_of_each as one_of_each_of_architectural_requests,
 )
@@ -203,6 +204,9 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     # (docs/specs/f1-reserve-fund-planner.md): B is given one, from the
     # month it has closed.
     one_of_each_of_reserve_plans(b.id)
+    # Nor of the three tables of the invoice agent's track record
+    # (docs/specs/a1-agent-track-record.md): B is given one of each.
+    one_of_each_of_checks(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 
@@ -347,6 +351,7 @@ def test_proposals_list_is_scoped_filtered_and_newest_first(
         "proposed_by": {"agent_id": str(world.agent.id), "name": "Alder Agent"},
         "status": "pending",
         "created_at": proposal.created_at.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+        "withheld": False,
     }
     assert len(item["created_at"]) == 27
 

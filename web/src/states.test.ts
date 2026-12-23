@@ -67,6 +67,10 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     recorded_by_hand: ["Recorded by hand", "green"],
     set_aside: ["Set aside", "grey"],
   },
+  // An invoice email picked for a check, whose bill a person is still to enter.
+  invoiceCheck: {
+    to_check: ["To check", "amber"],
+  },
   // A lender questionnaire, on its page and on the Agents page.
   questionnaire: {
     new: ["New", "blue"],
@@ -325,7 +329,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(121);
+  expect(all).toHaveLength(122);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -520,7 +524,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|No liability insurance on file|Insurance expired|License expired|Insurance below what is required|In good standing|Overdue|Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set|Not reviewed|Not given|Not ratified|Not sent|Earlier record)"/;
+    /"(To decide|To check|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|No liability insurance on file|Insurance expired|License expired|Insurance below what is required|In good standing|Overdue|Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set|Not reviewed|Not given|Not ratified|Not sent|Earlier record)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.
@@ -737,6 +741,7 @@ test("the words of a card's counts, of a role and of no name are this file's, an
   expect(Object.keys(STATES)).toEqual([
     "bill",
     "email",
+    "invoiceCheck",
     "questionnaire",
     "answerLabel",
     "answerSource",
@@ -920,7 +925,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(121);
+  expect(ofTheTable).toHaveLength(122);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

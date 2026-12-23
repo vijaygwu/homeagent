@@ -64,7 +64,7 @@ The second set was run because the first was not fully independent. [Why, in ful
 
 ## Seven agents, tested
 
-**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 103 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
+**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 115 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|
@@ -79,6 +79,8 @@ The second set was run because the first was not fully independent. [Why, in ful
 **Read the perfect scores with care.** The invoices share one layout with nine variations, with no duplicates or credit memos. A fixed list of violations would score the same on the drawings, and a template would pass the board reports.
 
 The lender agent failed its first test, at 453 of 500. It passed a second, of which about a fifth repeated questions from the first.
+
+The invoice agent was tested twice, the second time on 500 other emails after one sentence of its instructions was corrected. Both times it had 500 of 500.
 
 No saving of staff time has been measured. [How each agent was tested, with the model and its cost](docs/evals/README.md).
 
@@ -101,6 +103,7 @@ No agent writes to the books directly. It proposes an action, such as recording 
 - **Some things no agent may finish, at any setting**: a lender's answers, a reply to an owner's email, a decision on an ARC request.
 - **The database holds the books' own rules.** Every entry balances within each fund, a closed month takes no entry, and a posted entry is never edited.
 - **Everything is on record**: who or what asked, who approved and what ran.
+- **One proposed bill in five is checked blind**, picked by chance: a person enters the bill from the email before the page shows what the agent wrote, and the page **Track record** counts how often the two were the same. No real bill has been read, so it counts nothing yet.
 
 ## What works today
 
@@ -123,7 +126,7 @@ These run on made-up data, with no model behind them in daily use.
 
 **Next: what the real declarations showed.** Since the trial the checks accept one more wording of approval, always marked unconfirmed, and, for what to hand in and who maintains a part, some titles and plain lists. A sentence with a second number still gives no deadline. No real document has been tried with these changes. The agent still has to tell a rule for one kind of change from a rule for all, which needs a new test. Then a new trial, on declarations it has not seen.
 
-**Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
+**Being built now:** a model to fill a new association's rule sheet, and delinquency letters that stop when a rule or a person says stop.
 
 ## Look closer
 

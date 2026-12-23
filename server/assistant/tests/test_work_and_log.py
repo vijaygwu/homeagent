@@ -30,7 +30,7 @@ pytestmark = pytest.mark.django_db
 
 def _kind(client: Any, **query: Any) -> dict[str, Any]:
     kinds = client.get("/api/work/queue", query).json()["kinds"]
-    assert len(kinds) == 13
+    assert len(kinds) == 14
     (found,) = [kind for kind in kinds if kind["kind"] == "owner_question"]
     held: dict[str, Any] = found
     return held

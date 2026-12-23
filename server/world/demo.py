@@ -151,6 +151,12 @@ And after it `seed_onboarding`
 Commons, which is not the world's, with 82 homes, five documents and an
 amendment, and no owner, no books and no manager. Its documents are not read:
 whoever looks at the demo presses for that. Nothing waits by it.
+And after it `seed_invoice_checks`
+(docs/specs/a1-agent-track-record.md): three more emails of one vendor to
+the first association, which the stand-in codes and which are picked for a
+blind check. Each waits for a person to enter the bill before the agent's
+answer is shown, and the third corrects its own amount, which the stand-in
+does not see. No check is made.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -564,6 +570,14 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # nothing, and where the call is refused it says so and ends well. It
     # takes the folder alone and writes no report.
     DemoStep("seed_reserve_plan"),
+    # Three emails of one vendor to the first association, coded by the
+    # stand-in, which calls nothing, and picked for a blind check: three
+    # proposals whose answer is hidden until a person has entered the bill.
+    # The third corrects its own amount and is read at the first figure. An
+    # email that was taken in is not taken in again and one that has a
+    # coding is not coded again, whatever a visitor has done since. It takes
+    # the folder alone and writes no report.
+    DemoStep("seed_invoice_checks"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

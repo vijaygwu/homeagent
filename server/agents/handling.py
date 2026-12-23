@@ -1,7 +1,7 @@
 """What a person did with an invoice email, and the bill that stands under
 an email's key (docs/specs/i2-a-next-step-in-the-inbox.md).
 
-Four rules, each written here once:
+Five rules, each written here once:
 
 - `bill_key`: the key under which the ledger's own command,
   `record_vendor_invoice`, records the bill a person types from an email.
@@ -12,6 +12,8 @@ Four rules, each written here once:
 - `waits_for_a_person`: whether an email is new or needs a person, which
   the command that sets an email aside asks.
 - `bill_of_email`: whether an email led to a bill, and to which.
+- `agent_key`: the key under which the invoice agent makes its one call for
+  an email, from which its draw is worked out.
 
 This module imports neither `agents/api.py` nor `agents/invoice.py`: the
 commands and the runner both import it, and the first of the two imports
@@ -37,8 +39,8 @@ def person(ctx: CommandContext) -> UUID:
     """The staff member who carries a command of the inbox's next step
     out. Only a person finishes an email or calls two emails different: the
     system actor is refused, as it is where a proposal is decided, and an
-    agent's call never reaches a handler, since each of the three commands
-    sets `agent_may_execute` to false."""
+    agent's call never reaches a handler, since each of the commands that
+    ask this sets `agent_may_execute` to false."""
     if ctx.actor.type != "staff" or ctx.actor.id is None:
         raise CommandDenied
     return ctx.actor.id
@@ -50,6 +52,13 @@ def bill_key(email_id: UUID) -> str:
     nothing a page holds. The reading of one email sends it, and the page
     sends what it was given."""
     return f"invoice-inbox:bill:{email_id}"
+
+
+def agent_key(email_id: UUID) -> str:
+    """The idempotency key of the invoice agent's one call of
+    `record_vendor_invoice` for an email. Whether that call is picked for a
+    blind check is worked out from it (`actions/draw.py`)."""
+    return f"invoice-agent:{email_id}"
 
 
 def bills_under_keys(email_ids: Iterable[UUID]) -> dict[UUID, UUID]:

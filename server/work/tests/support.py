@@ -23,7 +23,7 @@ from ledger.tests.books import Books, new_books
 BOARD = "/api/work/board"
 QUEUE = "/api/work/queue"
 
-# The thirteen kinds, in the order of the spec's table, written out here and
+# The fourteen kinds, in the order of the spec's table, written out here and
 # not imported.
 KINDS = [
     "proposal",
@@ -39,6 +39,7 @@ KINDS = [
     "owner_question",
     "vendor_submission",
     "architectural_request",
+    "bill_to_check",
 ]
 
 # The cash the opening entry gives each of the two cash accounts of
@@ -58,7 +59,7 @@ def board(client: ApiClient, **query: Any) -> dict[str, Any]:
 
 
 def queue(client: ApiClient, **query: Any) -> dict[str, Any]:
-    """The queue, which must answer 200 with the thirteen kinds in order."""
+    """The queue, which must answer 200 with the fourteen kinds in order."""
     response = client.get(QUEUE, query)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
