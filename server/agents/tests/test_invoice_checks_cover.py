@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from django.db import connection, transaction
@@ -978,6 +978,81 @@ def test_the_log_withholds_every_entry_of_a_covered_bill_until_the_check(
             was.payload,
             was.association_id,
         )
+
+
+@pytest.mark.django_db
+def test_an_entry_that_names_no_proposal_and_no_email_stays_in_the_filter(
+    inbox: Inbox, answers: tuple[Answer, Answer]
+) -> None:
+    """protects=criterion 17: the filter by association leaves out what is
+    hidden and nothing else, whatever an entry does not hold;
+    fails_when=while a bill is covered, an entry with no proposal, with no
+    such name in its payload, with a null or a text that is no id under it,
+    or with a payload that is no object, is lost from its association's list,
+    for a command about the reading as for another; one that names the covered
+    bill in one of the ways the rule knows is listed; or the list of what is
+    covered holds a null;
+    no_claim=the entries are written here: a command writes few of them.
+    """
+    client = inbox.world.client("accountant")
+    set_company(inbox.company_id)
+    answer, _ = answers
+    read = read_bill(inbox, email=SILENT, **answer.fields())
+    free = read_bill(inbox, drawn=False)
+    bill, email = str(read.proposal_id), str(read.email_id)
+    association_id = inbox.association_id
+
+    def written(command: str, payload: Any, proposal_id: UUID | None = None) -> str:
+        entry = AuditEntry.objects.create(
+            company_id=inbox.company_id,
+            association_id=association_id,
+            actor_type="system",
+            command_name=command,
+            payload=payload,
+            outcome="executed",
+            proposal_id=proposal_id,
+            request_id=uuid4(),
+        )
+        return str(entry.pk)
+
+    about, other = "log_invoice_coding", "create_person"
+    payloads: list[Any] = [
+        {},
+        {"full_name": "Names Nothing"},
+        {"proposal_id": None, "email_id": None},
+        {"proposal_id": "no id", "email_id": 7},
+        {"proposal_id": str(free.proposal_id), "email_id": str(free.email_id)},
+        ["proposal_id", "email_id"],
+        "text",
+        7,
+    ]
+    kept = {
+        written(command, payload, proposal_id)
+        for command in (about, other)
+        for payload in payloads
+        for proposal_id in (None, free.proposal_id)
+    }
+    # An email's id says something in a command about the reading alone.
+    kept.add(written(other, {"email_id": email}))
+    hidden = {
+        written(other, {}, read.proposal_id),
+        written(other, {"proposal_id": bill}),
+        written(about, {"email_id": email}),
+        written(about, {"email_id": email, "proposal_id": None}),
+    }
+    assert len(kept) == 33 and len(hidden) == 4
+
+    listed = set(_log(inbox, client, association_id=str(association_id)))
+    assert kept <= listed
+    assert not hidden & listed
+    # The list itself says the same as what each page works out in Python.
+    said = checks.covered_entries(AuditEntry.objects.filter(pk__in=kept | hidden))
+    assert {str(entry_id) for entry_id in said} == hidden
+    pairs = checks._covered().values_list("proposal_id", "email_id")
+    assert list(pairs) == [(read.proposal_id, read.email_id)]
+
+    check(inbox, read)
+    assert kept | hidden <= set(_log(inbox, client, association_id=str(association_id)))
 
 
 @pytest.mark.django_db

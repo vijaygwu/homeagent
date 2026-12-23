@@ -34,6 +34,7 @@ from uuid import UUID
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet, TextField
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast
+from django.db.models.lookups import In, IsNull
 
 from actions.models import Agent, Proposal
 from agents import handling
@@ -263,8 +264,9 @@ def covered_emails(email_ids: Iterable[UUID]) -> frozenset[UUID]:
 
 
 def covered_proposals() -> Q:
-    """The same rule as a condition on a proposal."""
-    return Q(Exists(_covered().filter(proposal_id=OuterRef("pk"))))
+    """The same rule as a condition on a proposal, by one list that is worked
+    out once."""
+    return Q(pk__in=_covered().values("proposal_id"))
 
 
 def covered_ids(ids: Iterable[UUID]) -> frozenset[UUID]:
@@ -330,22 +332,26 @@ def entry_is_covered() -> Q:
     """What `covered_entries` says, as a condition on an entry, for a filter
     that must not tell of one. A payload's id is compared as the text the
     action layer stores: an entry whose payload was refused may hold another
-    text, and has no association to be found by."""
+    text, and has no association to be found by.
 
-    def named_in_the_payload(name: str) -> Exists:
-        return Exists(
-            _covered()
-            .annotate(as_text=Cast(name, TextField()))
-            .filter(as_text=KeyTextTransform(name, OuterRef("payload")))
-        )
+    Each part asks for one of a list that is worked out once, and not for a
+    row that is looked for again at every entry: the log is long, and the
+    planner prices the second by its length. A filter turns this condition
+    round, and an entry that names no proposal or no email must then stay:
+    so each part says first that there is a name. No list holds a null."""
+
+    def named_in_the_payload(name: str) -> Q:
+        named = KeyTextTransform(name, "payload")
+        covered = _covered().annotate(as_text=Cast(name, TextField()))
+        return Q(IsNull(named, False)) & Q(In(named, covered.values("as_text")))
 
     return (
-        Q(Exists(_covered().filter(proposal_id=OuterRef("proposal_id"))))
-        | Q(named_in_the_payload("proposal_id"))
-        | Q(
-            named_in_the_payload("email_id"),
-            command_name__in=_ABOUT_THE_READING,
+        Q(
+            proposal_id__isnull=False,
+            proposal_id__in=_covered().values("proposal_id"),
         )
+        | named_in_the_payload("proposal_id")
+        | (Q(command_name__in=_ABOUT_THE_READING) & named_in_the_payload("email_id"))
     )
 
 

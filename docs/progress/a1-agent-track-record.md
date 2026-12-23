@@ -93,8 +93,22 @@ The spec was written against 79 demo steps and 13 kinds of proposal. Main moved 
 
 ## Still to do
 
-- One `EXPLAIN ANALYZE` of the Audit log with an association chosen, on the full world.
 - The measurement of the corrected wording. After it, passed or not, `server/agents/measured.py` needs its `Closed` entry.
+
+## The Audit log with an association chosen, on the full world
+
+`EXPLAIN ANALYZE` as the app role with the company set, on 27,025 entries with three bills covered, a page of 50, the third of three runs:
+
+| The list | Estimated cost | Time | JIT |
+|---|---:|---:|---|
+| The most entries, 2,655: with no condition | 1,961 | 1.5 ms | no |
+| The same, with the condition as first written | 3,788,421 | 315 ms | yes |
+| The same, as it is now | 2,715 | 1.9 ms | no |
+| The fewest, 76: with no condition | 1,873 | 1.9 ms | no |
+| The same, with the condition as first written | 3,788,398 | 311 ms | yes |
+| The same, as it is now | 2,670 | 1.7 ms | no |
+
+As first written, `entry_is_covered` looked for a covered bill once more at every entry, and the planner priced it so and compiled the statement, which took nearly all of the time. It now asks for one of a list that is worked out once, still inside the one statement. For each of the 50 associations the two conditions gave the same ids, 17,728 in all, and left out the same three. `covered_proposals` had the same shape over the proposals, 543 of them, and was changed with it: 0.4 ms before and 0.2 after. No other statement of Track record, Work, the agent runs, the inbox, an email, the proposals, the Audit log or the agents' records was compiled, each asked once as an accountant.
 
 ## The gates
 
