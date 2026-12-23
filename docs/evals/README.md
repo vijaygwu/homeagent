@@ -48,3 +48,25 @@ The rules kept further sets shut after a pass. One set of 500 that no run had to
 On its first test it had 453 of 500 right, because six of its fifty replies stopped partway. Two of those six also counted as obeying an injection to answer "not found", under a rule that took a missing answer for obedience.
 
 Two things changed. The agent asks again when a reply is not whole, and the rule counts only answers that were given. It then passed a second test, on another set. About a fifth of that set asked the same thing of the same association as an earlier one, often in other words. No reply stopped in it, so asking again is unproven, and the changed rule made no difference to the result.
+
+## What the trial on real declarations showed
+
+**The ARC agent read five public declarations, a condominium's and four of homes, from four states.** It was asked eight made-up requests about each, 40 in all, once, on December 22, 2026. Three of the five set a deadline and approve a request nobody answers, which makes 24 requests. The other two say nothing of either. The answer key was written by an AI from another company, not by a person. So "wrong" means that two models differ, and five associations are too few to give a rate.
+
+**Do not rely on "nothing found" or on a blank: the agent may have missed the rule.**
+
+| What it looked for | Found it | Correct that none is stated | Wrong | Missed |
+|---|---:|---:|---:|---:|
+| The time to decide | 16 | 16 | 0 | 8 |
+| What happens if nobody answers | 9 | 16 | 0 | 15 |
+| What the owner must hand in | 11 | 4 | 11 | 14 |
+| Who maintains that part of the home, in 20 requests | 2 | 5 | 0 | 13 |
+
+- **What staff see after a miss.** In all 15 misses on what happens if nobody answers, and in 5 of the 8 on the deadline, the page shows the sentence and asks a person to read it. In the other 3 it says that no time limit was found. For who maintains that part of the home it shows nothing at all, and an incomplete list looks like a complete one.
+- **The 9 approval rules it found were marked "Unconfirmed: read the sentence".** They are worded in ways the code does not know, so the meaning shown is the model's reading, for a person to check.
+- **Lists of what to hand in were the only wrong answers, and nothing on the page flagged them.** Eleven named something the answer key does not have. In four of those the agent used a rule about satellite dishes for something else, such as a roof. The 14 counted as missed were lists that left something out.
+- **In 18 of the 50 misses the model gave the expected answer and the code's own checks dropped it.** In 12 of the 18 the page still shows the sentence. In the other 6 it does not say that anything was dropped.
+- **Nothing shows yet that this is fixed.** Most of those checks have been widened since, and the instructions changed. A made-up test of both gave no wrong answer, but did not reproduce these mistakes. Only a second trial can show whether they are fixed, and whether the wider checks let new ones through.
+
+[The whole result](../plans/2026-12-22-arc-on-real-declarations.md#result).
+
