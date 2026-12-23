@@ -1,6 +1,6 @@
 # A first import: documents, homes and vendors from files a company can export
 
-Status: a draft for the founder, written on 2026-12-22. Nothing of it is approved to be built.
+Status: approved by the founder on 2026-12-22, all six questions as recommended, to be built with made-up files alone. Order: the ARC agent's fixes, the track record, this, then the past-due letters. Taking in real data is not approved.
 
 ## In one page
 
@@ -75,7 +75,7 @@ None of this is built, and each needs the founder:
 4. Knowing what goes to the model's maker, under which terms. For the ARC agent that is the documents and the request.
 5. An outside security check.
 
-## Questions for the founder
+## Questions for the founder (all answered yes on 2026-12-22)
 
 1. Documents first, then homes, then vendors? I recommend yes.
 2. A PDF library and a process of its own to read files from outside, with a security review? I recommend yes; without it, build 1 cannot be done.
