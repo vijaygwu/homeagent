@@ -33,10 +33,21 @@ Both reviews of 2026-12-23 blocked. The security review found the lock to hold, 
 15. **One sign that was not read names its page.** The founder approved 1 in 50. The security review showed that a fine or a number of days could go within that, so this is stricter. Signs with no width, and those that turn a line's direction, count too.
 16. **In doubt a line stays.** A line with money, days, a date, or a word such as "Section 4" is never proposed as repeated, also where it is the same on every page. So "Recorded May 3, 2019" as a footer stays, for the person to take out. The review asked for this only of lines whose number changes. A line with over ten numbers is proposed only where it is the same on each page.
 17. **A cut drawing is told by the unpacker's own end.** `pypdf` keeps what it could unpack and says nothing. The child wraps two functions of `pypdf`, one of them private, so a new version of it can break this; the tests with a cut file then fail. LZW has an end that cannot be told, so each page that uses it is named.
-18. **One PDF at a time in a container**, by a lock on a file of the source, to which nothing is written. The next one is refused and does not wait.
+18. **One PDF at a time**, by a lock on a file of the source, to which nothing is written. All who share that file share the lock: on the laptop every container that mounts the repository, and elsewhere the workers of one container. The next one is refused and does not wait.
 19. **A slow upload is ended by closing the reading half of its connection**, which leaves the other half for the answer. The connection is gunicorn's own, given in the request. Where a server gives none, the limit is looked at between two parts only.
 20. **The upload is outside Django's transaction for a request.** The sign-in and the question whether the association is this company's each have a transaction of their own, which ends before the first byte is taken. `server/tenancy` was not touched.
 21. **A line that goes on is asked about, in a pasted text too** (`_unfinished_above` in `splitting.py`). A number written "4.2", "5." or "Section 5" is asked about only under a comma or a connecting word, since rules are often written with no full stop and each would ask.
+
+## After the second look
+
+22. **A letter that a font of the file's own names nowhere is told of.** It is guessed at by the standard's letters. The security review showed "250" read as three other signs with no word. A font that every reader has, as plain Helvetica, is left alone. A font whose named encoding is wrong is still believed.
+23. **Words drawn after their line name their page**, by where each run is drawn. Of 12 ordinary documents that Chromium printed, two are named so, a form's number and two signature blocks side by side, and in both the words are out of order; of the 303 made-up documents none is. The first try named every page of Chromium's whose header has two halves, since it draws the right one first; so a run drawn backwards on its own line counts only close to what follows it.
+24. **Two columns of four lines are named so too**, when one is drawn after the other. A test that stood before held that such a page has no mark; it holds now that it has this one and is not said to hold columns. To pass such pages by would also pass by four values in a form that stand below each other.
+25. **An empty line or a page's number is looked past only for a comma or a connecting word.** Else each rule with no full stop and an empty line below it would ask. A header is not looked past, since the splitter is given a text and no pages.
+26. **The page groups lines that repeat as the server found them**, each by the kind that stands on the most pages, and counts a page once.
+27. **One press answers for every line that waits**, and each of them is listed above it. It is not offered for more than 200 answers, which is what the server takes and more than a document can hold.
+
+What the reviews asked to have said and not built: one person can keep the reading of PDFs busy, and what has to be done before a customer's copy. It is in the spec, "What this isolation does not give".
 
 ## What it costs, and what remains
 
