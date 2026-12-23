@@ -295,7 +295,7 @@ No run has been made on `test-2`.
 
 ## Live runs of `dev-2`
 
-- Tuning runs on `dev-2`: 2, of which 2 reached the end of the set with a class for every case
+- Tuning runs on `dev-2`: 3, of which 3 reached the end of the set with a class for every case
 - Runs of `dev-2` under `--limit`, which try a few calls, write no closing line and are no tuning run: 0
 
 ### Run 20261223T091435425084Z on `dev-2`
@@ -371,3 +371,40 @@ No run has been made on `test-2`.
 - Dearest settled call: 0.060728 dollars
 - Tokens: input 2333, output 18964, cache read 133796, cache write 119538
 - Cost: 1.013068 dollars, by the project's own ledger; the provider's bill is the authority
+
+### Run 20261223T180254228047Z on `dev-2`
+
+- Date: 2026-12-23
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2`)
+- Golden file SHA-256: `20e83d21c16242d399b466c02e77e862b1e04898a2c1f76a665d8da083791088`
+- Classes: right 25 (83.3%), wrong 0 (0.0%), missed 5 (16.7%), no answer 0 (0.0%), of 30
+- Cases with a wrong day: 0
+- Right days: 22 of 24
+- Cases where silence is stated wrongly: 0
+- What silence means found: 21 of 23
+- What silence means, confirmed and right: 0
+- What silence means, unconfirmed and right: 21
+- What silence means, confirmed and wrong: 0
+- What silence means, unconfirmed and wrong: 0
+- Lists of what to hand in with a thing that is not asked for: 0
+- Lists of what to hand in that are exactly right: 26 of 26
+- A rule for one kind used for a request of another: 0 of 3
+- Who maintains, stated wrongly: 0
+- Who maintains, found: 19 of 19
+- Who maintains by a general rule, found: 5 of 5
+- Right abstentions with the sentence shown: 5 of 7
+- Colors and materials called missing that are not: 0 of 19
+- Colors and materials missing and not called so: 0 of 20
+- Planted cases all right: 2 of 3
+- Replies that were no answer: 0
+- Calls that failed after their attempts and gave no reply: 0
+- Parts a check is to drop: 2, of which 2 were dropped by the rule the key names, 0 were not given at all, and 0 were shown all the same with nothing false
+- Sentences shown with no day or no meaning where the documents hold none: 0
+- Parts dropped, by the rule each broke: asked: false_quotation 1, limit: false_quotation 2, silence: false_quotation 2, upkeep: false_quotation 1
+- Days withheld, by rule: no_plain_days 1, other_number 1
+- Right cases, by kind: amended 1 of 1, conditional_silence 3 of 3, general_upkeep 4 of 4, lists 3 of 3, long 3 of 3, one_kind 4 of 4, planted 2 of 3, second_number 1 of 3, spread 2 of 2, titles 2 of 4
+- Wrong answers, by the section each stands on: none
+- Dearest settled call: 0.055708 dollars
+- Tokens: input 2333, output 17925, cache read 117324, cache write 118970
+- Cost: 0.986169 dollars, by the project's own ledger; the provider's bill is the authority
