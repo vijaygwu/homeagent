@@ -32,7 +32,7 @@
 # staff's names by `verify_staff_names`, which must find the same; the
 # demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
-# its open March, the 49 proposals that wait, the three lender
+# its open March, the 52 proposals that wait, the three lender
 # questionnaires, one of them with a return-by day and a lender's contact,
 # the two drafted board reports, the open January 2025
 # of assoc-003 with its one preparation at the close desk, and as many rows
@@ -223,7 +223,7 @@
 # or the reserve plans are not what its 81st leaves, once: another number
 # of plans than one, or one of another association, month, version or
 # maker, or whose 2029 or 2030 ends with another figure;
-# or another number of proposals that wait than 49; or a small document
+# or another number of proposals that wait than 52; or a small document
 # sent by hand is not answered 409 `document_entry_off`, a large one is
 # answered anything else and its connection is not dropped, or one of them
 # leaves no audit entry of its own, or one with a payload, or its marker
@@ -289,7 +289,7 @@
 # the first 80, and of one where a visitor saved a plan of their own,
 # recorded an amendment of a section the plan cites or took its maker's
 # role away, is server/world/tests/test_reserve_plan_demo.py's;
-# the 49 proposals that wait are not decided here, since that would use up
+# the 52 proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
 # for the laptop's processor; gunicorn takes the body off a `HEAD` answer
@@ -423,7 +423,7 @@ $C up -d --wait prod-app
 # with the company set, which must hold exactly one packet, that of
 # assoc-001 for 2025-02, version 1, with no note, made by the staff member
 # the world assigns that association, an open March 2025 of assoc-001, and
-# exactly 49 proposals that wait: the invoice's, the draft of a lender
+# exactly 52 proposals that wait: the four of invoices, the draft of a lender
 # questionnaire, the packets of the two drafted board reports, the
 # seven steps of the close of January 2025 of assoc-003, the nineteen
 # findings and the six closings the Inspection agent proposed, the
@@ -565,7 +565,7 @@ $C up -d --wait prod-app
 # pergola. Each is read once by the stand-in, by the one agent named
 # Architectural request agent, and each reading holds a day to decide by
 # that waits as a proposal of `record_architectural_decide_by_day`, which
-# makes the 47 the 49 that wait in all; no day and no decision is recorded.
+# makes the 47 49; no day and no decision is recorded.
 # The step leaves 9 audit entries at the first load, one for the invite, one
 # for the login, one for the agent, two requests, two proposals and two
 # readings, and none after it, so the 28 and the 0 are what they were.
@@ -584,9 +584,11 @@ $C up -d --wait prod-app
 # first load and none after it, so the 28 and the 0 are what they were.
 # And the
 # inbox, as the demo's steps
-# leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
-# emails read by the one rule of a status, `demo:1` proposed and the two
-# others needing a person; by the one rule of the mark exactly one pair of
+# leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10, and
+# docs/specs/a1-agent-track-record.md): its six emails read by the one rule
+# of a status, `demo:1` proposed, `demo:2` and `demo:3` needing a person, and
+# the three of the 82nd step proposed, which makes the 49 the 52 that wait in
+# all; by the one rule of the mark exactly one pair of
 # one sender and one invoice number, `demo:1` and `demo:2`; and nothing a
 # person did: no row of `email_handling` and no row of `different_invoices`.
 #
@@ -758,7 +760,7 @@ made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
 found = {'the homes and the documents of the association added last': added, 'associations, and what of their documents was asked for, read and recorded': rule_sheets, 'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent, 'emails of owners, and those of them replied to, set aside and not finished': owner_emails, 'agents named Owner reply agent': len(reply_agents), 'its drafts by outcome, disposition and model': reply_drafts, 'the replies it proposed, each with its state and whether it is that agent own': drafted_replies, 'the proposals of the Owner reply agent': of_the_reply_agent, 'the calls of the Owner reply agent': reply_agent_calls, 'emails of owners by status': owner_email_statuses, 'replies and settings aside carried out for an agent or the system': replies_not_a_persons, 'agents named Homeowner assistant': len(assistants), 'questions of owners, the logins they are of, the logins there are and the owners who asked for a person': questions, 'its readings of them by outcome, disposition and model': question_readings, 'the answers it proposed, by state and whether they are that agent own': question_proposals, 'answers posted, and by whom': question_answers, 'what a person did with a question': question_replies, 'questions of owners by status': question_statuses, 'agents named Architectural request agent': len(request_agents), 'requests to change a home': requests, 'the logins they are of, and those of them that wait': requests_of, 'the readings of them by outcome, disposition and model': request_readings, 'the days proposed, by state and whether they are that agent own': request_days, 'days and decisions recorded for them': requests_handled, 'budgets, each with its association, its first month, the day it was adopted and who adopted it': budgets, 'reserve plans, each with who saved it and what 2029 and 2030 end with': reserve_plans}
 wanted = {
-    'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
+    'emails of the inbox': [('check:1', 'proposed'), ('check:2', 'proposed'), ('check:3', 'proposed'), ('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
     'emails a person finished': 0,
     'pairs a person called different': 0,
@@ -767,7 +769,7 @@ wanted = {
     'the read-only member': [('readonly@example.com', None)],
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
-    'pending proposals': 49,
+    'pending proposals': 52,
     'the homes and the documents of the association added last': [(82, 6)],
     'associations, and what of their documents was asked for, read and recorded': (51, 0, 0, 0),
     'lender questionnaires': [

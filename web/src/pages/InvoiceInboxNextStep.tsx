@@ -130,20 +130,27 @@ const NOT_FINISHED: readonly Status[] = ["new", "proposed", "needs_person"];
 /** How a command request ended. */
 export type Answer =
   | { kind: "executed" }
-  | { kind: "refused"; status: number; errorCode: string | undefined }
+  | {
+      kind: "refused";
+      status: number;
+      errorCode: string | undefined;
+      /** The server's own text, which names the place where a command could
+       * not be read. No page prints it. */
+      detail?: string;
+    }
   // No answer came: the connection failed or timed out, so the command may
   // or may not have been carried out.
   | { kind: "unknown" };
 
 type Sent = {
   data?: unknown;
-  error?: { error_code?: string };
+  error?: { error_code?: string; detail?: string };
   response: Response;
 };
 
 /** One request of a command, as an answer. A replayed call is answered as
  * one that was carried out. */
-async function answerOf(request: Promise<Sent>): Promise<Answer> {
+export async function answerOf(request: Promise<Sent>): Promise<Answer> {
   try {
     const { data, error, response } = await request;
     return data
@@ -152,6 +159,7 @@ async function answerOf(request: Promise<Sent>): Promise<Answer> {
           kind: "refused",
           status: response.status,
           errorCode: error?.error_code,
+          detail: error?.detail,
         };
   } catch {
     return { kind: "unknown" };
@@ -287,7 +295,9 @@ function MarkText({
 }: {
   other: Other;
   to: string;
-  bill?: Bill | null;
+  /** The bill the other led to, null for none, or "covered" while it is not
+   * said whether there is one. A row of the list never says it. */
+  bill?: Bill | null | "covered";
 }) {
   return (
     <>
@@ -295,7 +305,9 @@ function MarkText({
       as{" "}
       <Link to={to}>{other.subject === "" ? NO_SUBJECT : other.subject}</Link>,
       received {dayInWords(other.received_date)}, {EMAIL[other.status].text}.
-      {bill !== null && bill !== undefined && (
+      {bill === "covered" &&
+        " If it led to a bill, that is shown after the check."}
+      {bill !== null && bill !== undefined && bill !== "covered" && (
         <>
           {" "}
           It led to a bill: {bill.vendor.name} · {bill.invoice_number} ·{" "}
@@ -352,12 +364,24 @@ function FormMarks({
           <MarkText
             other={detail.email}
             to={pathOf(detail.email.id)}
-            bill={detail.bill}
+            bill={billOf(email, detail.bill)}
           />
         </p>
       ))}
     </div>
   );
+}
+
+/** The bill the other email of a possible duplicate led to, as the mark
+ * says it. While a person is still to check this email the server sends none
+ * (docs/specs/a1-agent-track-record.md), since two emails of one invoice hold
+ * one amount, and the mark says so of every such email alike, whether or not
+ * there is a bill. */
+function billOf(
+  email: EmailDetail,
+  bill: Bill | null,
+): Bill | null | "covered" {
+  return email.to_check ? "covered" : bill;
 }
 
 function noteClass(email: EmailDetail): string {
@@ -509,7 +533,7 @@ export function OpenMarks({
               <MarkText
                 other={other}
                 to={pathOf(other.id)}
-                bill={detail.bill}
+                bill={billOf(email, detail.bill)}
               />
             </p>
             {user !== null &&
@@ -662,7 +686,7 @@ export function Handled({
 
 /** Whether the component that asks is still drawn: nothing is sent, and
  * nothing is written, after a page is left. */
-function useAlive(): RefObject<boolean> {
+export function useAlive(): RefObject<boolean> {
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -931,6 +955,10 @@ type WaitingProps = {
   onDone: () => void;
   /** Puts the keyboard's place on "Set aside". */
   onCancelled: () => void;
+  /** Whether "Set aside" is offered beside the recording. It is not for an
+   * email whose proposal was rejected: that one is decided, and only its
+   * bill may still be recorded. */
+  maySetAside?: boolean;
 };
 
 /**
@@ -947,6 +975,7 @@ export function Waiting({
   onRefresh,
   onDone,
   onCancelled,
+  maySetAside = true,
 }: WaitingProps) {
   const queryClient = useQueryClient();
   const [settingAside, setSettingAside] = useState(false);
@@ -1095,18 +1124,20 @@ export function Waiting({
           >
             Record the bill by hand
           </button>
-          <button
-            type="button"
-            className="quiet"
-            ref={setAsideButton}
-            disabled={blocked}
-            onClick={() => {
-              setMessage(null);
-              setSettingAside(true);
-            }}
-          >
-            Set aside
-          </button>
+          {maySetAside && (
+            <button
+              type="button"
+              className="quiet"
+              ref={setAsideButton}
+              disabled={blocked}
+              onClick={() => {
+                setMessage(null);
+                setSettingAside(true);
+              }}
+            >
+              Set aside
+            </button>
+          )}
         </div>
       )}
       {message !== null && (
@@ -1129,8 +1160,25 @@ export function Waiting({
  * with the pane left to show what the email then offers. */
 export type Closed = "cancelled" | "recorded" | "settled";
 
+/** What the form holds when it opens after a check that found the agent's
+ * answer wrong: what the person entered a minute before, and nothing else
+ * (docs/specs/a1-agent-track-record.md, an exception to the rule that the
+ * form starts empty). The description is never among it. */
+export type StartValues = {
+  associationId: string;
+  vendorId: string;
+  number: string;
+  date: string;
+  amount: string;
+  fundCode: string;
+  accountId: string;
+};
+
 type RecordFormProps = {
   email: EmailDetail;
+  /** What a person entered in the check of this email, or null: the form
+   * then starts empty. */
+  start?: StartValues | null;
   user: StaffUser;
   pathOf: (id: string) => string;
   onRefresh: () => Promise<EmailDetail | null | undefined>;
@@ -1142,7 +1190,9 @@ type RecordFormProps = {
 /**
  * The form behind "Record the bill by hand". It stands in a card of its
  * own beside the email, in the place of the list, so that each field is
- * checked by looking across. Every field is empty when it opens. Beside
+ * checked by looking across. Every field is empty when it opens, but after
+ * a check that found the agent's answer wrong: it then holds what the
+ * person entered in that check, and never a word of the agent's. Beside
  * the vendor a person chooses, the vendor's standing on the reader's own
  * day stands as a mark, which warns and blocks nothing.
  *
@@ -1157,27 +1207,32 @@ type RecordFormProps = {
  */
 export function RecordForm({
   email,
+  start = null,
   user,
   pathOf,
   onRefresh,
   onClose,
 }: RecordFormProps) {
   const queryClient = useQueryClient();
-  const [associationId, setAssociationId] = useState("");
-  const [vendorId, setVendorId] = useState("");
-  const [number, setNumber] = useState("");
-  const [date, setDate] = useState("");
+  const [associationId, setAssociationId] = useState(
+    start?.associationId ?? "",
+  );
+  const [vendorId, setVendorId] = useState(start?.vendorId ?? "");
+  const [number, setNumber] = useState(start?.number ?? "");
+  const [date, setDate] = useState(start?.date ?? "");
   // The day the bill is due, or empty: an empty field sends no third
   // command, and the bill then has the default terms.
   const [due, setDue] = useState("");
-  const [amount, setAmount] = useState("");
-  const [fundCode, setFundCode] = useState("");
-  const [accountId, setAccountId] = useState("");
+  const [amount, setAmount] = useState(start?.amount ?? "");
+  const [fundCode, setFundCode] = useState(start?.fundCode ?? "");
+  const [accountId, setAccountId] = useState(start?.accountId ?? "");
   const [description, setDescription] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stale, setStale] = useState(false);
   const first = useRef<HTMLSelectElement>(null);
+  const last = useRef<HTMLInputElement>(null);
+  const filled = start !== null;
   const markId = useId();
   const dueNoteId = useId();
   const alive = useAlive();
@@ -1205,12 +1260,13 @@ export function RecordForm({
   });
   const loaded = options.data !== undefined;
 
-  // The keyboard's place goes to the first field when the form stands.
+  // The keyboard's place goes to the first field when the form stands, and
+  // to the one field that is still empty where the others are filled.
   useEffect(() => {
     if (loaded) {
-      first.current?.focus();
+      (filled ? last : first).current?.focus();
     }
-  }, [loaded]);
+  }, [loaded, filled]);
 
   const association = options.data?.associations.find(
     (entry) => entry.id === associationId,
@@ -1420,6 +1476,11 @@ export function RecordForm({
       {/* The fields one under the other, and under them what the form
           says and its two buttons, in one column. */}
       <div className="bill-fields">
+        {filled && (
+          <p className="field-note">
+            Filled with what was entered in the check. Add the description.
+          </p>
+        )}
         {options.isPending && <p className="status">Loading the form…</p>}
         {options.isError && (
           <p className="error" role="alert">
@@ -1562,6 +1623,7 @@ export function RecordForm({
               <label>
                 Description
                 <input
+                  ref={last}
                   type="text"
                   required
                   maxLength={200}
@@ -1585,7 +1647,7 @@ export function RecordForm({
           {options.data !== undefined &&
             options.data.associations.length > 0 && (
               <button type="submit" className="primary" disabled={blocked}>
-                Record bill
+                {filled ? "Record the bill" : "Record bill"}
               </button>
             )}
           <button

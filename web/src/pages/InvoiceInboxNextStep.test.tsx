@@ -196,6 +196,7 @@ function email(
     association: null,
     vendor: null,
     amount_cents: null,
+    to_check: false,
     reason: null,
     possible_duplicates: [],
     ...given,
@@ -290,6 +291,12 @@ function detail(item: Email, given: Partial<Detail> = {}): Detail {
     handling: null,
     unlinked_bill: null,
     duplicate_details: [],
+    to_check: false,
+    check_state: null,
+    check: null,
+    mistake: null,
+    can_report_mistake: false,
+    books_differ: null,
     ...given,
   };
 }
@@ -533,7 +540,7 @@ test("an opened email offers what its status and the person's role allow", async
     ["needs a person", detail(HANDED), waiting],
     ["to decide", detail(PROPOSED), ["Approve", "Reject"]],
     ["approved", detail(email(4, "approved")), []],
-    ["rejected", detail(email(5, "rejected")), []],
+    ["rejected", detail(email(5, "rejected")), ["Record the bill by hand"]],
     [
       "recorded by hand",
       detail(email(6, "recorded_by_hand"), {

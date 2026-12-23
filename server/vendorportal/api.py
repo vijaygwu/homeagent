@@ -37,6 +37,7 @@ from pydantic_core import PydanticCustomError
 from accounts.api import CompanyOut, ErrorOut
 from accounts.auth import StaffRequest, StaffSessionAuth
 from actions.registry import ADMIN_MANAGER, IsoDate
+from agents import checks
 from agents.models import InvoiceCoding
 
 # A staff member's label is read through this module at the time a reading
@@ -741,7 +742,8 @@ class VendorSubmissionDetailOut(VendorSubmissionOut):
     # The newest submission of the same vendor and number sent after it.
     sent_again_as: UUID | None
     bill: VendorSubmissionBillOut | None
-    # The email whose waiting proposal is of the same vendor and number.
+    # The email whose waiting proposal is of the same vendor and number. Null
+    # while that email waits for a blind check.
     proposed_email_id: UUID | None
     # The key the bill of this submission is recorded under.
     bill_key: str
@@ -842,8 +844,11 @@ def vendor_submission(
     labels = audit_api.staff_labels(
         [] if returned is None else [returned.staff_user_id]
     )
+    # An email whose answer is hidden until a person has checked it is not
+    # named: that it has this vendor and this number is two parts of it.
     proposed_email_id = (
-        InvoiceCoding.objects.filter(
+        checks.without_covered(InvoiceCoding.objects.all())
+        .filter(
             proposal__status="pending",
             proposal__command_name=submissions.RECORD_COMMAND,
             proposal__payload__vendor_id=str(row.vendor_id),

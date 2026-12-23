@@ -618,17 +618,18 @@ def test_invoice_agent_unchanged() -> None:
         hashlib.sha256(INSTRUCTIONS_V2.encode("utf-8")).hexdigest()
         == "ae19109e607dfec867b1b699b4fcd68e1f1e1101c65da0fb1f1401106fbad6c7"
     )
-    assert list(PROMPTS) == ["v1", "v2"]
+    assert list(PROMPTS) == ["v1", "v2", "v3"]
     assert model_module.CURRENT_PROMPT is PROMPTS["v2"]
     assert (model_module.MAX_TOKENS, model_module.TIMEOUT_SECONDS) == (4_000, 120.0)
-    # Its two tracked records, as they were on `main` when this piece was
-    # cut from it: unchanged by a byte.
+    # Its two tracked records, as they were on `main` when this piece was cut
+    # from it, but for four words in the heading of the page: "of the version
+    # in use".
     tracked = repository_files()
     assert hashlib.sha256(tracked.runs_record.read_bytes()).hexdigest() == (
         "6d80b97a7646af286f2d15dc8d563678781b4662ef0bc60304584c46d23048f6"
     )
     assert hashlib.sha256(tracked.runs_document.read_bytes()).hexdigest() == (
-        "41dc40b4df541a5e4411caad7afee107e7379b83eb07e36446420152de327269"
+        "1ac5934119111fbf28ee89adc1b4659818b5e21f573e43e9b036f452269586a9"
     )
     # This agent's records are files of their own, beside them.
     assert tracked.lender_runs_record.name == "lender-agent-runs.jsonl"

@@ -56,11 +56,11 @@ const ASKS =
 // command: they may name the owner's page, which their home links to.
 const DRAWN = /^zz-/;
 
-// protects=every other browser file meets a company in which no owner has asked to change a home: none that reaches the real server names the owner's page, the button that sends, a class of the staff's pane or either command a person sends; none but this one names the fourth association or its manager; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after its own script, which stands directly after the vendors' invoices' run, and directly before the run of the insurance a vendor must carry, after which the inbox's stays the last browser run but the onboarding's;
+// protects=every other browser file meets a company in which no owner has asked to change a home: none that reaches the real server names the owner's page, the button that sends, a class of the staff's pane or either command a person sends; none but this one names the fourth association or its manager; and this piece's file runs alone, by a config that changes the folder and nothing else, once, directly after its own script, which stands directly after the vendors' invoices' run, and directly before the run of the insurance a vendor must carry, after which the inbox's stays the last browser run but that of the checks of the agent's bills and the onboarding's;
 // fails_when=a browser file of another folder names one of them; the folder holds another file or none; the file no longer works in `assoc-004`, decides the two seeded requests before it invites anyone, records a proposed day and two days by hand, fills in what to ask for, or corrects a decision; the config sets anything but `testDir`; or `make check` runs the file twice, never, or in another place;
 // no_claim=the files are read as text: a press written another way would not be seen, and a file whose name begins `zz-` is passed over for the owner's page alone. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of the architectural requests runs alone, after the vendors' invoices' and before the inbox's", () => {
-  expect(others()).toHaveLength(12);
+  expect(others()).toHaveLength(13);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       const text = read(`${folder}/${name}`);
@@ -122,14 +122,14 @@ test("the browser file of the architectural requests runs alone, after the vendo
   );
   expect(lines[place + 1]).toBe(`${RUN_WITH} playwright.insurance.config.ts`);
   expect(lines[place + 2]).toBe(`${RUN_WITH} playwright.inbox.config.ts`);
-  // Thirteen runs of the browser in all, and this file's is the tenth.
+  // Fourteen runs of the browser in all, and this file's is the tenth.
   const runs = lines.filter((line) => line.includes("--profile e2e"));
-  expect(runs).toHaveLength(13);
+  expect(runs).toHaveLength(14);
   expect(runs.indexOf(run)).toBe(9);
 });
 
-// protects=the four photographs of this file are numbered `126` to `129`, after every other browser file's but the two of the insurance a vendor must carry, which runs after it, and the two of the reserve plans, and the file holds a run to its list;
-// fails_when=the file names another photograph than the four or one twice, no longer holds what a run took to its list, or another browser file names one numbered 126 or above other than 130 to 133;
+// protects=the four photographs of this file are numbered `126` to `129`, after every other browser file's but the two of the insurance a vendor must carry, which runs after it, the two of the reserve plans and the two of the checks of the agent's bills, and the file holds a run to its list;
+// fails_when=the file names another photograph than the four or one twice, no longer holds what a run took to its list, or another browser file names one numbered 126 or above other than 130 to 135;
 // no_claim=what a photograph shows is judged by eye.
 test("the browser file of the architectural requests names its four photographs", () => {
   const own = read(OWN);
@@ -152,10 +152,10 @@ test("the browser file of the architectural requests names its four photographs"
       .map((found) => Number(found[1])),
   );
   // The file of the insurance a vendor must carry runs after this one and
-  // has the two after these, and the reserve plans' file, held by its own
-  // test, has the last two.
+  // has the two after these, the reserve plans' file, held by its own test,
+  // the two after them, and the checks of the agent's bills the last two.
   expect(elsewhere.filter((number) => number > 125).sort()).toEqual([
-    130, 131, 132, 133,
+    130, 131, 132, 133, 134, 135,
   ]);
   expect(elsewhere).toContain(125);
 });

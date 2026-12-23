@@ -159,7 +159,7 @@ def test_a_review_is_no_kind_of_work() -> None:
     """protects=R1-5: "Not reviewed" is plain words and no kind of work:
     the kinds of work are the seven they were, the inspections' two, the
     owners' emails' one, the owners' questions' one, the vendors' invoices'
-    one and the architectural requests' one;
+    one, the architectural requests' one and the bills to check's one;
     fails_when=`KINDS` of server/work/items.py gains, loses or reorders a
     kind, or that module imports `signoffs` or names one of the four
     tables or models, as it would to count what is not reviewed, not given
@@ -181,6 +181,7 @@ def test_a_review_is_no_kind_of_work() -> None:
         "owner_question",
         "vendor_submission",
         "architectural_request",
+        "bill_to_check",
     )
     source = Path(work.items.__file__).read_text(encoding="utf-8")
     for module in _imports(source):

@@ -56,7 +56,7 @@ const DRAWN = /^zz-/;
 // fails_when=a browser file of another folder that reaches the server names the demo's association, a button or a command of this piece; the folder holds another file or none; the file no longer reads Quillmere Commons, confirms a group, settles the contradiction, changes a value, looks for what waits on Work, or adds an association and two documents of which one has a wrong number, or runs at one size alone; it takes a photograph; the config sets anything but `testDir`; or `make check` runs the script or the file twice, never, or in another place;
 // no_claim=the files are read as text: a press written another way would not be seen, and a file whose name begins `zz-` is passed over. That Playwright runs what the file says is `make check`'s own run.
 test("the browser file of onboarding runs alone and last, directly after its script", () => {
-  expect(others()).toHaveLength(12);
+  expect(others()).toHaveLength(13);
   for (const folder of others()) {
     for (const name of files.readdirSync(`${WEB}/${folder}`)) {
       if (!DRAWN.test(name)) {
@@ -100,7 +100,11 @@ test("the browser file of onboarding runs alone and last, directly after its scr
   const script = "scripts/check_onboarding.sh";
   expect(lines.filter((line) => line === run)).toHaveLength(1);
   expect(lines.filter((line) => line === script)).toHaveLength(1);
-  expect(lines.slice(-3)).toEqual(["scripts/check_return_by.sh", script, run]);
+  expect(lines.slice(-3)).toEqual([
+    `${RUN_WITH} playwright.invoice-checks.config.ts`,
+    script,
+    run,
+  ]);
 });
 
 // protects=`make check-prod` compares what each name was read as: this piece's counts once took the name of the answer sheets' count, and the check could then never pass;

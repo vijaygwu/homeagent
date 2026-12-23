@@ -78,7 +78,7 @@ from world.tests.test_load_demo import expected_steps
 # more kinds (docs/specs/m4-7-3-three-more-kinds.md). Written out here,
 # not taken from the code.
 BEFORE = 71
-ALL = 81
+ALL = 82
 # What a load here is handed so that it stops at this piece's step, the
 # 72nd: the four after it are another piece's.
 THROUGH = ("--steps", "72")
@@ -378,7 +378,7 @@ def test_the_step_is_the_demos_72nd() -> None:
     """protects=criterion 11: `load_demo` holds the step as its 72nd, after
     every step a hosted copy holds, so that a copy that holds what the
     first 71 steps loaded gains the second budget at its next load;
-    fails_when=the list holds another number of steps than 81, the step is
+    fails_when=the list holds another number of steps than 82, the step is
     missing, stands twice or anywhere but 72nd, another step stands 72nd,
     it is given anything but the folder, writes a report or is handed
     `--expect-replay`, one of the 71 before it is changed, moved or
@@ -866,7 +866,7 @@ def test_the_demo_gains_the_second_budget_once_and_leaves_a_visitors_budget(
     through the step on that database, under `--expect-replay`, exits
     other than 0, gains other audit entries than 29, the 28 matchings and
     1 `adopt_budget` carried out as the system actor, does not name the
-    step as the 72nd of 81 in its last line but one, leaves `assoc-002`
+    step as the 72nd of 82 in its last line but one, leaves `assoc-002`
     with other budgets than those of 2025 and 2026, the later one not
     the world's, or `assoc-001` or `assoc-003` with another than the one
     of 2025; the load after that, under `--expect-replay` and

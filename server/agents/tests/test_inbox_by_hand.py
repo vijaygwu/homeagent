@@ -808,7 +808,7 @@ def _imports(path: Path) -> set[str]:
 
 def _command_files() -> list[Path]:
     files = sorted(Path(agents.commands.__file__).parent.glob("*.py"))
-    assert len(files) == 11, files
+    assert len(files) == 14, files
     return files
 
 

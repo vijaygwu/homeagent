@@ -13,6 +13,9 @@ earlier run or inspection touched, and the set is marked spent in the
 tracked record before the run does anything else with it. A run is never
 resumed: one that stops is closed by `--finalize`, which calls nothing and
 grades the cases the run did not reach as errors.
+
+After a measurement that passed no further set is opened, but for the runs
+the founder has allowed one by one (agents/invoice_permission.py).
 """
 
 import json
@@ -46,8 +49,10 @@ from agents.invoice import (
     system_actor,
     take_in_email,
 )
+from agents.invoice_permission import Permission, refusal_to_measure
 from agents.model import (
     CURRENT_PROMPT,
+    PROMPTS,
     ModelError,
     build_model,
     instructions_sha256,
@@ -64,7 +69,6 @@ from agents.record import (
     kind_of_next_run,
     opening_of,
     read_record,
-    refusal_to_open,
     write_document,
 )
 from agents.spend import (
@@ -452,12 +456,21 @@ def run_eval(
     golden: Path | None,
     write: Write,
     clock: Clock = utc_now,
+    prompt_version: str | None = None,
 ) -> int:
     """Run the agent on one set and return the status `manage.py` exits
     with: 0 for a passing run of a set of 500 and for any run of `dev` that
-    reached its end, 1 otherwise."""
+    reached its end, 1 otherwise. `prompt_version` names the version of the
+    instructions to run; left out, it is the one in use."""
     if set_name not in SET_NAMES:
         raise EvalError(f"{set_name} is not one of {', '.join(SET_NAMES)}")
+    if prompt_version is not None and prompt_version not in PROMPTS:
+        raise EvalError(
+            f"{prompt_version} is no version of the instructions; there are "
+            f"{', '.join(PROMPTS)}"
+        )
+    prompt = CURRENT_PROMPT if prompt_version is None else PROMPTS[prompt_version]
+    text_sha256 = instructions_sha256(prompt)
     # Before anything else: the file. Nothing is called and nothing is
     # written for a file with another hash.
     file = golden_for(world_dir, golden)
@@ -479,7 +492,6 @@ def run_eval(
         raise EvalError(exc.reason) from exc
     if not cases:
         raise EvalError(f"{file.path} holds no case of the set {set_name}")
-    prompt = CURRENT_PROMPT
     run_id = run_id_at(clock)
     run_dir = files.eval_runs / f"{run_id}-{set_name}"
     results_path = run_dir / RESULTS_FILE
@@ -503,8 +515,18 @@ def run_eval(
             raise EvalError(f"{exc.model} cannot be called: {exc.reason}") from None
         opening: Json | None = None
         if live and set_name in MEASUREMENT_SETS:
+            # Read under the lock, so that of two runs started at one
+            # moment the second is refused before it reads.
             lines = read_record(files.runs_record)
-            refusal = refusal_to_open(lines, set_name)
+            refusal = refusal_to_measure(
+                lines,
+                Permission(
+                    set_name=set_name,
+                    prompt_version=prompt.version,
+                    instructions_sha256=text_sha256,
+                    model=model_id,
+                ),
+            )
             if refusal is not None:
                 raise EvalError(refusal)
             append_opening(
@@ -515,7 +537,7 @@ def run_eval(
                 set_name=set_name,
                 model=model_id,
                 prompt_version=prompt.version,
-                instructions_sha256=instructions_sha256(prompt),
+                instructions_sha256=text_sha256,
                 golden_sha256=file.sha256,
             )
             opening = opening_of(read_record(files.runs_record), run_id)

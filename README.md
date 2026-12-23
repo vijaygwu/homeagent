@@ -101,6 +101,7 @@ No agent writes to the books directly. It proposes an action, such as recording 
 - **Some things no agent may finish, at any setting**: a lender's answers, a reply to an owner's email, a decision on an ARC request.
 - **The database holds the books' own rules.** Every entry balances within each fund, a closed month takes no entry, and a posted entry is never edited.
 - **Everything is on record**: who or what asked, who approved and what ran.
+- **One proposed bill in five is checked blind**, picked by chance: a person enters the bill from the email before the page shows what the agent wrote, and the page **Track record** counts how often the two were the same. No real bill has been read, so it counts nothing yet.
 
 ## What works today
 
@@ -123,7 +124,7 @@ These run on made-up data, with no model behind them in daily use.
 
 **Next: what the real declarations showed.** Since the trial the checks accept one more wording of approval, always marked unconfirmed, and, for what to hand in and who maintains a part, some titles and plain lists. A sentence with a second number still gives no deadline. No real document has been tried with these changes. The agent still has to tell a rule for one kind of change from a rule for all, which needs a new test. Then a new trial, on declarations it has not seen.
 
-**Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
+**Being built now:** a model to fill a new association's rule sheet, and delinquency letters that stop when a rule or a person says stop.
 
 ## Look closer
 

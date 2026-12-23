@@ -51,7 +51,7 @@ from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 # (docs/specs/m4-7-3-three-more-kinds.md). Written out here, not taken
 # from the code.
 BEFORE = 59
-ALL = 81
+ALL = 82
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and
@@ -177,7 +177,7 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
         ("build_vendor_records", ["--dir", str(folder)], None),
         ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 20
+    assert len(lines[BEFORE + 2 :]) == 21
     assert lines[BEFORE + 3 : BEFORE + 5] == [
         ("build_staff_names", ["--dir", str(folder)], None),
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),

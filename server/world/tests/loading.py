@@ -257,6 +257,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         # Nor saves a reserve plan: the demo's one is a step of its own
         # (docs/specs/f1-reserve-fund-planner.md).
         "reserve_plan": 0,
+        # Nor checks a bill the invoice agent read.
+        "invoice_check": 0,
+        "invoice_check_ruling": 0,
+        "invoice_mistake": 0,
     }
 
 

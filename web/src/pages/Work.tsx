@@ -33,6 +33,7 @@ import { ownerEmailAddress } from "./owner-emails/reading";
 import { ownerQuestionAddress } from "./owner-questions/reading";
 import { ruleSheetAddress } from "./rule-sheet/reading";
 import { ScopeLinks, scopeOf } from "./Today";
+import { TRACK_RECORD_ADDRESS } from "./trackRecordAddress";
 import { submissionAddress } from "./vendor-submissions/reading";
 
 type Queue = components["schemas"]["QueueOut"];
@@ -126,18 +127,25 @@ export function addressOf(target: Target): string | null {
       // The association's rule sheet, where a person confirms a group of
       // its rules (docs/specs/m5-1-association-onboarding.md).
       return ruleSheetAddress(String(target.association_id));
+    case "track_record":
+      // The page that lists the bills to check. The target holds no id: which
+      // association a bill is of is part of what the check hides
+      // (docs/specs/a1-agent-track-record.md).
+      return TRACK_RECORD_ADDRESS;
   }
 }
 
 /** Whether a kind's items are lines: the bills of one state of one
  * association each, or its violations that wait for a notice, with how
- * many, or the photographs of one of its rounds that need a person. */
+ * many, or the photographs of one of its rounds that need a person, or the
+ * bills of the company that wait for a check. */
 function isLine(kind: Kind): boolean {
   return (
     kind === "bill_to_approve" ||
     kind === "bill_to_pay" ||
     kind === "violation_to_notice" ||
-    kind === "photograph_to_look_at"
+    kind === "photograph_to_look_at" ||
+    kind === "bill_to_check"
   );
 }
 
@@ -261,6 +269,10 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
     case "architectural_request":
       // A request holds its home, which names it, the day it was sent and
       // the day to decide it by.
+      return null;
+    case "bill_to_check":
+      // A line of bills to check holds its count, which names it, and
+      // nothing else: no vendor, no total and no day.
       return null;
   }
 }

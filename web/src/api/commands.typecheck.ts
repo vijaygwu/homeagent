@@ -19,7 +19,8 @@
 // and the 3 commands of the questions owners ask in the portal
 // and the 2 commands of a vendor's portal login (M3 piece 5)
 // and the 2 commands of the invoices vendors send (M3 piece 6)
-// and save_reserve_plan of the reserve plans
+// and save_reserve_plan of the reserve plans, and the 3 commands of the
+// agent's track record
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
@@ -1978,6 +1979,64 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // The three commands of the agent's track record: a check with a bill or
+  // with none, a ruling and a mistake.
+  const checkedBill = await api.POST("/api/commands/check_invoice_coding", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        email_id: id,
+        not_a_bill: false,
+        bill: {
+          association_id: id,
+          vendor_id: id,
+          invoice_number: "GW-1002",
+          invoice_date: "2025-03-10",
+          amount_cents: 105000,
+          expense_account_id: id,
+        },
+      },
+    },
+  });
+  const checkId: string | undefined = checkedBill.data?.result.check_id;
+  await api.POST("/api/commands/check_invoice_coding", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error bill is required, and null where there is none
+      payload: { email_id: id, not_a_bill: true },
+    },
+  });
+
+  const ruled = await api.POST("/api/commands/settle_invoice_check", {
+    body: {
+      idempotency_key: key,
+      payload: { check_id: id, verdict: "agent_wrong" },
+    },
+  });
+  const rulingId: string | undefined = ruled.data?.result.ruling_id;
+  await api.POST("/api/commands/settle_invoice_check", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error a verdict is one of the two
+      payload: { check_id: id, verdict: "both_right" },
+    },
+  });
+
+  const reported = await api.POST("/api/commands/report_invoice_mistake", {
+    body: {
+      idempotency_key: key,
+      payload: { email_id: id, fields: ["amount"], note: null },
+    },
+  });
+  const mistakeId: string | undefined = reported.data?.result.mistake_id;
+  await api.POST("/api/commands/report_invoice_mistake", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error a field is one of the seven
+      payload: { email_id: id, fields: ["colour"], note: null },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -2050,5 +2109,8 @@ export async function commandBodiesTypeCheck() {
     decideById,
     decisionId,
     reservePlanId,
+    checkId,
+    rulingId,
+    mistakeId,
   };
 }

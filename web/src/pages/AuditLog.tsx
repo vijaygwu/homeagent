@@ -44,6 +44,11 @@ type Actor = components["schemas"]["AuditActorOut"];
 
 const PAGE_SIZE = 50;
 
+/** What stands in the place of what an entry touched while a person is still
+ * to check that bill: the server sends none of it, and the page guesses
+ * nothing. */
+export const WITHHELD = "Shown after the check";
+
 // How many entries one request of a file asks for: the most the reading
 // gives. A file is at most `MAX_LOG_FILE_ENTRIES`, a whole number of such
 // requests.
@@ -109,9 +114,12 @@ function actorChoice(actor: Actor): string {
 }
 
 /** The page's word for the association of an entry: its name, or
- * "Company" for an entry of none, which is the company's own. */
+ * "Company" for an entry of none, which is the company's own. An entry of a
+ * bill that a person is still to check is sent with no association
+ * (docs/specs/a1-agent-track-record.md): it is not the company's, and the
+ * page says that it is shown later. */
 export function associationText(entry: AuditEntry): string {
-  return entry.association_name ?? "Company";
+  return entry.withheld ? WITHHELD : (entry.association_name ?? "Company");
 }
 
 /**
@@ -134,6 +142,9 @@ export function addressUnder(entry: AuditEntry): string | null {
  * names nothing. */
 function What({ entry }: { entry: AuditEntry }) {
   const { thing } = entry;
+  if (entry.withheld) {
+    return <>{WITHHELD}</>;
+  }
   if (thing === null) {
     return null;
   }

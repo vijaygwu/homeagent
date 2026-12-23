@@ -1,9 +1,11 @@
 """The work items: the things that wait for a person, each worked out from
 rows that exist (docs/specs/m2-2-work-in-view.md).
 
-There are thirteen kinds:
+There are fourteen kinds:
 
-    proposal           a proposal whose status is `pending`
+    proposal           a proposal whose status is `pending`, but for one of the
+                       invoice agent's whose answer is hidden until a person
+                       has checked it
     invoice_email      an invoice email whose status is `new` or
                        `needs_person`
     bill_to_approve    a vendor bill whose status is `open`
@@ -31,6 +33,9 @@ There are thirteen kinds:
     architectural_request  an owner's request to change the outside of a
                        home whose status is `waiting`
                        (docs/specs/m2-3-architectural-requests.md)
+    bill_to_check      a bill the invoice agent read that was picked for a
+                       blind check and waits for it
+                       (docs/specs/a1-agent-track-record.md)
 
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
@@ -42,7 +47,9 @@ wait for a notice are one line too, which holds their count and nothing
 else (docs/specs/m4-7-1-inspections.md). The photographs of one round that
 need a person are one line as well, which holds their count and the day
 the round was walked (docs/specs/m4-7-2-photograph-reading.md). The
-proposal of a questionnaire's draft
+bills to check are one line for the whole company, which holds how many
+they are and nothing else: an association beside one would give a part of
+the hidden answer away. The proposal of a questionnaire's draft
 holds a `due` too: the questionnaire's return-by day, while the
 questionnaire is not finished. An architectural request holds one as well,
 the day it is to be decided by, where a person recorded one. An item's
@@ -84,6 +91,7 @@ from django.db.models import Count, F, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import TruncDate
 
 from actions.models import Agent, Proposal
+from agents import checks
 from agents.api import emails_with_status, questionnaires_not_finished
 from agents.models import (
     BoardReportDraft,
@@ -143,7 +151,11 @@ VENDOR_SUBMISSION = "vendor_submission"
 # decision (docs/specs/m2-3-architectural-requests.md).
 ARCHITECTURAL_REQUEST = "architectural_request"
 
-# The thirteen kinds, in the order the queue gives them.
+# The bills picked for a blind check that nobody has checked
+# (docs/specs/a1-agent-track-record.md).
+BILL_TO_CHECK = "bill_to_check"
+
+# The fourteen kinds, in the order the queue gives them.
 KINDS = (
     "proposal",
     "invoice_email",
@@ -158,6 +170,7 @@ KINDS = (
     OWNER_QUESTION,
     VENDOR_SUBMISSION,
     ARCHITECTURAL_REQUEST,
+    BILL_TO_CHECK,
 )
 
 # How many items of a kind the queue holds. The count beside them is exact.
@@ -172,8 +185,13 @@ _BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
 # bill is due and then by their associations' names; a line of violations
 # has no day, and stands by its association's name; and a line of
 # photographs stands by its association's name and then by the day its
-# round was walked.
-LINE_KINDS = (*_BILL_KINDS, VIOLATION_TO_NOTICE, PHOTOGRAPH_TO_LOOK_AT)
+# round was walked. The bills to check are one line, of no association.
+LINE_KINDS = (
+    *_BILL_KINDS,
+    VIOLATION_TO_NOTICE,
+    PHOTOGRAPH_TO_LOOK_AT,
+    BILL_TO_CHECK,
+)
 # The three commands whose proposals are decided on the Inspections page,
 # whoever made them: a proposed finding on its photograph, and a proposed
 # closing and a proposed notice on their violation
@@ -205,7 +223,8 @@ class Item:
     # The item's place in its kind: oldest date first, then by this id,
     # which is the id of the row the item is. A line of bills has no date,
     # and its id is its association's: the lines stand by the day their
-    # first bill is due and then by name. The proposals and the
+    # first bill is due and then by name. The one line of the bills to
+    # check has the company's id, which orders nothing. The proposals and the
     # architectural requests that have a `due` stand before those that have
     # none.
     date: datetime.date | None
@@ -286,8 +305,9 @@ class Tally:
     # How many items belong to no association.
     unplaced: int
     # The same items, by kind: the proposals of no association, the invoice
-    # emails that wait, the owners' emails that are not finished, and the
-    # invoices vendors sent for an association they typed. Its
+    # emails that wait, the owners' emails that are not finished, the
+    # invoices vendors sent for an association they typed, and the bills to
+    # check, whose association is hidden with them. Its
     # figures add up to `unplaced`.
     unplaced_by_kind: Counter[str]
     # For each association that has a month: its latest closed month,
@@ -313,8 +333,11 @@ def _of_scope[M: models.Model](rows: QuerySet[M], scope: Scope) -> QuerySet[M]:
 
 def _pending_proposals(scope: Scope) -> QuerySet[Proposal]:
     """The proposals that wait for a decision: those of the scope's
-    associations, and those of no association when the scope holds them."""
-    rows = Proposal.objects.filter(status="pending")
+    associations, and those of no association when the scope holds them.
+    One whose answer is hidden until a person has checked it is none of
+    them, whatever the scope: its association is a part of the answer. The
+    rule is `agents/checks.py`'s."""
+    rows = Proposal.objects.filter(~checks.covered_proposals(), status="pending")
     if scope.association_ids is None:
         return rows if scope.unplaced else rows.filter(association_id__isnull=False)
     wanted = Q(association_id__in=scope.association_ids)
@@ -494,6 +517,28 @@ def _first_proposals(scope: Scope) -> list[Item]:
         )
         for proposal, thing in zip(proposals, things, strict=True)
         for page in [page_of(proposal)]
+    ]
+
+
+# --- The bills to check ---------------------------------------------------------
+
+
+def _check_lines(waiting: dict[UUID, int]) -> list[Item]:
+    """The one line of the bills picked for a blind check that nobody has
+    checked, or none. It names no association and no email: the Track
+    record page lists them. Its id is the company's, which every item needs
+    and no page is sent."""
+    return [
+        Item(
+            kind=BILL_TO_CHECK,
+            date=None,
+            row_id=company_id,
+            association_id=None,
+            title=None,
+            page="track_record",
+            count=count,
+        )
+        for company_id, count in waiting.items()
     ]
 
 
@@ -1144,14 +1189,16 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 
 def queue(scope: Scope) -> list[KindItems]:
-    """The thirteen kinds in order, each with its exact count and its first
+    """The fourteen kinds in order, each with its exact count and its first
     QUEUE_LIMIT items, oldest date first and then by id; of the proposals
     those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
     of that state, every one of them, in the order the one statement
     counted them, which is no order to show them in. The violations that
     wait for a notice are lines the same way, and so are the photographs
-    that need a person, a line for each round that has any."""
+    that need a person, a line for each round that has any. The bills to
+    check are one line, and are held where the scope holds what is of no
+    association."""
     books = _books(scope)
     of_books = {
         "bank_to_reconcile": _in_order(_bank_items(books)),
@@ -1201,6 +1248,12 @@ def queue(scope: Scope) -> list[KindItems]:
             # Two statements, a count and the first few.
             count = _waiting_requests(scope).count()
             items = _first_requests(scope)
+        elif kind == BILL_TO_CHECK:
+            # The kind's count is the number of bills, and its items are the
+            # one line: one statement for both.
+            to_check = checks.covered_count() if scope.unplaced else {}
+            count = sum(to_check.values())
+            items = _check_lines(to_check)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -1218,8 +1271,9 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
         by_association.setdefault(association_id, Counter())[kind] += waiting
 
     # The items of no association, by kind: a proposal that names none, an
-    # invoice email and an owner's email, which have none, and an invoice a
-    # vendor sent for an association whose name it typed.
+    # invoice email and an owner's email, which have none, an invoice a
+    # vendor sent for an association whose name it typed, and a bill to
+    # check, whose association is hidden.
     unplaced: Counter[str] = Counter()
     for association_id, waiting in _proposal_counts(scope).items():
         if association_id is None:
@@ -1229,6 +1283,7 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
     if scope.unplaced:
         unplaced["invoice_email"] += _waiting_emails().count()
         unplaced[OWNER_EMAIL] += _waiting_owner_emails().count()
+        unplaced[BILL_TO_CHECK] += sum(checks.covered_count().values())
     for kind in _BILL_KINDS:
         for association_id, waiting in _bill_counts(kind, scope).items():
             add(kind, association_id, waiting)

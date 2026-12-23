@@ -884,6 +884,30 @@
         "title": "AgentRunPage",
         "type": "object"
       },
+      "AgentTrackRecordOut": {
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/ChecksOut"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalKindOut"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "on_auto": {
+            "$ref": "#/components/schemas/OnAutoOut"
+          }
+        },
+        "required": [
+          "checks",
+          "on_auto",
+          "kinds"
+        ],
+        "title": "AgentTrackRecordOut",
+        "type": "object"
+      },
       "AmendedDocumentOut": {
         "properties": {
           "id": {
@@ -2885,6 +2909,10 @@
                 "type": "null"
               }
             ]
+          },
+          "withheld": {
+            "title": "Withheld",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2901,7 +2929,8 @@
           "proposal_id",
           "error_code",
           "error_detail",
-          "thing"
+          "thing",
+          "withheld"
         ],
         "title": "AuditEntryOut",
         "type": "object"
@@ -3958,7 +3987,8 @@
                 "owner_email",
                 "owner_question",
                 "vendor_submission",
-                "architectural_request"
+                "architectural_request",
+                "bill_to_check"
               ]
             },
             "title": "Kinds",
@@ -4033,7 +4063,8 @@
                 "owner_email",
                 "owner_question",
                 "vendor_submission",
-                "architectural_request"
+                "architectural_request",
+                "bill_to_check"
               ]
             },
             "title": "Totals",
@@ -4376,6 +4407,99 @@
         "title": "BoardReportDraftOut",
         "type": "object"
       },
+      "BookDiffersOut": {
+        "description": "A bill in the books that is not the answer of the ruling that\nstands, as the books hold it.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association": {
+            "$ref": "#/components/schemas/NamedOut"
+          },
+          "bill_id": {
+            "format": "uuid",
+            "title": "Bill Id",
+            "type": "string"
+          },
+          "differs": {
+            "items": {
+              "enum": [
+                "association",
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "amount",
+                "account",
+                "not_a_bill"
+              ],
+              "type": "string"
+            },
+            "title": "Differs",
+            "type": "array"
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/NamedOut"
+          }
+        },
+        "required": [
+          "email_id",
+          "bill_id",
+          "subject",
+          "association",
+          "vendor",
+          "invoice_number",
+          "amount_cents",
+          "differs"
+        ],
+        "title": "BookDiffersOut",
+        "type": "object"
+      },
+      "BooksDifferOut": {
+        "description": "The bill in the books that is not the answer of the ruling that\nstands, and in what.",
+        "properties": {
+          "bill_id": {
+            "format": "uuid",
+            "title": "Bill Id",
+            "type": "string"
+          },
+          "differs": {
+            "items": {
+              "enum": [
+                "association",
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "amount",
+                "account",
+                "not_a_bill"
+              ],
+              "type": "string"
+            },
+            "title": "Differs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bill_id",
+          "differs"
+        ],
+        "title": "BooksDifferOut",
+        "type": "object"
+      },
       "CashAccountOut": {
         "properties": {
           "account": {
@@ -4447,6 +4571,94 @@
           "on"
         ],
         "title": "CashParams",
+        "type": "object"
+      },
+      "CheckEmailOut": {
+        "description": "An email of a list to work through, and nothing the agent made of\nit.",
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id",
+          "subject",
+          "received_date"
+        ],
+        "title": "CheckEmailOut",
+        "type": "object"
+      },
+      "CheckInvoiceCodingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckedBill"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "not_a_bill": {
+            "title": "Not A Bill",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_id",
+          "not_a_bill",
+          "bill"
+        ],
+        "title": "CheckInvoiceCodingPayload",
+        "type": "object"
+      },
+      "CheckInvoiceCodingResult": {
+        "properties": {
+          "check_id": {
+            "format": "uuid",
+            "title": "Check Id",
+            "type": "string"
+          },
+          "differs": {
+            "items": {
+              "enum": [
+                "association",
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "amount",
+                "account",
+                "not_a_bill"
+              ],
+              "type": "string"
+            },
+            "title": "Differs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "check_id",
+          "differs"
+        ],
+        "title": "CheckInvoiceCodingResult",
         "type": "object"
       },
       "CheckRegisterAccountOut": {
@@ -4650,6 +4862,295 @@
           "accounts"
         ],
         "title": "CheckRegisterOut",
+        "type": "object"
+      },
+      "CheckVersionOut": {
+        "description": "All checks of one version, the oldest and the worst too.",
+        "properties": {
+          "by": {
+            "enum": [
+              "model",
+              "stand_in"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "first_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First On"
+          },
+          "last_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last On"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "most_in_100": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most In 100"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "ruled_right": {
+            "title": "Ruled Right",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "to_check": {
+            "title": "To Check",
+            "type": "integer"
+          },
+          "to_settle": {
+            "title": "To Settle",
+            "type": "integer"
+          },
+          "turned_right": {
+            "title": "Turned Right",
+            "type": "integer"
+          },
+          "turned_wrong": {
+            "title": "Turned Wrong",
+            "type": "integer"
+          },
+          "wrong": {
+            "title": "Wrong",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "prompt_version",
+          "by",
+          "running",
+          "checked",
+          "right",
+          "wrong",
+          "skipped",
+          "ruled_right",
+          "turned_right",
+          "turned_wrong",
+          "to_check",
+          "to_settle",
+          "most_in_100",
+          "first_on",
+          "last_on"
+        ],
+        "title": "CheckVersionOut",
+        "type": "object"
+      },
+      "CheckedAccountOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "CheckedAccountOut",
+        "type": "object"
+      },
+      "CheckedBill": {
+        "additionalProperties": false,
+        "description": "The bill as the person read it: the parts `record_vendor_invoice`\ntakes, but for the description, which is not compared.",
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "expense_account_id": {
+            "format": "uuid",
+            "title": "Expense Account Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "vendor_id",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "expense_account_id"
+        ],
+        "title": "CheckedBill",
+        "type": "object"
+      },
+      "CheckedBillOut": {
+        "description": "The bill a person entered in a check, before seeing the agent's.",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CheckedAccountOut"
+          },
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association": {
+            "$ref": "#/components/schemas/InvoiceNamedOut"
+          },
+          "fund": {
+            "$ref": "#/components/schemas/InvoiceCodedOut"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/InvoiceNamedOut"
+          }
+        },
+        "required": [
+          "association",
+          "vendor",
+          "account",
+          "fund",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents"
+        ],
+        "title": "CheckedBillOut",
+        "type": "object"
+      },
+      "ChecksOut": {
+        "properties": {
+          "books_differ": {
+            "items": {
+              "$ref": "#/components/schemas/BookDiffersOut"
+            },
+            "title": "Books Differ",
+            "type": "array"
+          },
+          "books_differ_total": {
+            "title": "Books Differ Total",
+            "type": "integer"
+          },
+          "one_in": {
+            "title": "One In",
+            "type": "integer"
+          },
+          "to_check": {
+            "items": {
+              "$ref": "#/components/schemas/CheckEmailOut"
+            },
+            "title": "To Check",
+            "type": "array"
+          },
+          "to_check_total": {
+            "title": "To Check Total",
+            "type": "integer"
+          },
+          "to_settle": {
+            "items": {
+              "$ref": "#/components/schemas/CheckEmailOut"
+            },
+            "title": "To Settle",
+            "type": "array"
+          },
+          "to_settle_total": {
+            "title": "To Settle Total",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/CheckVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "one_in",
+          "to_check",
+          "to_check_total",
+          "to_settle",
+          "to_settle_total",
+          "versions",
+          "books_differ",
+          "books_differ_total"
+        ],
+        "title": "ChecksOut",
         "type": "object"
       },
       "CloseAccountOut": {
@@ -5758,6 +6259,49 @@
           "result"
         ],
         "title": "Command_bill_assessment_Response",
+        "type": "object"
+      },
+      "Command_check_invoice_coding_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CheckInvoiceCodingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_check_invoice_coding_Body",
+        "type": "object"
+      },
+      "Command_check_invoice_coding_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CheckInvoiceCodingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_check_invoice_coding_Response",
         "type": "object"
       },
       "Command_close_fiscal_year_Body": {
@@ -8340,6 +8884,49 @@
         "title": "Command_reply_to_owner_question_Response",
         "type": "object"
       },
+      "Command_report_invoice_mistake_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReportInvoiceMistakePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_report_invoice_mistake_Body",
+        "type": "object"
+      },
+      "Command_report_invoice_mistake_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ReportInvoiceMistakeResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_report_invoice_mistake_Response",
+        "type": "object"
+      },
       "Command_request_sheet_reading_Body": {
         "properties": {
           "idempotency_key": {
@@ -9026,6 +9613,49 @@
           "result"
         ],
         "title": "Command_set_vendor_portal_access_Response",
+        "type": "object"
+      },
+      "Command_settle_invoice_check_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SettleInvoiceCheckPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_settle_invoice_check_Body",
+        "type": "object"
+      },
+      "Command_settle_invoice_check_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SettleInvoiceCheckResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_settle_invoice_check_Response",
         "type": "object"
       },
       "Command_start_inspection_round_Body": {
@@ -12009,6 +12639,89 @@
         "title": "InvoiceBillOut",
         "type": "object"
       },
+      "InvoiceCheckOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckedBillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "by_id": {
+            "format": "uuid",
+            "title": "By Id",
+            "type": "string"
+          },
+          "differs": {
+            "items": {
+              "enum": [
+                "association",
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "amount",
+                "account",
+                "not_a_bill"
+              ],
+              "type": "string"
+            },
+            "title": "Differs",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "not_a_bill": {
+            "title": "Not A Bill",
+            "type": "boolean"
+          },
+          "ruling_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruling Key"
+          },
+          "rulings": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceRulingOut"
+            },
+            "title": "Rulings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "by_id",
+          "by",
+          "at",
+          "not_a_bill",
+          "bill",
+          "differs",
+          "rulings",
+          "ruling_key"
+        ],
+        "title": "InvoiceCheckOut",
+        "type": "object"
+      },
       "InvoiceCodedOut": {
         "description": "An account or a fund, by code and name.",
         "properties": {
@@ -12088,6 +12801,48 @@
             "title": "Body",
             "type": "string"
           },
+          "books_differ": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BooksDifferOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_report_mistake": {
+            "title": "Can Report Mistake",
+            "type": "boolean"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceCheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "skipped",
+                  "to_check",
+                  "wrong",
+                  "to_settle",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check State"
+          },
           "coding": {
             "anyOf": [
               {
@@ -12124,6 +12879,16 @@
             "title": "Id",
             "type": "string"
           },
+          "mistake": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceMistakeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "received_date": {
             "format": "date",
             "title": "Received Date",
@@ -12145,6 +12910,10 @@
           "subject": {
             "title": "Subject",
             "type": "string"
+          },
+          "to_check": {
+            "title": "To Check",
+            "type": "boolean"
           },
           "unlinked_bill": {
             "anyOf": [
@@ -12168,7 +12937,13 @@
           "bill_key",
           "handling",
           "unlinked_bill",
-          "duplicate_details"
+          "duplicate_details",
+          "to_check",
+          "check_state",
+          "check",
+          "mistake",
+          "can_report_mistake",
+          "books_differ"
         ],
         "title": "InvoiceEmailDetailOut",
         "type": "object"
@@ -12290,6 +13065,10 @@
             "title": "Subject",
             "type": "string"
           },
+          "to_check": {
+            "title": "To Check",
+            "type": "boolean"
+          },
           "vendor": {
             "anyOf": [
               {
@@ -12311,7 +13090,8 @@
           "vendor",
           "amount_cents",
           "reason",
-          "possible_duplicates"
+          "possible_duplicates",
+          "to_check"
         ],
         "title": "InvoiceEmailOut",
         "type": "object"
@@ -12413,6 +13193,66 @@
         "title": "InvoiceHandlingOut",
         "type": "object"
       },
+      "InvoiceMistakeOut": {
+        "description": "A mistake a person reported in a bill recorded from the reading.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "by_id": {
+            "format": "uuid",
+            "title": "By Id",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "enum": [
+                "association",
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "amount",
+                "account",
+                "not_a_bill"
+              ],
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "id",
+          "fields",
+          "note",
+          "by_id",
+          "by",
+          "at"
+        ],
+        "title": "InvoiceMistakeOut",
+        "type": "object"
+      },
       "InvoiceNamedOut": {
         "description": "An association or a vendor, by id and name.",
         "properties": {
@@ -12496,6 +13336,130 @@
           "description"
         ],
         "title": "InvoiceProposalOut",
+        "type": "object"
+      },
+      "InvoiceRulingOut": {
+        "description": "Who was right where the two differ, by one person.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "by_id": {
+            "format": "uuid",
+            "title": "By Id",
+            "type": "string"
+          },
+          "counts": {
+            "title": "Counts",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "verdict": {
+            "enum": [
+              "agent_right",
+              "agent_wrong"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "verdict",
+          "by_id",
+          "by",
+          "at",
+          "counts"
+        ],
+        "title": "InvoiceRulingOut",
+        "type": "object"
+      },
+      "KindVersionOut": {
+        "properties": {
+          "as_proposed": {
+            "title": "As Proposed",
+            "type": "integer"
+          },
+          "by": {
+            "enum": [
+              "model",
+              "stand_in",
+              "code"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "prompt_version",
+          "by",
+          "running",
+          "waiting",
+          "as_proposed",
+          "changed",
+          "rejected"
+        ],
+        "title": "KindVersionOut",
         "type": "object"
       },
       "LaterPhotographOut": {
@@ -13415,6 +14379,17 @@
             ],
             "title": "Disposition",
             "type": "string"
+          },
+          "drawn": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawn"
           },
           "email_id": {
             "format": "uuid",
@@ -14471,6 +15446,89 @@
         "title": "MatchBankStatementResult",
         "type": "object"
       },
+      "MeasuredOut": {
+        "properties": {
+          "missed_since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "model",
+          "prompt_version",
+          "right",
+          "of",
+          "missed_since"
+        ],
+        "title": "MeasuredOut",
+        "type": "object"
+      },
+      "MissedOut": {
+        "properties": {
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "prompt_version"
+        ],
+        "title": "MissedOut",
+        "type": "object"
+      },
+      "NamedOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedOut",
+        "type": "object"
+      },
       "NamedSectionOut": {
         "description": "A section a text says it changes, and the first sentence that says so,\nas it stands in the text.",
         "properties": {
@@ -14577,6 +15635,186 @@
           "error_code"
         ],
         "title": "NoticeRefusedOut",
+        "type": "object"
+      },
+      "OnAutoBillOut": {
+        "description": "A bill the agent proposed that a person found wrong or turned down,\nwith what the agent proposed.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association": {
+            "$ref": "#/components/schemas/NamedOut"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "enum": [
+                "association",
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "amount",
+                "account",
+                "not_a_bill"
+              ],
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "made_by": {
+            "enum": [
+              "model",
+              "stand_in"
+            ],
+            "title": "Made By",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/NamedOut"
+          },
+          "why": {
+            "enum": [
+              "turned_down",
+              "found_wrong",
+              "reported",
+              "turned_down_then_right"
+            ],
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id",
+          "subject",
+          "vendor",
+          "association",
+          "amount_cents",
+          "why",
+          "fields",
+          "reason",
+          "by",
+          "on",
+          "made_by",
+          "model",
+          "prompt_version"
+        ],
+        "title": "OnAutoBillOut",
+        "type": "object"
+      },
+      "OnAutoOut": {
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/OnAutoBillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "sums": {
+            "items": {
+              "$ref": "#/components/schemas/OnAutoSumOut"
+            },
+            "title": "Sums",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bills",
+          "sums"
+        ],
+        "title": "OnAutoOut",
+        "type": "object"
+      },
+      "OnAutoSumOut": {
+        "description": "All such bills that a real model read, or that the stand-in did, and\nnot only those of the list.",
+        "properties": {
+          "made_by": {
+            "enum": [
+              "model",
+              "stand_in"
+            ],
+            "title": "Made By",
+            "type": "string"
+          },
+          "refused_anyway": {
+            "title": "Refused Anyway",
+            "type": "integer"
+          },
+          "reported": {
+            "title": "Reported",
+            "type": "integer"
+          },
+          "reported_cents": {
+            "title": "Reported Cents",
+            "type": "integer"
+          },
+          "then_right": {
+            "title": "Then Right",
+            "type": "integer"
+          },
+          "then_right_cents": {
+            "title": "Then Right Cents",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "made_by",
+          "total",
+          "total_cents",
+          "reported",
+          "reported_cents",
+          "then_right",
+          "then_right_cents",
+          "refused_anyway"
+        ],
+        "title": "OnAutoSumOut",
         "type": "object"
       },
       "OpenBankAccountPayload": {
@@ -18257,6 +19495,53 @@
         "title": "ProductLineOut",
         "type": "object"
       },
+      "ProposalKindOut": {
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "auto": {
+            "enum": [
+              "not_yet",
+              "only_proposes",
+              "runner_refuses"
+            ],
+            "title": "Auto",
+            "type": "string"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeasuredOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/KindVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agent",
+          "command",
+          "auto",
+          "versions",
+          "measured"
+        ],
+        "title": "ProposalKindOut",
+        "type": "object"
+      },
       "ProposalListParams": {
         "properties": {
           "cursor": {
@@ -18346,6 +19631,10 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "withheld": {
+            "title": "Withheld",
+            "type": "boolean"
           }
         },
         "required": [
@@ -18356,7 +19645,8 @@
           "reason",
           "proposed_by",
           "status",
-          "created_at"
+          "created_at",
+          "withheld"
         ],
         "title": "ProposalOut",
         "type": "object"
@@ -21702,6 +22992,66 @@
           "value"
         ],
         "title": "ReportFigurePayload",
+        "type": "object"
+      },
+      "ReportInvoiceMistakePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "enum": [
+                "association",
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "amount",
+                "account",
+                "not_a_bill"
+              ],
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "email_id",
+          "fields",
+          "note"
+        ],
+        "title": "ReportInvoiceMistakePayload",
+        "type": "object"
+      },
+      "ReportInvoiceMistakeResult": {
+        "properties": {
+          "mistake_id": {
+            "format": "uuid",
+            "title": "Mistake Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mistake_id"
+        ],
+        "title": "ReportInvoiceMistakeResult",
         "type": "object"
       },
       "ReportMonthOut": {
@@ -25318,6 +26668,44 @@
         "title": "SetVendorPortalAccessResult",
         "type": "object"
       },
+      "SettleInvoiceCheckPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "check_id": {
+            "format": "uuid",
+            "title": "Check Id",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "agent_right",
+              "agent_wrong"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_id",
+          "verdict"
+        ],
+        "title": "SettleInvoiceCheckPayload",
+        "type": "object"
+      },
+      "SettleInvoiceCheckResult": {
+        "properties": {
+          "ruling_id": {
+            "format": "uuid",
+            "title": "Ruling Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruling_id"
+        ],
+        "title": "SettleInvoiceCheckResult",
+        "type": "object"
+      },
       "SettledOut": {
         "properties": {
           "at": {
@@ -26394,7 +27782,8 @@
               "owner_question",
               "vendor_submission",
               "architectural_request",
-              "rule_sheet"
+              "rule_sheet",
+              "track_record"
             ],
             "title": "Page",
             "type": "string"
@@ -30212,7 +31601,8 @@
               "owner_email",
               "owner_question",
               "vendor_submission",
-              "architectural_request"
+              "architectural_request",
+              "bill_to_check"
             ],
             "title": "Kind",
             "type": "string"
@@ -30487,6 +31877,31 @@
           }
         ],
         "summary": "Get Agent Run"
+      }
+    },
+    "/api/agent-track-record": {
+      "get": {
+        "description": "The checks of what the invoice agent read, by version; the bills\npeople found wrong or turned down; and what became of each kind of\nproposal. It needs a staff session and no role, and writes nothing.",
+        "operationId": "agents_track_agent_track_record",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrackRecordOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Agent Track Record"
       }
     },
     "/api/architectural-requests": {
@@ -32605,7 +34020,7 @@
     },
     "/api/audit": {
       "get": {
-        "description": "The company's audit entries, newest first, one page at a time. The\nfilters join by \"and\", and each is one more condition of the one\nstatement that reads the entries: an association, a command, an\noutcome, an actor and two days of UTC. The reading reads no clock.",
+        "description": "The company's audit entries, newest first, one page at a time. The\nfilters join by \"and\", and each is one more condition of the one\nstatement that reads the entries: an association, a command, an\noutcome, an actor and two days of UTC. The reading reads no clock.\nAn entry of a bill that waits for its blind check is listed with its\ndetails withheld, and by no association.",
         "operationId": "audit_api_list_audit",
         "parameters": [
           {
@@ -33761,6 +35176,91 @@
           }
         ],
         "summary": "Command Bill Assessment"
+      }
+    },
+    "/api/commands/check_invoice_coding": {
+      "post": {
+        "description": "Run the check_invoice_coding command as the signed-in staff user.",
+        "operationId": "command_check_invoice_coding",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_check_invoice_coding_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_check_invoice_coding_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Check Invoice Coding"
       }
     },
     "/api/commands/close_fiscal_year": {
@@ -38863,6 +40363,91 @@
         "summary": "Command Reply To Owner Question"
       }
     },
+    "/api/commands/report_invoice_mistake": {
+      "post": {
+        "description": "Run the report_invoice_mistake command as the signed-in staff user.",
+        "operationId": "command_report_invoice_mistake",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_report_invoice_mistake_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_report_invoice_mistake_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Report Invoice Mistake"
+      }
+    },
     "/api/commands/request_sheet_reading": {
       "post": {
         "description": "Run the request_sheet_reading command as the signed-in staff user.",
@@ -40223,6 +41808,91 @@
         "summary": "Command Set Vendor Portal Access"
       }
     },
+    "/api/commands/settle_invoice_check": {
+      "post": {
+        "description": "Run the settle_invoice_check command as the signed-in staff user.",
+        "operationId": "command_settle_invoice_check",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_settle_invoice_check_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_settle_invoice_check_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Settle Invoice Check"
+      }
+    },
     "/api/commands/start_inspection_round": {
       "post": {
         "description": "Run the start_inspection_round command as the signed-in staff user.",
@@ -41127,7 +42797,7 @@
     },
     "/api/invoice-emails/{email_id}": {
       "get": {
-        "description": "One email with its coding, what a person did with it, the bill that\nstands under its key where the email does not name it yet, and its\npossible duplicates, each with the bill it led to. An email of another\ncompany and an id that is no email's both answer 404. It asks the\ndatabase once more for each possible duplicate, to find that bill.",
+        "description": "One email with its coding, what a person did with it, the bill that\nstands under its key where the email does not name it yet, and its\npossible duplicates, each with the bill it led to; and its blind check,\nwhere it was picked for one. Until a person has checked it the answer is\nhidden: the coding's proposal is left out, and so is each possible\nduplicate's bill. An email of another\ncompany and an id that is no email's both answer 404. It asks the\ndatabase once more for each possible duplicate, to find that bill.",
         "operationId": "agents_api_get_invoice_email",
         "parameters": [
           {
@@ -42521,7 +44191,7 @@
     },
     "/api/proposals": {
       "get": {
-        "description": "The company's proposals, newest first, one page at a time.",
+        "description": "The company's proposals, newest first, one page at a time. One that\nwaits for its blind check is listed with its details withheld.",
         "operationId": "actions_api_list_proposals",
         "parameters": [
           {

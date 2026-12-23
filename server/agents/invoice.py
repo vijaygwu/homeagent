@@ -383,11 +383,16 @@ def code_emails(
     on_coded: Callable[[Coded], None] | None = None,
     pause: Callable[[float], None] | None = None,
     prompt: Prompt = CURRENT_PROMPT,
+    draw: Callable[[UUID], bool] | None = None,
 ) -> list[Coded]:
     """Code exactly the emails given, one model call at a time, and return
     what became of each. An email that has a coding is passed over and the
     model is not called for it. `on_coded` is called as each email is done.
     `pause` waits between two attempts of one call; left out, it sleeps.
+    `draw` says of an email whether its proposal is picked for a blind check;
+    it is asked once the model has answered and the agent has proposed, so
+    nothing the model is sent can hold it. Left out, the codings are no part
+    of any record of checks, as those of an eval are not.
 
     Raises RunStopped, or the spend guard's own error, when the run cannot
     go on; the emails not yet reached get no coding.
@@ -395,7 +400,7 @@ def code_emails(
     wait = wait_between_attempts if pause is None else pause
     done = []
     for email_id in email_ids:
-        coded = _code_one(company_id, email_id, model, purpose_of, wait, prompt)
+        coded = _code_one(company_id, email_id, model, purpose_of, wait, prompt, draw)
         done.append(coded)
         if on_coded is not None:
             on_coded(coded)
@@ -409,6 +414,7 @@ def _code_one(
     purpose_of: Callable[[UUID], dict[str, str]] | None,
     pause: Callable[[float], None],
     prompt: Prompt,
+    draw: Callable[[UUID], bool] | None,
 ) -> Coded:
     # 1 and 2, and the reading: one transaction with the company set.
     with transaction.atomic():
@@ -437,7 +443,7 @@ def _code_one(
     try:
         with transaction.atomic():
             set_company(company_id)
-            return _write(company_id, email_id, agent, reply, checked)
+            return _write(company_id, email_id, agent, reply, checked, draw)
     except _AlreadyCoded:
         return Coded(email_id=email_id, state="skipped")
 
@@ -452,6 +458,7 @@ def _write(
     agent: Agent,
     reply: ModelReply,
     checked: CheckedCoding | NeedsPerson,
+    draw: Callable[[UUID], bool] | None,
 ) -> Coded:
     """Propose the coding as the agent, if there is one, and log what became
     of the email as the system actor. The company must be set, inside the
@@ -471,22 +478,27 @@ def _write(
         )
     else:
         outcome, disposition, reason = "proposed", "coded", None
+    payload: dict[str, Any] = {
+        "email_id": str(email_id),
+        "agent_id": str(agent.id),
+        "outcome": outcome,
+        "disposition": disposition,
+        "proposal_id": proposal_id,
+        "reason": reason,
+        "model": reply.model,
+        "prompt_version": reply.prompt_version,
+        "input_tokens": reply.input_tokens,
+        "output_tokens": reply.output_tokens,
+        "cache_read_tokens": reply.cache_read_tokens,
+        "cache_write_tokens": reply.cache_write_tokens,
+    }
+    # An email the agent stopped at has no answer to check: nothing is said
+    # of a draw for it.
+    if draw is not None and outcome == "proposed":
+        payload["drawn"] = draw(email_id)
     logged = execute(
         "log_invoice_coding",
-        {
-            "email_id": str(email_id),
-            "agent_id": str(agent.id),
-            "outcome": outcome,
-            "disposition": disposition,
-            "proposal_id": proposal_id,
-            "reason": reason,
-            "model": reply.model,
-            "prompt_version": reply.prompt_version,
-            "input_tokens": reply.input_tokens,
-            "output_tokens": reply.output_tokens,
-            "cache_read_tokens": reply.cache_read_tokens,
-            "cache_write_tokens": reply.cache_write_tokens,
-        },
+        payload,
         f"invoice-agent:log:{email_id}",
         system_actor(company_id),
     )
@@ -534,7 +546,7 @@ def _propose(checked: CheckedCoding, agent: Agent, email_id: UUID) -> str | Need
         "description": checked.description,
     }
     outcome = execute(
-        RECORD_COMMAND, payload, f"invoice-agent:{email_id}", Actor.for_agent(agent)
+        RECORD_COMMAND, payload, handling.agent_key(email_id), Actor.for_agent(agent)
     )
     if outcome.outcome == "proposed" and outcome.result is not None:
         proposal_id: str = outcome.result["proposal_id"]

@@ -895,6 +895,7 @@ const CARDS: { name: string; rows: [string, string][]; note: string | null }[] =
       rows: [
         ["To decide", "0"],
         ["Carried out as proposed", "1"],
+        ["Carried out after a change", "0"],
         ["Rejected", "0"],
         ["Stopped: a person was needed", "2"],
         ["Then recorded by hand", "0"],

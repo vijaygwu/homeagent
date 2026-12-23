@@ -22,7 +22,7 @@ The side navigation has twelve places ([`web/src/shell/Shell.tsx`](../web/src/sh
 | Owner emails | Owners' emails and their replies |
 | Owner questions | What owners asked in the portal, and the staff's replies |
 | Architectural requests | What owners asked to change about the outside of their homes, the day to decide by, and what the association decided |
-| Agents | The runs of the agents |
+| Agents | The runs of the agents and, on the page Track record, what people found when they checked the Invoice agent's bills without seeing its answer first |
 | Audit log | Every command call that reached the action layer |
 | Staff | The people who sign in, with name, email and role |
 
@@ -222,8 +222,8 @@ A level is set per command, for one association or the whole company; `autonomy_
 
 Two lists in the code limit agents whatever level is set.
 
-- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 49 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
-- **Never.** The 21 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](../server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the ones by which the system speaks for a signed-in owner or vendor, `ask_owner_question`, `submit_architectural_request` and `submit_vendor_invoice` among them.
+- **Propose only.** A command with `agent_may_execute = False` is treated as `suggest` even if a stored row says `auto`, and `set_autonomy_level` refuses to store `auto` for it. 52 commands carry the flag, among them `post_journal_entry`, `adopt_budget` and `close_fiscal_year`.
+- **Never.** The 24 names in `CONTROL_COMMANDS` ([`server/actions/registry.py`](../server/actions/registry.py)) fail the permission step for every agent. They set agents' limits, create agents, decide proposals, check an agent's answer or record what an agent did, plus `add_inspection_photograph`, whose picture a proposal cannot hold, and the ones by which the system speaks for a signed-in owner or vendor, `ask_owner_question`, `submit_architectural_request` and `submit_vendor_invoice` among them.
 
 </details>
 
@@ -571,11 +571,11 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-22) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 498 `test_*.py` files in 21 `tests/` folders, holding 4,085 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 510 `test_*.py` files in 21 `tests/` folders, holding 4,171 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
-| Screens tests | Vitest | 149 `*.test.ts(x)` files under `web/src` |
-| Browser tests | Playwright, 13 configs: one main (`web/e2e`) and twelve that each run one folder alone | 43 `*.spec.ts` files, 31 of them in `web/e2e` |
-| End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 23 scripts; `make check` runs 21 |
+| Screens tests | Vitest | 152 `*.test.ts(x)` files under `web/src` |
+| Browser tests | Playwright, 14 configs: one main (`web/e2e`) and thirteen that each run one folder alone | 44 `*.spec.ts` files, 31 of them in `web/e2e` |
+| End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 24 scripts; `make check` runs 22 |
 | Production image | `scripts/check_prod.sh`, by `make check-prod` | 1 script, outside `make check` |
 | All 24 months | `scripts/check_all_months.sh`, by `make check-years` | 1 script, outside `make check` |
 
@@ -594,7 +594,7 @@ The tuning harness in [`server/tuning/`](../server/tuning/) uses DSPy's GEPA opt
 
 ## Where to read next
 
-- [`docs/specs/`](specs/): 63 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/specs/`](specs/): 64 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
 - [`docs/decision-logs/`](decision-logs/): 92 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](../CLAUDE.md): the working rules, written for coding agents; long, so search it.
 

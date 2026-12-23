@@ -74,8 +74,9 @@ from accounts.auth import StaffRequest, StaffSessionAuth
 from actions.api import ProposedByOut
 from actions.models import Agent, Proposal
 from actions.registry import IsoDate
-from agents import duplicates, handling, papers
+from agents import checks, duplicates, handling, papers
 from agents.architectural_request import AGENT_NAME as ARCHITECTURAL_AGENT_NAME
+from agents.checks import CheckField, CheckState, Verdict
 from agents.close import AGENT_NAME as CLOSE_AGENT_NAME
 from agents.datasheet import FIGURE_TEXTS, data_sheet, sheet_values
 from agents.homeowner_assistant import AGENT_NAME as HOMEOWNER_AGENT_NAME
@@ -87,7 +88,10 @@ from agents.models import (
     ClosePreparation,
     EmailHandling,
     InboundEmail,
+    InvoiceCheck,
+    InvoiceCheckRuling,
     InvoiceCoding,
+    InvoiceMistake,
     LenderQuestionnaire,
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
@@ -240,6 +244,10 @@ class InvoiceEmailOut(Schema):
     # The other emails the rule of a possible duplicate gives, oldest
     # first by the time each was taken in, and then by id.
     possible_duplicates: list[PossibleDuplicateOut]
+    # Whether the email was picked for a blind check and waits for it. What
+    # the agent found is then hidden: the three above are null, but for the
+    # bill a handling names (docs/specs/a1-agent-track-record.md).
+    to_check: bool
 
 
 class InvoiceEmailPage(Schema):
@@ -315,7 +323,79 @@ class DuplicateDetailOut(Schema):
     """A possible duplicate of an opened email, and the bill it led to."""
 
     email: PossibleDuplicateOut
+    # Null for one that led to no bill, and null for every one while the
+    # opened email's own `to_check` is true, whether there is a bill or not:
+    # a bill of the same sender and number is as good as the hidden answer.
     bill: InvoiceBillOut | None
+
+
+class CheckedAccountOut(Schema):
+    id: UUID
+    code: str
+    name: str
+
+
+class CheckedBillOut(Schema):
+    """The bill a person entered in a check, before seeing the agent's."""
+
+    association: InvoiceNamedOut
+    vendor: InvoiceNamedOut
+    account: CheckedAccountOut
+    fund: InvoiceCodedOut
+    invoice_number: str
+    invoice_date: datetime.date
+    amount_cents: int
+
+
+class InvoiceRulingOut(Schema):
+    """Who was right where the two differ, by one person."""
+
+    id: UUID
+    number: int
+    verdict: Verdict
+    by_id: UUID
+    by: str
+    # ISO 8601 in UTC with six microsecond digits.
+    at: str
+    # Whether it is the one that stands: the last.
+    counts: bool
+
+
+class InvoiceCheckOut(Schema):
+    id: UUID
+    by_id: UUID
+    by: str
+    # ISO 8601 in UTC with six microsecond digits.
+    at: str
+    not_a_bill: bool
+    # Null exactly where the person said that the email holds no bill.
+    bill: CheckedBillOut | None
+    differs: list[CheckField]
+    # None, one or two, in order.
+    rulings: list[InvoiceRulingOut]
+    # The key under which the page sends the next ruling; null where none
+    # may be made.
+    ruling_key: str | None
+
+
+class InvoiceMistakeOut(Schema):
+    """A mistake a person reported in a bill recorded from the reading."""
+
+    id: UUID
+    fields: list[CheckField]
+    note: str | None
+    by_id: UUID
+    by: str
+    # ISO 8601 in UTC with six microsecond digits.
+    at: str
+
+
+class BooksDifferOut(Schema):
+    """The bill in the books that is not the answer of the ruling that
+    stands, and in what."""
+
+    bill_id: UUID
+    differs: list[CheckField]
 
 
 class InvoiceEmailDetailOut(Schema):
@@ -338,6 +418,18 @@ class InvoiceEmailDetailOut(Schema):
     # `possible_duplicates`, in that order, the email and the bill it led
     # to.
     duplicate_details: list[DuplicateDetailOut]
+    # Whether the email was picked for a blind check and waits for it. The
+    # coding's proposal and each possible duplicate's bill are then null,
+    # whatever there is.
+    to_check: bool
+    # What the check has come to; null for an email that was not picked.
+    check_state: CheckState | None
+    check: InvoiceCheckOut | None
+    mistake: InvoiceMistakeOut | None
+    # Whether a mistake may be reported: the agent's proposal was approved,
+    # and none is reported.
+    can_report_mistake: bool
+    books_differ: BooksDifferOut | None
 
 
 def email_status(
@@ -430,13 +522,16 @@ def list_invoice_emails(
         [email.id for email in page]
         + [other.id for others in pairs.values() for other in others]
     )
+    # The emails of the page whose answer is hidden until a person has checked
+    # it, by the one rule: nothing of their proposals is read below.
+    covered = checks.covered_emails(email.id for email in page)
     # The proposals the codings of the page's own emails name, and the
     # bills their handlings name: one statement, sent where one names a
     # bill.
     payloads = {
         email.id: payload
         for email in page
-        if (payload := rows.payload(email.id)) is not None
+        if email.id not in covered and (payload := rows.payload(email.id)) is not None
     }
     named_bills = [
         bill_id
@@ -508,6 +603,7 @@ def list_invoice_emails(
                     _possible_duplicate(other, rows.status(other.id))
                     for other in pairs[email.id]
                 ],
+                "to_check": email.id in covered,
             }
         )
     return {"items": items, "next_cursor": next_cursor}
@@ -634,7 +730,10 @@ def _proposal_out(proposal: Proposal) -> dict[str, Any]:
 def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str, Any]]:
     """One email with its coding, what a person did with it, the bill that
     stands under its key where the email does not name it yet, and its
-    possible duplicates, each with the bill it led to. An email of another
+    possible duplicates, each with the bill it led to; and its blind check,
+    where it was picked for one. Until a person has checked it the answer is
+    hidden: the coding's proposal is left out, and so is each possible
+    duplicate's bill. An email of another
     company and an id that is no email's both answer 404. It asks the
     database once more for each possible duplicate, to find that bill."""
     email = InboundEmail.objects.filter(pk=email_id).first()
@@ -656,6 +755,8 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
     # each with its status and the bill it led to.
     others = duplicates.possible_duplicates([email])[email.id]
     rows = _email_rows(other.id for other in others)
+    # Whether the answer is hidden, by the one rule.
+    covered = email.id in checks.covered_emails([email.id])
     return Status(
         200,
         {
@@ -676,7 +777,9 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
                 "reason": coding.reason,
                 "model": coding.model,
                 "coded_at": iso_utc(coding.created_at),
-                "proposal": None if proposal is None else _proposal_out(proposal),
+                "proposal": None
+                if proposal is None or covered
+                else _proposal_out(proposal),
             },
             "bill_key": handling.bill_key(email.id),
             "handling": None
@@ -693,12 +796,132 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
             "duplicate_details": [
                 {
                     "email": _possible_duplicate(other, rows.status(other.id)),
-                    "bill": _bill_out(handling.bill_of_email(other.id)),
+                    # Not looked for while the answer is hidden: it is
+                    # as a rule the same bill.
+                    "bill": None
+                    if covered
+                    else _bill_out(handling.bill_of_email(other.id)),
                 }
                 for other in others
             ],
+            "to_check": covered,
+            **_check_fields(email.id, coding, proposal),
         },
     )
+
+
+def _check_fields(
+    email_id: UUID, coding: InvoiceCoding | None, proposal: Proposal | None
+) -> dict[str, Any]:
+    """What a person's check of one email came to: what was entered, the
+    rulings, a mistake reported later, and the bill in the books where it is
+    not the answer that stands. None of it says what a hidden answer holds:
+    before the check there is no check, no ruling and no bill of one."""
+    check = (
+        InvoiceCheck.objects.filter(email_id=email_id)
+        .select_related("association", "vendor", "expense_account__fund")
+        .first()
+    )
+    rulings = (
+        []
+        if check is None
+        else list(
+            InvoiceCheckRuling.objects.filter(invoice_check_id=check.id).order_by(
+                "number"
+            )
+        )
+    )
+    mistake = InvoiceMistake.objects.filter(email_id=email_id).first()
+    labels = audit_api.staff_labels(
+        row.staff_user_id for row in (check, *rulings, mistake) if row is not None
+    )
+    verdict = rulings[-1].verdict if rulings else None
+    differs: dict[str, Any] | None = None
+    if check is not None and verdict is not None and proposal is not None:
+        bill = checks.booked_bills([email_id]).get(email_id)
+        if bill is not None:
+            names = checks.books_differ(
+                verdict,
+                checks.proposed_values(proposal.payload),
+                checks.entered_values(check),
+                bill,
+            )
+            differs = {"bill_id": bill.id, "differs": names} if names else None
+    return {
+        "check_state": None
+        if coding is None or not coding.drawn or proposal is None
+        else checks.state_of(
+            decided=proposal.status != "pending",
+            checked=check is not None,
+            differs=check is not None and bool(check.differs),
+            verdict=verdict,
+            mistaken=mistake is not None,
+        ),
+        "check": None if check is None else _check_out(check, rulings, labels),
+        "mistake": None
+        if mistake is None
+        else {
+            "id": mistake.id,
+            "fields": mistake.fields,
+            "note": mistake.note,
+            "by_id": mistake.staff_user_id,
+            "by": labels.get(mistake.staff_user_id, "staff"),
+            "at": iso_utc(mistake.created_at),
+        },
+        "can_report_mistake": proposal is not None
+        and proposal.status == "approved"
+        and mistake is None,
+        "books_differ": differs,
+    }
+
+
+def _check_out(
+    check: InvoiceCheck, rulings: Sequence[InvoiceCheckRuling], labels: dict[UUID, str]
+) -> dict[str, Any]:
+    """A check as a person made it, with its rows turned into names."""
+    bill = None
+    if (
+        check.association is not None
+        and check.vendor is not None
+        and check.expense_account is not None
+    ):
+        account = check.expense_account
+        bill = {
+            "association": {
+                "id": check.association_id,
+                "name": check.association.name,
+            },
+            "vendor": {"id": check.vendor_id, "name": check.vendor.name},
+            "account": {"id": account.id, "code": account.code, "name": account.name},
+            "fund": {"code": account.fund.code, "name": account.fund.name},
+            "invoice_number": check.invoice_number,
+            "invoice_date": check.invoice_date,
+            "amount_cents": check.amount_cents,
+        }
+    return {
+        "id": check.id,
+        "by_id": check.staff_user_id,
+        "by": labels.get(check.staff_user_id, "staff"),
+        "at": iso_utc(check.created_at),
+        "not_a_bill": check.not_a_bill,
+        "bill": bill,
+        "differs": check.differs,
+        "rulings": [
+            {
+                "id": ruling.id,
+                "number": ruling.number,
+                "verdict": ruling.verdict,
+                "by_id": ruling.staff_user_id,
+                "by": labels.get(ruling.staff_user_id, "staff"),
+                "at": iso_utc(ruling.created_at),
+                "counts": ruling is rulings[-1],
+            }
+            for ruling in rulings
+        ],
+        "ruling_key": checks.ruling_key(check.id, len(rulings) + 1)
+        if check.differs and len(rulings) < 2
+        else None,
+    }
 
 
 def _bill_out(bill_id: UUID | None) -> dict[str, Any] | None:
@@ -2217,6 +2440,11 @@ def list_agent_runs(
             ]
         )
     }
+    # The codings' emails whose answer is hidden until a person has checked
+    # it, by the one rule, with one statement: their runs stop at the email.
+    covered = checks.covered_emails(
+        row.email_id for row in page if isinstance(row, InvoiceCoding)
+    )
     # What a person did with the owners' emails of the page's drafted
     # replies, replied or set aside, read with one statement, whatever the
     # number of runs.
@@ -2351,6 +2579,7 @@ def list_agent_runs(
                     ],
                     finished=finished,
                     standing=standing,
+                    covered=isinstance(row, InvoiceCoding) and row.email_id in covered,
                 ),
             }
         )
@@ -2447,27 +2676,31 @@ def _coding_steps_from_the_invoice(
     proposal: Proposal | None,
     staff_labels: dict[UUID, str] | None = None,
     handled: EmailHandling | None = None,
+    covered: bool = False,
 ) -> list[dict[str, Any]]:
     """The steps of a coding from `read_invoice` on, which need no row but
     the coding, its proposal and its email's handling: what the invoice
     said, as the proposal's payload holds it, the proposal's own step, the
     reason of a coding that needs a person, and last, where a person
-    finished the email, who did and when."""
+    finished the email, who did and when. Of a coding whose answer
+    is hidden until a person has checked it, what the invoice said is left
+    out."""
     steps: list[dict[str, Any]] = []
     if proposal is not None:
-        payload = proposal.payload
-        steps += [
-            {
-                "task": "read_invoice",
-                "result": [
-                    payload["invoice_number"],
-                    payload["invoice_date"],
-                    payload["amount_cents"],
-                ],
-                "state": "done",
-            },
-            _proposal_step("propose_bill", proposal, staff_labels),
-        ]
+        if not covered:
+            payload = proposal.payload
+            steps.append(
+                {
+                    "task": "read_invoice",
+                    "result": [
+                        payload["invoice_number"],
+                        payload["invoice_date"],
+                        payload["amount_cents"],
+                    ],
+                    "state": "done",
+                }
+            )
+        steps.append(_proposal_step("propose_bill", proposal, staff_labels))
     if coding.outcome == "needs_person":
         steps.append(
             {"task": "code_invoice", "result": coding.reason, "state": "flagged"}
@@ -2482,11 +2715,14 @@ def _invoice_coding_steps(
     email: InboundEmail,
     proposal: Proposal | None,
     handled: EmailHandling | None = None,
+    covered: bool = False,
 ) -> list[dict[str, Any]]:
     """The steps of one coding, in their fixed order: what the record shows
-    was established, and nothing about how the model got there."""
+    was established, and nothing about how the model got there. Of
+    one whose answer is hidden until a person has checked it, the steps are
+    the email and the proposal that waits."""
     steps: list[dict[str, Any]] = [_read_email_step(email)]
-    if proposal is not None:
+    if proposal is not None and not covered:
         # The four that come with a proposal are what the inbox shows of it.
         shown = _proposal_out(proposal)
         steps += [
@@ -2510,7 +2746,9 @@ def _invoice_coding_steps(
                 "state": "done",
             },
         ]
-    return steps + _coding_steps_from_the_invoice(coding, proposal, None, handled)
+    return steps + _coding_steps_from_the_invoice(
+        coding, proposal, None, handled, covered
+    )
 
 
 def _finalized_by(
@@ -2948,13 +3186,15 @@ def run_detail(
     found: Sequence[Proposal] = (),
     finished: OwnerEmailHandling | None = None,
     standing: Standing | None = None,
+    covered: bool = False,
 ) -> dict[str, Any] | None:
     """The detail of a run in the list: the last of its steps that holds
     a result, as the run's own reading sends that step, or None for a run
     none of whose steps holds one. It is worked out from rows the list has
     read, and reads none: the steps are those the functions above give,
     handed the proposal, the answer sheet, the staff members' labels, for a
-    coding what a person did with its email, for a photograph's reading
+    coding what a person did with its email and whether its answer is
+    hidden, for a photograph's reading
     the proposals it names, in the order of the kinds, for a drafted
     reply what a person did with its owner's email, and for a question the
     Homeowner assistant read what stands beside the question.
@@ -2971,7 +3211,9 @@ def run_detail(
     if isinstance(row, InvoiceCoding):
         steps = [
             _read_email_step(row.email),
-            *_coding_steps_from_the_invoice(row, proposal, staff_labels, handled),
+            *_coding_steps_from_the_invoice(
+                row, proposal, staff_labels, handled, covered
+            ),
         ]
     elif isinstance(row, QuestionnaireDraft):
         steps = _questionnaire_draft_steps(row, proposal, sheet, staff_labels)
@@ -3050,7 +3292,13 @@ def _coding_run(coding: InvoiceCoding) -> dict[str, Any]:
         "model": coding.model,
         "prompt_version": coding.prompt_version,
         "started_at": iso_utc(coding.created_at),
-        "steps": _invoice_coding_steps(coding, email, proposal, handled),
+        "steps": _invoice_coding_steps(
+            coding,
+            email,
+            proposal,
+            handled,
+            coding.email_id in checks.covered_emails([coding.email_id]),
+        ),
         "trail": _trail(
             [
                 f"invoice-agent:log:{coding.email_id}",
@@ -3506,9 +3754,11 @@ class AgentRecordOut(Schema):
     as_proposed: int
     # Proposals a person carried out after a change. A whole number for
     # the lender questionnaire agent, whose draft and whose answer sheet
-    # are both stored, and for the Owner reply agent, for which it counts
+    # are both stored, for the invoice agent, for which it counts a
+    # rejected proposal whose email a person then recorded the bill of by
+    # hand, and for the Owner reply agent, for which it counts
     # a rejected proposal whose email a person replied to: the record does
-    # not compare a reply with its draft. Null for the other seven, whose
+    # not compare a reply with its draft. Null for the other six, whose
     # record cannot tell a change from a rejection, or has no way to
     # change one.
     changed: int | None
@@ -3639,14 +3889,16 @@ def _record(
 def _coding_record() -> dict[str, int | None]:
     """The invoice agent's record, with one statement: the codings by
     their outcome, by the status of their proposal and by the kind of
-    their email's handling. A person approves a coding or rejects it and
-    nothing changes one, so `changed` is null. A coding that was proposed
-    is counted by its proposal, whatever a person did with its email
-    beside; the two last counts are of the codings that need a person, by
+    their email's handling. A rejected proposal whose email a person then
+    recorded the bill of by hand was carried out after a change, and is
+    counted under `changed` alone. Any other coding that was proposed is
+    counted by its proposal, whatever a person did with its email beside;
+    the two last counts are of the codings that need a person, by
     what a person then did with the email. No reason of a setting aside,
     no bill and no person is read."""
     proposals: Counter[str] = Counter()
     stopped: Counter[str | None] = Counter()
+    changed = 0
     for outcome, status, handled, count in (
         InvoiceCoding.objects.order_by()
         .values_list("outcome", "proposal__status", "email__emailhandling__kind")
@@ -3654,11 +3906,14 @@ def _coding_record() -> dict[str, int | None]:
     ):
         if status is not None:
             proposals[status] += count
+            if status == "rejected" and handled == "recorded_by_hand":
+                changed += count
         if outcome == "needs_person":
             stopped[handled] += count
     return _record(
         proposals,
         sum(stopped.values()),
+        changed=changed,
         then_by_hand=stopped["recorded_by_hand"],
         then_set_aside=stopped["set_aside"],
     )

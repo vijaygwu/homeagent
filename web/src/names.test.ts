@@ -79,6 +79,7 @@ function namesAnEmail(source: string): boolean {
 // shows a staff member reads the label the server sent.
 const WHOSE_EMAIL: Record<string, string> = {
   "src/pages/InvoiceInbox.tsx": "an email that came in, and no person's",
+  "src/pages/InvoiceInboxCheck.tsx": "an email that came in",
   "src/pages/InvoiceInboxNextStep.tsx": "an email that came in",
   "src/pages/Owners.tsx": "an owner's",
   "src/pages/Questionnaires.tsx":
@@ -94,14 +95,14 @@ const WHOSE_EMAIL: Record<string, string> = {
   "src/vendor-portal/VendorSignIn.tsx": "what a vendor signs in with",
 };
 
-// protects=N1-42, N1-29 and the rule that a person's label has one place: outside the tests the name `email` of a person stands in the twelve files written out here, each for its own reason, sign-in, the Staff page, the shape a packet's content saved, an owner, a vendor, a vendor's own login, a lender's contact and an email that came in, and in no other file of the screens; a packet's maker is read by the label and only what the content saved by the email; who finalized a sheet is read by the label, on a page that reads a lender's contact's address and no other; and `actor_email`, the address under an actor's label, is named in the Audit log's page and in the file's rows and nowhere else, so that no other page draws an address beside a label;
+// protects=N1-42, N1-29 and the rule that a person's label has one place: outside the tests the name `email` of a person stands in the thirteen files written out here, each for its own reason, sign-in, the Staff page, the shape a packet's content saved, an owner, a vendor, a vendor's own login, a lender's contact and an email that came in, and in no other file of the screens; a packet's maker is read by the label and only what the content saved by the email; who finalized a sheet is read by the label, on a page that reads a lender's contact's address and no other; and `actor_email`, the address under an actor's label, is named in the Audit log's page and in the file's rows and nowhere else, so that no other page draws an address beside a label;
 // fails_when=a page, the shell or `App.tsx` reads `.email` of a thing, takes `email` out of an answer or hands it on, as the Board packets page drawing a maker's address beside the label, the side navigation showing the address of the person signed in, a run's page or an answer sheet reading an address; one of the nine files no longer names it, so that the list is out of date; `packetText.ts` reads `.email` in `makerText`, or more than once; or a file other than `AuditLog.tsx` and `reportCsv.ts` names `actor_email`;
 // no_claim=the sources are read as text, the tests, what the tests share and the generated types aside: an address taken out under another name (`const { email: address } = person`), a name put together from parts, and a key that is given a value are not seen, and the type check refuses most of them, since the answers of a maker, a finalizer and an actor hold no `email`. That the nine reasons are true of the nine files was read, not tested. What the pages draw is held by the page tests.
 test("the name email of a person stands in the files written out, and actor_email in the Audit log's two", () => {
   const every = sources();
   expect(every.size).toBeGreaterThan(40);
 
-  // The files whose code names `email` as a value: exactly the twelve.
+  // The files whose code names `email` as a value: exactly the thirteen.
   const naming = [...every]
     .filter(([, source]) => namesAnEmail(source))
     .map(([path]) => path)

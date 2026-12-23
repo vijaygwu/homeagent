@@ -660,6 +660,9 @@ test("a target is one of fifteen pages, fourteen of them with an address", () =>
   // A group of rules that waits: its association's rule sheet
   // (docs/specs/m5-1-association-onboarding.md).
   expect(addressOf(target("rule_sheet", all))).toBe(`${under}/rule-sheet`);
+  // The page Track record, which holds the bills to check: nothing of the
+  // target is in its address.
+  expect(addressOf(target("track_record", all))).toBe("/agents/record");
   // Each address holds what its page reads and nothing more, and none
   // holds `null`.
   const pages: Target["page"][] = [
@@ -678,6 +681,7 @@ test("a target is one of fifteen pages, fourteen of them with an address", () =>
     "vendor_submission",
     "architectural_request",
     "rule_sheet",
+    "track_record",
   ];
   const reads: Record<Target["page"], string[]> = {
     invoices: [EMAIL_ID],
@@ -695,6 +699,7 @@ test("a target is one of fifteen pages, fourteen of them with an address", () =>
     vendor_submission: [SUBMISSION_ID],
     architectural_request: [REQUEST_ID],
     rule_sheet: [ASSOCIATION_ID],
+    track_record: [],
   };
   const values = [
     ASSOCIATION_ID,
