@@ -470,6 +470,33 @@ test("one press says that each of the rest begins a section", async () => {
   );
 });
 
+// protects=of a text with more lines that wait than are given, the page says how many more there are, and offers no press for lines that nobody saw;
+// fails_when=the rest go unsaid, or one press answers for them;
+// no_claim=how many are given is the server's.
+test("lines that wait and are not listed are counted", async () => {
+  const line = (at: number) => ({
+    number: `${at}`,
+    line: at,
+    heading: `Rule ${at}`,
+    above: "Each boat on the",
+  });
+  const question = {
+    kind: "wrapped" as const,
+    ...line(2),
+    rest: [line(3)],
+    rest_count: 5,
+  };
+  show({
+    [`POST ${SPLIT_PATH}`]: () => json(200, { ...TITLED.split, question }),
+  });
+  await toSections();
+  await screen.findByText("4 more lines wait and are not listed.");
+  screen.getByText(/^Line 3 begins with 3/);
+  expect(
+    screen.queryByRole("button", { name: /^Each of the rest/ }),
+  ).toBeNull();
+});
+
 // protects=each refusal says why in plain words, and what the person can do;
 // fails_when=a code has no words of its own, or a part of a text is shown;
 // no_claim=which file is refused is the server's tests'.

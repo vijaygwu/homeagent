@@ -16533,6 +16533,8 @@ export interface components {
             number: string;
             /** Rest */
             rest: components["schemas"]["WrappedLineOut"][];
+            /** Rest Count */
+            rest_count: number;
         };
     };
     responses: never;

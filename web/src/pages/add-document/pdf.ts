@@ -69,7 +69,7 @@ const MOST_NUMBERS = 10;
  * `server/pdfreading/report.py`): the same but for one number that is as far
  * ahead of the page there, for each of its numbers, or the same. */
 function kindsOf(text: string, page: number): { key: string; name: string }[] {
-  const words = text.trim().split(/\s+/).join(" ");
+  const words = folded(text);
   const numbers = [...words.matchAll(/[0-9]+/g)];
   const counting = numbers.length > MOST_NUMBERS ? [] : numbers;
   return [
@@ -80,6 +80,14 @@ function kindsOf(text: string, page: number): { key: string; name: string }[] {
     }),
     { key: `= ${words}`, name: words },
   ];
+}
+
+/** Whether two lines are one but for the white space in them. */
+function sameWords(one: string, other: string): boolean {
+  return folded(one) === folded(other);
+}
+function folded(text: string): string {
+  return text.trim().split(/\s+/).join(" ");
 }
 
 type Grouped = {
@@ -125,7 +133,7 @@ function groupsOf(pdf: Pdf): Grouped {
       group = { name, lines: [], pages: [], isSame: true };
       byKey.set(kind.key, group);
     }
-    group.isSame &&= (group.lines[0]?.text ?? text) === text;
+    group.isSame &&= sameWords(group.lines[0]?.text ?? text, text);
     group.lines.push({ page, text });
     if (group.pages.at(-1) !== page) {
       group.pages.push(page);
@@ -296,7 +304,7 @@ const DOUBTS: Record<PdfDoubt, (pages: string, one: boolean) => string> = {
   columns_or_table: (pages, one) =>
     `${pages} ${one ? "seems" : "seem"} to hold columns or a table. ${one ? "Its" : "Their"} words may be in the wrong order.`,
   drawn_later: (pages, one) =>
-    `${pages} ${one ? "has" : "have"} words that were put in after the rest of their line, as into a form. They can stand below it, or at the end of the page. Look where they belong.`,
+    `${pages} ${one ? "has" : "have"} words that were drawn after the rest of their line. They can stand below it, or at the end of the page. Look where they belong.`,
   not_read_parts: (pages, one) =>
     `${pages} ${one ? "has" : "have"} notes or filled-in fields that are not in this text.`,
   signs_not_read: (pages, one) =>

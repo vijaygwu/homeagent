@@ -95,6 +95,7 @@ import {
   LEAVE_OUT_CONTENTS,
   LIST_NOT_READ,
   listedWords,
+  moreWait,
   NOT_KNOWN,
   NOT_LOOKED,
   NOT_SPLIT,
@@ -977,6 +978,10 @@ export function AddDocument({
               },
             ];
     const rest = question.kind === "wrapped" ? (question.rest ?? []) : [];
+    const unlisted =
+      question.kind === "wrapped"
+        ? (question.rest_count ?? rest.length) - rest.length
+        : 0;
     const each: Answers = {
       ...answers,
       wrapped: [
@@ -1016,7 +1021,10 @@ export function AddDocument({
                 <li key={one.line}>{restWords(one)}</li>
               ))}
             </ul>
-            {(each.wrapped ?? []).length <= MOST_ANSWERS && (
+            {unlisted > 0 && (
+              <p className="add-document-line">{moreWait(unlisted)}</p>
+            )}
+            {unlisted === 0 && (each.wrapped ?? []).length <= MOST_ANSWERS && (
               <div className="form-buttons">
                 <button
                   type="button"

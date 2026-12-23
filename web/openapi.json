@@ -32009,6 +32009,10 @@
             },
             "title": "Rest",
             "type": "array"
+          },
+          "rest_count": {
+            "title": "Rest Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -32017,7 +32021,8 @@
           "heading",
           "above",
           "kind",
-          "rest"
+          "rest",
+          "rest_count"
         ],
         "title": "WrappedQuestionOut",
         "type": "object"

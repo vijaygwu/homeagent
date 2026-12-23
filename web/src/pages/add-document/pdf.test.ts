@@ -91,7 +91,7 @@ test("lines are grouped as the server found them", () => {
   const rules = pdf(
     six.map((at) =>
       page(at, [
-        again("Pond Rules"),
+        again(at === 3 ? " Pond  Rules" : "Pond Rules"),
         again(at % 2 ? "Limit 3 boats" : "Limit 5 boats"),
         `Words ${at}`,
         again(`Page ${at} of 6`),
@@ -227,7 +227,7 @@ test("each page to look at is named with why", () => {
     "Page 5 gave letters that make no words.",
     "Pages 6 and 7 are pictures with text added by a scanner's software. Letters and numbers can be wrong. Compare every amount and number of days.",
     "Page 6 seems to hold columns or a table. Its words may be in the wrong order.",
-    "Page 10 has words that were put in after the rest of their line, as into a form. They can stand below it, or at the end of the page. Look where they belong.",
+    "Page 10 has words that were drawn after the rest of their line. They can stand below it, or at the end of the page. Look where they belong.",
     "Page 7 has notes or filled-in fields that are not in this text.",
     "Page 9 holds signs that could not be read. Each is shown as \uFFFD. One can stand for a number.",
     "Page 9 has a small raised number, as of a note, right behind another number. A space was put between the two.",

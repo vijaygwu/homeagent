@@ -46,6 +46,10 @@ export function restWords(
 ): string {
   return `Line ${line.line} begins with ${line.number}: "${line.heading}". Above it: "${line.above}"`;
 }
+/** Where the server gives a part of them. Nothing is said of all at once then. */
+export function moreWait(lines: number): string {
+  return `${lines} more ${lines === 1 ? "line waits" : "lines wait"} and ${lines === 1 ? "is" : "are"} not listed.`;
+}
 export const EACH_BEGINS = "Each of the rest begins a section, this one too";
 export const IT_BEGINS_HERE = "Yes, the section begins here";
 export const IT_GOES_ON = "No, it goes on from the line above";

@@ -197,8 +197,10 @@ class WrappedLineOut(Schema):
 class WrappedQuestionOut(WrappedLineOut):
     kind: Literal["wrapped"]
     # The later lines that wait for the same answer, if each before them begins
-    # a section. A person can say that of all of them at once.
+    # a section, and how many they are: no more are given than a document has
+    # sections. A person can say that of all of them at once.
     rest: list[WrappedLineOut]
+    rest_count: int
 
 
 class SplitOut(Schema):
@@ -347,10 +349,12 @@ def _question_out(split: Split) -> dict[str, Any] | None:
     if isinstance(question, Contents):
         return {"kind": "contents", "until_line": question.until_line}
     if isinstance(question, Wrapped):
+        rest = [one for one in split.wrapped if one != question]
         return {
             "kind": "wrapped",
             **_wrapped_out(question),
-            "rest": [_wrapped_out(one) for one in split.wrapped if one != question],
+            "rest": [_wrapped_out(one) for one in rest[:MAX_SECTIONS]],
+            "rest_count": len(rest),
         }
     return {
         "kind": "twice",
