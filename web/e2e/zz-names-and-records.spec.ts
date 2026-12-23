@@ -1065,8 +1065,8 @@ test("the Agents page shows what became of each agent's proposals, above the run
     card(page, "Invoice agent").locator("dl > div.part"),
   ).toHaveCount(2);
   const [fifth, sixth] = [
-    await invoice.nth(3).locator("dt").boundingBox(),
     await invoice.nth(4).locator("dt").boundingBox(),
+    await invoice.nth(5).locator("dt").boundingBox(),
   ];
   expect(sixth?.x ?? 0).toBeGreaterThan(fifth?.x ?? 0);
 

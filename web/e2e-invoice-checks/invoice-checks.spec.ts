@@ -85,9 +85,14 @@ async function expectFits(page: Page, where: string): Promise<void> {
 
 /** What an answer of the server says of one email: the parts of it that hold
  * the email's id or its subject, or that are the line of the bills to check,
- * each without the email's own text. The rest of a list is other bills', which
- * may have the same vendor or amount. */
-function ofTheEmail(answer: string, id: string, subject: string): string {
+ * each without the email's own text and sender. The rest of a list is other
+ * bills', which may have the same vendor or amount. */
+function ofTheEmail(
+  answer: string,
+  id: string,
+  subject: string,
+  from: string,
+): string {
   const parts: string[] = [];
   const walk = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -106,7 +111,9 @@ function ofTheEmail(answer: string, id: string, subject: string): string {
     if (own) {
       parts.push(
         JSON.stringify(held, (name, one) =>
-          name === "body" ? undefined : one,
+          name === "body" || (name === "from_address" && one === from)
+            ? undefined
+            : one,
         ),
       );
       return;
@@ -260,22 +267,30 @@ test("three bills are checked blind, and the track record says what that proves"
   // it. The third email's own row, its run, its line on Work and its entries
   // of the Audit log.
   const wrote = [association, vendor, "6100", "Landscaping", WRITTEN, "125000"];
+  // The email's own sender, which every reader sees and the agent did not write.
+  const from = `${vendor} <vendor-002@example.com>`;
   const expectNone = (text: string, where: string) => {
     for (const word of wrote) {
       expect(text, `${where}: ${word}`).not.toContain(word);
     }
   };
-  const answers: { path: string; text: Promise<string> }[] = [];
-  page.on("response", (response) => {
-    const path = new URL(response.url()).pathname;
-    if (
-      /^\/api\/(invoice-emails|agent-runs|agent-track-record|work\/|audit$)/.test(
-        path,
-      )
-    ) {
-      answers.push({ path, text: response.text() });
-    }
-  });
+  // Each answer is taken on its way to the page, and not from the page: a
+  // browser no longer holds the answer of a page that was left, and none may
+  // go unread.
+  const answers: { path: string; text: string }[] = [];
+  const READINGS =
+    /^\/api\/(invoice-emails|agent-runs|agent-track-record|work\/|audit$)/;
+  await page.route(
+    (url) => READINGS.test(url.pathname),
+    async (route) => {
+      const response = await route.fetch();
+      answers.push({
+        path: decodeURIComponent(new URL(route.request().url()).pathname),
+        text: await response.text(),
+      });
+      await route.fulfill({ response });
+    },
+  );
   await page.goto("/agents/record");
   await expect(
     main.getByRole("heading", { name: "3 to check", exact: true }),
@@ -303,7 +318,7 @@ test("three bills are checked blind, and the track record says what that proves"
   await expect(run).toHaveCount(1);
   expectNone((await run.textContent()) ?? "", "the row of the run");
   await run.locator("a.row-link").click();
-  await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/agents\/invoice-coding:[0-9a-f-]{36}$/);
   const steps = main.locator("tr.step");
   await expect(steps.first()).toBeVisible();
   expectNone((await steps.allTextContents()).join("\n"), "the run");
@@ -344,29 +359,28 @@ test("three bills are checked blind, and the track record says what that proves"
   const said = ((await main.textContent()) ?? "").replaceAll(body, "");
   expect(said).not.toContain(WRITTEN);
   // The form's lists hold every association and vendor: beside them, the
-  // email's own card is read for the rest.
-  expectNone(
-    ((await pane(page).textContent()) ?? "").replaceAll(body, ""),
-    "the email's card",
-  );
-  for (const label of [
-    "Vendor",
-    "Invoice number",
-    "Invoice date",
-    "Amount",
-    "Association",
-    "Account",
-  ]) {
+  // email's own card is read for the rest. Its sender wrote the name there.
+  const shown = (await pane(page).textContent()) ?? "";
+  expect(shown.split(from), "the email's own sender").toHaveLength(2);
+  expectNone(shown.replaceAll(body, "").replace(from, ""), "the email's card");
+  for (const label of ["Vendor", "Invoice number", "Invoice date", "Amount"]) {
     await expect(
       card(page).getByLabel(label, { exact: true }),
       label,
     ).toHaveValue("");
   }
+  // The label of a list holds its choices too, so a list is found by name.
+  for (const name of ["Association", "Account"]) {
+    await expect(
+      card(page).getByRole("combobox", { name, exact: true }),
+      name,
+    ).toHaveValue("");
+  }
   const third = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+  await page.unrouteAll({ behavior: "wait" });
   const read = new Set<string>();
   let withheld = 0;
-  for (const { path, text } of answers) {
-    const answer = await text;
+  for (const { path, text: answer } of answers) {
     if (path === "/api/audit") {
       const { items } = JSON.parse(answer) as {
         items: Record<string, unknown>[];
@@ -384,7 +398,7 @@ test("three bills are checked blind, and the track record says what that proves"
       }
       continue;
     }
-    const own = ofTheEmail(answer, third, THIRD);
+    const own = ofTheEmail(answer, third, THIRD, from);
     if (own !== "") {
       read.add(path.replace(/[0-9a-f-]{36}$/, "id"));
       expectNone(own, path);
@@ -398,7 +412,7 @@ test("three bills are checked blind, and the track record says what that proves"
       "/api/agent-track-record",
       "/api/work/queue",
       "/api/agent-runs",
-      "/api/agent-runs/id",
+      "/api/agent-runs/invoice-coding:id",
       "/api/invoice-emails",
       "/api/invoice-emails/id",
     ]),

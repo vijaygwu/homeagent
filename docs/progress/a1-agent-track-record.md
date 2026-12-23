@@ -104,10 +104,10 @@ The spec was written against 79 demo steps and 13 kinds of proposal. Main moved 
 | The schema exported and the types made from it, as `make types` does, on the merged tree | Pass: the hand-written types are gone |
 | Biome, `tsc` and Vitest, on the merged tree | Pass: 2,118 tests in 152 files |
 | The server's tests in 4 workers, as `make test` runs them, on the merged tree | Pass: 9,587, of them 98 one after another, in 1,616 seconds |
-| `scripts/check_invoice_checks.sh` | TODO-RUN |
-| `playwright.invoice-checks.config.ts` | TODO-RUN |
+| `scripts/check_invoice_checks.sh` | Pass, run by itself on the loaded demo: three bills are picked |
+| `playwright.invoice-checks.config.ts` | Pass, run by itself on a copy of the loaded demo: 1 of 1, after its own faults were corrected |
 | `make check` and `make check-prod` | TODO-RUN |
 
 ## What was seen at 390 by 844
 
-Drawn with stubbed answers at 1440 by 960 and at 390 by 844: nothing moves the page sideways. On the running product: TODO-RUN. The browser file holds that nothing moves sideways and that each target is at least 44 pixels high.
+Drawn with stubbed answers at 1440 by 960 and at 390 by 844: nothing moves the page sideways. On the running product the same, for the form of the check, the two answers and Track record. The browser file holds that nothing moves sideways and that each target is at least 44 pixels high.
