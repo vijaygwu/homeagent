@@ -594,7 +594,7 @@ The tuning harness in [`server/tuning/`](../server/tuning/) uses DSPy's GEPA opt
 
 ## Where to read next
 
-- [`docs/specs/`](specs/): 62 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/specs/`](specs/): 63 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
 - [`docs/decision-logs/`](decision-logs/): 91 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](../CLAUDE.md): the working rules, written for coding agents; long, so search it.
 
