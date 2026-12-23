@@ -80,6 +80,8 @@ The second set was run because the first was not fully independent. [Why, in ful
 
 The lender agent failed its first test, at 453 of 500. It passed a second, of which about a fifth repeated questions from the first.
 
+The invoice agent was tested twice, the second time on 500 other emails after one sentence of its instructions was corrected. Both times it had 500 of 500.
+
 No saving of staff time has been measured. [How each agent was tested, with the model and its cost](docs/evals/README.md).
 
 ### It can say that it does not know
