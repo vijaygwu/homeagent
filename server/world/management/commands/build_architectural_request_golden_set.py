@@ -100,8 +100,8 @@ class Command(BaseCommand):
         "not the one pinned in the code. Where no hash is pinned yet it says so "
         "and exits 0. With --page it also writes the page of the wordings and "
         "of the cases of dev, for a person to read. With --second it writes "
-        "architectural-request-golden-2.jsonl instead: 192 cases, 30 of dev-2, "
-        "120 of test-2 and 42 of compare-2, which are cases of test-2 again, and "
+        "architectural-request-golden-2.jsonl instead: 218 cases, 30 of dev-2, "
+        "120 of test-2 and 68 of compare-2, which are cases of test-2 again, and "
         "--page then writes the cases of dev-2 alone. Calls no model."
     )
 

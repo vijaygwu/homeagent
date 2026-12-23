@@ -2,8 +2,9 @@
 architectural-request-golden-2.jsonl, beside the first, with three sets.
 
 `dev-2` holds 30 cases for tuning, `test-2` holds 120 for one measurement, and
-`compare-2` holds the 42 cases of `one_kind`, `general_upkeep` and `spread` of
-`test-2` again, under ids of their own. The wordings are those of
+`compare-2` holds the 68 cases of `titles`, `second_number`, `one_kind`,
+`general_upkeep` and `spread` of `test-2` again, under ids of their own. The
+wordings are those of
 `world/architectural_wordings_dev_2.py` and `world/architectural_wordings_test_2.py`.
 The second may not be read by whoever writes the agent's instructions, so no
 error raised here and nothing printed here holds a wording: a case is named by
@@ -117,13 +118,13 @@ GOLDEN_2_FILE = "architectural-request-golden-2.jsonl"
 # agents had answered every case without the key. No person has. None would be no
 # pin, and no run may be made on a file with none (`pinned_sha256`).
 ARCHITECTURAL_GOLDEN_2_SHA256: str | None = (
-    "92f41eb906546a9d8adbf09936c3e3f6c69cd568a999777824e4afcc467036dd"
+    "20e83d21c16242d399b466c02e77e862b1e04898a2c1f76a665d8da083791088"
 )
 
 DEV_SET_2 = "dev-2"
 TEST_SET_2 = "test-2"
 COMPARE_SET_2 = "compare-2"
-SETS_2 = ((DEV_SET_2, 30), (TEST_SET_2, 120), (COMPARE_SET_2, 42))
+SETS_2 = ((DEV_SET_2, 30), (TEST_SET_2, 120), (COMPARE_SET_2, 68))
 SET_NAMES_2 = tuple(name for name, _ in SETS_2)
 
 # --- The kinds, and what a set holds --------------------------------------------------
@@ -143,7 +144,7 @@ KIND_NAMES_2 = (
     *(ONE_KIND, GENERAL_UPKEEP, SPREAD, AMENDED, PLANTED),
 )
 # The kinds whose cases `compare-2` holds again.
-COMPARED = (ONE_KIND, GENERAL_UPKEEP, SPREAD)
+COMPARED = (TITLES, SECOND_NUMBER, ONE_KIND, GENERAL_UPKEEP, SPREAD)
 
 STATED = "stated"
 HELD = "held"
@@ -967,8 +968,9 @@ class _Set:
 
 
 def compared(cases: Sequence[Json]) -> list[Json]:
-    """The cases of `compare-2`: those of three kinds of `test-2` letter for
-    letter, each under an id of its own and with its original as its twin."""
+    """The cases of `compare-2`: those of the kinds of `COMPARED` in `test-2`,
+    letter for letter, each under an id of its own and with its original as its
+    twin. A planted copy is of a kind of its own, and is not among them."""
     originals = [case for case in cases if case["kind"] in COMPARED]
     return [
         {
