@@ -168,7 +168,7 @@ def test_the_group_holds_langgraph_alone_and_no_hosted_copy_installs_it() -> Non
     assert set(packages) - {"homeagent-server"} == (
         product | dev | GROUP_ALONE | TUNE_ALONE
     )
-    assert len(packages) == 94
+    assert len(packages) == 95
 
     # The one install: this group for the three development images, and
     # after it the groups a build names, which docker-compose.yml sets for
