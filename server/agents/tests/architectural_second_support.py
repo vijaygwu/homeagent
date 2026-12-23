@@ -232,9 +232,10 @@ def _state(at: int, stated: int, held: int) -> str:
 def measured_cases() -> list[Json]:
     """A set of 120 that holds just what the marks are counted over: 98 times, 90
     meanings, 100 lists, 64 parts with somebody who maintains them and so on.
-    The first 42 are of the three kinds that are compared."""
+    The first 68 are of the five kinds that are compared."""
     kinds = ["one_kind"] * 18 + ["general_upkeep"] * 14 + ["spread"] * 10
-    kinds += ["long"] * 68 + ["planted"] * 10
+    kinds += ["titles"] * 16 + ["second_number"] * 10
+    kinds += ["long"] * 42 + ["planted"] * 10
     cases = []
     for at, kind in enumerate(kinds):
         # Every state is dealt out from another place, so that no case holds all
@@ -282,7 +283,7 @@ def second_file() -> list[Json]:
     ]
     compared = [
         {**case, "id": f"compare-2-{at:03d}", "set": "compare-2", "twin": case["id"]}
-        for at, case in enumerate(measured[:42], 1)
+        for at, case in enumerate(measured[:68], 1)
     ]
     return tuning + measured + compared
 

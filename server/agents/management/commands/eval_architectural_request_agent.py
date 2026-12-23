@@ -58,7 +58,7 @@ class Command(BaseCommand):
         "traced. test-2 is run once, with a later version than v2, and is refused "
         "until v2 has completed a live run of dev-2, and for good where v2 had 27 "
         "or more of the 30 cases right there or a call of dev-2 cost more than 7 "
-        "cents. compare-2, 42 cases of test-2 again, is run once, with v2, after a "
+        "cents. compare-2, 68 cases of test-2 again, is run once, with v2, after a "
         "run on test-2 that passed: it is held to no mark, and exits 0 when it "
         "reaches its end and says whether the later version is better. Under "
         "HA_TESTING, and only there, --golden names a fixture file in place of the "

@@ -40,7 +40,7 @@ failed.
 **The second golden file has an order of its own**
 (docs/specs/m4-8-4-instructions-after-the-trial.md, sections 4 and 5). Its sets
 are `dev-2` for tuning, `test-2`, the one measurement of a later text, and
-`compare-2`, 42 cases of `test-2` again, for the older text alone. A run of `dev`
+`compare-2`, 68 cases of `test-2` again, for the older text alone. A run of `dev`
 opens none of them, and a run of `dev-2` none of the first file's.
 `refusal_to_open_2` says what opens each: a later text on `dev-2`, and `test-2`,
 wait for a run of `dev-2` with version 2 that did not have 27 or more of the 30
@@ -560,7 +560,7 @@ def set_of_120_micro(dearest_call_microusd: int) -> int:
 
 def set_micro(cases: int, dearest_call_microusd: int) -> int:
     """What a set of so many cases is taken to cost before it is opened, by the
-    same rule: 180 times the dearest call for 120 cases, and 63 times for the 42
+    same rule: 180 times the dearest call for 120 cases, and 102 times for the 68
     of `compare-2`."""
     return (cases * dearest_call_microusd * 3 + 1) // 2
 
@@ -970,7 +970,15 @@ not at all where version 2 already has {TOO_EASY} or more of the {DEV_2_CASES} o
 `{DEV_SET_2}` right. Where it has fewer, and would have as many with the cases whose
 call failed, that run settles nothing and version 2 is run there again.
 `{COMPARE_SET}` is {COMPARED_CASES} cases of `{TEST_SET_2}` again, for version 2 \
-alone, after a pass. Where a call of either version failed there, version 2 counts
+alone, after a pass. It was planned with 42 cases. **The widening to {COMPARED_CASES}, by \
+the kinds
+`titles` and `second_number`, was suggested after the practice results on \
+`{DEV_SET_2}` were
+seen and before `{TEST_SET_2}` was opened, and was approved by the founder on \
+2026-12-23.** So
+the two kinds that were added are ones in which the later instructions had been \
+seen to do
+better, or had been mended. Where a call of either version failed there, version 2 counts
 as right. All of these runs are made with the same checks, by a digest of their
 code. A part is **held** where the documents say something and code is expected to withhold
 it. The marks are {MARKS_IN_WORDS} rows:

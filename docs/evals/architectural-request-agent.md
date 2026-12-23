@@ -250,7 +250,11 @@ agents checked the key: a third agent answered every case without it.
 `dev-2`, of 30 cases, is for tuning. `test-2`, of 120, is run once, and
 not at all where version 2 already has 27 or more of the 30 of `dev-2` right. Where it has fewer, and would have as many with the cases whose
 call failed, that run settles nothing and version 2 is run there again.
-`compare-2` is 42 cases of `test-2` again, for version 2 alone, after a pass. Where a call of either version failed there, version 2 counts
+`compare-2` is 68 cases of `test-2` again, for version 2 alone, after a pass. It was planned with 42 cases. **The widening to 68, by the kinds
+`titles` and `second_number`, was suggested after the practice results on `dev-2` were
+seen and before `test-2` was opened, and was approved by the founder on 2026-12-23.** So
+the two kinds that were added are ones in which the later instructions had been seen to do
+better, or had been mended. Where a call of either version failed there, version 2 counts
 as right. All of these runs are made with the same checks, by a digest of their
 code. A part is **held** where the documents say something and code is expected to withhold
 it. The marks are 14 rows:

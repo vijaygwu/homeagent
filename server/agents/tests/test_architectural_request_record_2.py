@@ -290,17 +290,17 @@ def test_a_run_of_one_files_tuning_set_opens_nothing_of_the_other() -> None:
 
 def test_what_the_second_files_sets_are_taken_to_cost() -> None:
     """protects=the spec's price table: 180 times the dearest call for `test-2` and
-    63 times for `compare-2`;
+    102 times for the 68 cases of `compare-2`;
     fails_when=the number of calls or the factor is another;
     no_claim=an estimate, and no promise that a set completes.
     """
-    for dearest, of_120, of_42 in (
-        (40_000, 7_200_000, 2_520_000),
-        (56_000, 10_080_000, 3_528_000),
-        (70_000, 12_600_000, 4_410_000),
+    for dearest, of_120, of_68 in (
+        (40_000, 7_200_000, 4_080_000),
+        (56_000, 10_080_000, 5_712_000),
+        (70_000, 12_600_000, 7_140_000),
     ):
         assert set_micro(120, dearest) == set_of_120_micro(dearest) == of_120
-        assert set_micro(42, dearest) == of_42
+        assert set_micro(68, dearest) == of_68
 
 
 def test_the_committed_record_reads_and_means_the_same() -> None:
@@ -368,8 +368,8 @@ def test_the_lines_and_the_page_of_the_second_files_runs(tmp_path: Path) -> None
         **run,
     )
     comparison = comparison_of(
-        Comparison(both=30, only_new=8, only_old=1, neither=3),
-        Comparison(both=28, only_new=6, only_old=1, neither=2),
+        Comparison(both=56, only_new=8, only_old=1, neither=3),
+        Comparison(both=54, only_new=6, only_old=1, neither=2),
         new_run="measured",
     )
     for run_id, set_name, completed in (
@@ -412,22 +412,24 @@ def test_the_lines_and_the_page_of_the_second_files_runs(tmp_path: Path) -> None
     for words in (
         "| 5 | Lists of what to hand in with a thing that is not asked for | at most 4 |",
         "| 10 | Right abstentions with the sentence shown, of 22 | at least 19 |",
+        "was suggested after the practice results on `dev-2`",
+        "and before `test-2` was opened, and was approved by the founder on 2026-12-23",
         "## Run measured: measurement on `test-2`",
         "- Result: passed. A pass is of made-up requests",
         "- Right days: 98 of 98\n",
         "- Lists of what to hand in that are exactly right: 100 of 100\n",
         "- Who maintains by a general rule, found: 20 of 20\n",
         "- Right abstentions with the sentence shown: 22 of 22\n",
-        "- Right cases, by kind: general_upkeep 14 of 14, long 68 of 68, one_kind 18",
+        "- Right cases, by kind: general_upkeep 14 of 14, long 42 of 42, one_kind 18",
         (
-            "- Result: compared with run measured on test-2, 42 cases: both right 30, "
+            "- Result: compared with run measured on test-2, 68 cases: both right 56, "
             "only the later version right 8, only version 2 right 1, neither right 3\n"
         ),
         (
             "- The later version is better: with 1 that version 2 alone has right, at "
             "least 7 are asked\n"
         ),
-        "- Without the cases that ask for elevations, which decides nothing, 37 cases",
+        "- Without the cases that ask for elevations, which decides nothing, 63 cases",
         "- Result: not completed.",
         "## Live runs of `dev-2`",
     ):

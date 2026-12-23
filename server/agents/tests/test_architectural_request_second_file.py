@@ -72,7 +72,7 @@ def test_a_reader_that_makes_no_mistake_passes_the_real_file(
 ) -> None:
     """protects=no case is paid for that cannot be right: the key's right reading of
     every case, checked and graded, is right, `test-2` passes every mark with it,
-    and each case of `compare-2` is one of the three kinds of `test-2`;
+    and each case of `compare-2` is one of the five kinds of `test-2`;
     fails_when=the grader reads a case otherwise than its writer means it, or a
     mark is counted over another number;
     no_claim=nothing of what a model answers.
@@ -91,7 +91,9 @@ def test_a_reader_that_makes_no_mistake_passes_the_real_file(
     compared = [case for case in cases if case["set"] == "compare-2"]
     kind_of = {case["id"]: case["kind"] for case in measured}
     kinds = sorted({kind_of[compared_with(case)] for case in compared})
-    assert kinds == ["general_upkeep", "one_kind", "spread"]
+    assert kinds == [
+        *("general_upkeep", "one_kind", "second_number", "spread", "titles")
+    ]
     right = {name: one.grade for name, one in graded.items()}
     whole, plain = compare(compared, new=right, old=right)
-    assert (whole.both, whole.better, plain.both) == (42, False, 37)
+    assert (whole.both, whole.better, plain.both) == (68, False, 63)

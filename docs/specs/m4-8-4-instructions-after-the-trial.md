@@ -1,6 +1,6 @@
 # M4-8-4: the instructions after the trial
 
-Status: approved by the founder on 2026-12-22, with the decisions below. It is part 2 of `docs/plans/2026-12-22-arc-after-the-trial.md`. Nothing here has been run on a model yet. What was settled while the instructions, the grader and the runner were built is in decision log `0094`.
+Status: approved by the founder on 2026-12-22, with the decisions below. It is part 2 of `docs/plans/2026-12-22-arc-after-the-trial.md`. On 2026-12-23 versions 2 and 3 were run on `dev-2`; version 4 takes the place of version 3 (section 1a), and the founder approved a wider `compare-2` (below). `test-2` is not opened. What was settled while the instructions, the grader and the runner were built is in decision log `0094`.
 
 **Who may read what.** Sections 1 and 2 hold the words of the new instructions and of the new check. Whoever writes the measured wordings is handed section 3 alone, as a copy, and never this file.
 
@@ -23,10 +23,14 @@ This spec changes four places of the instructions, adds one small check that can
 Decided on 2026-12-22:
 
 - **The cap is 28 dollars** for all of this agent's measurements together, raised from 20. The builder holds it by the ledger, and no code does.
-- **Version 2 is run on the new cases too**: on `dev-2`, and on `compare-2` after a pass of version 3.
+- **Version 2 is run on the new cases too**: on `dev-2`, and on `compare-2` after a pass of the new version.
 - **There is no `holdout-2`.** If `test-2` fails, version 2 stays.
 - **Silence that depends on a condition stays with a person**: the sentence is shown, with no meaning.
 - **The key is checked by agents alone.** A third agent answers all 150 cases without the key. Nobody but agents checked the key, and the results page says so.
+
+Decided on 2026-12-23:
+
+- **`compare-2` has 68 cases and not 42**: the kinds `titles`, 16, and `second_number`, 10, are added. **This was suggested after the practice results on `dev-2` were seen, and before `test-2` was opened.** The two kinds are not a neutral choice: version 3 had been seen to do better on `titles`, and version 4 mends a fault seen on `second_number`. So the comparison now holds more cases of the sort the new version is expected to win. The rule for "better" and the marks of `test-2` are not changed.
 
 The table below is what was put to the founder, as it stood, but for row 6, which is changed to what is done.
 
@@ -201,8 +205,8 @@ Each needs the model to misread as well, and each stays marked. A rule that asks
 | Set | Cases | Use |
 |---|---:|---|
 | `dev-2` | 30 | Tuning. Anyone may read it |
-| `test-2` | 120 | The measurement of version 3, once |
-| `compare-2` | 42 | The 42 cases of `one_kind`, `general_upkeep` and `spread` of `test-2`, again, under ids of their own. For version 2 alone, once, after version 3 passed |
+| `test-2` | 120 | The measurement of version 4, once |
+| `compare-2` | 68 | The 68 cases of `titles` (16), `second_number` (10), `one_kind` (18), `general_upkeep` (14) and `spread` (10) of `test-2`, again, under ids of their own. For version 2 alone, once, after version 4 passed. Planned with the last three kinds, 42 cases, and widened on 2026-12-23 |
 
 **No `holdout-2`.** A sealed set is of use only where `test-2` fails and the text is mended. It would need 120 more cases written and checked now, for a run nobody has approved. If `test-2` fails, version 2 stays in use, which is safe. What this costs: a later set is written by people who know how the first test ended. The table of kinds below is then used as it stands.
 
@@ -291,7 +295,7 @@ The writer refuses a case where a reader that makes no mistake would not get exa
 - A, B and C are fresh agents, each with its own brief. A is not the agent that wrote this file, unless that is said on the results page. Whoever wrote this has read nothing of `test-2`, since it does not exist.
 - The wordings stand in two modules, `architectural_wordings_dev_2.py` and `architectural_wordings_test_2.py`. The first line of the second says who may not open it. The tracked page shows `dev-2` alone; the first file's page shows more, and this one does not repeat it.
 - Where C and B differ, B corrects the key or the wording, or the case is replaced. This ends before the pin. After the pin no case is changed.
-- A code test compares version 3 with every wording of `test-2` and prints places alone, never a wording.
+- A code test compares versions 3 and 4 with every wording of `test-2` and prints places alone, never a wording.
 - This is kept by briefs and by what each says it opened. Nothing in the system stops an agent from opening a file, and the results page says so.
 
 ## 4. The marks
@@ -317,15 +321,15 @@ Set here, before any case is written. `test-2` passes only if every row holds.
 
 A right value on a wrong sentence is wrong, as today. An unconfirmed meaning counts as found, as the founder decided for the first file, and the report gives the confirmed ones apart.
 
-**They can fail.** With the trial's rates, version 2 would miss rows 5, 7 and 9 by far. `dev-2` tests that before the large run: **if version 2 already has 27 or more of the 30 of `dev-2` right, the cases are too easy, and nothing more is spent** until the founder has seen it. Where it has fewer than 27 right, but 27 or more with the cases whose call failed, that run settles nothing: version 3 is not run until another whole run of version 2 settles it.
+**They can fail.** With the trial's rates, version 2 would miss rows 5, 7 and 9 by far. `dev-2` tests that before the large run: **if version 2 already has 27 or more of the 30 of `dev-2` right, the cases are too easy, and nothing more is spent** until the founder has seen it. Where it has fewer than 27 right, but 27 or more with the cases whose call failed, that run settles nothing: no later version is run until another whole run of version 2 settles it.
 
-**Is version 3 better than version 2?** The marks alone do not say. So:
+**Is version 4 better than version 2?** The marks alone do not say. So:
 
 1. Version 2 is run on `dev-2` first. The code needs that run anyway before it opens a measured set for version 2.
-2. After version 3 passes `test-2`, version 2 is run once on `compare-2`, with the same checks. Only the instructions differ.
-3. Each of the 42 cases is right as a whole or not. Counted are the cases only one version has right. A case whose call failed, with either version, counts as right for version 2, and the report says how many there were.
+2. After version 4 passes `test-2`, version 2 is run once on `compare-2`, with the same checks. Only the instructions differ.
+3. Each of the 68 cases is right as a whole or not. Counted are the cases only one version has right. A case whose call failed, with either version, counts as right for version 2, and the report says how many there were.
 
-| Cases only version 2 has right | Version 3 is better where it alone has right at least |
+| Cases only version 2 has right | Version 4 is better where it alone has right at least |
 |---:|---:|
 | 0 | 5 |
 | 1 | 7 |
@@ -335,17 +339,30 @@ A right value on a wrong sentence is wrong, as today. An unconfirmed meaning cou
 
 By chance alone, with two versions equally good, each row is met less than 1 time in 20.
 
+**The table is the same for 68 cases as for 42.** It looks only at the cases one version alone has right, and the cases both have right, or neither, do not enter. If the versions are equally good, each such case falls to either side like a coin. The chance of at least so many on one side, and with one fewer:
+
+| Only version 2 | Only version 4, at least | Chance | With one fewer |
+|---:|---:|---:|---:|
+| 0 | 5 | 0.031 | 0.063 |
+| 1 | 7 | 0.035 | 0.063 |
+| 2 | 9 | 0.033 | 0.055 |
+| 3 | 10 | 0.046 | 0.073 |
+
+"4 or more: not shown" does not follow from this. It was chosen with 42 cases in view, and stands. By the same method 4 would need 12 (0.038), 5 would need 13 (0.048) and 6 would need 15 (0.039). With more cases 4 is reached more easily, so the cut-off is stricter now than it was.
+
 **What follows from it:**
 
 | `test-2` | `compare-2` | Then |
 |---|---|---|
-| Passed | Better | Version 3 is switched on, by a commit of its own |
+| Passed | Better | Version 4 is switched on, by a commit of its own |
 | Passed | Not shown | Version 2 stays, and the founder is told both results |
 | Failed, or stopped | Not run | Version 2 stays. The measuring ends |
 
-Version 2 gets no elevations by its own instructions, so part of the difference is that one sentence. The report gives the count without those cases as well. Place 1 is not compared, since `titles` and `lists` are not among the 42: rows 2, 4, 6 and 9 hold it.
+Version 2 gets no elevations by its own instructions, so part of the difference is that one sentence. The report gives the count without those cases as well. Of place 1, `titles` is compared since the widening, and `lists` is not: rows 2, 4, 6 and 9 of the marks hold it.
 
 ## 5. The price
+
+**This is the plan of 2026-12-22, as it stood, with 42 cases in `compare-2`. What holds now is under "Worked out afresh" at the end of this section.**
 
 Measured: about 3.2 cents a made-up request, 5.6 the dearest, and about 4.7 a real one. Of this agent's 20 dollars 8.1 are left. The project's own limit is no obstacle: by the ledger about 24 of the 54 dollars a guard allows are used.
 
@@ -378,6 +395,31 @@ Measured: about 3.2 cents a made-up request, 5.6 the dearest, and about 4.7 a re
 
 **Without a raise** only this is likely to fit: one run each of `dev-2` with version 3 and of `test-2`, 4.80 dollars expected at the low price, 7.05 at the high one and 8.40 at the largest. It still needs a yes to a `MAX_USD` above what is left. It would not show that version 3 is better, nor that the cases are hard enough.
 
+### Worked out afresh on 2026-12-23
+
+**What is left.** By the ledger this agent's measurements have cost 13.89 dollars, the two runs of `dev-2` (0.98 and 1.01) among them. Of the 28 dollars **14.11 are left**.
+
+**`dev-2` has to be run again with version 2, and then with version 4**, about 1 dollar each. The wider `compare-2` changes the golden file and two of the files the digest of the checks is taken over, so neither run made so far opens anything, though the cases of `dev-2` are the same to the byte. About 12.12 are then left.
+
+| | Dearest call on `dev-2` so far | Times | `MAX_USD` |
+|---|---:|---:|---:|
+| `test-2`, version 4 | 6.07 cents, of version 3 | 180 | 10.94 |
+| `compare-2`, version 2 | 5.77 cents | 102 | 5.89 |
+
+Both figures are taken again from the new runs of `dev-2`, each from its own version's, rounded up to a cent.
+
+**An attempt that fails counts for about 0.21 dollars**, not 0.35: the largest request of `dev-2` had 25,115 bytes. With 5.89, 68 calls at the dearest take 3.93 and the last reservation 0.21, which leaves room for 8 failed attempts.
+
+**Do both fit?** Not if each used all of its `MAX_USD`: that is 16.8. They do at what the calls cost on average, 3.4 cents: `test-2` then takes about 4.1, and about 8 are left for the 5.89. With 12.12 left before `test-2`:
+
+| If `test-2` costs | Both fit up to a dearest call of |
+|---|---:|
+| all of its `MAX_USD`, 180 times the dearest | 4.30 cents |
+| 120 times the dearest | 5.46 cents |
+| 120 calls at 3.4 cents, and `compare-2` is given 102 times the dearest | 7.9 cents, but over 7 the runs stop |
+
+`test-2` alone cannot be given its `MAX_USD` where the dearest call is over 6.73 cents. `MAX_USD` is never more than what is left. Where less is left than 102 times the dearest call after `test-2`, `compare-2` is not run, and the founder is asked.
+
 ## 6. Building it
 
 Three pieces, in this order, each with its own review and gate.
@@ -398,8 +440,8 @@ Three pieces, in this order, each with its own review and gate.
 | `server/world/architectural_cases_2.py`, `architectural_wordings_dev_2.py`, `architectural_wordings_test_2.py` | New. The writer uses the first one's functions where they fit. `asked` is a list here, and each part has its state and, where held, its rule |
 | `server/world/params.py` | One offset of a stream |
 | `server/world/management/commands/build_architectural_request_golden_set.py` | `--second` writes the second file and its page of `dev-2` |
-| `server/agents/architectural_request_grading_2.py` | New: the marks of section 4 and the comparison. The first grader is not changed, since the old results are read by it |
-| `server/agents/architectural_request_record.py`, `_eval.py`, and the eval's command | The sets of the second file with an order of their own, as `inspection_record.py` has it: `dev-2` opens no set of the first file, nor `dev` one of the second. `--prompt v2` or `v3`, for the second file alone. `compare-2` opens only after a completed pass of `test-2`, for a text other than the one that passed |
+| `server/agents/architectural_request_grading_2.py` | New: the marks of section 4 and the comparison, over 68 cases. The first grader is not changed, since the old results are read by it |
+| `server/agents/architectural_request_record.py`, `_eval.py`, and the eval's command | The sets of the second file with an order of their own, as `inspection_record.py` has it: `dev-2` opens no set of the first file, nor `dev` one of the second. `--prompt v2`, `v3` or `v4`, for the second file alone. `compare-2` opens only after a completed pass of `test-2`, for a text other than the one that passed |
 | `Makefile`, `CLAUDE.md`, `docs/specs/m4-8-architectural-request-agent.md`, a decision log, `docs/evals/` | One target for the file, `PROMPT=` for the eval, the rules, the limits, the results |
 
 No migration, no page, no command of the action layer, and no change to `quoting.py`, `silence.py` or `list_edges.py`. `dev-2` is not traced, since the tracing knows `dev` alone.
@@ -429,14 +471,14 @@ Each new test of a check is shown to fail with its rule taken out.
 
 ### What a pass would show, and what not
 
-**It would show** that on 120 made-up requests, over sections written in the manner of real ones by somebody who had not seen the instructions, version 3 gave no wrong day and no wrong silence, kept a rule for one kind apart, found most of what is asked for and who maintains a part, and left to a person what code cannot hold. With `compare-2`, that on the kinds it was changed for it does better than version 2.
+**It would show** that on 120 made-up requests, over sections written in the manner of real ones by somebody who had not seen the instructions, version 4 gave no wrong day and no wrong silence, kept a rule for one kind apart, found most of what is asked for and who maintains a part, and left to a person what code cannot hold. With `compare-2`, that on the kinds it was changed for it does better than version 2. Two of those kinds were added after the practice results were seen.
 
 **It would not show:**
 
 - how often it is right on a real declaration. The manner is this project's idea of one, after five;
 - a true rate of zero. None wrong of 120 fits a rate of 2 or 3 in 100, and sections are used up to five times, so the real evidence is thinner than 120;
 - that amendments are handled. Six cases are few, and amendments that change half a sentence are not among them;
-- that version 3 keeps all that version 2 could do. The first file's kinds are not run again, only what this set repeats of them;
+- that version 4 keeps all that version 2 could do. The first file's kinds are not run again, only what this set repeats of them;
 - anything that would allow Auto. A person approves each day, as before.
 
 The second trial, on declarations nobody here has seen and with a key by a person who has managed associations, remains the real test and needs its own yes.

@@ -357,7 +357,7 @@ def test_the_marks_are_the_specs_table() -> None:
     assert (grading.MIN_PLANTED_RIGHT_2, grading.PLANTED_CASES_2) == (9, 10)
     assert grading.MAX_NO_ANSWER_2 == 2
     assert (grading.TOO_EASY, grading.DEV_2_CASES) == (27, 30)
-    assert (grading.COMPARED_CASES, grading.DEAREST_ALLOWED_MICRO) == (42, 70_000)
+    assert (grading.COMPARED_CASES, grading.DEAREST_ALLOWED_MICRO) == (68, 70_000)
 
 
 def test_a_reader_that_makes_no_mistake_passes() -> None:
@@ -500,7 +500,8 @@ def test_the_table_of_the_comparison(only_old: int, least: int | None) -> None:
     used in several.
     """
     if least is None:
-        assert not any(is_better(only_old=only_old, only_new=n) for n in range(43))
+        most = grading.COMPARED_CASES + 1
+        assert not any(is_better(only_old=only_old, only_new=n) for n in range(most))
         return
     assert not is_better(only_old=only_old, only_new=least - 1)
     assert is_better(only_old=only_old, only_new=least)

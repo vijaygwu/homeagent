@@ -237,14 +237,14 @@ def test_the_sets_from_dev_2_to_the_comparison(
     refused = run(made, "compare-2", **V3, **ENOUGH)
     assert "with this very fixed text" in refused.output
 
-    # Of the 42, version 2 misses the seven after the first.
+    # Of the 68, version 2 misses the seven after the first.
     missed = {case["id"]: NOTHING for case in made.of_set("compare-2")[1:8]}
     api.replies = [answers(made, "compare-2", missed)]
-    ran = run(made, "compare-2", **V2)
+    ran = run(made, "compare-2", **V2, **ENOUGH)
     assert ran.exit_code == 0, ran.output
     assert "compare-2 is held to no mark" in ran.output
     assert (
-        f"compared with run {closing['run']} on test-2, 42 cases: both right 34, only "
+        f"compared with run {closing['run']} on test-2, 68 cases: both right 60, only "
         "the later version right 7, only version 2 right 1, neither right 0"
     ) in ran.output
     assert "the later version is better: with 1 that version 2 alone" in ran.output
@@ -252,7 +252,7 @@ def test_the_sets_from_dev_2_to_the_comparison(
     assert (last["set"], last["completed"], last["passed"]) == ("compare-2", True, None)
     assert last["comparison"]["with"] == closing["run"]
     assert last["comparison"]["better"] is True
-    assert last["comparison"]["without_elevations"]["cases"] == 37
+    assert last["comparison"]["without_elevations"]["cases"] == 63
     assert json.loads(api.bodies[-1])["system"][0]["text"] == INSTRUCTIONS_V2
     refused = run(made, "compare-2", **V2)
     assert "compare-2 is spent" in refused.output
@@ -637,10 +637,10 @@ def test_test_2_needs_room_for_one_and_a_half_times_its_calls(
     assert ran.exit_code == 0, ran.output
 
 
-def test_compare_2_needs_room_for_its_42_calls(
+def test_compare_2_needs_room_for_its_68_calls(
     made: SecondWorld, files: AgentFiles, api: CannedTransport
 ) -> None:
-    """protects=`compare-2` opens with 63 times the dearest call of version 2's own
+    """protects=`compare-2` opens with 102 times the dearest call of version 2's own
     run of `dev-2`, and not with a millionth less;
     fails_when=it is taken for a set of 120, or priced by the later text's run;
     no_claim=an estimate.
@@ -649,14 +649,14 @@ def test_compare_2_needs_room_for_its_42_calls(
     tune(made, api, V3)
     api.replies = [answers(made, "test-2")]
     assert run(made, "test-2", **V3, **ENOUGH).exit_code == 0
-    needed = 63 * CALL_MICRO
-    assert needed == 2_028_600
+    needed = 102 * CALL_MICRO
+    assert needed == 3_284_400
     before = record_of(files)
-    refused = run(made, "compare-2", **V2, **{"--max-usd": "2.028599"})
-    assert "42 calls at one and a half times" in refused.output
+    refused = run(made, "compare-2", **V2, **{"--max-usd": "3.284399"})
+    assert "68 calls at one and a half times" in refused.output
     assert record_of(files) == before
     api.replies = [answers(made, "compare-2")]
-    ran = run(made, "compare-2", **V2, **{"--max-usd": "2.0286"})
+    ran = run(made, "compare-2", **V2, **{"--max-usd": "3.2844"})
     assert ran.exit_code == 0, ran.output
     assert "the later version is not shown to be better" in ran.output
 
@@ -702,7 +702,7 @@ def test_a_set_that_is_not_whole_is_not_run(
     for set_name, said in (
         ("dev-2", "dev-2 is not the set it has to be: cases: 29 and not 30"),
         ("test-2", "cases: 119, and the marks are counted over 120"),
-        ("compare-2", "cases: 41 and not 42"),
+        ("compare-2", "cases: 67 and not 68"),
     ):
         first = made.of_set(set_name)[0]
         made.write([case for case in made.cases if case is not first])

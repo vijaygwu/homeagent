@@ -115,7 +115,10 @@ TOO_EASY = 27
 # price.
 DEAREST_ALLOWED_MICRO = 70_000
 
-COMPARED_CASES = 42
+# The cases of `one_kind`, `general_upkeep`, `spread`, `titles` and `second_number`
+# of `test-2`: 42 of the first three, and 26 of the last two since 2026-12-23. The
+# table below asks for no number of cases, so it is the same for 68.
+COMPARED_CASES = 68
 # How many cases the new version alone has to have right for it to be better, by
 # how many the old one alone has right. By chance alone, with two versions
 # equally good, each is met less than 1 time in 20. Where the old one alone has
