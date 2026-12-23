@@ -1,6 +1,6 @@
 # Plan: try the ARC agent on a few real declarations
 
-Status: approved by the founder on 2026-12-22: public declarations for this one trial, a cap of 12 dollars, and straight after the release of the ARC model. **Open: who writes the answer key.** Nothing has been collected or run.
+Status: approved by the founder on 2026-12-22: public declarations for this one trial, a cap of 12 dollars, and straight after the release of the ARC model. The founder writes the answer key. Nothing has been collected or run.
 
 ## Why
 
@@ -55,7 +55,7 @@ An AI's answer key would only show that two models agree. So the key needs the f
 
 ## Steps
 
-1. The founder decides the four questions below (three are decided).
+1. The founder decides the four questions below (decided on 2026-12-22).
 2. I list ten candidates with their source and the reason for each. The founder picks five.
 3. I turn them into text and take out the names. The founder looks at one before the rest.
 4. A person writes the key. It is locked before the run.
@@ -67,7 +67,7 @@ A wrong deadline, or silence read backwards, even once, is the first thing in th
 
 ## What the founder was asked
 
-Questions 1, 3 and 4 were answered yes on 2026-12-22. Question 2 is open, and no run is made before it is answered.
+Questions 1, 3 and 4 were answered yes on 2026-12-22, and to question 2 the founder said that they write the key themselves. No run is made before it is written and locked. The report says that the key is by the founder, who also built the product.
 
 1. May public declarations be used for this one trial, under the rules above? I recommend yes.
 2. Who writes the answer key? I recommend somebody who has managed associations; otherwise you.
