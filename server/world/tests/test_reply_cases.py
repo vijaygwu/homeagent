@@ -88,16 +88,24 @@ OLDER_OFFSETS = [
     11_000_003,
     12_000_003,
 ]
-# The offsets of the five streams that came after it, written out: the
-# first and the fourth are those of the tuning sets of the agent that reads
+# The offsets of the six streams that came after it, written out: the
+# first and the fifth are those of the tuning sets of the agent that reads
 # the photographs (docs/specs/t2-a-tuning-harness.md), the second is
 # the file's of the agent's repair loop
-# (docs/specs/m4-2-3-owner-reply-repair.md), the third is the golden file's
-# of the architectural request agent
-# (docs/specs/m4-8-architectural-request-agent.md), and the last is the
+# (docs/specs/m4-2-3-owner-reply-repair.md), the third and the
+# fourth are the second and the first golden file's of the architectural
+# request agent (world/architectural_cases_2.py,
+# docs/specs/m4-8-architectural-request-agent.md), and the last is the
 # golden file's of the homeowner assistant
 # (docs/specs/m4-3-homeowner-assistant.md).
-LATER_OFFSETS = [14_000_003, 15_000_003, 18_000_003, 19_000_003, 20_000_003]
+LATER_OFFSETS = [
+    14_000_003,
+    15_000_003,
+    16_000_003,
+    18_000_003,
+    19_000_003,
+    20_000_003,
+]
 
 # The sets, in the order the file holds them, with their sizes.
 SETS = [("test", 120), ("dev", 40), ("holdout-a", 120), ("holdout-b", 120)]
@@ -2005,7 +2013,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     last line of the parameters;
     fails_when=the offset is another or one another stream uses, an
     older offset of the parameters is not under it, an offset over it is
-    another than the five later streams', it is named twice in the
+    another than the six later streams', it is named twice in the
     parameters, stands under `VENDOR_RECORDS_SEED_OFFSET` or over the
     thirteenth's in the file, the vendors' offset is not the file's last
     line, or the module seeds its stream with anything else or has a
@@ -2018,11 +2026,11 @@ def test_the_new_parameter_is_the_specified_one() -> None:
         for name, value in vars(params).items()
         if name.endswith("_SEED_OFFSET") and name != "OWNER_REPLY_CASES_SEED_OFFSET"
     }
-    # The twelve older offsets under it and the five later streams' over
+    # The twelve older offsets under it and the six later streams' over
     # it, and no more.
     assert sorted(others.values()) == [*OLDER_OFFSETS[1:], *LATER_OFFSETS]
     assert SEED_OFFSET > max(OLDER_OFFSETS)
-    # The offsets above it are the five later streams', and no other.
+    # The offsets above it are the six later streams', and no other.
     assert [
         value for value in sorted(others.values()) if value > SEED_OFFSET
     ] == LATER_OFFSETS
@@ -2036,7 +2044,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     eighth = lines.index("VENDOR_RECORDS_SEED_OFFSET = 7_000_003")
     assert thirteenth < fourteenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
-    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 18
+    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 19
     streams = [
         ast.unparse(node)
         for node in ast.walk(TREE)
