@@ -784,6 +784,69 @@ def test_a_thing_is_asked_for_only_where_its_word_is_quoted() -> None:
     assert checked(asked=[asked()]) == CheckedReading(given_read=True)
 
 
+def things_of(sentence: str, *things: str) -> tuple[str, ...]:
+    """What stands of the things a model says one sentence asks for."""
+    rules = DocumentGiven(
+        RULES, "rules", "Rules", (SectionGiven("9", "Plans", sentence),)
+    )
+    sent = request(TEXT, rules)
+    entry = asked(*things, document="D1", section="9", quotation=sentence)
+    made = check_reading(reading(asked=[entry]), sent)
+    assert not [rule for part, rule in made.dropped if part.startswith("asked")]
+    return tuple(thing for one in made.asked for thing in one.things)
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "An owner shall submit exterior elevations.",
+        "Elevations and a sample go with each request.",
+        "The request shall hold a site plan, floor plans, ELEVATIONS and colors.",
+        "Send existing and proposed elevations.",
+        # One of two is a word for drawings.
+        "Show the finished floor elevations, and send exterior elevations.",
+    ],
+)
+def test_elevations_are_drawings(sentence: str) -> None:
+    """protects=a rule that asks for elevations, which are drawings of the sides
+    of a building, asks for drawings, where the model lists them;
+    fails_when=code takes the drawings out again, or puts them in where the
+    model did not list them, or takes the word for another thing;
+    no_claim=the fixed text in use, version 2, does not tell the model so.
+    """
+    assert things_of(sentence, "drawings") == ("drawings",)
+    assert things_of(sentence) == ()
+    assert "drawings" not in things_of(sentence, "plans", "colors", "samples")
+    assert things_of(sentence, "materials") == ()
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        *(
+            f"The request shall state all {word} elevations."
+            for word in (
+                *("ground", "grade", "finished", "floor", "existing", "spot"),
+                *("topographic", "finished floor", "Finished-Grade", "GROUND"),
+            )
+        ),
+        # The singular is as often the front of the house.
+        "The front elevation shall be of brick.",
+        "An owner shall submit each exterior elevation.",
+    ],
+)
+def test_a_height_or_a_front_is_no_drawing(sentence: str) -> None:
+    """protects=the height of the ground or of a floor, and the front of a house,
+    are not called drawings that are asked for;
+    fails_when=a word leaves the list, the word before is not looked at, or the
+    singular is taken;
+    no_claim=a height said in other words, such as "elevations of the ground",
+    is taken for drawings where the model lists them. The line then sends a
+    person to look.
+    """
+    assert things_of(sentence, "drawings") == ()
+
+
 def test_only_colors_and_materials_are_ever_missing() -> None:
     """protects=criterion 7: plans, drawings and samples are never called
     missing, nor is what does not apply or what no rule asks for;
