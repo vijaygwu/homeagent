@@ -13,6 +13,7 @@ dependencies = [
     "faker",
     "anthropic>=2,<3",
     "temporalio==1.37.0",
+    "pypdf==7.4.2",
 ]
 
 [dependency-groups]
