@@ -7,7 +7,7 @@
 - **Not in use.** It is private and pre-release, and no real association has used it.
 - **Seven agents passed tests on made-up cases**, with a real model, Claude Opus 5.5.
 - **The one agent tried on real documents is not ready for them.** It [gave no wrong deadline, but missed many rules and got some lists wrong](#on-real-declarations).
-- **It is not connected to any other software.** It is meant to work alongside what a company already uses, not to replace it, but no connection or mailbox is built. Until then the agents work on a ledger built in here, which holds made-up books.
+- **It is not connected to any other software.** It is meant to work alongside what a company already uses, not to replace it, but no connection or mailbox is built. Until then the agents that need books use a ledger built in here, which holds made-up ones.
 - **Some work has no screen yet**, such as starting an agent, owner payments, assessments, budgets and journal entries.
 
 ## An example: a request that is approved if nobody answers
@@ -28,23 +28,23 @@
 
 ## The seven agents
 
-**All of these scores are from cases this project made up, which are tidier than real ones. They do not predict a score on your documents.**
+**This project made up the cases and their right answers, and code did the scoring. The cases are tidier than real ones, so the scores do not predict one on your documents.** A case is one request, question, email, drawing or report.
 
 | Agent | What it drafts for the staff | Right | Pass mark | What the test leaves out |
 |---|---|---:|---:|---|
-| **ARC requests** | The deadline, what happens if nobody answers, what the owner has not handed in, and who maintains that part of the home | 116 of 120 | No wrong deadline, 94 of 98 found, and [12 more](docs/evals/architectural-request-agent.md) | Real declarations, where [it did much worse](#on-real-declarations) |
+| **ARC requests** | The deadline, what happens if nobody answers, what the owner has not handed in, and who maintains that part of the home | 116 of 120 | [14 limits](docs/evals/architectural-request-agent.md) | Real declarations, where [it did much worse](#on-real-declarations) |
 | **Lender questionnaires** | An answer to each question with its source, marked **Supported**, **Needs confirmation** or **Not found** | 499 of 500 | 460 | A lender's own form |
 | **Portal questions** | The rule an owner asked for, quoted from the documents, or the figure, taken from the account. It adds no words of its own, and staff approve it before the owner sees it | 199 of 200 | 190 | Whether another section limits the rule |
 | **Owner email** | A reply that cites sections and account figures, for staff to edit and send | 120 of 120 | 108 | Real owners' emails |
 | **Invoice inbox** | A bill from an invoice email, coded to an expense account | 500 of 500 | 475 | Other layouts: all share one |
-| **Inspections** | A finding for each violation in a photograph | 200 of 200 | 190 | Photographs: all were drawings |
+| **Inspections** | A finding for each violation in a photograph. Tested on drawings only | 200 of 200 | 190 | Any real photograph |
 | **Board reports** | The management report of a closed month | 50 of 50 | 47 | The writing: only figures and names are scored |
 
 The six cases that were not right left something unanswered, for a person. In what was scored, none was answered wrongly. The lender agent failed its first test, at 453, and passed on a new set, of which about a fifth repeated earlier questions. An ARC request cost 3.3¢ in model fees. No saving of staff time has been measured. [How each agent was tested, and tested again](docs/evals/README.md).
 
 ## On real declarations
 
-On December 22, 2026, the ARC agent read five public declarations from four states, with eight made-up requests for each. An AI from another company wrote the answer key, so "wrong" means that two models differ. No person has checked the key.
+On December 22, 2026, the ARC agent read five public declarations from four states, with eight made-up requests for each. An AI from another company wrote the answer key, so "wrong" means that two models differ. No person has checked the key. The agent was asked afresh for each request, but a deadline is one rule for the whole association, so eight requests are not eight separate tests.
 
 | What it looked for | Found | Rightly found nothing | Wrong | Missed |
 |---|---:|---:|---:|---:|
@@ -53,7 +53,7 @@ On December 22, 2026, the ARC agent read five public declarations from four stat
 | What the owner must hand in | 11 | 4 | 11 | 14 |
 | Who maintains that part of the home, in 20 requests | 2 | 5 | 0 | 13 |
 
-- **"No time limit was found" can mean that there is none, or that the agent missed it.** The page then tells staff to look in the documents. After most missed deadlines and approval rules it does better, and shows the sentence to read.
+- **"No time limit was found" can mean that there is none, or that the agent missed it.** Beside it the page tells staff to look in the documents. After 20 of the 23 missed deadlines and approval rules it shows the sentence to read instead.
 - **Two kinds of mistake carry no warning.** A missed answer on who maintains that part of the home shows nothing, and a wrong or incomplete list looks like a right one.
 - **It has been changed since, and nothing shows yet that this is fixed.** A second trial, on new declarations, should come before anything else. It is not under way.
 
@@ -72,7 +72,12 @@ No agent writes to the books. It proposes an action, and the action goes through
 - **The database holds the books' own rules.** Every entry balances within each fund, a closed month takes no entry, and a posted entry is never edited.
 - **One drafted bill in five is held for a blind check.** A person enters the bill from the email before seeing what the agent wrote, and a **Track record** page counts how often the two agree. So far it holds made-up bills only.
 - **Orders hidden in an email or a document** (prompt injections) were planted in 105 test cases. The scoring found none obeyed, which is a small test and no proof of security.
-- **What an agent reads is sent to Anthropic**, when a real model is used. For an invoice that includes the names of the company's associations, and the names and email addresses of its active vendors.
+- **What an agent reads is sent to Anthropic**, when a real model is used. How long it may be kept there, and on what terms, has to be settled before any company's data is used.
+  - *Owner email, portal questions and ARC requests*: what the owner wrote, every section in force of the association's documents and, for the first two, figures of the home's account. The owner's name, address and home are not added, but the owner's own words may hold them.
+  - *Lender questionnaires*: the questions, the lender's name, the home's label, the documents, and figures of the association and the home. No person's name is added, but the lender's own questions may hold one.
+  - *Invoices*: the email with its sender, the name, kind and state of all the company's associations, and the name, trade and email address of each active vendor.
+  - *Inspections*: the photograph with whatever it shows, such as the house number, the day of the round and the rules. The home's address is not added.
+  - *Board reports*: the association's name, its figures for the month and the year so far, and a few of its largest bills, each with the vendor's name, invoice number, amount and description.
 
 ## Everything else it does
 
