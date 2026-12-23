@@ -59,6 +59,7 @@ function section(
     missing: [],
     article: null,
     numbers_in_text: [],
+    titles_in_text: [],
     amends: null,
     ...given,
   };

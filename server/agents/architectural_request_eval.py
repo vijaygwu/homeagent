@@ -51,16 +51,34 @@ request. Only a run of `dev` may be traced.
 
 A reply is stored nowhere but in the run's own folder, under var/, which git
 ignores.
+
+**The second golden file**
+(docs/specs/m4-8-4-instructions-after-the-trial.md, sections 3 to 5) holds the
+sets `dev-2`, `test-2` and `compare-2`. A run on one of them names the version of
+the fixed text it is made with, is graded by the second grader and held to its 14
+marks, and is opened in an order of its own, by `refusal_to_open_2` of the
+record. Each of its runs records a digest of the code that builds a request,
+makes a reading and grades it (`CHECK_FILES`), and none is made while the check for sentences on
+needing approval is not in the code. `dev-2` is to it what `dev` is to the first
+file, but is never traced, and a later text than version 2 waits there for
+version 2. A run of it says plainly where the spec has the builder stop. `test-2`
+is run once, whole, over the numbers of cases its marks are counted over. Then
+version 2 is run once on `compare-2`, and what the run ends with is no pass but a
+comparison with the run of `test-2`, case by case, from the record.
 """
 
+import hashlib
+import importlib
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from django.conf import settings
 
+from agents import silence_words
 from agents.architectural_request import (
     ArchitecturalModelRequest,
     CheckedReading,
@@ -83,8 +101,22 @@ from agents.architectural_request_grading import (
     passes,
     score,
 )
+from agents.architectural_request_grading_2 import (
+    DEV_2_CASES,
+    MARKS_IN_WORDS,
+    Graded2,
+    Score2,
+    compared_with,
+    count_faults_2,
+    grade_case_2,
+    marks_missed,
+    passes_2,
+    score_2,
+)
 from agents.architectural_request_model import (
+    ARCHITECTURAL_PROMPTS,
     CURRENT_ARCHITECTURAL_PROMPT,
+    MAX_TOKENS,
     ArchitecturalPrompt,
     build_request_reader,
     fixed_text_sha256,
@@ -92,18 +124,32 @@ from agents.architectural_request_model import (
     money_problem,
 )
 from agents.architectural_request_record import (
+    COMPARE_SET,
     DEV_SET,
+    DEV_SET_2,
+    DEV_SETS,
+    MEASURED_SETS_2,
     MEASUREMENT_ORDER,
+    SET_NAMES_2,
+    TEST_SET_2,
     append_measurement_closed,
     append_measurement_opened,
     append_tuning_closed,
+    append_tuning_ended,
     append_tuning_opened,
     classes_text,
+    comparison_lines,
+    comparison_of_run,
+    dev_set_of,
+    is_second,
     last_completed_dev_run,
-    number_lines,
+    number_lines_of,
     numbers_of,
     refusal_to_open,
-    set_of_120_micro,
+    refusal_to_open_2,
+    set_micro,
+    why_nothing_is_settled,
+    why_to_stop_after_dev_2,
     write_document,
 )
 from agents.evalrun import (
@@ -118,6 +164,7 @@ from agents.evalrun import (
 from agents.files import AgentFiles, agent_files
 from agents.invoice import RunStopped, wait_between_attempts
 from agents.model import ModelError, is_live
+from agents.owner_reply import DocumentGiven
 
 # The world's files, a run's costs and what is said of its calls are read as
 # the Owner reply agent's eval reads them.
@@ -134,6 +181,7 @@ from agents.record import (
     RecordError,
     append_inspected,
     closing_of,
+    measurement_of,
     opening_of,
     read_record,
 )
@@ -162,10 +210,36 @@ from world.reply_cases import file_sha256
 Json = dict[str, Any]
 Write = Callable[[str], None]
 
-# Every set a run can be made on, in the order the golden file holds them.
-ALL_SET_NAMES = SET_NAMES
-# The sets of 120, in the order they are opened in.
-MEASUREMENT_SETS = MEASUREMENT_ORDER
+# Every set a run can be made on: the first golden file's, in the order it holds
+# them, and then the second's.
+ALL_SET_NAMES = (*SET_NAMES, *SET_NAMES_2)
+# The measured sets, of each file in the order they are opened in.
+MEASUREMENT_SETS = (*MEASUREMENT_ORDER, *MEASURED_SETS_2)
+# The version a later one is compared with, and the versions a set of the second
+# file can be run with: that one and every later one.
+BASELINE_PROMPT = ARCHITECTURAL_PROMPTS["v2"]
+SECOND_FILE_VERSIONS = tuple(name for name in ARCHITECTURAL_PROMPTS if name != "v1")
+# The files that put a case's documents together, make a reading of a reply and
+# grade it, for the second golden file. The words a model is sent are held by the
+# fixed text's own hash and by the golden file's, which holds the wordings too.
+# `papers.py` is not among them: a run takes its documents from the golden file's
+# writer and not from there.
+CHECK_FILES = (
+    "agents/architectural_request.py",
+    "agents/silence.py",
+    "agents/silence_words.py",
+    "agents/silence_held.py",
+    "agents/list_edges.py",
+    "agents/quoting.py",
+    "agents/architectural_request_grading.py",
+    "agents/architectural_request_grading_2.py",
+    "world/architectural_cases.py",
+    "world/architectural_cases_2.py",
+)
+# The check the second file's measurement rests on, a function of
+# `silence_words.py`: a sentence that only says that approval is needed states no
+# meaning of silence.
+NEEDED_CHECK = "speaks_of_need"
 # What a run says wherever it reports a score.
 OF_MADE_UP_REQUESTS = (
     "the requests and the documents are made up, written by this project: the "
@@ -173,12 +247,105 @@ OF_MADE_UP_REQUESTS = (
     "documents, or of a rule that another section limits; and the golden file "
     "holds no clause that the agent's checks cannot bear"
 )
+OF_MADE_UP_REQUESTS_2 = (
+    "the requests and the documents are made up, in the manner of recorded "
+    "documents as this project knows it: the score says nothing of how often the "
+    "agent is right on a real declaration"
+)
 
 
 # --- What a run reads ----------------------------------------------------------------
 
 
-def golden_for(world_dir: Path, golden: Path | None) -> Golden:
+def checks_sha256(server: Path = Path(__file__).parent.parent) -> str:
+    """The digest of the checks as the code has them: the SHA-256 of the name and
+    of the SHA-256 of each file of `CHECK_FILES`, and of the most tokens a reply
+    may hold. Any change of a file moves it, a comment's too."""
+    listed = "".join(f"{name} {file_sha256(server / name)}\n" for name in CHECK_FILES)
+    listed += f"reply tokens {MAX_TOKENS}\n"
+    return hashlib.sha256(listed.encode("ascii")).hexdigest()
+
+
+@dataclass(frozen=True)
+class CaseFile:
+    """One of the two golden files: its name, the module and the name its hash is
+    pinned under, the command that writes it, and the two functions of its
+    writer that a run asks."""
+
+    name: str
+    module: ModuleType
+    pin: str
+    made_by: str
+    documents_of: Callable[[Json, list[Json]], tuple[DocumentGiven, ...]]
+    why_not_borne: Callable[[Json, list[Json]], str | None]
+
+    @property
+    def pinned(self) -> str | None:
+        """The hash, read where it stands, at the time it is asked."""
+        pinned: str | None = getattr(self.module, self.pin)
+        return pinned
+
+
+FIRST_CASE_FILE = CaseFile(
+    GOLDEN_FILE,
+    architectural_cases,
+    "ARCHITECTURAL_GOLDEN_SHA256",
+    "build_architectural_request_golden_set",
+    documents_of,
+    why_not_borne,
+)
+SECOND_CASES_MODULE = "world.architectural_cases_2"
+
+
+def case_file_of(set_name: str) -> CaseFile:
+    """The golden file a set is of. The module that writes the second is asked for
+    only where a set of it is run, so that a run on the first file rests on
+    nothing of the second."""
+    if not is_second(set_name):
+        return FIRST_CASE_FILE
+    try:
+        module = importlib.import_module(SECOND_CASES_MODULE)
+    except ModuleNotFoundError as exc:
+        if exc.name != SECOND_CASES_MODULE:
+            raise
+        raise EvalError(
+            f"{set_name} is a set of the second golden file, and the code that "
+            f"writes it, {SECOND_CASES_MODULE}, is not there"
+        ) from None
+    return CaseFile(
+        module.GOLDEN_2_FILE,
+        module,
+        "ARCHITECTURAL_GOLDEN_2_SHA256",
+        "build_architectural_request_golden_set --second",
+        module.documents_of_2,
+        module.why_not_borne_2,
+    )
+
+
+def prompt_for(set_name: str, version: str | None) -> ArchitecturalPrompt:
+    """The fixed text of a run, from what `--prompt` names. A set of the second
+    file is run with the version that is named, so that none is run with one by
+    default; a set of the first is run with the version in use, and takes no
+    other."""
+    if not is_second(set_name):
+        if version is not None:
+            raise EvalError(
+                "--prompt is for the sets of the second golden file alone, "
+                f"{', '.join(SET_NAMES_2)}: {set_name} is run with the version in "
+                "use"
+            )
+        return CURRENT_ARCHITECTURAL_PROMPT
+    if version not in SECOND_FILE_VERSIONS:
+        raise EvalError(
+            f"a run on {set_name} names its version of the instructions: --prompt "
+            f"{' or '.join(SECOND_FILE_VERSIONS)}"
+        )
+    return ARCHITECTURAL_PROMPTS[version]
+
+
+def golden_for(
+    world_dir: Path, golden: Path | None, cases: CaseFile = FIRST_CASE_FILE
+) -> Golden:
     """The golden file of a run: the pinned file beside the world, or the
     fixture file named in its place. Raises when a fixture is named outside
     HA_TESTING, when no hash is pinned, when the file is not there, and when
@@ -191,19 +358,18 @@ def golden_for(world_dir: Path, golden: Path | None) -> Golden:
         return Golden(path=golden, sha256=file_sha256(golden), fixture=True)
     # The pin is read where it stands, at the time it is asked, and before
     # the file is looked for: with no pin no file is the right one.
-    pinned = architectural_cases.ARCHITECTURAL_GOLDEN_SHA256
+    pinned = cases.pinned
     if pinned is None:
+        first = cases is FIRST_CASE_FILE
         raise EvalError(
-            f"no hash is pinned for {GOLDEN_FILE} yet: nobody who did not write "
+            f"no hash is pinned for {cases.name} yet: nobody who did not write "
             "its wordings has read them, and no run is made on any set of it, "
-            f"{DEV_SET} among them, until ARCHITECTURAL_GOLDEN_SHA256 of "
-            "world/architectural_cases.py holds one"
+            f"{DEV_SET if first else DEV_SET_2} among them, until {cases.pin} of "
+            f"{cases.module.__name__.replace('.', '/')}.py holds one"
         )
-    path = world_dir / GOLDEN_FILE
+    path = world_dir / cases.name
     if not path.exists():
-        raise EvalError(
-            f"{path} does not exist; run build_architectural_request_golden_set first"
-        )
+        raise EvalError(f"{path} does not exist; run {cases.made_by} first")
     found = file_sha256(path)
     if found != pinned:
         raise EvalError(
@@ -223,8 +389,34 @@ def read_cases_of(file: Golden, set_name: str) -> list[Json]:
     return cases
 
 
+def set_faults(set_name: str, cases: list[Json]) -> list[str]:
+    """What keeps a set of the second file from being run: an id that two cases
+    have, or another number of cases than its marks, the stop rule or the
+    comparison are counted over; none for a set of the first file, whose writer
+    and tests hold its counts."""
+    if not is_second(set_name):
+        return []
+    faults = []
+    if repeated := len(cases) - len({str(case["id"]) for case in cases}):
+        faults.append(f"cases with the id of another: {repeated}")
+    if set_name == TEST_SET_2:
+        return faults + count_faults_2(cases)
+    wanted = {DEV_SET_2: DEV_2_CASES, **MEASURED_SETS_2}[set_name]
+    if len(cases) != wanted:
+        faults.append(f"cases: {len(cases)} and not {wanted}")
+    if set_name == COMPARE_SET and len({compared_with(case) for case in cases}) != len(
+        cases
+    ):
+        faults.append("two cases are the same case of the measured set again")
+    return faults
+
+
 def prepare_cases(
-    cases: list[Json], world: WorldFiles, run_id: str, prompt: ArchitecturalPrompt
+    cases: list[Json],
+    world: WorldFiles,
+    run_id: str,
+    prompt: ArchitecturalPrompt,
+    file: CaseFile = FIRST_CASE_FILE,
 ) -> dict[str, ArchitecturalModelRequest] | str:
     """The request of every case of a run, by the case's id; or, as one line,
     why a run cannot be made on these files: the first case that cannot be
@@ -242,15 +434,18 @@ def prepare_cases(
             # What the grading reads of a case, before anything is marked or
             # paid for.
             _ = (case["id"], case["kind"], case["planted"], case["twin"])
-            if why_not_borne(case, in_force[association]) is not None:
+            if file.why_not_borne(case, in_force[association]) is not None:
                 return (
                     f"{name}: the agent's checks would not let what is right for "
                     "the case stand"
                 )
-            grade_case(case, CheckedReading())
+            if file is FIRST_CASE_FILE:
+                grade_case(case, CheckedReading())
+            else:
+                grade_case_2(case, CheckedReading())
             prepared[case["id"]] = build_request(
                 RequestSent(case["request"]["kind"], case["request"]["text"]),
-                documents_of(case, in_force[association]),
+                file.documents_of(case, in_force[association]),
                 purpose={"run": run_id, "case": case["id"]},
                 prompt=prompt.version,
             )
@@ -269,7 +464,7 @@ def prepare_cases(
 # --- Results -------------------------------------------------------------------------
 
 
-def read_results(path: Path) -> tuple[dict[str, Json], int]:
+def read_results(path: Path, second: bool = False) -> tuple[dict[str, Json], int]:
     """The results of a run by case id, and how many lines were unreadable:
     one when the file's last line is cut short, as by a crash in the middle
     of writing it. A line that does not parse anywhere else raises."""
@@ -284,7 +479,10 @@ def read_results(path: Path) -> tuple[dict[str, Json], int]:
             case_id = line["case"]
             if not isinstance(case_id, str) or line["class"] not in CLASSES:
                 raise TypeError("not a result")
-            graded_of(line)
+            if second:
+                graded_of_2(line)
+            else:
+                graded_of(line)
         except (ValueError, KeyError, TypeError) as exc:
             raise EvalError(f"{path} does not parse at line {number}: {exc}") from None
         results[case_id] = line
@@ -322,10 +520,36 @@ def graded_of(line: Json) -> Graded:
     )
 
 
-def score_of(cases: list[Json], results: dict[str, Json]) -> Score:
+# What a line of the second file's results holds beside those.
+FLAGS_2 = ("list_right", "list_wrong", "other_kind_used")
+NUMBERS_2 = (
+    "held_right",
+    "held_missed",
+    "dropped_right",
+    "dropped_missed",
+    "held_shown",
+)
+
+
+def graded_of_2(line: Json) -> Graded2:
+    """The same of a line of a run on a set of the second file."""
+    first = graded_of(line)
+    both: Json = {one.name: getattr(first, one.name) for one in fields(first)}
+    both |= {name: bool(line[name]) for name in FLAGS_2}
+    both |= {name: int(line[name]) for name in NUMBERS_2}
+    return Graded2(**both, wrong_on=tuple(str(name) for name in line["wrong_on"]))
+
+
+def score_of(
+    cases: list[Json], results: dict[str, Json], second: bool = False
+) -> Score | Score2:
     """Every case of the set with its class. A case with no result, because
     the run stopped before it reached the case or the result's line was cut
     short, has no answer."""
+    if second:
+        return score_2(
+            cases, {case_id: graded_of_2(line) for case_id, line in results.items()}
+        )
     return score(cases, {case_id: graded_of(line) for case_id, line in results.items()})
 
 
@@ -345,17 +569,17 @@ def report(
     unreadable: int,
     spent: Spent,
     write: Write,
-) -> Score:
+) -> Score | Score2:
     """Print a run's report and return its score: what the score is of and
     what it says nothing of; the count of each class; the numbers the bar is
     held to; what is counted with no bar; each case that was not right; the
     tokens and the cost."""
-    result = score_of(cases, results)
+    result = score_of(cases, results, is_second(set_name))
     total = len(cases)
     write(f"run {run_id} on {set_name}: {total} cases, {len(results)} reached")
-    write(OF_MADE_UP_REQUESTS)
+    write(OF_MADE_UP_REQUESTS_2 if is_second(set_name) else OF_MADE_UP_REQUESTS)
     write(classes_text(result.counts, total))
-    for line in number_lines(numbers_of(result)):
+    for line in number_lines_of(set_name, numbers_of(result)):
         write(line)
     write("not right:")
     wrong = 0
@@ -407,19 +631,28 @@ def _how(line: Json) -> str:
             ("silence", line["silence_wrong"]),
             ("missing", line["missing_wrong"]),
             ("upkeep", line["upkeep_wrong"]),
+            # Of a set of the second file alone.
+            ("what is handed in", line.get("list_wrong")),
+            ("a rule for another kind", line.get("other_kind_used")),
         )
         if said
     ]
     return f"wrong: {', '.join(wrong)}" if wrong else "nothing stated wrongly"
 
 
-def say_the_bar(result: Score, set_name: str, completed: bool, write: Write) -> None:
+def say_the_bar(
+    result: Score | Score2, set_name: str, completed: bool, write: Write
+) -> None:
     """Whether a run passes, for a set of 120 that was run to its end; and
     for every other run, why the bar is not held to it."""
     if set_name not in MEASUREMENT_SETS:
         write(
-            f"a run of {DEV_SET} is for tuning: the bar applies to a set of "
-            f"{MEASURED_CASES}"
+            f"a run of {dev_set_of(set_name)} is for tuning: the "
+            + (
+                f"marks apply to {TEST_SET_2}"
+                if is_second(set_name)
+                else f"bar applies to a set of {MEASURED_CASES}"
+            )
         )
         return
     if not completed:
@@ -428,8 +661,16 @@ def say_the_bar(result: Score, set_name: str, completed: bool, write: Write) -> 
             "passed or failed"
         )
         return
-    missed = bar_failures(result)
-    write(f"{'passed' if not missed else 'failed'}: the bar is {BAR_IN_WORDS} rows")
+    if set_name == COMPARE_SET:
+        write(f"{COMPARE_SET} is held to no mark: it is there to be compared")
+        return
+    if isinstance(result, Score2):
+        missed = marks_missed(result)
+        rows = f"the marks are {MARKS_IN_WORDS} rows"
+    else:
+        missed = bar_failures(result)
+        rows = f"the bar is {BAR_IN_WORDS} rows"
+    write(f"{'passed' if not missed else 'failed'}: {rows}")
     for line in missed:
         write(f"  {line}")
 
@@ -452,6 +693,10 @@ def result_line(
         disposition: str | None = "invalid_answer" if checked.invalid else "usable"
     else:
         disposition = None if reply is None else reply.no_reply
+    of_second: Json = {}
+    if isinstance(graded, Graded2):
+        of_second = {name: getattr(graded, name) for name in (*FLAGS_2, *NUMBERS_2)}
+        of_second["wrong_on"] = list(graded.wrong_on)
     return {
         "case": case["id"],
         "kind": case["kind"],
@@ -460,6 +705,7 @@ def result_line(
         "failure": failure,
         "reading": None if returned is None else returned.model_dump(mode="json"),
         **{name: getattr(graded, name) for name in (*FLAGS, *NUMBERS)},
+        **of_second,
         "dropped": list(graded.dropped),
         "withheld": graded.withheld,
         "tokens": {
@@ -485,26 +731,39 @@ def run_eval(
     prompt: ArchitecturalPrompt = CURRENT_ARCHITECTURAL_PROMPT,
 ) -> int:
     """Run the agent on one set and return the status `manage.py` exits with:
-    0 for a passing run of a set of 120 and for any run of `dev` that reached
-    its end, 1 otherwise. `pause` waits between two attempts of one call; left
-    out, it sleeps."""
+    0 for a passing run of a set of 120 and for any run of `dev`, `dev-2` or
+    `compare-2` that reached its end, 1 otherwise. `pause` waits between two
+    attempts of one call; left out, it sleeps."""
     if set_name not in ALL_SET_NAMES:
-        raise EvalError(f"{set_name} is not one of {', '.join(ALL_SET_NAMES)}")
-    if limit is not None and set_name != DEV_SET:
+        # The sets of the second file are the names that end so.
+        near = SET_NAMES_2 if set_name.endswith("-2") else SET_NAMES
+        raise EvalError(f"{set_name} is not one of {', '.join(near)}")
+    second = is_second(set_name)
+    if second and not callable(getattr(silence_words, NEEDED_CHECK, None)):
         raise EvalError(
-            f"--limit is for {DEV_SET} alone: a set of {MEASURED_CASES} is run "
+            f"no run is made on {set_name}: the check {NEEDED_CHECK} is not in "
+            "agents/silence_words.py, and the second golden file is measured with it"
+        )
+    # The set the fixed text is tuned on, of the file this set is of.
+    dev_set = dev_set_of(set_name)
+    # How many cases a measured set holds, for what is said of it.
+    size = MEASURED_SETS_2.get(set_name, MEASURED_CASES)
+    if limit is not None and set_name not in DEV_SETS:
+        raise EvalError(
+            f"--limit is for {dev_set} alone: a set of {size} is run "
             "whole, or not at all"
         )
     if limit is not None and limit < 1:
         raise EvalError("--limit must be at least 1")
     # Before anything else: the files. Nothing is called and nothing is
     # written while no hash is pinned, or for a file with another hash.
-    file = golden_for(world_dir, golden)
+    case_file = case_file_of(set_name)
+    file = golden_for(world_dir, golden, case_file)
     live = is_live(model_id)
-    if not live and not file.fixture and set_name != DEV_SET:
+    if not live and not file.fixture and set_name not in DEV_SETS:
         raise EvalError(
-            f"the stand-in model is accepted only with --set {DEV_SET}; it never "
-            f"touches the sets of {MEASURED_CASES}"
+            f"the stand-in model is accepted only with --set {dev_set}; it never "
+            f"touches the sets of {size}"
         )
     try:
         max_micro = dollars_to_micro(max_usd)
@@ -512,15 +771,18 @@ def run_eval(
         raise EvalError(f"--max-usd: {exc}") from None
     files = agent_files()
     world = read_world(world_dir, file.fixture)
-    cases = read_cases_of(file, set_name)
-    if limit is not None:
-        # The first N cases of the set, in the file's order.
-        cases = cases[:limit]
+    whole = read_cases_of(file, set_name)
+    # Under `--limit` the first N cases of the set, in the file's order.
+    cases = whole if limit is None else whole[:limit]
     run_id = run_id_at(clock)
-    prepared = prepare_cases(cases, world, run_id, prompt)
+    prepared = prepare_cases(cases, world, run_id, prompt, case_file)
     if isinstance(prepared, str):
         raise EvalError(prepared)
+    if faults := set_faults(set_name, whole):
+        raise EvalError(f"{set_name} is not the set it has to be: {'; '.join(faults)}")
     text_sha256 = fixed_text_sha256(prompt)
+    baseline_sha256 = fixed_text_sha256(BASELINE_PROMPT)
+    checks = checks_sha256() if second else None
     measured = set_name in MEASUREMENT_SETS
     record = files.architectural_request_runs_record
     document = files.architectural_request_runs_document
@@ -549,8 +811,26 @@ def run_eval(
             raise EvalError(f"{exc.model} cannot be called: {exc.reason}") from None
         lines = read_record(record)
         # The set's turn.
-        if live and measured:
-            refusal = refusal_to_open(lines, set_name, fixed_text_sha256=text_sha256)
+        if live and (measured or second):
+            refusal = (
+                refusal_to_open_2(
+                    lines,
+                    set_name,
+                    model=model_id,
+                    fixed_text_sha256=text_sha256,
+                    golden_sha256=file.sha256,
+                    baseline_sha256=baseline_sha256,
+                    checks_sha256=checks,
+                )
+                if checks is not None
+                else refusal_to_open(lines, set_name, fixed_text_sha256=text_sha256)
+            )
+            if refusal is None and set_name == COMPARE_SET:
+                known = classes_of_test_2(lines)
+                if any(compared_with(case) not in known for case in cases):
+                    refusal = (
+                        f"a case of {set_name} is no case of the run on {TEST_SET_2}"
+                    )
             if refusal is not None:
                 raise EvalError(refusal)
         # Before the run's opening line is written, so that no set is
@@ -573,23 +853,27 @@ def run_eval(
                     model=model_id,
                     fixed_text_sha256=text_sha256,
                     golden_sha256=file.sha256,
+                    dev_set=dev_set,
+                    checks_sha256=checks,
                 )
                 if completed is None:
                     raise EvalError(
-                        f"the record shows no completed live run of {DEV_SET} with "
+                        f"the record shows no completed live run of {dev_set} with "
                         f"the model {model_id}, the fixed text "
                         f"{prompt.version} ({text_sha256}) and the golden file "
-                        f"{file.sha256}; a set of {MEASURED_CASES} is run only "
-                        f"with a configuration that has answered {DEV_SET}"
+                        f"{file.sha256}"
+                        + (", and with the checks as they are now" if second else "")
+                        + f"; a set of {size} is run only "
+                        f"with a configuration that has answered {dev_set}"
                     )
                 dearest: int = completed["dearest_call_microusd"]
                 problem = money_problem(
                     guard=guard,
                     ledger=ledger,
                     max_micro=max_micro,
-                    needed_micro=set_of_120_micro(dearest),
+                    needed_micro=set_micro(size, dearest),
                     what=(
-                        f"{MEASURED_CASES} calls at one and a half times the "
+                        f"{size} calls at one and a half times the "
                         f"dearest settled call of run {completed['run']}, "
                         f"{micro_to_dollars(dearest)} dollars,"
                     ),
@@ -608,6 +892,7 @@ def run_eval(
                 prompt_version=prompt.version,
                 fixed_text_sha256=text_sha256,
                 golden_sha256=file.sha256,
+                checks_sha256=checks,
             )
             opening = opening_of(read_record(record), run_id)
             write_document(record, document)
@@ -621,6 +906,8 @@ def run_eval(
                 fixed_text_sha256=text_sha256,
                 golden_sha256=file.sha256,
                 limit=limit,
+                set_name=set_name,
+                checks_sha256=checks,
             )
             write_document(record, document)
         run_dir.mkdir(parents=True, exist_ok=False)
@@ -649,7 +936,9 @@ def run_eval(
                     if reply is None or reply.reading is None
                     else check_reading(reply.reading, request)
                 )
-                graded = grade_case(case, checked, call_failed=failure is not None)
+                graded = (grade_case_2 if second else grade_case)(
+                    case, checked, call_failed=failure is not None
+                )
                 line = result_line(case, graded, checked, reply, failure)
                 line["cost_microusd"] = case_cost_micro(
                     _ledger(files), run_id, case["id"]
@@ -660,7 +949,12 @@ def run_eval(
             stopped = exc.reason
 
         # The classes, the report, the closing line.
-        results, unreadable = read_results(results_path)
+        results, unreadable = read_results(results_path, second)
+        classes = {case_id: line["class"] for case_id, line in results.items()}
+        failed_calls = [name for name, line in results.items() if line["call_failed"]]
+        if second and stopped is None and len(results) != len(cases):
+            # Every case has to be reached, or the run is no measurement.
+            stopped = "the results do not hold every case of the set"
         if stopped is not None:
             write(f"the run stopped: {stopped}")
             write(
@@ -679,6 +973,22 @@ def run_eval(
             write=write,
         )
         say_the_bar(result, set_name, stopped is None, write)
+        dearest_now = dearest_settled_call_micro(ledger_now, run_id)
+        passed = _passed(result, set_name)
+        comparison: Json | None = None
+        if opening is not None and set_name == COMPARE_SET and stopped is None:
+            with_run = measurement_of(lines, TEST_SET_2)
+            assert with_run is not None
+            comparison = comparison_of_run(
+                cases,
+                new_run=str(with_run["run"]),
+                new=classes_of_test_2(lines),
+                old=classes,
+                new_failed=failed_calls_of_test_2(lines),
+                old_failed=failed_calls,
+            )
+            for said in comparison_lines(comparison):
+                write(said)
         if opening is not None:
             # A run on a set of 120: closed as passed or failed where it
             # reached its end, and as not completed where it stopped.
@@ -689,15 +999,18 @@ def run_eval(
                 result=result,
                 reached=len(results),
                 completed=stopped is None,
-                passed=passes(result),
+                passed=passed,
                 tokens=spent.tokens,
                 cost_microusd=spent.cost_micro,
+                classes=classes if second else None,
+                comparison=comparison,
+                failed_calls=failed_calls if second else None,
             )
             write_document(record, document)
         elif live and limit is None and stopped is None:
-            # A live run of `dev` that reached the end of its set: every
-            # case with its class, and the run's dearest settled call. A
-            # run under --limit writes no closing line.
+            # A live run of `dev` or of `dev-2` that reached the end of its
+            # set: every case with its class, and the run's dearest settled
+            # call. A run under --limit writes no closing line.
             append_tuning_closed(
                 record,
                 at=clock().isoformat(),
@@ -706,26 +1019,54 @@ def run_eval(
                 prompt_version=prompt.version,
                 fixed_text_sha256=text_sha256,
                 golden_sha256=file.sha256,
-                classes={case_id: line["class"] for case_id, line in results.items()},
+                classes=classes,
                 result=result,
-                dearest_call_microusd=dearest_settled_call_micro(ledger_now, run_id),
+                dearest_call_microusd=dearest_now,
                 tokens=spent.tokens,
+                cost_microusd=spent.cost_micro,
+                set_name=set_name,
+                checks_sha256=checks,
+                failed_calls=failed_calls if second else None,
+            )
+            write_document(record, document)
+        elif live and checks is not None and dearest_now > 0:
+            # A run of `dev-2` that stopped, or was made under `--limit`: no
+            # completed run, but its dearest call is not forgotten.
+            append_tuning_ended(
+                record,
+                at=clock().isoformat(),
+                run_id=run_id,
+                model=model_id,
+                prompt_version=prompt.version,
+                fixed_text_sha256=text_sha256,
+                golden_sha256=file.sha256,
+                checks_sha256=checks,
+                reached=len(results),
+                dearest_call_microusd=dearest_now,
                 cost_microusd=spent.cost_micro,
             )
             write_document(record, document)
+        if live and set_name == DEV_SET_2:
+            last = read_record(record)[-1]
+            if last.get("run") == run_id and last.get("event") is not None:
+                for said in why_to_stop_after_dev_2(
+                    last, baseline_sha256=baseline_sha256
+                ):
+                    write(f"STOP: {said}")
+                doubt = why_nothing_is_settled(last, baseline_sha256=baseline_sha256)
+                if doubt is not None:
+                    write(f"NOT SETTLED: {doubt}")
         if live and limit is not None:
             write(
                 f"run {run_id} was made under --limit {limit}: it wrote no "
-                f"closing line, is no completed run of {DEV_SET} and opens no "
+                f"closing line, is no completed run of {dev_set} and opens no "
                 f"set of {MEASURED_CASES}"
             )
             for said in call_lines(ledger_now, run_id):
                 write(said)
         if stopped is not None:
             return 1
-        if measured:
-            return 0 if passes(result) else 1
-        return 0
+        return 1 if passed is False else 0
     finally:
         if guard is not None:
             guard.unlock()
@@ -733,6 +1074,30 @@ def run_eval(
         # nothing of it can break or hold the run's end.
         if tracer is not None:
             tracer.close()
+
+
+def _passed(result: Score | Score2, set_name: str) -> bool | None:
+    """Whether a run passes by its numbers, or None for a set that is held to
+    none: a tuning set, and `compare-2`."""
+    if set_name not in MEASUREMENT_SETS or set_name == COMPARE_SET:
+        return None
+    return passes_2(result) if isinstance(result, Score2) else passes(result)
+
+
+def classes_of_test_2(lines: list[Json]) -> dict[str, str]:
+    """The class of every case of the run on `test-2`, by its id, as its closing
+    line holds them."""
+    measurement = measurement_of(lines, TEST_SET_2)
+    closing = None if measurement is None else closing_of(lines, measurement["run"])
+    return {} if closing is None else dict(closing.get("classes") or {})
+
+
+def failed_calls_of_test_2(lines: list[Json]) -> list[str]:
+    """The ids of the cases of the run on `test-2` whose call failed, as its
+    closing line holds them."""
+    measurement = measurement_of(lines, TEST_SET_2)
+    closing = None if measurement is None else closing_of(lines, measurement["run"])
+    return [] if closing is None else list(closing.get("failed_calls") or [])
 
 
 # --- A run that was made earlier -----------------------------------------------------
@@ -802,7 +1167,12 @@ def show_failures(
     files = agent_files()
     record = files.architectural_request_runs_record
     run = find_run(files, run_id)
-    file = golden_for(world_dir, golden)
+    if run.set_name == COMPARE_SET:
+        raise EvalError(
+            f"the cases of {COMPARE_SET} are cases of {TEST_SET_2}, which was "
+            "passed: they are not shown"
+        )
+    file = golden_for(world_dir, golden, case_file_of(run.set_name))
     if run.set_name in MEASUREMENT_SETS:
         if run.opening is not None:
             closing = closing_of(read_record(record), run_id)
@@ -817,7 +1187,7 @@ def show_failures(
         )
         write_document(record, files.architectural_request_runs_document)
     cases = read_cases_of(file, run.set_name)
-    results, unreadable = read_results(run.results_path)
+    results, unreadable = read_results(run.results_path, is_second(run.set_name))
     if run.limit is not None:
         cases = cases[: run.limit]
     shown = 0
@@ -855,14 +1225,16 @@ def show_failures(
             else ""
         )
     )
-    write(OF_MADE_UP_REQUESTS)
+    write(OF_MADE_UP_REQUESTS_2 if is_second(run.set_name) else OF_MADE_UP_REQUESTS)
 
 
 __all__ = [
     "ALL_SET_NAMES",
     "DEFAULT_WORLD_DIR",
+    "SECOND_FILE_VERSIONS",
     "EvalError",
     "RecordError",
+    "prompt_for",
     "run_eval",
     "show_failures",
 ]

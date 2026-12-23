@@ -21,10 +21,11 @@ class Command(BaseCommand):
         "Print the cases of one run of eval_architectural_request_agent that "
         "were not right, each with the reply the run kept. The requests and "
         "the documents are made up, written by this project. For a run on "
-        "test or holdout-a this is allowed only after the run is closed as "
+        "test, holdout-a or test-2 this is allowed only after the run is closed as "
         "failed or as not completed, and looking spends the set: before "
         "anything is printed an `inspected` line is appended to "
-        "docs/evals/architectural-request-agent-runs.jsonl."
+        "docs/evals/architectural-request-agent-runs.jsonl. The cases of "
+        "compare-2 are never shown."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:

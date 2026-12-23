@@ -11,8 +11,10 @@ from django.core.management.base import BaseCommand, CommandError
 from agents.architectural_request_eval import (
     ALL_SET_NAMES,
     DEFAULT_WORLD_DIR,
+    SECOND_FILE_VERSIONS,
     EvalError,
     RecordError,
+    prompt_for,
     run_eval,
 )
 from agents.model import ModelError
@@ -49,8 +51,18 @@ class Command(BaseCommand):
         "0 when it reaches its end. --limit N, for dev alone, takes the first "
         "N cases of dev, writes the run's opening line and no closing line, "
         "and prints each call's tokens beside the bytes of its request: it is "
-        "how the first live call is tried. Under HA_TESTING, and only there, "
-        "--golden names a fixture file in place of the pinned one."
+        "how the first live call is tried. dev-2, test-2 and compare-2 are the "
+        "sets of a second file, architectural-request-golden-2.jsonl, and are run "
+        "with the version of the instructions --prompt names, which no set of the "
+        "first file takes. dev-2 is to it what dev is to the first, and is never "
+        "traced. test-2 is run once, with a later version than v2, and is refused "
+        "until v2 has completed a live run of dev-2, and for good where v2 had 27 "
+        "or more of the 30 cases right there or a call of dev-2 cost more than 7 "
+        "cents. compare-2, 68 cases of test-2 again, is run once, with v2, after a "
+        "run on test-2 that passed: it is held to no mark, and exits 0 when it "
+        "reaches its end and says whether the later version is better. Under "
+        "HA_TESTING, and only there, --golden names a fixture file in place of the "
+        "pinned one."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -58,6 +70,7 @@ class Command(BaseCommand):
         parser.add_argument("--set", choices=list(ALL_SET_NAMES), required=True)
         parser.add_argument("--max-usd", required=True)
         parser.add_argument("--model", default=settings.ARCHITECTURAL_AGENT_MODEL)
+        parser.add_argument("--prompt", choices=list(SECOND_FILE_VERSIONS))
         parser.add_argument("--limit", type=int)
         parser.add_argument("--golden", type=Path)
 
@@ -71,6 +84,7 @@ class Command(BaseCommand):
                 golden=options["golden"],
                 limit=options["limit"],
                 write=self.stdout.write,
+                prompt=prompt_for(options["set"], options["prompt"]),
             )
         except (EvalError, RecordError, SpendError, ModelError) as exc:
             raise CommandError(exc.reason) from None

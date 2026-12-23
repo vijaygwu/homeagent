@@ -112,7 +112,7 @@ OLDER_OFFSETS = [
     10_000_003,
     11_000_003,
 ]
-# The offsets of the six streams that came after it, written out: the
+# The offsets of the seven streams that came after it, written out: the
 # golden file's of the agent that drafts replies
 # (docs/specs/m4-2-2-owner-reply-agent.md), then three, the first and the
 # last those of this agent's tuning sets
@@ -121,11 +121,13 @@ OLDER_OFFSETS = [
 # (docs/specs/m4-2-3-owner-reply-repair.md), and the golden files' of the
 # homeowner assistant (docs/specs/m4-3-homeowner-assistant.md), the
 # largest, and of the architectural request agent, 18,000,003
-# (docs/specs/m4-8-architectural-request-agent.md).
+# (docs/specs/m4-8-architectural-request-agent.md), whose
+# second golden file has 16,000,003 (world/architectural_cases_2.py).
 LATER_OFFSETS = [
     13_000_003,
     14_000_003,
     15_000_003,
+    16_000_003,
     18_000_003,
     19_000_003,
     20_000_003,
@@ -1698,7 +1700,7 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     the last line of the parameters;
     fails_when=the offset is another or one another stream uses, an
     older offset of the parameters is not under it, an offset over it is
-    another than the six later streams', it is named twice in the
+    another than the seven later streams', it is named twice in the
     parameters, stands under `VENDOR_RECORDS_SEED_OFFSET` or over the
     twelfth's in the file, the vendors' offset is not the file's last
     line, `build_2` seeds its stream with anything else, or the first
@@ -1711,11 +1713,11 @@ def test_the_new_parameter_is_the_specified_one() -> None:
         for name, value in vars(params).items()
         if name.endswith("_SEED_OFFSET") and name != "INSPECTION_CASES_2_SEED_OFFSET"
     }
-    # The eleven older offsets under it and the six later streams' over
+    # The eleven older offsets under it and the seven later streams' over
     # it, and no more.
     assert sorted(others.values()) == [*OLDER_OFFSETS[1:], *LATER_OFFSETS]
     assert SEED_OFFSET > max(OLDER_OFFSETS)
-    # The offsets above it are the six later streams', and no other.
+    # The offsets above it are the seven later streams', and no other.
     assert [
         value for value in sorted(others.values()) if value > SEED_OFFSET
     ] == LATER_OFFSETS
@@ -1725,13 +1727,16 @@ def test_the_new_parameter_is_the_specified_one() -> None:
     assert params.INSPECTION_CASES_SEED_OFFSET == 9_000_003 != SEED_OFFSET
     lines = (SERVER_DIR / "world" / "params.py").read_text().splitlines()
     assert lines.count("INSPECTION_CASES_2_SEED_OFFSET = 12_000_003") == 1
-    assert len([line for line in lines if "CASES_2_SEED_OFFSET = " in line]) == 1
+    assert (
+        len([line for line in lines if "INSPECTION_CASES_2_SEED_OFFSET = " in line])
+        == 1
+    )
     thirteenth = lines.index("INSPECTION_CASES_2_SEED_OFFSET = 12_000_003")
     twelfth = lines.index("UPKEEP_SEED_OFFSET = 11_000_003")
     eighth = lines.index("VENDOR_RECORDS_SEED_OFFSET = 7_000_003")
     assert twelfth < thirteenth < eighth == len(lines) - 1
     # Every stream's offset is named once in the parameters.
-    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 18
+    assert len([line for line in lines if "_SEED_OFFSET = " in line]) == 19
     # The second file's writer seeds its stream with it, and the first
     # file's with its own.
     assert streams_of(function("build_2")) == [

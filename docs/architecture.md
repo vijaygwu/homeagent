@@ -128,6 +128,7 @@ From [`server/uv.lock`](../server/uv.lock), [`web/package-lock.json`](../web/pac
 │   ├── assistant/            owners' questions, answers and replies
 │   ├── architectural/        requests to change a home, readings, decisions
 │   ├── onboarding/           an association's rule sheet, readings, rules
+│   ├── pdfreading/           the locked process that reads a PDF
 │   ├── work/                 what waits for a person
 │   ├── portal/               owner logins and endpoints
 │   ├── vendorportal/         vendor logins and endpoints
@@ -568,12 +569,12 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 <details>
 <summary><b>The layers, with counts</b></summary>
 
-| Layer | Tool | Size (counted 2026-12-22) |
+| Layer | Tool | Size (counted 2026-12-23) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 510 `test_*.py` files in 21 `tests/` folders, holding 4,178 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 525 `test_*.py` files in 22 `tests/` folders, holding 4,359 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
-| Screens tests | Vitest | 152 `*.test.ts(x)` files under `web/src` |
+| Screens tests | Vitest | 154 `*.test.ts(x)` files under `web/src` |
 | Browser tests | Playwright, 14 configs: one main (`web/e2e`) and thirteen that each run one folder alone | 44 `*.spec.ts` files, 31 of them in `web/e2e` |
 | End-to-end gates | `scripts/check_*.sh`: each proves one part of the product on the running stack | 24 scripts; `make check` runs 22 |
 | Production image | `scripts/check_prod.sh`, by `make check-prod` | 1 script, outside `make check` |
@@ -594,8 +595,8 @@ The tuning harness in [`server/tuning/`](../server/tuning/) uses DSPy's GEPA opt
 
 ## Where to read next
 
-- [`docs/specs/`](specs/): 64 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
-- [`docs/decision-logs/`](decision-logs/): 92 numbered entries, each a choice and its reasons.
+- [`docs/specs/`](specs/): 65 specs, one for nearly every piece (one, `s1`, was replaced before it was built).
+- [`docs/decision-logs/`](decision-logs/): 94 numbered entries, each a choice and its reasons.
 - [`CLAUDE.md`](../CLAUDE.md): the working rules, written for coding agents; long, so search it.
 
 Four files to start with:

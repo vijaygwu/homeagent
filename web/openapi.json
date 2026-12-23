@@ -17975,6 +17975,190 @@
         "title": "PayeeOut",
         "type": "object"
       },
+      "PdfHyphenOut": {
+        "description": "A word that a line's end breaks, the two ways to write it, and the one\nthat stands elsewhere in the document, or null where a person says.",
+        "properties": {
+          "joined": {
+            "title": "Joined",
+            "type": "string"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "enum": [
+                  "joined",
+                  "kept"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested"
+          }
+        },
+        "required": [
+          "page",
+          "line",
+          "joined",
+          "kept",
+          "suggested"
+        ],
+        "title": "PdfHyphenOut",
+        "type": "object"
+      },
+      "PdfLineOut": {
+        "properties": {
+          "repeated": {
+            "title": "Repeated",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "repeated"
+        ],
+        "title": "PdfLineOut",
+        "type": "object"
+      },
+      "PdfOut": {
+        "properties": {
+          "attachments": {
+            "title": "Attachments",
+            "type": "boolean"
+          },
+          "hyphens": {
+            "items": {
+              "$ref": "#/components/schemas/PdfHyphenOut"
+            },
+            "title": "Hyphens",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PdfPageOut"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "repaired": {
+            "title": "Repaired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pages",
+          "hyphens",
+          "repaired",
+          "attachments"
+        ],
+        "title": "PdfOut",
+        "type": "object"
+      },
+      "PdfPageOut": {
+        "properties": {
+          "doubts": {
+            "items": {
+              "enum": [
+                "picture_text",
+                "columns_or_table",
+                "drawn_later",
+                "not_read_parts",
+                "signs_not_read",
+                "raised_number",
+                "may_be_missing"
+              ],
+              "type": "string"
+            },
+            "title": "Doubts",
+            "type": "array"
+          },
+          "has_picture": {
+            "title": "Has Picture",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PdfLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "raised": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Raised",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "read",
+              "little",
+              "none",
+              "failed",
+              "unreadable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "lines",
+          "state",
+          "doubts",
+          "has_picture",
+          "raised"
+        ],
+        "title": "PdfPageOut",
+        "type": "object"
+      },
+      "PdfRefusedOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "PdfRefusedOut",
+        "type": "object"
+      },
       "PeriodList": {
         "properties": {
           "items": {
@@ -27171,6 +27355,14 @@
             "maxItems": 200,
             "title": "Twice",
             "type": "array"
+          },
+          "wrapped": {
+            "items": {
+              "$ref": "#/components/schemas/WrappedAnswerIn"
+            },
+            "maxItems": 200,
+            "title": "Wrapped",
+            "type": "array"
           }
         },
         "required": [
@@ -27196,6 +27388,9 @@
               },
               {
                 "$ref": "#/components/schemas/TwiceQuestionOut"
+              },
+              {
+                "$ref": "#/components/schemas/WrappedQuestionOut"
               },
               {
                 "type": "null"
@@ -27270,6 +27465,13 @@
             },
             "title": "Numbers In Text",
             "type": "array"
+          },
+          "titles_in_text": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Titles In Text",
+            "type": "array"
           }
         },
         "required": [
@@ -27280,6 +27482,7 @@
           "missing",
           "article",
           "numbers_in_text",
+          "titles_in_text",
           "amends"
         ],
         "title": "SplitSectionOut",
@@ -31728,6 +31931,101 @@
         ],
         "title": "WorkOutReservePlanBody",
         "type": "object"
+      },
+      "WrappedAnswerIn": {
+        "additionalProperties": false,
+        "description": "The answer to one question of a line that may go on from the one above\nit: whether it begins a section.",
+        "properties": {
+          "begins": {
+            "title": "Begins",
+            "type": "boolean"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "begins"
+        ],
+        "title": "WrappedAnswerIn",
+        "type": "object"
+      },
+      "WrappedLineOut": {
+        "properties": {
+          "above": {
+            "title": "Above",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "line",
+          "heading",
+          "above"
+        ],
+        "title": "WrappedLineOut",
+        "type": "object"
+      },
+      "WrappedQuestionOut": {
+        "properties": {
+          "above": {
+            "title": "Above",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "kind": {
+            "const": "wrapped",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "rest": {
+            "items": {
+              "$ref": "#/components/schemas/WrappedLineOut"
+            },
+            "title": "Rest",
+            "type": "array"
+          },
+          "rest_count": {
+            "title": "Rest Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "line",
+          "heading",
+          "above",
+          "kind",
+          "rest",
+          "rest_count"
+        ],
+        "title": "WrappedQuestionOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -32891,6 +33189,123 @@
           }
         ],
         "summary": "Document Entry"
+      }
+    },
+    "/api/associations/{association_id}/document-pdf": {
+      "post": {
+        "description": "The text of a PDF that holds text, page by page, with each page to\ndoubt. The body is the file and nothing else, so that no file name comes\nwith it. Stores nothing: the file is in memory while it is read.\n\nEvery refusal but the reader's own comes before the body is touched. The\nforgery check, before this, would look for its token among a form's\nfields: `homeagent/middleware.py` leaves it none to look through, and has\nDjango hold no transaction around this view.",
+        "operationId": "onboarding_api_document_pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Length Required"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfRefusedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Document Pdf"
       }
     },
     "/api/associations/{association_id}/document-search": {

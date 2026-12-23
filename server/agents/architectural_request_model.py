@@ -220,6 +220,120 @@ INSTRUCTIONS_V2 = _replaced(
 )
 
 
+# Version 3, of 2026-12-22, after the trial on five real declarations
+# (docs/specs/m4-8-4-instructions-after-the-trial.md, section 1): version 2
+# with four places changed, by five replacements. It was written by somebody
+# who had read no wording of `test-2`.
+#
+# The first place: how to quote. A right sentence was dropped where a title or
+# the mark of an entry stood right before it, since a quotation has to begin
+# where a sentence does.
+_QUOTE_V2 = (
+    "Never quote a piece of a sentence, never join sentences that do not "
+    "follow each other, and never change a word."
+)
+_QUOTE_V3 = (
+    f"{_QUOTE_V2}"
+    " A quotation begins right after the full stop that ends the sentence "
+    "before it, or where the section begins, and it runs to its own full "
+    "stop. Where a title or the mark of an entry stands in between with "
+    "no full stop of its own, begin with that title or mark. Where a list "
+    "ends with no full stop, begin instead with the words that lead to "
+    "the list, and go on, leaving nothing out, to the end of the last "
+    "entry you need."
+)
+# The second: which rules count. A rule for satellite dishes was used for a
+# roof, paint, a door and an addition.
+_COUNTS_V2 = "A person then looks for it, which is better than a wrong report."
+_COUNTS_V3 = (
+    f"{_COUNTS_V2}\n\n"
+    "Which rules count. A rule that a section gives for one kind of "
+    "change, such as satellite dishes, says nothing of another kind, such "
+    "as a roof. The kind can be named in the sentence itself, or in a "
+    "sentence, a title or a heading above it. Use such a rule only where "
+    "the owner's request is plainly of that kind, and then use it and not "
+    "the general rule. Where only rules for other kinds state a thing, no "
+    "sentence states it. This holds for each of the five things."
+)
+# The third, in two sentences: everything that is asked for. Lists lacked what
+# another section asked for, most often elevations.
+_ASKED_V2 = "One entry for each section that asks for something, at most three."
+_ASKED_V3 = (
+    "Look for all of it: one section can ask for plans and another for "
+    "samples. One entry for each sentence that asks for a thing no other "
+    "entry has, also where two such sentences stand in one section, and "
+    "never more than three. Where more than three would be needed, keep "
+    "the three that together ask for the most things. A rule on which "
+    "colors or materials may be used, or on how a thing is built, does "
+    "not ask an owner to hand anything in."
+)
+_THINGS_V2 = "itself asks for by that word, as one or as several."
+_THINGS_V3 = (
+    f"{_THINGS_V2}"
+    " Elevations, which are drawings of the sides of a building, count as "
+    "drawings. The elevation of the ground or of a floor is a height, and "
+    "does not."
+)
+# The fourth: who maintains the part. A general rule that plainly includes the
+# part was not used.
+_UPKEEP_V2 = (
+    'Where no section says who maintains that very part, "upkeep" is '
+    "null: do not take a sentence about another part."
+)
+_UPKEEP_V3 = (
+    "Where a sentence names that very part, quote that one. Where none "
+    "does, a sentence about a whole that plainly includes the part "
+    "counts: the outside of the home includes its roof, its outside "
+    "walls, its windows and its outer doors, and a lot with everything "
+    "built on it includes its fence, its shed and its patio. Such a "
+    "sentence does not count where it leaves the part out, where another "
+    "sentence gives the part to somebody else, or where you cannot tell "
+    "that the part belongs to the whole: a fence is no part of the "
+    'outside of a home. Where no sentence counts, "upkeep" is null: do '
+    "not take a sentence about another part."
+)
+INSTRUCTIONS_V3 = INSTRUCTIONS_V2
+for _old, _new in (
+    (_QUOTE_V2, _QUOTE_V3),
+    (_COUNTS_V2, _COUNTS_V3),
+    (_ASKED_V2, _ASKED_V3),
+    (_THINGS_V2, _THINGS_V3),
+    (_UPKEEP_V2, _UPKEEP_V3),
+):
+    INSTRUCTIONS_V3 = _replaced(INSTRUCTIONS_V3, _old, _new)
+
+
+# Version 4, of 2026-12-23, after version 3 had 27 of the 30 cases of `dev-2`
+# right, 3 missed and nothing stated wrongly: version 3 with two places changed.
+#
+# The first: where the one sentence of the limit holds a second time itself, both
+# versions gave no limit at all, since they were told that such a quotation is
+# useless. It is not: code withholds the day, and a person reads the sentence. The
+# rule against quoting a second sentence stays, and says why.
+_ALONE_V3 = "a second time in the quotation makes it useless."
+_ALONE_V4 = (
+    "a second time from another sentence makes the quotation useless. Where "
+    "that one sentence itself holds a second time, for something else or for "
+    "another kind of request, quote it all the same, and whole, and give as "
+    '"days" the number for the decision on this request, never the other.'
+)
+# The second: a rule for the very kind of the request was to be used "and not the
+# general rule", for each of the five things. In the one case of such a request
+# the sentence on what to hand in was then not reported, though the special rule
+# says nothing of it. The same sentence was found in the three other cases that
+# hold it. One case may be chance. The words say no more than what is handed in:
+# a time or a silence is not taken from a general rule beside a special one.
+_NOT_GENERAL_V3 = "and then use it and not the general rule."
+_NOT_GENERAL_V4 = (
+    f"{_NOT_GENERAL_V3}"
+    " Where it does not say what to hand in or to state with a request, a "
+    "general sentence that does say so still counts."
+)
+INSTRUCTIONS_V4 = _replaced(
+    _replaced(INSTRUCTIONS_V3, _ALONE_V3, _ALONE_V4), _NOT_GENERAL_V3, _NOT_GENERAL_V4
+)
+
+
 # A text that has completed a live run keeps its version. A change after such
 # a run is the next version, written below the one before it as that version
 # with named places changed and the reason beside each.
@@ -230,8 +344,18 @@ ARCHITECTURAL_PROMPTS: dict[str, ArchitecturalPrompt] = {
     "v2": ArchitecturalPrompt(
         version="v2", effort="medium", instructions=INSTRUCTIONS_V2
     ),
+    "v3": ArchitecturalPrompt(
+        version="v3", effort="medium", instructions=INSTRUCTIONS_V3
+    ),
+    "v4": ArchitecturalPrompt(
+        version="v4", effort="medium", instructions=INSTRUCTIONS_V4
+    ),
 }
-CURRENT_ARCHITECTURAL_PROMPT = ARCHITECTURAL_PROMPTS["v2"]
+# The version in use: version 4 since 2026-12-23, when it had passed `test-2` and
+# `compare-2` had shown it better than version 2. The earlier ones stay as they were
+# run. A later one takes its place only after a measurement of its own, by a commit
+# of its own.
+CURRENT_ARCHITECTURAL_PROMPT = ARCHITECTURAL_PROMPTS["v4"]
 
 
 # --- The request ---------------------------------------------------------------------

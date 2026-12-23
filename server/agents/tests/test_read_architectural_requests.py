@@ -37,7 +37,7 @@ from agents.architectural_request import (
 )
 from agents.architectural_request_model import (
     CURRENT_ARCHITECTURAL_PROMPT,
-    INSTRUCTIONS_V2,
+    INSTRUCTIONS_V4,
 )
 from agents.architectural_request_record import render_document
 from agents.files import AgentFiles
@@ -386,7 +386,7 @@ def test_a_run_sends_one_associations_sections_and_one_request_and_proposes_a_da
         *(request.sent_on.isoformat() for request in requests),
     ]
     for place, body in enumerate(api.bodies):
-        assert api.sent(place)["system"][0]["text"] == INSTRUCTIONS_V2
+        assert api.sent(place)["system"][0]["text"] == INSTRUCTIONS_V4
         assert [word for word in never if word in body.decode()] == []
     assert len(record_of(files)) == 1
 

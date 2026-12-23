@@ -1,6 +1,6 @@
 # The ARC agent after the trial on real declarations
 
-Status: the founder said yes on 2026-12-22 to fixing the checks and the satellite-dish mistake before the track record. The paid test in part 2 is not approved yet.
+Status: the founder said yes on 2026-12-22 to fixing the checks and the satellite-dish mistake before the track record. The paid test in part 2 was approved on the same day and run on 2026-12-23: the instructions passed and their fourth version is in use, but the mistakes of the trial were not reproduced by the made-up cases, so they are not shown mended (`docs/specs/m4-8-4-instructions-after-the-trial.md`, section 7).
 
 ## Why
 

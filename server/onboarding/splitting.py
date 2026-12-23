@@ -16,7 +16,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from agents.quoting import one_spaced, sentence_bounds
+from agents.quoting import SENTENCE_MARKS, one_spaced, sentence_bounds
 
 # The most characters of a line that is a heading whole, and of an article's
 # line after its number.
@@ -41,10 +41,12 @@ Number = tuple[int, ...]
 @dataclass(frozen=True)
 class Answers:
     """What the person answered. `twice` holds, for the first line of a
-    question, the line that is the section."""
+    question, the line that is the section, and `wrapped`, for a line that may
+    go on from the one above it, whether it begins a section."""
 
     contents: bool | None = None
     twice: Mapping[int, int] = field(default_factory=dict)
+    wrapped: Mapping[int, bool] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,8 @@ class SplitSection:
     line: int
     missing: tuple[str, ...] = ()
     numbers_in_text: tuple[LineNumber, ...] = ()
+    # The lines of its text that look like a title.
+    titles_in_text: tuple[int, ...] = ()
     renumbered: Renumbered | None = None
 
 
@@ -97,6 +101,17 @@ class Twice:
 
 
 @dataclass(frozen=True)
+class Wrapped:
+    """A line that a section can begin at, under one that ended no sentence:
+    "The Board must answer within" and then "5 Business Days of the notice"."""
+
+    number: str
+    line: int
+    heading: str
+    above: str
+
+
+@dataclass(frozen=True)
 class Contents:
     """The numbers and headings begin again at a line."""
 
@@ -107,15 +122,18 @@ class Contents:
 class Split:
     sections: tuple[SplitSection, ...]
     outside: tuple[Outside, ...]
-    question: Twice | Contents | None
+    question: Twice | Wrapped | Contents | None
     begins_again: bool
+    # Every line that waits for the same answer as a `Wrapped` question, that
+    # one among them, as long as each begins a section.
+    wrapped: tuple[Wrapped, ...] = ()
 
 
 # --- The lines -----------------------------------------------------------------------
 
 # "4.2", "Section 4.2.", "7": one or two digits a part. "2025" is none.
 _NUMBERED = re.compile(
-    r"\s*(?P<word>section\s+)?(?P<number>[0-9]{1,2}(?:\.[0-9]{1,2})*)\.?\s+(?P<rest>\S.*)",
+    r"\s*(?P<word>section\s+)?(?P<number>[0-9]{1,2}(?:\.[0-9]{1,2})*)(?P<stop>\.?)\s+(?P<rest>\S.*)",
     re.IGNORECASE,
 )
 _ARTICLE = re.compile(
@@ -123,6 +141,19 @@ _ARTICLE = re.compile(
 )
 _ROMAN = re.compile(r"(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
 _ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+
+
+def begins_a_section(line: str) -> bool:
+    """Whether a line begins as a section does: with a number of one or more
+    parts, and then a capital letter. Whether it is one, the split says."""
+    found = _NUMBERED.fullmatch(line)
+    return found is not None and _follows_a_number(found["rest"].strip())
+
+
+def _follows_a_number(rest: str) -> bool:
+    return rest.lstrip(_OPENING)[:1].isupper() and not rest.lower().startswith(
+        "of the "
+    )
 
 
 def _roman(numeral: str) -> int | None:
@@ -159,6 +190,8 @@ class _Start:
     written: Number
     number: Number
     says_section: bool
+    # Whether a full stop follows the number.
+    has_stop: bool
     rest: str
     article: _Article | None
 
@@ -286,13 +319,17 @@ def _read_lines(
         if found is None:
             continue
         rest = found["rest"].strip()
-        if not rest.lstrip(_OPENING)[:1].isupper() or rest.lower().startswith(
-            "of the "
-        ):
+        if not _follows_a_number(rest):
             continue
         number = tuple(map(int, found["number"].split(".")))
         starts[place] = _Start(
-            place + 1, number, number, bool(found["word"]), rest, under
+            place + 1,
+            number,
+            number,
+            bool(found["word"]),
+            bool(found["stop"]),
+            rest,
+            under,
         )
         if under is not None:
             first_of.setdefault(under.number, number)
@@ -307,6 +344,7 @@ def _read_lines(
                     start.written,
                     (start.article.number, *start.written),
                     start.says_section,
+                    start.has_stop,
                     start.rest,
                     start.article,
                 )
@@ -376,7 +414,8 @@ class _Walk:
 
     taken: dict[int, _Taken]
     refused: list[int]
-    question: Twice | None
+    question: Twice | Wrapped | None
+    wrapped: tuple[Wrapped, ...]
 
 
 def _items(starts: Mapping[int, _Start]) -> set[int]:
@@ -431,17 +470,78 @@ def _once_before_a_lower(starts: Mapping[int, _Start]) -> dict[int, Number]:
     }
 
 
+# A line that ends with one of these goes on, whatever begins the next.
+_GOES_ON = re.compile(
+    r"(?:,|\b(?:a|an|and|any|as|at|by|each|every|for|from|in|into|is|least|most|no|of"
+    r"|on|or|over|per|sections?|see|than|that|the|to|under|until|upon|with|within))$",
+    re.IGNORECASE,
+)
+
+
+# A line shorter than this was not broken because a page is so wide.
+_SHORT_LINE = 40
+
+
+# "7", "- 7 -", "Page 7", "Page 7 of 40".
+_PAGE_NUMBER = re.compile(
+    r"(?:page\s+)?[-\u2013\u2014]?\s*[0-9]{1,4}\s*[-\u2013\u2014]?(?:\s*of\s+[0-9]{1,4})?",
+    re.IGNORECASE,
+)
+
+
+def _is_between(line: str) -> bool:
+    """Whether a line is empty or is a page's number and nothing else."""
+    return not line or (len(line) <= 30 and _PAGE_NUMBER.fullmatch(line) is not None)
+
+
+def _unfinished_above(
+    place: int,
+    rows: Sequence[str],
+    starts: Mapping[int, _Start],
+    articles: Mapping[int, _Article],
+) -> str | None:
+    """The line above one that can start a section, where the two may be one
+    sentence, or None. The upper one ends no sentence, and is no heading and
+    no title. A number written as a section's, "4.2", "Section 5" or "5.", is
+    asked about only where the line above ends as no text does, as with
+    "within": rules are often written with no full stop at their end. And so
+    is any number under a short line, or under an empty one.
+
+    Empty lines, and a page's number between two pages of a PDF, are looked
+    past."""
+    at = place - 1
+    while at >= 0 and _is_between(rows[at].strip()):
+        at -= 1
+    above = rows[at].strip() if at >= 0 else ""
+    if not above or at in articles or _ended_a_sentence(above):
+        return None
+    if _GOES_ON.search(above[-20:]) is not None:
+        return above
+    if at < place - 1:
+        return None
+    start, begun = starts[place], starts.get(at)
+    if start.is_worded or start.has_stop or len(above) < _SHORT_LINE:
+        return None
+    text = above if begun is None else begun.rest
+    # The first line of a section is its heading, unless it says something.
+    is_heading = begun is not None and _A_VERB.search(text) is None
+    return None if is_heading or _is_worded_as_a_title(text) else above
+
+
 def _walk(
     starts: Mapping[int, _Start],
     articles: Mapping[int, _Article],
     begins_again: bool,
     from_place: int,
     is_amendment: bool,
-    answers: Mapping[int, int],
+    given: Answers,
+    rows: Sequence[str],
 ) -> _Walk:
+    answers = given.twice
     taken: dict[int, _Taken] = {}
     refused: list[int] = []
-    question: Twice | None = None
+    question: Twice | Wrapped | None = None
+    wrapped: list[Wrapped] = []
     last: _Start | None = None
     # The last number that was refused, while nothing was taken since.
     passed: _Start | None = None
@@ -528,9 +628,27 @@ def _walk(
                         again.line,
                         again.heading,
                     )
+            elif (
+                last is not None
+                and (above := _unfinished_above(place, rows, starts, articles))
+                is not None
+            ):
+                begins = given.wrapped.get(start.line)
+                if begins is False:
+                    refused.append(place)
+                    continue
+                if begins is None:
+                    waiting = Wrapped(
+                        _dotted(start.number),
+                        start.line,
+                        start.heading,
+                        above,
+                    )
+                    wrapped.append(waiting)
+                    question = question or waiting
         taken[place] = _Taken(start, missing)
         last, passed = start, None
-    return _Walk(taken, refused, question)
+    return _Walk(taken, refused, question, tuple(wrapped))
 
 
 def _begins_later(
@@ -548,6 +666,69 @@ def _begins_later(
     return next(
         (one for one in walk.refused if starts[one].written in ((1,), (1, 1))), None
     )
+
+
+# --- A line that looks like a title --------------------------------------------------
+
+_WORD_OF_A_LINE = re.compile(r"[^\W\d_][\w'\u2019]*")
+# "(a)", "1.", "4.2", "iv)", a dot or a dash. A number alone is one as well.
+_LIST_MARK = re.compile(
+    r"[(\[]?(?:[0-9]+(?:\.[0-9]+)*|[a-z]|[A-Z]|[ivxlc]+|[IVXLC]+)[.)\]]\s"
+    r"|[0-9]|[\u2022\u00b7\u25aa\u25cf\u25e6*\u2013\u2014-]"
+)
+_CLOSING = "\"'\u201d\u2019)]}"
+
+
+def _ended_a_sentence(line: str) -> bool:
+    return line.rstrip().rstrip(_CLOSING).endswith(SENTENCE_MARKS)
+
+
+def _is_worded_as_a_title(line: str) -> bool:
+    """Whether a line by itself could be a title: short, no end of a sentence,
+    no mark of a list, no verb of `_A_VERB`, and each word with a capital but
+    for the small ones, or all in capitals."""
+    text = line.strip()
+    if not text or len(text) > MAX_HEADING or _ended_a_sentence(text):
+        return False
+    if _LIST_MARK.match(text) or _A_VERB.search(text):
+        return False
+    words = _WORD_OF_A_LINE.findall(text)
+    if not any(word[0].isupper() for word in words):
+        return False
+    return text.isupper() or all(
+        # The words of "Non-profit" are two here, and it is written as one.
+        word[0].isupper() or word in _SMALL_WORDS
+        for word in _WORD_OF_A_LINE.findall(re.sub(r"(?<=\w)-(?=\w)", "", text))
+    )
+
+
+def _titles_in(body: str) -> list[int]:
+    """The places of the lines of a section's text that look like a title. It
+    is a hint, and errs towards asking: what such a line is, a person says."""
+    lines = body.split("\n")
+    found: list[int] = []
+    # What stands before a line: nothing or an empty line, the end of a
+    # sentence, or another such line. A line that goes on is none.
+    is_free = True
+    # The next line that is not empty, for each line.
+    below_of = [""] * len(lines)
+    for place in range(len(lines) - 1, 0, -1):
+        below_of[place - 1] = lines[place].strip() or below_of[place]
+    for place, line in enumerate(lines):
+        if not line.strip():
+            is_free = True
+            continue
+        below = below_of[place]
+        starts_anew = (
+            not below
+            or below.lstrip(_OPENING)[:1].isupper()
+            or _LIST_MARK.match(below) is not None
+        )
+        is_title = is_free and starts_anew and _is_worded_as_a_title(line)
+        if is_title:
+            found.append(place)
+        is_free = is_title or _ended_a_sentence(line)
+    return found
 
 
 # --- The split -----------------------------------------------------------------------
@@ -569,10 +750,10 @@ def split_sections(
     starts, articles, begins_again = _read_lines(rows)
     until = _contents_until(starts)
     from_place = until - 1 if until is not None and given.contents else 0
-    walk = _walk(starts, articles, begins_again, from_place, is_amendment, given.twice)
+    walk = _walk(starts, articles, begins_again, from_place, is_amendment, given, rows)
     later = _begins_later(starts, walk, is_amendment)
     if later is not None:
-        other = _walk(starts, articles, begins_again, later, is_amendment, given.twice)
+        other = _walk(starts, articles, begins_again, later, is_amendment, given, rows)
         # A document can be pasted from its section 2, 3 or 4 on, with a list
         # under it. So from there each later number must be taken too.
         first = walk.taken[min(walk.taken)].start.number[0]
@@ -580,7 +761,7 @@ def split_sections(
             first > 1 + MAX_STEP or not other.refused
         ):
             walk = other
-    question: Twice | Contents | None = walk.question
+    question: Twice | Wrapped | Contents | None = walk.question
     if until is not None and given.contents is None:
         question = Contents(until)
 
@@ -611,6 +792,12 @@ def split_sections(
         start = taken.start
         below = "\n".join(rows[place + 1 : end])
         heading, body = _heading_and_text(start.rest, below)
+        # The last line of the text is the last of the section that is not
+        # empty, so its first is as many lines above it as the text has.
+        last = max(
+            one for one in range(place, end) if one == place or rows[one].strip()
+        )
+        first = last - body.count("\n") + 1
         sections.append(
             SplitSection(
                 number=_dotted(start.number),
@@ -623,6 +810,7 @@ def split_sections(
                     for one in range(place + 1, end)
                     if one in refused
                 ),
+                titles_in_text=tuple(first + one for one in _titles_in(body)),
                 renumbered=(
                     None
                     if start.number == start.written or start.article is None
@@ -630,7 +818,7 @@ def split_sections(
                 ),
             )
         )
-    return Split(tuple(sections), tuple(outside), question, begins_again)
+    return Split(tuple(sections), tuple(outside), question, begins_again, walk.wrapped)
 
 
 # --- What an amendment's text says it replaces ---------------------------------------
