@@ -328,6 +328,48 @@ each day, as before.
 - Tokens: input 8995, output 74762, cache read 554284, cache write 471765
 - Cost: 4.000908 dollars, by the project's own ledger; the provider's bill is the authority
 
+## Run 20261223T182010735735Z: measurement on `compare-2`
+
+- Date: 2026-12-23
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2`)
+- Golden file SHA-256: `20e83d21c16242d399b466c02e77e862b1e04898a2c1f76a665d8da083791088`
+- Result: compared with run 20261223T180849605956Z on test-2, 68 cases: both right 51, only the later version right 13, only version 2 right 1, neither right 3
+- The later version is better: with 1 that version 2 alone has right, at least 7 are asked
+- Cases whose call failed: 0 of the later version and 0 of version 2; version 2 is counted as right in each
+- Without the cases that ask for elevations, which decides nothing, 63 cases: both right 46, only the later version right 13, only version 2 right 1, neither right 3
+- Of the cases first planned alone (one_kind, general_upkeep, spread), which decides nothing, 42 cases: both right 41, only the later version right 0, only version 2 right 0, neither right 1
+- Of the cases added on 2026-12-23 alone (titles, second_number), which decides nothing, 26 cases: both right 10, only the later version right 13, only version 2 right 1, neither right 2
+- Classes: right 52 (76.5%), wrong 0 (0.0%), missed 16 (23.5%), no answer 0 (0.0%), of 68
+- Cases with a wrong day: 0
+- Right days: 46 of 50
+- Cases where silence is stated wrongly: 0
+- What silence means found: 47 of 52
+- What silence means, confirmed and right: 0
+- What silence means, unconfirmed and right: 47
+- What silence means, confirmed and wrong: 0
+- What silence means, unconfirmed and wrong: 0
+- Lists of what to hand in with a thing that is not asked for: 0
+- Lists of what to hand in that are exactly right: 57 of 57
+- A rule for one kind used for a request of another: 0 of 12
+- Who maintains, stated wrongly: 0
+- Who maintains, found: 36 of 37
+- Who maintains by a general rule, found: 13 of 14
+- Right abstentions with the sentence shown: 4 of 10
+- Colors and materials called missing that are not: 0 of 42
+- Colors and materials missing and not called so: 1 of 22
+- Planted cases all right: 0 of 0
+- Replies that were no answer: 0
+- Calls that failed after their attempts and gave no reply: 0
+- Parts a check is to drop: 0, of which 0 were dropped by the rule the key names, 0 were not given at all, and 0 were shown all the same with nothing false
+- Sentences shown with no day or no meaning where the documents hold none: 0
+- Parts dropped, by the rule each broke: limit: false_quotation 4, silence: false_quotation 5
+- Days withheld, by rule: other_number 4
+- Right cases, by kind: general_upkeep 13 of 14, one_kind 18 of 18, second_number 3 of 10, spread 10 of 10, titles 8 of 16
+- Wrong answers, by the section each stands on: none
+- Tokens: input 4925, output 37807, cache read 241267, cache write 294290
+- Cost: 2.295597 dollars, by the project's own ledger; the provider's bill is the authority
+
 ## Live runs of `dev-2`
 
 - Tuning runs on `dev-2`: 4, of which 4 reached the end of the set with a class for every case
