@@ -960,6 +960,8 @@ def test_the_report_leads_with_a_wrong_deadline_and_silence_read_backwards(
     assert ran.exit_code == 0, ran.output
     serious, rest = folder.report.split("## What this is")
     assert ": 24\n" in serious
+    assert "the key can be the one in error" in serious
+    assert "before the run by: a made-up person." in serious
     assert (
         "Silence read backwards: 8. Silence given a meaning where the key " in serious
     )

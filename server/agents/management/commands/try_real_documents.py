@@ -5,7 +5,7 @@ agent on a few real declarations
 Everything is read from and written to one folder under var/, which git
 ignores. It asks no database.
 
-- `--lock`, once, after a person has written the key.
+- `--lock`, once, after the key was written.
 - `--max-usd 12`, the run, once. Each reply is stored before anything reads it.
 - `--max-usd 12 --again-after-technical-stop "<reason>"`, once, where that run
   stopped or broke off: it asks for the requests that have no reply yet. The 12
@@ -15,7 +15,7 @@ ignores. It asks no database.
 
     associations/<number>/<document>.txt   five numbered folders
     requests.jsonl    eight made-up requests for each association
-    key.json          the right answers, written by a person
+    key.json          the right answers, and who wrote them
     key.lock          written by --lock
     runs.jsonl        how each run began and ended
     replies-<run>.jsonl         the replies as they came, never written again
@@ -65,7 +65,7 @@ is a list of plans, drawings, samples, colors and materials, or "not stated"
 or unclear, under a subject, or under `all` for each subject that has none of
 its own. `upkeep` is association, owner, shared, "not stated" or unclear.
 
-    {"written_by": "the founder",
+    {"written_by": "who wrote it, and whether that is a person or an AI",
      "associations": {"1": {
        "time_to_decide": {"answer": 45, "section": "7.2"},
        "silence": {"answer": "not stated"},
@@ -95,7 +95,7 @@ class Command(BaseCommand):
         "Run the architectural request agent once on the real declarations in a "
         "git-ignored folder, and write a report into that folder. It calls the "
         "model and spends money, at most 12 dollars. --lock, before it, locks "
-        "the key a person wrote. --report makes the report again from the "
+        "the key. --report makes the report again from the "
         "stored replies, with no call."
     )
 

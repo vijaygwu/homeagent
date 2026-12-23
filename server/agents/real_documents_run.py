@@ -1,5 +1,5 @@
 """The one trial of the architectural request agent on real declarations: its
-run, its comparison with the key a person wrote, and its report
+run, its comparison with a key written before it, and its report
 (docs/plans/2026-12-22-arc-on-real-declarations.md).
 
 A request is built, sent, tried again and checked by the runner's own
@@ -320,6 +320,10 @@ def report_text(
     parts = [
         "# The ARC agent on a few real declarations",
         "## First",
+        (
+            "Wrong here means that the agent differs from the key, and the key can be "
+            f"the one in error. It was written before the run by: {trial.key.written_by}."
+        ),
         _listed("### A wrong deadline, or silence read wrongly", results, _is_serious),
         (
             f"Silence read backwards: {backwards}. Silence given a meaning where the key "
@@ -331,8 +335,8 @@ def report_text(
             f"## What this is\n\n{len(trial.documents)} associations and {total} made-up "
             "requests, too few to say how often the agent is right. The time and silence "
             "are one answer for an association, counted once for each of its requests. "
-            f"The key was written before the run by: {trial.key.written_by}. A person "
-            f"helped turn the documents into text. Answered: {len(results)} of {total}."
+            "The documents were turned into text outside the product, and an AI compared "
+            f"that text with the scans. Answered: {len(results)} of {total}."
         ),
         "## Answers",
         _listed(
