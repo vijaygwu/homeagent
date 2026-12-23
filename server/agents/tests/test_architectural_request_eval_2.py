@@ -26,6 +26,7 @@ from agents.architectural_request_model import (
     CURRENT_ARCHITECTURAL_PROMPT,
     INSTRUCTIONS_V2,
     INSTRUCTIONS_V3,
+    INSTRUCTIONS_V4,
 )
 from agents.architectural_request_record import render_document
 from agents.files import AgentFiles
@@ -46,6 +47,7 @@ Json = dict[str, Any]
 Answer = Callable[[httpx2.Request], httpx2.Response]
 PIN = "ARCHITECTURAL_GOLDEN_2_SHA256"
 V2, V3 = {"--prompt": "v2"}, {"--prompt": "v3"}
+V4 = {"--prompt": "v4"}
 ENOUGH = {"--max-usd": "12"}
 
 
@@ -164,10 +166,13 @@ def test_a_set_of_the_second_file_names_its_text_and_no_other_set_takes_one(
     sent than the one that is named;
     no_claim=nothing of what a text makes a model do.
     """
-    assert SECOND_FILE_VERSIONS == ("v2", "v3")
+    assert SECOND_FILE_VERSIONS == ("v2", "v3", "v4")
     refused = run(made, "dev-2")
     assert refused.exit_code == 1
-    assert "names its version of the instructions: --prompt v2 or v3" in refused.output
+    assert (
+        "names its version of the instructions: --prompt v2 or v3 or v4"
+        in refused.output
+    )
     for set_name in ("dev", "test", "holdout-a"):
         refused = run(made, set_name, **V3)
         assert refused.exit_code == 1
@@ -257,6 +262,37 @@ def test_the_sets_from_dev_2_to_the_comparison(
     # Neither an owner's text nor a clause is in the record or was printed.
     for kept in (ran.output, page, files.architectural_request_runs_record.read_text()):
         assert "ochre" not in kept and "Committee" not in kept
+
+
+def test_version_4_takes_the_place_of_version_3(
+    made: SecondWorld, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=a text that was mended after its run of `dev-2` is the later version
+    in the place of the one before: it runs on `dev-2` after version 2, `test-2`
+    waits for its own run there and not for another text's, and `compare-2` sets
+    version 2 beside it;
+    fails_when=the run of version 3 opens `test-2` for version 4, or version 4 is
+    refused where version 3 was not;
+    no_claim=that version 3 is not run on `test-2` in its place is the builder's
+    to see to: the set is run once, for whichever comes first.
+    """
+    tune(made, api, V2, missed=5)
+    tune(made, api, V3, missed=3)
+    refused = run(made, "test-2", **V4, **ENOUGH)
+    assert refused.exit_code == 1
+    assert "no completed live run of dev-2 with the model" in refused.output
+    tune(made, api, V4)
+    assert json.loads(api.bodies[-1])["system"][0]["text"] == INSTRUCTIONS_V4
+    api.replies = [answers(made, "test-2")]
+    ran = run(made, "test-2", **V4, **ENOUGH)
+    assert ran.exit_code == 0, ran.output
+    refused = run(made, "test-2", **V3, **ENOUGH)
+    assert "test-2 is spent" in refused.output
+    refused = run(made, "compare-2", **V3, **ENOUGH)
+    assert "for version 2 alone" in refused.output
+    api.replies = [answers(made, "compare-2")]
+    ran = run(made, "compare-2", **V2, **ENOUGH)
+    assert ran.exit_code == 0 and "compared with run" in ran.output
 
 
 def test_a_failed_test_2_ends_the_measuring(

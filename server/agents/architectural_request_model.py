@@ -303,6 +303,37 @@ for _old, _new in (
     INSTRUCTIONS_V3 = _replaced(INSTRUCTIONS_V3, _old, _new)
 
 
+# Version 4, of 2026-12-23, after version 3 had 27 of the 30 cases of `dev-2`
+# right, 3 missed and nothing stated wrongly: version 3 with two places changed.
+#
+# The first: where the one sentence of the limit holds a second time itself, both
+# versions gave no limit at all, since they were told that such a quotation is
+# useless. It is not: code withholds the day, and a person reads the sentence. The
+# rule against quoting a second sentence stays, and says why.
+_ALONE_V3 = "a second time in the quotation makes it useless."
+_ALONE_V4 = (
+    "a second time from another sentence makes the quotation useless. Where "
+    "that one sentence itself holds a second time, for something else or for "
+    "another kind of request, quote it all the same, and whole, and give as "
+    '"days" the number for the decision on this request, never the other.'
+)
+# The second: a rule for the very kind of the request was to be used "and not the
+# general rule", for each of the five things. In the one case of such a request
+# the sentence on what to hand in was then not reported, though the special rule
+# says nothing of it. The same sentence was found in the three other cases that
+# hold it. One case may be chance. The words say no more than what is handed in:
+# a time or a silence is not taken from a general rule beside a special one.
+_NOT_GENERAL_V3 = "and then use it and not the general rule."
+_NOT_GENERAL_V4 = (
+    f"{_NOT_GENERAL_V3}"
+    " Where it does not say what to hand in or to state with a request, a "
+    "general sentence that does say so still counts."
+)
+INSTRUCTIONS_V4 = _replaced(
+    _replaced(INSTRUCTIONS_V3, _ALONE_V3, _ALONE_V4), _NOT_GENERAL_V3, _NOT_GENERAL_V4
+)
+
+
 # A text that has completed a live run keeps its version. A change after such
 # a run is the next version, written below the one before it as that version
 # with named places changed and the reason beside each.
@@ -316,9 +347,12 @@ ARCHITECTURAL_PROMPTS: dict[str, ArchitecturalPrompt] = {
     "v3": ArchitecturalPrompt(
         version="v3", effort="medium", instructions=INSTRUCTIONS_V3
     ),
+    "v4": ArchitecturalPrompt(
+        version="v4", effort="medium", instructions=INSTRUCTIONS_V4
+    ),
 }
-# The version in use. Version 3 takes its place only once `test-2` is passed and
-# `compare-2` shows it better, by a commit of its own.
+# The version in use. A later one takes its place only once it has passed `test-2`
+# and `compare-2` shows it better, by a commit of its own.
 CURRENT_ARCHITECTURAL_PROMPT = ARCHITECTURAL_PROMPTS["v2"]
 
 

@@ -115,6 +115,49 @@ New:
 - **"Approval shall not be required"** needs no new words: the model read it rightly 7 times, and the check has borne it since `0092`.
 - **The 3 times the model gave no time to decide** have no known cause, and nothing is added for them.
 
+## 1a. Version 4, after the practice runs
+
+`dev-2` was run with both versions on 2026-12-23, after the cap was raised. It is the tuning set, so its cases may be read.
+
+| | Version 2 | Version 3 |
+|---|---:|---:|
+| Right, of 30 | 25 | 27 |
+| Missed | 5 | 3 |
+| Wrong | 0 | 0 |
+| Dearest call, in cents | 5.8 | 6.1 |
+| Cost, in dollars | 0.98 | 1.01 |
+
+No stop rule is met: 25 is under 27, and no call is over 7 cents. Version 3 has all three cases of `titles` right that version 2 missed. It misses two that version 2 missed as well, and one that version 2 had right. Version 4 is version 3 with a place changed for each of the two causes. Version 3 stays as it was run. Version 4 is run on `dev-2` in its turn and then takes the place of version 3 in sections 4 and 5: that is the one more round of the price table.
+
+### The time, where its own sentence holds a second one
+
+Old:
+
+> a second time in the quotation makes it useless.
+
+New:
+
+> a second time from another sentence makes the quotation useless. Where that one sentence itself holds a second time, for something else or for another kind of request, quote it all the same, and whole, and give as "days" the number for the decision on this request, never the other.
+
+- **Answers:** `dev-2-002` and `dev-2-024`. Their one sentence states the time to decide and the time to begin the work. Both versions gave no limit at all, since they were told that a second time makes the quotation useless. It does not: code withholds the day, and a person reads the sentence.
+- **Why no wrong day comes of it.** A quotation is of whole sentences, so both times stand in it. `why_no_day` shows a day only where every number of the quotation that counts a time is that very day. With two different numbers none is shown, whichever the reply gives, and the same holds where one of them is in months, weeks or business days. With two equal numbers the day is right for the decision too. `test_architectural_request_second_time.py` tries every number from 1 to 365 on the sentences of `dev-2` and on eight others.
+- **What stays with the model.** A sentence that gives the decision no number and another thing one, such as "decides at its next meeting, and the work begins within 45 days", holds a single number, and code cannot tell whose it is. That was so before. The new words begin only where the sentence states the time to decide, and end with "never the other".
+- **What does not change:** where the sentence leans on the one before it, the quotation stays one sentence.
+
+### What is handed in, beside a rule for the request's own kind
+
+Old:
+
+> and then use it and not the general rule.
+
+New:
+
+> and then use it and not the general rule. Where it does not say what to hand in or to state with a request, a general sentence that does say so still counts.
+
+- **Answers:** `dev-2-021`, a request for a fence beside a rule on fences. The sentence on colors and materials was not reported. **The likely cause is in place 2 of version 3:** the rule of the request's kind is used "and not the general rule", for "each of the five things", though it says nothing of what is handed in. The same sentence was found by version 3 in the three other cases that hold it, and this is the only case of `dev-2` in which that instruction applies.
+- **It is one case, and may be chance.** The sentence of place 3 on "which colors or materials may be used" is not the cause as far as can be seen: it applied in the other three cases too.
+- **What it could make worse:** a general list would be reported beside a kind that is meant to be free of it. That is why it speaks of what is handed in alone. A time or a silence is still not taken from a general rule beside a special one, since that could give a wrong day.
+
 ## 2. The weakness of `meaning_by_words`
 
 **What is wrong.** Where a quotation holds no word of result ("deemed", "treated as", "considered", "counts as"), the looser rule takes any word such as "approval" for an approval, unless a "not" stands within three words. So it bears "approved" for:

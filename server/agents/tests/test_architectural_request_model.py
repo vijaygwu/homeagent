@@ -37,6 +37,7 @@ from agents.architectural_request_model import (
     INSTRUCTIONS_V1,
     INSTRUCTIONS_V2,
     INSTRUCTIONS_V3,
+    INSTRUCTIONS_V4,
     AnthropicRequestReader,
     ArchitecturalPrompt,
     build_request_reader,
@@ -312,6 +313,7 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
         "v1": ArchitecturalPrompt("v1", "medium", INSTRUCTIONS_V1),
         "v2": ArchitecturalPrompt("v2", "medium", INSTRUCTIONS_V2),
         "v3": ArchitecturalPrompt("v3", "medium", INSTRUCTIONS_V3),
+        "v4": ArchitecturalPrompt("v4", "medium", INSTRUCTIONS_V4),
     }
     assert prompt is ARCHITECTURAL_PROMPTS["v2"]
     text = fixed_text(prompt)
@@ -363,6 +365,8 @@ def test_the_schema_has_no_field_for_a_models_own_words() -> None:
 # The digests of the versions that a run of `dev` has named.
 V1_SHA256 = "a522e268980f1aa12a398802125f5cf14b7a85dc8b3893f6faaa462220171f74"
 V2_SHA256 = "a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2"
+# As the record names it for its run of `dev-2`.
+V3_SHA256 = "a08548ef0d4e131627056599b5fbd0833f7f766510a6836c8ad75768c67a779e"
 LIMIT_RULE = (
     "Quote only the one sentence that states the time to decide, even where it "
     "leans on the sentence before it: a second time in the quotation makes it "
@@ -392,16 +396,16 @@ def test_the_second_version_is_the_first_with_two_places_more() -> None:
     begins = text.index(SILENCE_RULE_BEGINS)
     ends = text.index(SILENCE_RULE_ENDS) + len(SILENCE_RULE_ENDS)
     assert text[:begins] + text[ends:] == first.instructions
-    assert list(ARCHITECTURAL_PROMPTS) == ["v1", "v2", "v3"]
+    assert list(ARCHITECTURAL_PROMPTS) == ["v1", "v2", "v3", "v4"]
     assert CURRENT_ARCHITECTURAL_PROMPT is second
 
 
-def _places_of_the_spec() -> list[tuple[str, str]]:
-    """The old and the new text of each replacement, as section 1 of the spec
-    quotes them, in its order. A new text that is "the same sentence, then a new
+def _places_of_the_spec(begins: str, ends: str) -> list[tuple[str, str]]:
+    """The old and the new text of each replacement, as a part of the spec quotes
+    them, in its order. A new text that is "the same sentence, then a new
     paragraph" is quoted without the old one."""
     text = SPEC_OF_V3.read_text(encoding="utf-8")
-    section = text[text.index("### Place 1") : text.index("### What is not changed")]
+    section = text[text.index(begins) : text.index(ends)]
     quoted = [line[2:] for line in section.splitlines() if line.startswith("> ")]
     return list(zip(quoted[::2], quoted[1::2], strict=True))
 
@@ -414,7 +418,7 @@ def test_the_third_version_is_the_second_with_the_specs_places_changed() -> None
     of the text moved, or version 3 is in use before it was measured;
     no_claim=whether the changes help is the eval's to show.
     """
-    places = _places_of_the_spec()
+    places = _places_of_the_spec("### Place 1", "### What is not changed")
     assert len(places) == 5
     text = INSTRUCTIONS_V2
     for old, new in places:
@@ -425,7 +429,34 @@ def test_the_third_version_is_the_second_with_the_specs_places_changed() -> None
     assert text == INSTRUCTIONS_V3
     second, third = ARCHITECTURAL_PROMPTS["v2"], ARCHITECTURAL_PROMPTS["v3"]
     assert third.effort == second.effort
-    assert fixed_text_sha256(third) not in (V1_SHA256, V2_SHA256)
+    # The text that was run on `dev-2`: it is not edited any more.
+    assert fixed_text_sha256(third) == V3_SHA256
+    assert CURRENT_ARCHITECTURAL_PROMPT is second
+
+
+def test_the_fourth_version_is_the_third_with_two_places_changed() -> None:
+    """protects=version 4 is version 3 with the two places changed that the spec
+    quotes, to the letter; what keeps a second sentence out of the quotation of
+    the time stays; the effort is the same; and version 2 stays in use;
+    fails_when=a place is worded otherwise than the spec, anything else moved, or
+    version 4 is in use before it was measured;
+    no_claim=whether the changes help is the eval's to show.
+    """
+    places = _places_of_the_spec("## 1a. Version 4", "## 2. ")
+    assert len(places) == 2
+    text = INSTRUCTIONS_V3
+    for old, new in places:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    assert text == INSTRUCTIONS_V4
+    alone = (
+        "Quote only the one sentence that states the time to decide, even where it "
+        "leans on the sentence before it: a second time from another sentence makes "
+        "the quotation useless."
+    )
+    assert alone in text and "never the other" in text
+    second, fourth = ARCHITECTURAL_PROMPTS["v2"], ARCHITECTURAL_PROMPTS["v4"]
+    assert fourth.effort == second.effort
     assert CURRENT_ARCHITECTURAL_PROMPT is second
 
 
@@ -552,10 +583,11 @@ def test_the_instructions_say_the_rules_and_name_nothing_of_the_world_or_the_set
         assert name.lower() not in lowered, name
 
 
-def test_the_third_version_names_nothing_of_the_world_or_of_the_first_file(
-    tmp_path: Path,
+@pytest.mark.parametrize("version", ["v3", "v4"])
+def test_a_later_version_names_nothing_of_the_world_or_of_the_first_file(
+    tmp_path: Path, version: str
 ) -> None:
-    """protects=version 3 is as free of the made-up world and of the first golden
+    """protects=each later version is as free of the made-up world and of the first golden
     file as version 2 is, and still says each rule that no place of it changes;
     fails_when=it holds six words in a row of any wording of the first file, a
     heading of the world's documents or a name of a generated world, or lost a
@@ -563,12 +595,13 @@ def test_the_third_version_names_nothing_of_the_world_or_of_the_first_file(
     no_claim=the second file's wordings are compared in a test of their own, since
     they are another writer's.
     """
-    lowered = " ".join(INSTRUCTIONS_V3.lower().split())
+    instructions = ARCHITECTURAL_PROMPTS[version].instructions
+    lowered = " ".join(instructions.lower().split())
     replaced = ("at most three", "Where no section says who maintains")
     for rule in RULES:
         if not rule.startswith(replaced):
             assert " ".join(rule.lower().split()) in lowered, rule
-    own = _runs(INSTRUCTIONS_V3)
+    own = _runs(instructions)
     # Places alone, so that a failure prints no wording.
     led_by = [
         place

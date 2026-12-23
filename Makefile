@@ -268,11 +268,11 @@ eval-homeowner-assistant: build
 # the completed run of dev, rounded up to a cent: that is what it asks room
 # for, and with less it says the figure, marks nothing spent and stops.
 # SET=dev-2, test-2 or compare-2 runs a set of the second golden file with the
-# version of the instructions PROMPT=v2 or PROMPT=v3 names, which it needs and
+# version of the instructions PROMPT names, v2, v3 or v4, which it needs and
 # which no set of the first file takes
 # (docs/specs/m4-8-4-instructions-after-the-trial.md). dev-2 is run with
-# MAX_USD=2, first with v2 and then with v3; it takes LIMIT=1 and is never
-# traced. test-2 is run once, with v3, and is refused where v2 had 27 or more of
+# MAX_USD=2, first with v2 and then with a later one; it takes LIMIT=1 and is never
+# traced. test-2 is run once, with v4, and is refused where v2 had 27 or more of
 # the 30 cases of dev-2 right or a call of dev-2 cost more than 7 cents.
 # compare-2 is run once, with v2, after a pass of test-2, with MAX_USD=5, or what
 # is left of this agent's 28 dollars where that is less: a failed attempt counts
