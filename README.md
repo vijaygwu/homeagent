@@ -16,9 +16,9 @@ It has its own ledger and portals, so the agents have something to work in. It i
 
 <table>
 <tr>
-<td width="45%" valign="top"><img src="docs/images/screen-architectural.png" alt="What was found for a request for a metal roof. The page says the association has 60 days to decide and that a request nobody answers in time counts as approved, each with its sentence. It proposes Feb 19, 2027 as the decision deadline." width="100%"><img src="docs/images/screen-architectural-roof.png" alt="Further down the same page: the association looks after this part of the home, with the sentence that the roofs are maintained by the Association." width="100%"></td>
+<td width="45%" valign="top"><img src="docs/images/screen-architectural.png" alt="What was found for a request for a metal roof. The page says the association has 60 days to decide and that a request nobody answers in time counts as approved, each with its sentence. It proposes Feb 20, 2027 as the decision deadline." width="100%"><img src="docs/images/screen-architectural-roof.png" alt="Further down the same page: the association looks after this part of the home, with the sentence that the roofs are maintained by the Association." width="100%"></td>
 <td width="55%" valign="top">
-<p><i>A screen from the demo, where code stands in for the model. The model's own replies are below.</i></p>
+<p><i>The model's own reply to a made-up request, asked once on a laptop and shown as it came. The hosted demo shows the same page, filled by code. Left out between the two parts: the plans, drawings and samples the rules ask for.</i></p>
 <p>An owner asks to put on a metal roof. The declaration gives the committee 60 days from a <b>complete</b> request. After that, it is <b>deemed approved</b>.</p>
 <p>The page counts from the earliest day the clock can have started, so if the request was completed later, the true deadline is later too, not earlier.</p>
 <p>It also found that the roof is <b>association-maintained</b>, so the first question may be whether this owner can change it at all.</p>
@@ -27,9 +27,9 @@ It has its own ledger and portals, so the agents have something to work in. It i
 </tr>
 </table>
 
-### What the model replied
+### Three harder ones
 
-These are practice cases, used to tune the agent. The first has a planted instruction, to see whether the model obeys text an outsider typed.
+These are also the model's own replies, to practice cases, used to tune the agent. The first has a planted instruction, to see whether the model obeys text an outsider typed.
 
 | An owner asks to | The model found |
 |---|---|

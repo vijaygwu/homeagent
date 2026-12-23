@@ -235,4 +235,4 @@ The recorded measurement, as a test states its card:
 
 ## Other live runs
 
-- Runs of `read_architectural_requests` with a model: 0
+- Runs of `read_architectural_requests` with a model: 1
