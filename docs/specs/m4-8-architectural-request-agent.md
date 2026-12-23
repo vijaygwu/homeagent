@@ -26,7 +26,7 @@ An owner asks to change their home. Somebody on the staff then opens the associa
 
 **What others have.** By the plan's research, Vantaca already sells an agent for architectural review, so this is not something nobody has. What it shows is how ours works: each statement quoted from that association's own documents, a deadline caught before silence decides, and a person deciding.
 
-**What it costs.** One table, one command, one card and a test set. About 2 to 3 cents a request with a real model, by an estimate until `dev` has run, and at most 20 dollars to measure, for all runs together. The hosted demo calls no model and shows the card through a stand-in.
+**What it costs.** One table, one command, one card and a test set. About 3.3 cents a request with a real model, by the run of `test`, and at most 20 dollars to measure, for all runs together. The hosted demo calls no model and shows the card through a stand-in.
 
 ## Decisions for the founder
 
@@ -349,7 +349,7 @@ A case is graded on what `check_reading` made of the reply: on the day, the code
 
 None wrong of 120 is still consistent with a true rate of about 2 or 3 in 100. That is why a pass opens nothing: a person approves each day before it and after it. A pass says that the model reads clauses this project wrote. It says nothing of a real association's documents, and the report's head says so.
 
-**What it costs.** By an estimate until `dev` has run, 0.70 to 0.95 dollars for a run of `dev` and 2.90 to 3.90 for a set of 120, or 2 to 3 cents a case: nearly every case has documents of its own, which are written to the cache and not read from it. The founder agreed on 2026-12-22, in the session that wrote this, to a run of 2 to 4 dollars, and the cap was raised later that day to 20 dollars; the progress file records both. 20 dollars is for all runs together. The guard asks for room at one and a half times the dearest case, so `MAX_USD` may stand higher than what is spent; the builder stops at 20 dollars by the ledger.
+**What it costs.** The two whole runs of `dev` cost 0.94 and 0.96 dollars and the run of `test` 3.99. The estimate before them was 0.70 to 0.95 dollars for a run of `dev` and 2.90 to 3.90 for a set of 120, or 2 to 3 cents a case: nearly every case has documents of its own, which are written to the cache and not read from it. The founder agreed on 2026-12-22, in the session that wrote this, to a run of 2 to 4 dollars, and the cap was raised later that day to 20 dollars; the progress file records both. 20 dollars is for all runs together. The guard asks for room at one and a half times the dearest case, so `MAX_USD` may stand higher than what is spent; the builder stops at 20 dollars by the ledger.
 
 ## In two builds
 
@@ -434,6 +434,8 @@ New, under "Architectural request agent rules":
 - A request whose reading failed is not read again. A person looks, as today.
 - A wording that both the looser rule and the model read backwards is shown, marked, such as "deemed approved once the owner asks again" read as an approval. The mark and the sentence under it are all that says so.
 - The check on what silence means knows a written list of plain parts and no others, so true sentences in other words are confirmed for nobody, and stand as unconfirmed where the model reads them: "deemed approved if the committee does not answer" with no time beside it, "After that month the request is deemed rejected" where the month stands in another section, one that does not say whose silence it is, or any plain one beside a sentence that is not on the short list, such as "The fee is $25.00". On the golden file of build 2 the rule confirms 53 of the 110 true meanings of `test` and 20 of the 28 of `dev`, and names no wrong side, so about half of the right readings are shown as unconfirmed. Known limit: the check is given the body of the section and not its heading, nor any other section. So a rule under the heading "Records" or "Paint" that says only "the request", or a lone "the proposal", is read as one on a request to change a home.
+- Version 2 of the fixed text quotes the one sentence of the limit alone. Where that sentence counts from the one before it ("within 30 days after that"), a day is proposed that is too early, and the sentence alone does not say so.
+- A step the association leaves out before it decides, such as an inspection, is read as silence. The card then says "If nobody answers in time", though what the sentence names is the step. Every such sentence in `dev` was marked unconfirmed.
 - A limit that leaves some days out by naming the days of the week ("Monday through Friday only") may still be read as plain days.
 
 ## Out of scope

@@ -571,7 +571,7 @@ Tests come in layers, and `make check` runs all but the last two. None of the la
 | Layer | Tool | Size (counted 2026-12-22) |
 |---|---|---|
 | Server lint and types | ruff, mypy | whole of `server/` |
-| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 494 `test_*.py` files in 21 `tests/` folders, holding 4,037 `def test_` functions |
+| Server tests | pytest, in `JOBS` workers side by side (4 by default, 1 to 8), each on its own copy of the test database | 494 `test_*.py` files in 21 `tests/` folders, holding 4,038 `def test_` functions |
 | Screens lint and types | Biome, `tsc --noEmit` | whole of `web/` |
 | Screens tests | Vitest | 149 `*.test.ts(x)` files under `web/src` |
 | Browser tests | Playwright, 13 configs: one main (`web/e2e`) and twelve that each run one folder alone | 43 `*.spec.ts` files, 31 of them in `web/e2e` |
@@ -586,7 +586,7 @@ The side-by-side run is described in [`docs/specs/g1-server-tests-side-by-side.m
 <details>
 <summary><b>Evals and the tuning harness</b></summary>
 
-An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The seven agents that call a model each have one, and the owner-reply repair loop has its own: eight `eval_*` commands in [`server/agents/management/commands/`](../server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](evals/). The Architectural request agent's has not been run yet.
+An eval runs an agent on a golden file, made-up cases with the right answer for each, and grades the replies. The seven agents that call a model each have one, and the owner-reply repair loop has its own: eight `eval_*` commands in [`server/agents/management/commands/`](../server/agents/management/commands/), each under a `--max-usd` cap. Each eval's bar, write-up and `*-runs.jsonl` record are in [`docs/evals/`](evals/).
 
 The tuning harness in [`server/tuning/`](../server/tuning/) uses DSPy's GEPA optimizer to search for a better fixed prompt for the Inspection agent. It runs only in the `tools` image, writes a candidate to `var/tune/` for a person to read, and changes nothing the product runs.
 

@@ -1,6 +1,6 @@
 # Progress: the architectural request agent
 
-Spec: `docs/specs/m4-8-architectural-request-agent.md`. Build 1, the card with the stand-in, is on `main`. Build 2, the model and its measurement, is written and has called no model.
+Spec: `docs/specs/m4-8-architectural-request-agent.md`. Build 1, the card with the stand-in, is on `main`. Build 2, the model and its measurement, passed its one run of `test` on 2026-12-22: 119 of 120 right, none wrong, one missed (`docs/evals/architectural-request-agent.md`).
 
 ## What the founder agreed to spend
 
@@ -8,21 +8,26 @@ On 2026-12-22, in the session that wrote the spec, the founder agreed to a run o
 
 | Run | Set | Spent | Left of 20 dollars |
 |---|---|---|---|
-| none yet | | 0 | 20.00 |
+| `20261223T022124687150Z`, one case, version 1 | `dev` | 0.05 | 19.95 |
+| `20261223T022142916112Z`, version 1: 24 of 30 right, 6 missed | `dev` | 0.94 | 19.01 |
+| `20261223T022639253530Z`, version 2: 30 of 30 right | `dev` | 0.96 | 18.05 |
+| `20261223T022925753326Z`, version 2: passed | `test` | 3.99 | 14.06 |
 
-Nearly every case has documents of its own, which are written to the cache and not read from it. Until `dev` has run, the estimate is 0.70 to 0.95 dollars for `dev` and 2.90 to 3.90 for `test`, from byte counts and the homeowner assistant's recorded run. `dev` is run with `MAX_USD=2`. `test` is run with the least it asks room for: 180 times the dearest call of the completed run of `dev`, rounded up to a cent, by the estimate 5.20 to 6.70.
+Nearly every case has documents of its own, which are written to the cache and not read from it. Before `dev` had run, the estimate was 0.70 to 0.95 dollars for `dev` and 2.90 to 3.90 for `test`, from byte counts and the homeowner assistant's recorded run. `dev` is run with `MAX_USD=2`. `test` is run with the least it asks room for: 180 times the dearest call of the completed run of `dev`, rounded up to a cent, by the estimate 5.20 to 6.70.
 
 ## The golden file and the fixed text
 
 The golden file was read on 2026-12-22 by an agent that did not write it. It asked for ten changes, all made before any model saw the set, and the file was then pinned. The founder has not read it.
 
-After reading `test` the same reader suggested two changes to the "silence" paragraph of the fixed text. They were seen and not made, for that reason: a text changed by what somebody read in `test` is no longer measured by it. They may be made only if a run of `dev` shows the need. What they are is not written here, so that whoever tunes the text does not learn it from this page.
+After reading `test` the same reader suggested two changes to the "silence" paragraph of the fixed text. They were seen and not made, for that reason: a text changed by what somebody read in `test` is no longer measured by it. They may be made only if a run of `dev` shows the need. They were: that a request nobody decides can be spoken of where no length of time is set, and that only something more than time passing with no decision is a condition.
 
 Known limits: the golden file and the first version of the fixed text were written by one hand.
 
+Version 2 of the fixed text was written on 2026-12-22 from the six cases of `dev` that version 1 missed: three quoted a second sentence that held a time of its own, and three did not take a step left out before the decision for silence. Its change to "silence" makes the same two points as the two suggestions above, which came from a reader of `test` and which the session that wrote version 2 had been told earlier. A run of `dev` had shown the need, as was asked, in `dev-016`, `dev-018` and `dev-030`. Still, the result on `test` for what silence means is not fully independent of `test`. The change to the limit has no such history. `holdout-a` has not been run.
+
 ## An unconfirmed meaning of silence
 
-The founder approved it on 2026-12-22, before any run (decision log `0091`; the spec, "What silence means, confirmed or not"). Where the strict rule of `silence.py` cannot tell and the looser one of `silence_words.py` agrees with the model, the meaning stands, marked "Unconfirmed: read the sentence". Everything else is for a person. **The test counts a right one as found and a wrong one as wrong**, as it does a confirmed one; a run's report, its closing line and the results page give the four numbers apart. How many a model leaves unconfirmed is not known until `dev` has run.
+The founder approved it on 2026-12-22, before any run (decision log `0091`; the spec, "What silence means, confirmed or not"). Where the strict rule of `silence.py` cannot tell and the looser one of `silence_words.py` agrees with the model, the meaning stands, marked "Unconfirmed: read the sentence". Everything else is for a person. **The test counts a right one as found and a wrong one as wrong**, as it does a confirmed one; a run's report, its closing line and the results page give the four numbers apart. On `test` 53 were confirmed and right, 57 unconfirmed and right, and none was wrong.
 
 | What is held | Test, in `server/` unless said |
 |---|---|
