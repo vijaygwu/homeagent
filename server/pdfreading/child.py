@@ -19,6 +19,7 @@ import importlib
 import io
 import json
 import logging
+import math
 import os
 import pkgutil
 import platform
@@ -29,6 +30,7 @@ import signal
 import struct
 import sys
 import zlib
+from bisect import bisect_left, insort
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -215,6 +217,11 @@ RAISED = "\ufdd0"
 _ENDS_IN_A_NUMBER = re.compile(r"\d[.,]?$")
 # Text that is drawn with neither its inside nor its line.
 _INVISIBLE = frozenset({3, 7})
+# Two lines of text are further apart than the first, by the size of their
+# letters, and a small raised number is nearer. What is put into a line can
+# stand a little beside it.
+_SAME_LINE = 0.8
+_NEAR_A_LINE = 0.5
 _MOST_NOTES = 10_000
 _DEEPEST = 10
 
@@ -372,6 +379,13 @@ class Seen:
         # its size; and whether the pen was moved since.
         self._last: tuple[str, float, float, float] | None = None
         self._moved = True
+        # Whether text was drawn on a line after others were, or before what
+        # stands on its line: it is not where a person reads it.
+        self.late = False
+        # The way text runs, the line it is on, how far along that the last run
+        # began and its size; and the lines of that way that were left.
+        self._on: tuple[tuple[float, float], float, float, float] | None = None
+        self._left: dict[tuple[float, float], list[float]] = {}
 
     def _named(self, kind: str, name: Any) -> Any:
         """What a name stands for in what is being drawn now."""
@@ -512,14 +526,51 @@ class Seen:
         self._runs.append(
             (across, start, start + width * abs(scale), size * abs(scale))
         )
+        text = "".join(
+            one for part in codes for one in font.get_unicode_characters(part)
+        )
+        if text.strip():
+            self._stands_in_turn(matrix, size, width)
         self._stands_beside(
-            "".join(one for part in codes for one in font.get_unicode_characters(part)),
+            text,
             (start, width * abs(scale)),
             across + rise * abs(scale),
             size * abs(scale),
             operator,
             operands,
         )
+
+    def _stands_in_turn(self, matrix: list[float], size: float, width: float) -> None:
+        """Looks whether a run comes after the one before it as a person reads:
+        `pypdf` gives text as it is drawn. A number that is put into a line once
+        the page is drawn stands below everything else in the text."""
+        a, b, _, _, e, f = matrix
+        scale = math.hypot(a, b)
+        if scale == 0:
+            return
+        way = round(a / scale, 2), round(b / scale, 2)
+        along, line = (a * e + b * f) / scale, (a * f - b * e) / scale
+        size = max(abs(size) * scale, 1.0)
+        if self._on is not None and self._on[0] == way:
+            _, other, began, other_size = self._on
+            if abs(line - other) <= max(size, other_size) * _SAME_LINE:
+                # The pen has to be moved for a run to begin further back. The
+                # two halves of a header are often drawn so, far apart: they
+                # stay on one line, and neither is a part of the other.
+                self.late = self.late or (
+                    self._moved
+                    and along < began - size
+                    and along + width * scale > began - 2 * size
+                )
+                self._on = way, other, along if self._moved else began, other_size
+                return
+        if self._on is not None:
+            insort(self._left.setdefault(self._on[0], []), self._on[1])
+        left = self._left.get(way, [])
+        near = bisect_left(left, line - size * _NEAR_A_LINE)
+        if near < len(left) and left[near] <= line + size * _NEAR_A_LINE:
+            self.late = True
+        self._on = way, line, along, size
 
     def _stands_beside(
         self,
@@ -578,7 +629,12 @@ class Seen:
             if isinstance(encoding, dict):
                 # A letter by a name that says nothing, as "/g50".
                 is_known = own is not None and not (len(own) > 1 and own[0] == "/")
-                self.faults = self.faults or not (is_known or code.isspace())
+                told = self._known.of(_letters_told, resource)
+                self.faults = (
+                    self.faults
+                    or not (is_known or code.isspace())
+                    or (told is not None and ord(code) not in told)
+                )
             elif str(_plain(resource.get("/Encoding"))).startswith("/Identity"):
                 self.faults = True
         elif not written.strip():
@@ -626,6 +682,39 @@ def _font_of(resource: Any) -> Any:
     from pypdf.generic._font import Font
 
     return Font.from_font_resource(resource)
+
+
+_OF_ITS_OWN = re.compile(r"/?[A-Z]{6}\+")
+
+
+def _letters_told(resource: Any) -> frozenset[int] | None:
+    """The codes whose letters a font names outside its table to Unicode, where
+    any other is only guessed at: `pypdf` takes the standard letters, and a font
+    that the file brings with it can have its own. None where no code is
+    guessed at."""
+    encoding = _plain(resource.get("/Encoding"))
+    described = _plain(resource.get("/FontDescriptor"))
+    is_brought = _OF_ITS_OWN.match(str(_plain(resource.get("/BaseFont")))) or (
+        isinstance(described, dict)
+        and any(one in described for one in ("/FontFile", "/FontFile2", "/FontFile3"))
+    )
+    if isinstance(encoding, str) or (
+        isinstance(encoding, dict) and "/BaseEncoding" in encoding
+    ):
+        return None
+    if not isinstance(encoding, dict):
+        return frozenset() if is_brought or "/ToUnicode" in resource else None
+    if not is_brought:
+        return None
+    told = set()
+    code = 0
+    for one in map(_plain, _plain(encoding.get("/Differences")) or []):
+        if isinstance(one, int):
+            code = one
+        else:
+            told.add(code)
+            code += 1
+    return frozenset(told)
 
 
 def _draws_with_text(resource: Any) -> bool:
@@ -797,6 +886,7 @@ def _read_page(
         "pictures": 0 if seen is None else seen.pictures,
         "dots": 0 if seen is None else seen.dots,
         "columns": seen is not None and seen.has_columns(),
+        "late": seen is not None and seen.late,
         "parts": parts,
         # What `pypdf` speaks of and mends may be mended wrongly.
         "faults": heard.spoke or (seen is not None and seen.faults),

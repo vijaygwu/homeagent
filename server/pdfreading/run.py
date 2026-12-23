@@ -8,7 +8,8 @@ written to a disk: it stands in memory, and goes when the reading ends. It
 stores nothing, and what it logs of a failure is a code, the seconds and the
 size.
 
-One PDF is received and read at a time, in all the workers of a container
+One PDF is received and read at a time, in all the workers of a server, and of
+every container that mounts this same source, as those of a laptop do,
 together, and in a time that is under what gunicorn gives a worker.
 """
 

@@ -349,16 +349,25 @@ def test_the_time_to_arrive_is_taken_from_the_time_to_read(
     assert time.monotonic() - begun < 3
 
 
-def test_the_lock_is_one_for_all_the_workers_of_a_container() -> None:
+def test_the_lock_is_one_for_all_the_workers_of_a_container(tmp_path: Path) -> None:
     """protects=the lock that a server has, and not the one the tests have:
     while one process holds it no other can, and it is free once that process
     was killed;
     fails_when=two processes read at once, or a worker that died keeps the lock;
-    no_claim=two containers beside each other each read one.
+    no_claim=containers that mount one source share the lock, and others do not.
+
+    It is tried on a copy of the source: the lock of the source itself may be
+    held by a server or by another run of these tests.
     """
+    copy = tmp_path / "pdfreading"
+    copy.mkdir()
+    for source in run.CHILD.parent.glob("*.py"):
+        (copy / source.name).write_bytes(source.read_bytes())
     code = """
         import time
+        from pathlib import Path
         from pdfreading import run
+        assert run.LOCK == Path.cwd() / "pdfreading" / "run.py"
         with run._alone() as is_alone:
             print(is_alone, flush=True)
             time.sleep(600)
@@ -367,7 +376,8 @@ def test_the_lock_is_one_for_all_the_workers_of_a_container() -> None:
     def start() -> subprocess.Popen[bytes]:
         return subprocess.Popen(
             [sys.executable, "-c", textwrap.dedent(code)],
-            cwd=SERVER,
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": f"{tmp_path}:{SERVER}"},
             stdout=subprocess.PIPE,
         )
 
@@ -469,7 +479,7 @@ def test_a_slow_upload_is_answered_and_holds_up_no_other(tmp_path: Path) -> None
 
 PAGE = (
     b'{"text": "a", "failed": false, "hidden": false, "pictures": 0, "dots": 0,'
-    b' "columns": false, "parts": false, "faults": false}'
+    b' "columns": false, "late": false, "parts": false, "faults": false}'
 )
 
 
@@ -539,7 +549,9 @@ def test_the_parents_own_work_grows_with_the_text_alone(text: str) -> None:
     no_claim=the shapes here are those the patterns could be slow on.
     """
     page = report.PageSaid(
-        **dict.fromkeys(("failed", "hidden", "columns", "parts", "faults"), False),
+        **dict.fromkeys(
+            ("failed", "hidden", "columns", "late", "parts", "faults"), False
+        ),
         text=text,
         pictures=0,
         dots=0,

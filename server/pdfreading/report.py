@@ -53,6 +53,7 @@ State = Literal["read", "little", "none", "failed", "unreadable"]
 Doubt = Literal[
     "picture_text",
     "columns_or_table",
+    "drawn_later",
     "not_read_parts",
     "signs_not_read",
     "raised_number",
@@ -120,6 +121,7 @@ class PageSaid(_Said):
     pictures: Annotated[int, Field(ge=0)]
     dots: Annotated[int, Field(ge=0)]
     columns: bool
+    late: bool
     parts: bool
     faults: bool
 
@@ -392,6 +394,9 @@ def _page(
         doubts.append("picture_text")
     if said.columns:
         doubts.append("columns_or_table")
+    elif said.late:
+        # Of columns it is said already that their words can be out of order.
+        doubts.append("drawn_later")
     if said.parts:
         doubts.append("not_read_parts")
     if any(UNREAD in line.text for line in made):

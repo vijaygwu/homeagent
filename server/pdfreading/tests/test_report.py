@@ -35,6 +35,7 @@ def said(*pages: Sequence[str]) -> ReadSaid:
                 columns=False,
                 parts=False,
                 faults=False,
+                late=False,
             )
             for lines in pages
         ],
@@ -369,6 +370,30 @@ def test_a_soft_hyphen_inside_a_line_is_a_hyphen(line: str, shown: str) -> None:
     many now, which is seen, where a number put together is not.
     """
     assert read([line, *body(0)]).pages[0].lines[0].text == shown
+
+
+def test_words_drawn_later_are_told_of_once() -> None:
+    """protects=a page with words that were drawn after the rest of their line
+    is named for it, and one that holds columns is named for those alone, whose
+    words say the same;
+    fails_when=it is not named, or is named twice for one thing;
+    no_claim=nothing beyond these.
+    """
+    of_one = said(body(0)).pages[0]
+    for given, doubts in (
+        ({"late": True}, ("drawn_later",)),
+        ({"late": True, "columns": True}, ("columns_or_table",)),
+    ):
+        found = reading_of(
+            ReadSaid(
+                pages=[of_one.model_copy(update=given)],
+                repaired=False,
+                attachments=False,
+            )
+        )
+        assert isinstance(found, Reading)
+        assert [one for one in found.pages[0].doubts if one in doubts] == list(doubts)
+        assert ("drawn_later" in found.pages[0].doubts) == ("columns" not in given)
 
 
 def test_letters_drawn_as_one_are_written_as_they_are_read() -> None:

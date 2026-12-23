@@ -204,7 +204,9 @@ def test_columns_and_tables_are_said_to_be_one_of_the_two() -> None:
     """
     assert one(pdfs.two_columns()).doubts == ("columns_or_table",)
     assert one(pdfs.two_columns(5)).doubts == ("columns_or_table",)
-    assert one(pdfs.two_columns(4)).doubts == ()
+    # Not said to be columns; its second one is drawn back on the lines of the
+    # first, which is told of as such.
+    assert one(pdfs.two_columns(4)).doubts == ("drawn_later",)
     table = b"".join(
         pdfs.at(x, 700 - 14 * row, f"{row} of {x}")
         for row in range(9)
@@ -580,6 +582,120 @@ def test_a_table_that_gives_no_letter_is_told_of(
     found = was_read(pdfs.pdf([page], more=more)).pages[0]
     assert bool(found.doubts) == is_told
     assert ("250" in found.lines[-1].text) == (not is_told)
+
+
+OWN = b"/Subtype/TrueType"
+FILE = b"/FontDescriptor<</Type/FontDescriptor/FontName/M/Flags 4/FontFile2 4 0 R>>"
+# The numbers of a font that has them at other places than the standard has.
+ELSEWHERE = b"A fine is \xa3\xa6\xa1 dollars."
+
+
+@pytest.mark.parametrize(
+    ("entries", "codes", "is_told"),
+    [
+        (OWN + b"/ToUnicode 4 0 R", ELSEWHERE, True),
+        (OWN, ELSEWHERE, True),
+        (OWN + FILE, ELSEWHERE, True),
+        (OWN + FILE + b"/Encoding<</Differences[32/space]>>", ELSEWHERE, True),
+        (OWN + b"/ToUnicode 4 0 R", b"A fine is 250 dollars.", False),
+        (OWN + FILE + b"/Encoding/WinAnsiEncoding", b"A fine is 250 dollars.", False),
+        (
+            OWN + FILE + b"/Encoding<</Differences[32/space 46/period 48/zero 50/two"
+            b" 53/five 65/A 97/a 100/d/e/f 105/i 108/l 110/n/o 114/r/s]>>",
+            b"A fine is 250 dollars.",
+            False,
+        ),
+    ],
+    ids=[
+        *("not in the table", "no table", "no table, brought", "not among the names"),
+        *("in the table", "an encoding", "by names"),
+    ],
+)
+def test_letters_that_are_guessed_at_are_told_of(
+    entries: bytes, codes: bytes, is_told: bool
+) -> None:
+    """protects="250" in a font of the file's own, which says nowhere what the
+    codes of its numbers are: they come as other signs, and the page is named;
+    fails_when=the fine is three other signs and nothing is said, or a font that
+    says each of its letters is named;
+    no_claim=a font that says a wrong letter is believed.
+    """
+    page, more = pdfs.in_a_font(entries, AS_THEY_ARE, codes)
+    found = was_read(pdfs.pdf([page], more=more)).pages[0]
+    assert ("may_be_missing" in found.doubts) == is_told
+    assert ("250" in found.lines[-1].text) == (not is_told)
+
+
+def test_the_plain_letters_are_not_guessed_at() -> None:
+    """protects=a font that every reader has, and that says no encoding, is
+    left alone;
+    fails_when=each page of the oldest programs is named;
+    no_claim=nothing beyond this.
+    """
+    page = pdfs.Page(
+        PROSE.content.replace(b"/F1", b"/F2"),
+        fonts={"F2": b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"},
+    )
+    assert one(page).doubts == ()
+
+
+# --- Text that is drawn out of its turn ----------------------------------------------
+
+
+def _line(place: int) -> float:
+    return pdfs.TOP - pdfs.LEADING * place
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        pdfs.at(400, _line(3), "10"),
+        pdfs.at(200, _line(3) + 3, "not"),
+        # On the last line, before what stands there.
+        pdfs.at(300, 60, "days") + pdfs.at(284, 60, "10"),
+        # Two narrow columns, one after the other, of two lines alone.
+        b"".join(
+            pdfs.at(x, y, word)
+            for x, words in ((72, ("Dues", "Fine")), (140, ("$5", "$9")))
+            for y, word in zip((90, 77), words, strict=True)
+        ),
+    ],
+    ids=["a number", "a word", "backwards", "narrow columns"],
+)
+def test_words_drawn_after_their_line_are_told_of(more: bytes) -> None:
+    """protects=a form's "10", or a "not", that is drawn once the page is, and
+    so stands at the end of the text and not in its sentence: the page is named;
+    fails_when=it moves and nothing is said;
+    no_claim=where it belongs is for the person to see.
+    """
+    page = one(_after_prose(more))
+    assert page.doubts == ("drawn_later",)
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        # A footer in two parts, a header that is drawn last, and white space.
+        pdfs.at(72, 40, "Pond Rules") + pdfs.at(300, 40, "Page 4"),
+        pdfs.at(72, 770, "Pond Rules") + pdfs.at(300, 770, "Page 4"),
+        pdfs.at(300, 770, "Page 4") + pdfs.at(72, 770, "Pond Rules"),
+        pdfs.at(400, _line(3), " "),
+        # A note's sign, raised, and the rest of its line.
+        pdfs.at(72, 60, "a duck") + pdfs.at(110, 64, "b") + pdfs.at(118, 60, "is"),
+        # Two runs on one line with no step between.
+        b"BT /F1 11 Tf 72 60 Td (a duck) Tj ( is green) Tj ET\n",
+        # Beside the page's text, and up it.
+        b"BT /F1 11 Tf 0 1 -1 0 40 100 Tm (Made up) Tj ET\n",
+    ],
+    ids=["footer", "header", "halves", "space", "note", "two runs", "upwards"],
+)
+def test_words_in_their_turn_are_not_told_of(more: bytes) -> None:
+    """protects=the test above says something: what most pages have is not
+    named;
+    fails_when=a header, a footer or a note's sign names its page;
+    no_claim=how often a real page is named is not known.
+    """
+    assert one(_after_prose(more)).doubts == ()
 
 
 def test_a_file_that_says_another_number_of_pages_is_damaged() -> None:
