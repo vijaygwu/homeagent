@@ -51,7 +51,12 @@ An accuracy review and a security review, both of 2026-12-23, blocked this build
 | "5 Business Days" on a line of its own became section 5 | It is asked about, in a pasted text too |
 | The list of doubtful pages went away when it was needed; a second file took away the first reading; the result was not announced; a slow upload could not be stopped | The list stays above the box, the first reading stays until another is read, the result is focused, and there is **Stop reading** |
 
-RESULTS
+| What was run after it | Result |
+|---|---|
+| Server tests, `scripts/test_server.sh 4`, with ruff and mypy | 9,963 passed: 9,865 side by side and 98 one after another, in 1,719 seconds. The run before it stopped at one failure: the upload's own sign-in class stood in the schema as a fourth kind of session. It has the staff's name now, and the test is as it was |
+| Web tests, with Biome and `tsc` | 2,156 passed, in 154 files |
+| Onboarding's browser file | 2 of its 3 tests passed, by pasting and from a PDF. The first needs the demo's data and was not run. It ran before the last change, of the schema's name alone |
+| 30 rules broken one at a time, on a copy | Each was seen by a test. This run also found that a limit on a header's length, added here, had broken a test that stood before. The limit is now on its numbers |
 
 ## What is not shown
 
