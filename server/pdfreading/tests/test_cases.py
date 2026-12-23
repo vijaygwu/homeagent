@@ -8,6 +8,8 @@ No test here has a database.
 import io
 import zlib
 from base64 import a85encode
+from collections.abc import Callable
+from itertools import permutations
 from typing import Any
 
 import pytest
@@ -668,6 +670,7 @@ def test_the_plain_letters_are_not_guessed_at() -> None:
 # --- Text that is drawn out of its turn ----------------------------------------------
 
 
+AT_THE_START = "____ days after the notice the plan is approved."
 BLANK = "The owner must answer within ____ days of the notice."
 
 
@@ -701,6 +704,15 @@ def _line(place: int) -> float:
         + pdfs.at(128, 47, "25"),
         # In a blank of a line whose letters are drawn one by one.
         letters(72, 60, BLANK) + letters(212, 60, "10"),
+        # In a blank that the line begins with, and in a box.
+        pdfs.at(72, 60, AT_THE_START) + pdfs.at(72, 60, "10"),
+        pdfs.at(72, 60, AT_THE_START) + pdfs.at(78, 60, "10"),
+        pdfs.at(72, 60, "[ ] Pets are allowed") + pdfs.at(75, 60, "X"),
+        # On a line of underscores with words behind it.
+        pdfs.at(72, 60, "within")
+        + pdfs.at(130, 60, "_" * 20)
+        + pdfs.at(280, 60, "days")
+        + pdfs.at(180, 60, "10"),
         # In the blank between two runs, near the one before it.
         pdfs.at(72, 60, "within") + pdfs.at(200, 60, "days") + pdfs.at(106, 60, "10"),
         # Over a run that is not the last of its line.
@@ -717,6 +729,10 @@ def _line(place: int) -> float:
         *(
             "line by line",
             "letters",
+            "at the start",
+            "just in",
+            "a box",
+            "on underscores",
             "between runs",
             "over the first",
             "narrow columns",
@@ -758,6 +774,11 @@ def test_words_drawn_after_their_line_are_told_of(more: bytes) -> None:
         letters(72, 60, "a green duck"),
         # Bold by drawing twice, behind other words.
         pdfs.at(72, 60, "a green") + pdfs.at(112, 60, "duck in it") * 2,
+        # Struck through by dashes, from end to end.
+        pdfs.at(72, 60, "a green duck") + pdfs.at(72, 60, "-" * 17),
+        # Underlined by underscores that are drawn first.
+        pdfs.at(72, 59, "_" * 20) + pdfs.at(72, 60, "Late Fee"),
+        pdfs.at(72, 59, "_" * 20) + letters(72, 60, "Late Fee of a duck"),
         # An amount at the right, and a header in three parts.
         pdfs.at(72, 60, "Late fee") + pdfs.at(480, 60, "$25.00"),
         pdfs.at(72, 770, "Pond") + pdfs.at(500, 770, "4") + pdfs.at(290, 770, "Rules"),
@@ -783,6 +804,9 @@ def test_words_drawn_after_their_line_are_told_of(more: bytes) -> None:
             "twice",
             "by letters",
             "one twice",
+            "struck through",
+            "underlined",
+            "underlined by letters",
             "amount",
             "thirds",
             "upwards",
@@ -839,6 +863,20 @@ def test_a_field_that_is_drawn_with_text_is_told_of() -> None:
 
 
 # --- A small raised number behind another --------------------------------------------
+
+
+@pytest.mark.parametrize("draw", [pdfs.at, letters], ids=["whole", "by letters"])
+def test_a_headers_parts_can_be_drawn_in_any_order(
+    draw: Callable[[float, float, str], bytes],
+) -> None:
+    """protects=a header of one line in three parts, far apart, names no page,
+    whichever part is drawn first;
+    fails_when=one order does;
+    no_claim=of a header of two lines some orders do, as the spec says.
+    """
+    parts = [draw(72, 770, "Pond"), draw(290, 770, "Rules"), draw(500, 770, "Page 4")]
+    pages = [_after_prose(b"".join(order)) for order in permutations(parts)]
+    assert [page.doubts for page in was_read(pdfs.pdf(pages)).pages] == [()] * 6
 
 
 @pytest.mark.parametrize("moved", [False, True], ids=["raised", "moved"])

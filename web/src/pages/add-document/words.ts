@@ -50,6 +50,9 @@ export function restWords(
 export function moreWait(lines: number): string {
   return `${lines} more ${lines === 1 ? "line waits" : "lines wait"} and ${lines === 1 ? "is" : "are"} not listed.`;
 }
+/** In the place of the press, where it would answer for more than can be. */
+export const TOO_MANY_WAIT =
+  "Too many lines are waiting to be answered here. Go back and add the document in parts.";
 export const EACH_BEGINS = "Each of the rest begins a section, this one too";
 export const IT_BEGINS_HERE = "Yes, the section begins here";
 export const IT_GOES_ON = "No, it goes on from the line above";

@@ -117,6 +117,7 @@ import {
   savedAs,
   THE_REST,
   THE_REST_ARE_PART,
+  TOO_MANY_WAIT,
   TYPE_IN,
   titlesLeft,
   tooLargeWords,
@@ -1024,7 +1025,7 @@ export function AddDocument({
             {unlisted > 0 && (
               <p className="add-document-line">{moreWait(unlisted)}</p>
             )}
-            {unlisted === 0 && (each.wrapped ?? []).length <= MOST_ANSWERS && (
+            {unlisted === 0 && (each.wrapped ?? []).length <= MOST_ANSWERS ? (
               <div className="form-buttons">
                 <button
                   type="button"
@@ -1034,6 +1035,8 @@ export function AddDocument({
                   {EACH_BEGINS}
                 </button>
               </div>
+            ) : (
+              <p className="add-document-line">{TOO_MANY_WAIT}</p>
             )}
           </>
         )}

@@ -387,11 +387,14 @@ class Seen:
         self.late = False
         # The way text runs, the line it is on and the size of its first run;
         # the last stretches of that line that were drawn from left to right, each
-        # by where it begins and ends; its last runs, by where each begins and
+        # by where it begins and ends and whether it is a line of underscores and
+        # nothing else; its last runs, by where each begins and
         # its words; how far the line reaches; and the lines of that way that
         # were left. Some programs draw each letter by itself.
         self._on: tuple[tuple[float, float], float, float] | None = None
-        self._stretches: deque[tuple[float, float]] = deque(maxlen=_MOST_LOOKED_AT)
+        self._stretches: deque[tuple[float, float, bool]] = deque(
+            maxlen=_MOST_LOOKED_AT
+        )
         self._drawn: deque[tuple[float, str]] = deque(maxlen=_MOST_LOOKED_AT)
         self._reach = 0.0
         self._left: dict[tuple[float, float], list[float]] = {}
@@ -576,7 +579,7 @@ class Seen:
             self.late = True
         self._on = way, line, size
         self._stretches.clear()
-        self._stretches.append((along, along + wide))
+        self._stretches.append((along, along + wide, _is_a_rule(text)))
         self._drawn.clear()
         self._drawn.append((along, text))
         self._reach = along + wide
@@ -589,7 +592,7 @@ class Seen:
         that are drawn from the right, far apart: each is whole. One that is
         drawn in or over what stands there, or in a blank of it, is not, and nor
         is one that ends where another begins."""
-        began, reached = self._stretches[-1]
+        began, reached, is_rule = self._stretches[-1]
         if not self._moved:
             # `pypdf` gives where the pen was moved to last.
             begins = reached
@@ -604,20 +607,35 @@ class Seen:
         if is_back:
             others = list(self._stretches)[:-1]
             here = began if goes_on else begins
-            if not goes_on and any(abs(begins - end) < 2 * size for _, end in others):
+            if not goes_on and any(
+                abs(begins - end) < 2 * size for _, end, _ in others
+            ):
                 # Right behind what was drawn before the last, and before more.
                 self.late = self.late or any(
-                    start > begins + size for start, _ in self._stretches
+                    start > begins + size for start, _, _ in self._stretches
                 )
-            self.late = self.late or any(
-                start + size < begins < end - size
-                or (start - 2 * size < ends and here < start - size)
-                for start, end in (others if goes_on else self._stretches)
-            )
+            last = max(start for start, _, _ in self._stretches)
+            for start, end, is_line in others if goes_on else self._stretches:
+                # Over a line of underscores with nothing behind it words are in
+                # their turn: they are underlined, or fill the end of a form's.
+                is_over = not (is_line and last < end - size) and (
+                    start + size < begins < end - size
+                    # A blank that a line begins with.
+                    or (abs(begins - start) <= size and ends < end - size)
+                )
+                self.late = (
+                    self.late
+                    or is_over
+                    or (start - 2 * size < ends and here < start - size)
+                )
         if goes_on:
-            self._stretches[-1] = began, max(reached, ends)
+            self._stretches[-1] = (
+                began,
+                max(reached, ends),
+                is_rule and _is_a_rule(text),
+            )
         else:
-            self._stretches.append((begins, ends))
+            self._stretches.append((begins, ends, _is_a_rule(text)))
         self._drawn.append((begins, text))
         self._reach = max(self._reach, ends)
 
@@ -721,6 +739,10 @@ class Seen:
                     break
                 ends = max(ends, end)
         return found >= _LINES_OF_COLUMNS
+
+
+def _is_a_rule(text: str) -> bool:
+    return not text.strip("_ ")
 
 
 def _plain(given: Any) -> Any:

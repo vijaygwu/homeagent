@@ -491,11 +491,47 @@ test("lines that wait and are not listed are counted", async () => {
   });
   await toSections();
   await screen.findByText("4 more lines wait and are not listed.");
+  screen.getByText(/^Too many lines are waiting to be answered here\./);
   screen.getByText(/^Line 3 begins with 3/);
   expect(
     screen.queryByRole("button", { name: /^Each of the rest/ }),
   ).toBeNull();
 });
+
+// protects=where no press can answer all the lines that wait, the page says so and what to do, at the first line too many;
+// fails_when=the press goes away in silence, is offered for more answers than the server takes, or 200 are called too many;
+// no_claim=none.
+test.each([
+  [200, false],
+  [201, true],
+])(
+  "of %i lines that wait it is said whether they are too many",
+  async (count, isTooMany) => {
+    const lines = Array.from({ length: count }, (_, at) => ({
+      number: `${at + 2}`,
+      line: at + 2,
+      heading: "Rule",
+      above: "Each boat on the",
+    }));
+    const [first, ...rest] = lines;
+    const question = {
+      kind: "wrapped",
+      ...first,
+      rest,
+      rest_count: rest.length,
+    };
+    show({
+      [`POST ${SPLIT_PATH}`]: () => json(200, { ...TITLED.split, question }),
+    });
+    await toSections();
+    await screen.findByRole("region", { name: "A question" });
+    const said = screen.queryByText(
+      "Too many lines are waiting to be answered here. Go back and add the document in parts.",
+    );
+    const each = screen.queryByRole("button", { name: /^Each of the rest/ });
+    expect([said !== null, each === null]).toEqual([isTooMany, isTooMany]);
+  },
+);
 
 // protects=each refusal says why in plain words, and what the person can do;
 // fails_when=a code has no words of its own, or a part of a text is shown;
