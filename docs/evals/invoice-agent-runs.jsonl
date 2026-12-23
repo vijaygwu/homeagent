@@ -5,3 +5,4 @@
 {"at":"2026-11-26T18:51:43.234593+00:00","kind":"tuning","model":"claude-opus-5-5","prompt_version":"v2","run":"20261126T185143178969Z","set":"dev"}
 {"at":"2026-11-26T19:13:49.423089+00:00","event":"opened","golden_sha256":"ecadb09402dea78581f812d2794c5c59a2282e660c6d2f2809636bf8f2f32d61","instructions_sha256":"ae19109e607dfec867b1b699b4fcd68e1f1e1101c65da0fb1f1401106fbad6c7","kind":"measurement","model":"claude-opus-5-5","prompt_version":"v2","run":"20261126T191349358453Z","set":"test"}
 {"at":"2026-11-26T19:35:16.909056+00:00","cost_microusd":3473163,"counts":{"error":0,"handed_over":0,"right":500,"unusable":0,"wrong":0},"event":"closed","finalized":false,"kind":"measurement","passed":true,"run":"20261126T191349358453Z","set":"test","tokens":{"cache_read":6888196,"cache_write":13804,"input":86911,"output":83938}}
+{"at":"2026-12-23T11:17:14.273062+00:00","kind":"tuning","model":"claude-opus-5-5","prompt_version":"v3","run":"20261223T111714220756Z","set":"dev"}
