@@ -81,7 +81,7 @@ Neither review blocks. A blank that is filled right after its own line names its
 | Onboarding's browser file | The same 2 of its 3 tests passed |
 | 13 rules broken one at a time, on a copy | Each was seen by a test |
 
-Only this part of this file was written after those runs.
+After those runs, `6e11d04` named one more limit in the spec, and `089ae60` changed code: a blank or a box at the start of a line, filled after the line was drawn, names its page, and the page says so where too many lines wait for one press. On `089ae60` ruff, mypy, the 494 tests of `server/pdfreading/` and of the splitter passed, and all 2,164 web tests, with Biome and `tsc`. The whole server suite was not run on it: the gate runs it.
 
 ## What is not shown
 
