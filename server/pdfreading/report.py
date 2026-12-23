@@ -17,7 +17,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import islice, pairwise
 from typing import Annotated, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
@@ -247,9 +247,9 @@ def _lines(text: str) -> list[_Line]:
 # The first and the last lines of a page, among which a header or a footer is.
 _AT_AN_END = 3
 _ON_AT_LEAST = 3
-# A longer line is no header. Each number of a line is looked at with all the
-# rest of it, which takes a while of a line without an end.
-_LONGEST_HEADER = 200
+# Each number of a line is looked at with all the rest of it, which takes a
+# while of a line without an end. No header counts among more numbers.
+_MOST_NUMBERS = 10
 
 # A number that counts by itself: no part of "4.2", "1,000", "3-12" or "5/6".
 _COUNTS = re.compile(r"(?<![0-9])(?<![0-9][.,/-])[0-9]{1,4}(?![0-9]|[.,/-][0-9])")
@@ -294,8 +294,6 @@ def _may_repeat(line: str) -> bool:
     """Whether a line can be a header, a footer or a page's number at all. One
     that a rule can turn on is none, whatever it repeats: left in the text, a
     header is a line too many, and a rule that is left out is lost."""
-    if len(line) > _LONGEST_HEADER:
-        return False
     if _NUMBER_ALONE.fullmatch(line):
         return _NUMBER_OF_A_RULE.search(line) is None
     return not (
@@ -310,7 +308,8 @@ def _same_as(end: str, line: str, page: int) -> list[_Same]:
     same: list[_Same] = []
     if not _NUMBER_ALONE.fullmatch(words):
         same.append((end, words, None))
-    for found in _COUNTS.finditer(words):
+    numbers = list(islice(_COUNTS.finditer(words), _MOST_NUMBERS + 1))
+    for found in numbers if len(numbers) <= _MOST_NUMBERS else ():
         but_for_it = f"{words[: found.start()]}#{words[found.end() :]}"
         same.append((end, but_for_it, int(found[0]) - page))
     return same
