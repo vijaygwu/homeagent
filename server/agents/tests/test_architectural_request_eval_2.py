@@ -69,12 +69,6 @@ def made(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SecondWorld:
     monkeypatch.setattr(
         architectural_request_eval, "SECOND_CASES_MODULE", second.__name__
     )
-    # The check on needing approval may not be in this branch yet. No case here
-    # rests on it, and a test of its own takes it out.
-    if not hasattr(silence_words, "speaks_of_need"):
-        monkeypatch.setattr(
-            silence_words, "speaks_of_need", lambda quotation: False, raising=False
-        )
     folder = write_request_world(tmp_path / "world").folder
     golden = folder / "second-fixture.jsonl"
     world = SecondWorld(folder, golden, second.second_file())
