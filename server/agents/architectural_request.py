@@ -14,8 +14,10 @@ where it names what was sent and quotes it in whole sentences, word for
 word; a part that breaks a rule is dropped alone, and of it only its name
 and the rule are kept, since its quotation may be a model's own words. A
 number of days is held to the quoted sentence, and a code is lowered to what
-the quoted words bear. What a part that stands holds is what was sent, and
-never a text of the reply's.
+the quoted words bear. What silence means is held to two rules, and where the
+strict one cannot tell and the words bear it, the meaning stands marked as
+unconfirmed (`agents/silence_held.py`). What a part that stands holds is what
+was sent, and never a text of the reply's.
 
 A doubt withholds a statement. A dropped part says that nothing was found, a
 limit that is no plain number of days gives no day, and where one entry of
@@ -75,7 +77,7 @@ from agents.owner_reply_model import (
     SectionSent,
 )
 from agents.quoting import one_spaced, stands_in
-from agents.silence import silence_meaning
+from agents.silence_held import held_meaning
 from architectural import due, reading_log
 from architectural.commands import lock_login
 from architectural.models import ArchitecturalRequest
@@ -753,10 +755,13 @@ class Limit:
 
 @dataclass(frozen=True)
 class Silence:
-    """What silence means, no more than the quoted words bear."""
+    """What silence means, no more than the quoted words bear. `unconfirmed`
+    says that the strict rule could not tell: it is shown marked, and nothing
+    may take it as settled."""
 
     source: Source
     means: str
+    unconfirmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -866,8 +871,17 @@ def _silence(part: Any, request: ArchitecturalModelRequest) -> Silence | str:
     source = _source(part, request)
     if isinstance(source, str):
         return source
-    held = means == silence_meaning(source.quotation)
-    return Silence(source, means if held else "other")
+    # The whole section is read too: it can limit the sentence quoted, and the
+    # quotation can stop at the dot of an abbreviation, before the condition.
+    body = next(
+        section.body
+        for document in request.documents
+        if document.id == source.document_id
+        for section in document.sections
+        if section.number == source.section_number
+    )
+    held = held_meaning(means, source.quotation, body)
+    return Silence(source, held.means, held.unconfirmed)
 
 
 def _stands_in_number(thing: str, quotation: str) -> bool:
@@ -977,7 +991,9 @@ def check_reading(
     Each part: one that breaks a rule is dropped, and listed by its name and
     the first rule it broke. A limit that is no plain number of days keeps
     its sentence and gives no day. What silence means, and what a sentence
-    asks for, are lowered to what the quoted words bear.
+    asks for, are lowered to what the quoted words bear. A meaning of silence
+    the strict rule cannot tell is marked as unconfirmed, and one it is against
+    is `other`.
 
     What the request does not name is worked out only where every entry of
     `given` stood and `given` was read."""
@@ -1495,7 +1511,12 @@ def _found(checked: CheckedReading) -> dict[str, Any]:
         },
         "silence": None
         if silence is None
-        else {"source": _source_of(silence.source), "means": silence.means},
+        else {
+            "source": _source_of(silence.source),
+            "means": silence.means,
+            # Named only where it is so, as the command stores it.
+            **({"unconfirmed": True} if silence.unconfirmed else {}),
+        },
         "asked": [
             {"source": _source_of(part.source), "things": list(part.things)}
             for part in checked.asked

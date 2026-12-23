@@ -12,6 +12,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from actions.tests.world import World
+from agents import silence_held
 from architectural.tests.reading_support import (
     ASKED,
     DAYS,
@@ -55,6 +56,8 @@ WAITING = "/api/work/waiting"
 BOARD = "/api/work/board"
 QUEUE = "/api/work/queue"
 MARKUP = "<img src=x onerror=alert(1)>"
+# A sentence on silence in words the strict rule does not know.
+ODD = "An application the panel sits on past the month counts as {means}."
 
 
 def _statements(client: ApiClient, path: str, **query: Any) -> tuple[list[str], Any]:
@@ -108,7 +111,11 @@ def test_staff_read_what_was_found_with_its_sources(world: World, asker: Asker) 
     expected = {
         "outcome": "read",
         "limit": {"source": of("7.1", LIMIT), "days": DAYS},
-        "silence": {"source": of("7.2", SILENCE), "means": "approved"},
+        "silence": {
+            "source": of("7.2", SILENCE),
+            "means": "approved",
+            "unconfirmed": False,
+        },
         "asked": [
             {"source": of("9", ASKED), "things": ["plans", "colors", "materials"]}
         ],
@@ -192,8 +199,107 @@ def test_the_list_marks_a_waiting_request_that_silence_approves(
         marked[request.id] = False
     items = world.client("read_only").get(STAFF).json()["items"]
     assert {UUID(item["id"]): item["silence_approves"] for item in items} == marked
+    assert not any(item["silence_may_approve"] for item in items)
     for request_id, mark in marked.items():
         assert _detail(world, request_id)["silence_approves"] is mark
+
+
+@pytest.mark.parametrize("means", ["approved", "denied"])
+def test_an_unconfirmed_meaning_is_marked_and_settles_nothing(
+    world: World, asker: Asker, means: str
+) -> None:
+    """protects=the founder's approval of 2026-12-22: a meaning the strict
+    rule cannot tell stands on the open request with its sentence and its
+    mark, and in the log's payload with its mark; the list says of an approval
+    that silence may approve, until the request is decided; and nothing else
+    takes it as settled: no "Silence approves" on the list or on the open
+    request, no other day, no word of it on Work or in the run's steps, and
+    nothing for the owner;
+    fails_when=one of these names the meaning without the mark, the list is
+    silent of an approval or speaks of a denial, or the owner's answer
+    changes;
+    no_claim=that the page draws the mark is its own test.
+    """
+    sentence = ODD.format(means=means)
+    record_rules(world, s7_2=sentence)
+    plain, odd = stored(world, asker), stored(world, asker)
+    before = asker.client.get(OWN).content
+    set_company(world.company.id)
+    run(world, ScriptedReader(found(silence=None)), plain.id)
+    part = {"quotation": sentence, "means": means}
+    run(world, ScriptedReader(found(silence=part)), odd.id)
+    reading = the_reading(odd.id)
+    assert (reading.silence_means, reading.day) == (means, the_reading(plain.id).day)
+
+    detail = _detail(world, odd.id)
+    silence = detail["reading"]["silence"]
+    assert (silence["means"], silence["unconfirmed"]) == (means, True)
+    assert silence["source"]["quotation"] == sentence
+    assert detail["silence_approves"] is False
+    client = world.client("admin")
+    items = client.get(STAFF).json()["items"]
+    assert [item["silence_approves"] for item in items] == [False, False]
+    may = means == "approved"
+    assert {UUID(item["id"]): item["silence_may_approve"] for item in items} == {
+        plain.id: False,
+        odd.id: may,
+    }
+    assert detail["silence_may_approve"] is may
+
+    entries = client.get("/api/audit", {"command_name": LOG}).json()["items"]
+    (kept,) = [
+        entry["payload"]["silence"]
+        for entry in entries
+        if entry["payload"]["request_id"] == str(odd.id)
+    ]
+    assert (kept["means"], kept["unconfirmed"]) == (means, True)
+    steps = client.get(f"/api/agent-runs/architectural-reading:{reading.id}")
+    shown = [
+        client.get(BOARD, {"scope": "all"}).json(),
+        client.get(QUEUE, {"scope": "all"}).json(),
+        steps.json(),
+    ]
+    assert steps.status_code == 200, steps.content
+    assert sentence not in json.dumps(shown)
+    for name in ("silence_means", "silence_may_approve", "may approve"):
+        assert name not in json.dumps(shown)
+    assert asker.client.get(OWN).content == before
+    set_company(world.company.id)
+    decided(world, odd.id)
+    assert _detail(world, odd.id)["silence_may_approve"] is False
+
+
+def test_a_stored_meaning_is_held_again_when_it_is_read(
+    world: World, asker: Asker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=the mark is worked out as a meaning is read, by the rule as it
+    then stands: one the rule confirmed is marked once it cannot tell, on the
+    list as well, and is `other` once it names the other side, and the list
+    then says nothing;
+    fails_when=the stored meaning is shown as it was, or the list and the open
+    request differ;
+    no_claim=nothing stored changes.
+    """
+    record_rules(world)
+    request_id = _read(world, asker)
+
+    def shown() -> tuple[str, bool, bool, bool]:
+        """What it means, whether that is unconfirmed, and whether silence
+        approves and whether it may, where the list says the same."""
+        one = _detail(world, request_id)
+        (item,) = world.client("admin").get(STAFF).json()["items"]
+        silence = one["reading"]["silence"]
+        said = (one["silence_approves"], one["silence_may_approve"])
+        assert (item["silence_approves"], item["silence_may_approve"]) == said
+        return (silence["means"], silence["unconfirmed"], *said)
+
+    assert shown() == ("approved", False, True, False)
+    for name in ("silence_meaning", "silence_meaning_in"):
+        monkeypatch.setattr(silence_held, name, lambda *_: "other")
+    assert shown() == ("approved", True, False, True)
+    for name in ("silence_meaning", "silence_meaning_in"):
+        monkeypatch.setattr(silence_held, name, lambda *_: "denied")
+    assert shown() == ("other", False, False, False)
 
 
 def test_an_owner_reads_nothing_of_a_reading(world: World, asker: Asker) -> None:

@@ -268,15 +268,16 @@ def api(monkeypatch: pytest.MonkeyPatch, marker_key: str) -> CannedTransport:
 # --- The table ----------------------------------------------------------------------
 
 
-def test_the_table_holds_the_seven_agents_in_the_order_a_pass_calls_them(
+def test_the_table_holds_the_eight_agents_in_the_order_a_pass_calls_them(
     files: AgentFiles,
 ) -> None:
-    """protects=a pass calls the seven agents' own commands in the specs'
-    order, the homeowner assistant's first, since a person is waiting, each row saying what its command is handed, and a step returns
+    """protects=a pass calls the eight agents' own commands in the specs'
+    order, the homeowner assistant's first, since a person is waiting, and
+    the architectural request agent's second, each row saying what its command is handed, and a step returns
     one of nine codes, five of them trouble (criterion 1; worker rule 2);
     fails_when=a row is added, taken out, exchanged with another or names
-    another command, the Inspection agent's row or the homeowner
-    assistant's hands a limit, a row's
+    another command, the Inspection agent's row, the homeowner
+    assistant's or the architectural request agent's hands a limit, a row's
     setting is not the one its command's `--model` defaults to, a command
     that calls a model takes no `--max-usd`, the Inspection agent's takes
     no `--dir`, a row's record is not one of the tracked records the
@@ -295,6 +296,16 @@ def test_the_table_holds_the_seven_agents_in_the_order_a_pass_calls_them(
             True,
             "HOMEOWNER_ASSISTANT_MODEL",
             "homeowner_assistant_runs_record",
+        ),
+        (
+            "architectural_request",
+            "read_architectural_requests",
+            True,
+            False,
+            False,
+            True,
+            "ARCHITECTURAL_AGENT_MODEL",
+            "architectural_request_runs_record",
         ),
         ("close", "prepare_closes", False, True, False, False, "", ""),
         (
@@ -350,6 +361,7 @@ def test_the_table_holds_the_seven_agents_in_the_order_a_pass_calls_them(
     ]
     assert AGENT_NAMES == (
         "homeowner_assistant",
+        "architectural_request",
         "close",
         "invoice",
         "lender",
@@ -427,7 +439,7 @@ def test_a_step_hands_its_command_what_the_table_and_the_model_say(
         batch=3,
     )
     codes = [stand_in.step(name) for name in AGENT_NAMES]
-    assert codes == [NOT_RUN] + [RETURNED] * 5 + [NOT_RUN]
+    assert codes == [NOT_RUN] * 2 + [RETURNED] * 5 + [NOT_RUN]
     with_model = {"company": company, "limit": 3, "model": "stand-in"}
     assert recorded.calls == [
         ("prepare_closes", {"company": company, "limit": 3}),
@@ -454,10 +466,11 @@ def test_a_step_hands_its_command_what_the_table_and_the_model_say(
         batch=3,
         day_limit_micro=FIVE_DOLLARS,
     )
-    assert [real.step(name) for name in AGENT_NAMES] == [RETURNED] * 7
+    assert [real.step(name) for name in AGENT_NAMES] == [RETURNED] * 8
     with_money = {"company": company, "limit": 3, "max_usd": "3.76"}
     assert recorded.calls == [
         ("answer_owner_questions", {"company": company, "max_usd": "3.76"}),
+        ("read_architectural_requests", {"company": company, "max_usd": "3.76"}),
         ("prepare_closes", {"company": company, "limit": 3}),
         ("code_invoice_emails", with_money),
         ("draft_lender_questionnaires", with_money),
@@ -472,6 +485,7 @@ def test_a_step_hands_its_command_what_the_table_and_the_model_say(
     )
     assert stand_in.said() == [
         "work: homeowner_assistant: not run by this worker",
+        "work: architectural_request: not run by this worker",
         "work: owner_reply: not run by this worker",
     ]
     assert real.said() == []
@@ -1296,18 +1310,21 @@ KINDS = (STAND_IN, REAL)
 
 @pytest.fixture
 def the_runner_answers(settings: Any) -> None:
-    """HA_ASSISTANT_STAND_IN off: a worker with a real model runs the
-    homeowner assistant as well."""
+    """HA_ASSISTANT_STAND_IN and HA_ARCHITECTURAL_STAND_IN off: a worker
+    with a real model runs the homeowner assistant and the architectural
+    request agent as well."""
     settings.ASSISTANT_STAND_IN = False
+    settings.ARCHITECTURAL_STAND_IN = False
 
 
 # With the stand-in and a world's folder: the five agents that are run so.
 WITH_A_FOLDER = ("close", "invoice", "lender", "report", "inspection")
 # What the step of each agent sends on an idle pass of the tests' company
 # as `nothing_waits` leaves it: two associations with a ledger, no round
-# and no violation. 147 for the five, and 155 for the seven.
+# and no violation. 147 for the five, and 160 for the eight.
 IDLE_OF_TWO = {
     "homeowner_assistant": 4,
+    "architectural_request": 5,
     "close": 122,
     "invoice": 4,
     "lender": 4,
@@ -1446,6 +1463,7 @@ def idle_lines(kind: str, associations: int = 2, violations: int = 0) -> list[st
     ]
     if kind == REAL:
         lines.insert(0, "work: homeowner_assistant: no question to answer")
+        lines.insert(1, "work: architectural_request: no request to read")
         lines.append("work: owner_reply: no email to draft")
     return lines
 
@@ -1493,6 +1511,7 @@ def test_an_idle_pass_sends_54_statements_more_for_each_association_with_a_ledge
     by_command = {
         2: {
             "homeowner_assistant": 4,
+            "architectural_request": 5,
             "close": 122,
             "invoice": 4,
             "lender": 4,
@@ -1502,6 +1521,7 @@ def test_an_idle_pass_sends_54_statements_more_for_each_association_with_a_ledge
         },
         6: {
             "homeowner_assistant": 4,
+            "architectural_request": 5,
             "close": 334,
             "invoice": 4,
             "lender": 4,
@@ -1511,6 +1531,7 @@ def test_an_idle_pass_sends_54_statements_more_for_each_association_with_a_ledge
         },
         10: {
             "homeowner_assistant": 4,
+            "architectural_request": 5,
             "close": 546,
             "invoice": 4,
             "lender": 4,
@@ -1522,7 +1543,7 @@ def test_an_idle_pass_sends_54_statements_more_for_each_association_with_a_ledge
     assert by_command[2] == IDLE_OF_TWO
     in_all = {
         STAND_IN: {2: 147, 6: 363, 10: 579},
-        REAL: {2: 155, 6: 371, 10: 587},
+        REAL: {2: 160, 6: 376, 10: 592},
     }[kind]
     # Each association more: 53 of the close agent's command and one of
     # the board report agent's, from 2 to 6 as from 6 to 10.
@@ -1584,8 +1605,8 @@ def test_an_idle_pass_sends_the_same_number_more_for_each_violation_not_closed(
     in_all = {
         (STAND_IN, True): {0: 148, 6: 208, 12: 268},
         (STAND_IN, False): {0: 148, 6: 220, 12: 292},
-        (REAL, True): {0: 156, 6: 216, 12: 276},
-        (REAL, False): {0: 156, 6: 228, 12: 300},
+        (REAL, True): {0: 161, 6: 221, 12: 281},
+        (REAL, False): {0: 161, 6: 233, 12: 305},
     }[kind, later_round]
     each = 10 if later_round else 12
     assert in_all[6] - in_all[0] == in_all[12] - in_all[6] == 6 * each
@@ -1768,7 +1789,7 @@ def test_an_owners_email_that_is_passed_over_is_taken_up_at_each_call(
             )
         rows = table_rows()
         done = one_pass(a_worker(REAL, world, folder))
-        assert done.codes == [RETURNED] * 6 + [NOTHING_CALLED]
+        assert done.codes == [RETURNED] * 7 + [NOTHING_CALLED]
         assert done.sent == {**IDLE_OF_TWO, "owner_reply": owner_reply}
         # The first call made the Owner reply agent's row; no later one
         # writes a row.

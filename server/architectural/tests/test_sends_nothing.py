@@ -41,15 +41,22 @@ SENDS = frozenset(
 )
 SENDS_OF_THIS_PROJECT = ("django.core.mail", "agents")
 # What the app takes of the agents: the module that reads an association's
-# documents, the rule of a quotation, and, for the reading inside the
+# documents, the rule of a quotation, the one that holds what silence means to
+# its sentence, which imports no model client, and, for the reading inside the
 # request, the runner's code and the stand-in for its model. By none of them
 # is anything sent, and no model is asked: a runner asks the reader it is
 # handed, and the one the app hands it is the stand-in.
 READS_THE_DOCUMENTS = [
     ("api.py", "agents", ("papers",)),
+    ("api.py", "agents.silence_held", ("held_meaning",)),
     ("commands/decide_architectural_request.py", "agents", ("papers",)),
     ("commands/log_architectural_reading.py", "agents", ("papers",)),
     ("commands/log_architectural_reading.py", "agents.quoting", ("stands_in",)),
+    (
+        "commands/log_architectural_reading.py",
+        "agents.silence_held",
+        ("held_meaning",),
+    ),
     ("reading_at_once.py", "agents.architectural_request", ("read_requests",)),
     (
         "reading_at_once.py",

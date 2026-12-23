@@ -65,12 +65,14 @@ class AgentRow:
     record: str = ""
 
 
-# The one agent whose real model is left out while a setting is on.
+# The two agents whose real model is left out while a setting is on.
 HOMEOWNER_ASSISTANT = "homeowner_assistant"
+ARCHITECTURAL_REQUEST = "architectural_request"
 
 # In the order a pass calls them. The homeowner assistant is the first,
-# since a person is waiting. It is handed no limit: its command holds how
-# many questions a pass calls for.
+# since a person is waiting, and the architectural request agent the second,
+# since the days to decide a request run. Neither is handed a limit: its
+# command holds how many questions or requests a pass calls for.
 AGENTS: tuple[AgentRow, ...] = (
     AgentRow(
         HOMEOWNER_ASSISTANT,
@@ -80,6 +82,15 @@ AGENTS: tuple[AgentRow, ...] = (
         refuses_stand_in=True,
         setting="HOMEOWNER_ASSISTANT_MODEL",
         record="homeowner_assistant_runs_record",
+    ),
+    AgentRow(
+        ARCHITECTURAL_REQUEST,
+        "read_architectural_requests",
+        calls_model=True,
+        takes_batch=False,
+        refuses_stand_in=True,
+        setting="ARCHITECTURAL_AGENT_MODEL",
+        record="architectural_request_runs_record",
     ),
     AgentRow("close", "prepare_closes", calls_model=False, takes_batch=True),
     AgentRow(
@@ -153,13 +164,18 @@ def why_not_with_the_stand_in(row: AgentRow, folder: Path | None) -> str | None:
 
 def why_not_with_a_real_model(row: AgentRow) -> str | None:
     """Why an agent is left out with a real model, as the worker says it
-    when it starts, or None where the agent is run. The homeowner
-    assistant's command does not start while the stand-in answers inside the
-    request."""
+    when it starts, or None where the agent is run. The commands of
+    the homeowner assistant and of the architectural request agent do not
+    start while their stand-in answers inside the request."""
     if row.name == HOMEOWNER_ASSISTANT and settings.ASSISTANT_STAND_IN:
         return (
             f"work: {row.name} is not run: HA_ASSISTANT_STAND_IN is on, and the "
             "stand-in reads each question as it is asked"
+        )
+    if row.name == ARCHITECTURAL_REQUEST and settings.ARCHITECTURAL_STAND_IN:
+        return (
+            f"work: {row.name} is not run: HA_ARCHITECTURAL_STAND_IN is on, and "
+            "the stand-in reads each request as it is sent"
         )
     return None
 

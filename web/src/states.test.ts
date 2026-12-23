@@ -268,6 +268,10 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
   // (docs/specs/m4-8-architectural-request-agent.md).
   silenceApproves: {
     approves: ["Silence approves", "amber"],
+    may_approve: ["Silence may approve: unconfirmed", "amber"],
+  },
+  silenceMeaning: {
+    unconfirmed: ["Unconfirmed: read the sentence", "amber"],
   },
   architecturalReading: {
     needs_person: ["Needs a person", "amber"],
@@ -321,7 +325,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(119);
+  expect(all).toHaveLength(121);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -762,6 +766,7 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "ownChange",
     "architecturalRequest",
     "silenceApproves",
+    "silenceMeaning",
     "architecturalReading",
     "sheetReading",
     "reserveYear",
@@ -915,7 +920,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(119);
+  expect(ofTheTable).toHaveLength(121);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),

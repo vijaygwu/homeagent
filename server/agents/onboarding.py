@@ -455,7 +455,14 @@ def _checked(entry: Any, request: SheetModelRequest) -> Stood | Dropped | Other:
     if kind == OTHER:
         return Other(rule.name, source)
     value = Value(kind, getattr(entry, "number", None), getattr(entry, "choice", None))
-    broke = why_not_held(rule, value, source.quotation)
+    body = next(
+        section.body
+        for document in request.documents
+        if document.id == source.document_id
+        for section in document.sections
+        if section.number == source.section_number
+    )
+    broke = why_not_held(rule, value, source.quotation, body)
     if broke is not None:
         return Dropped(rule.name, broke, source)
     return Stood(rule.name, value, source)

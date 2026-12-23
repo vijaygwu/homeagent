@@ -4607,6 +4607,8 @@ export interface components {
             sent_on: string;
             /** Silence Approves */
             silence_approves: boolean;
+            /** Silence May Approve */
+            silence_may_approve: boolean;
             /** Standing Id */
             standing_id: string | null;
             /**
@@ -4709,6 +4711,8 @@ export interface components {
             sent_on: string;
             /** Silence Approves */
             silence_approves: boolean;
+            /** Silence May Approve */
+            silence_may_approve: boolean;
             /**
              * Status
              * @enum {string}
@@ -4839,6 +4843,8 @@ export interface components {
              */
             means: "approved" | "denied" | "other";
             source: components["schemas"]["ArchitecturalSourceOut"];
+            /** Unconfirmed */
+            unconfirmed: boolean;
         };
         /**
          * ArchitecturalSourceOut
@@ -11727,6 +11733,8 @@ export interface components {
              */
             means: "approved" | "denied" | "other";
             source: components["schemas"]["ReadSourcePayload"];
+            /** Unconfirmed */
+            unconfirmed?: true | null;
         };
         /**
          * ReadSourcePayload

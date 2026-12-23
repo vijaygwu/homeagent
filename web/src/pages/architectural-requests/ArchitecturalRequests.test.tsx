@@ -106,14 +106,18 @@ test("the list opens on what waits, and a row holds its day to decide by", async
   ).toBe("table-card");
 });
 
-// protects=M4-8, "On the list and on Work": a row whose request waits and whose documents count a silence as an approval shows the pill "Silence approves" after its status, in the colour of what waits, and no quotation; another row shows none;
-// fails_when=the pill is missing, reworded, of another colour or before the status, or stands on a row the server does not name;
+// protects=M4-8, "On the list and on Work": a row whose request waits and whose documents count a silence as an approval shows the pill "Silence approves" after its status, in the colour of what waits, and no quotation; one where that is unconfirmed shows "Silence may approve: unconfirmed" in its place; another row shows none;
+// fails_when=a pill is missing, reworded, of another colour or before the status, stands for the other, or stands on a row the server does not name;
 // no_claim=the answers are stubbed: which rows the server names is the server's test.
 test("a row says where silence approves", async () => {
-  const rows = [row(1, "waiting", { silence_approves: true }), NO_DAY];
+  const rows = [
+    row(1, "waiting", { silence_approves: true }),
+    row(5, "waiting", { silence_may_approve: true }),
+    NO_DAY,
+  ];
   stub({ [LIST]: () => json(200, page(rows)) });
   renderPage(staff("read_only"));
-  await waitFor(() => expect(lines()).toHaveLength(2));
+  await waitFor(() => expect(lines()).toHaveLength(3));
   expect(
     lines().map((line) =>
       Array.from(line.querySelectorAll("td:last-child .pill")).map((pill) => [
@@ -125,6 +129,10 @@ test("a row says where silence approves", async () => {
     [
       ["Decision needed", "pill amber"],
       ["Silence approves", "pill amber"],
+    ],
+    [
+      ["Decision needed", "pill amber"],
+      ["Silence may approve: unconfirmed", "pill amber"],
     ],
     [["Decision needed", "pill amber"]],
   ]);

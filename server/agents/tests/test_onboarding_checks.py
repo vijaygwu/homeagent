@@ -209,6 +209,42 @@ def test_an_entry_is_dropped_by_the_first_rule_it_breaks(
     assert keeps_its_sentence or quotation not in kept
 
 
+def test_a_quotation_that_leaves_out_its_condition_gives_no_answer_on_silence() -> None:
+    """protects=what silence means is proposed on no quotation that stops at
+    "Hale Inc.", before "only if the owner asks again", or before a next
+    sentence that limits it;
+    fails_when=the entry stands, read from the quotation alone;
+    no_claim=no other rule of the sheet is held to its whole section.
+    """
+    cut = "An open request is deemed approved by Hale Inc."
+    whole = "A request not answered in time is deemed approved."
+    for quotation, body, dropped in (
+        (cut, f"{cut} only if the owner asks again.", ["value_not_quoted"]),
+        (whole, f"{whole} This applies only if asked again.", ["value_not_quoted"]),
+        (
+            whole,
+            f"{whole} The owner may ask the Board to review the result.",
+            [],
+        ),
+        # Harmless, and not known to be.
+        (whole, f"{whole} The Board is told.", ["value_not_quoted"]),
+    ):
+        says = entry(
+            quotation,
+            rule="architectural_no_response",
+            document="D1",
+            section="7.2",
+            kind="choice",
+            number=None,
+            choice="approved",
+        )
+        section = SectionGiven("7.2", "Silence", body, False)
+        given = [DocumentGiven("declaration-id", "declaration", "D", (section,))]
+        made = check_sheet(SheetReading(found=[says]), build_request(given))
+        assert [one.broke for one in made.dropped] == dropped
+        assert len(made.stood) == 1 - len(dropped)
+
+
 def test_more_than_a_hundred_entries_are_no_answer() -> None:
     """protects=a reply longer than a sheet can be is no answer, and one of a
     hundred is read;

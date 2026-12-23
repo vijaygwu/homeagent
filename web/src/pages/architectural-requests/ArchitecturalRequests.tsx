@@ -25,6 +25,7 @@ import {
   NOT_FINISHED,
   pillClass,
   SILENCE_APPROVES,
+  type State,
 } from "../../states";
 import { BETWEEN } from "../../things";
 import { today } from "../../today";
@@ -68,6 +69,24 @@ function DecideByLine({ row, on }: { row: Row; on: string }) {
       </span>
       {mark !== null && <span className={pillClass(mark)}>{mark.text}</span>}
     </>
+  );
+}
+
+/** That the documents count a silence as an approval, or may. The sentence
+ * itself is read in the pane. */
+function SilencePill({ row }: { row: Row }) {
+  let state: State | null = null;
+  if (row.silence_approves) {
+    state = SILENCE_APPROVES.approves;
+  } else if (row.silence_may_approve) {
+    state = SILENCE_APPROVES.may_approve;
+  }
+  return (
+    state !== null && (
+      <span className="architectural-silence">
+        <span className={pillClass(state)}>{state.text}</span>
+      </span>
+    )
   );
 }
 
@@ -311,15 +330,7 @@ export function ArchitecturalRequests() {
                     >
                       {ARCHITECTURAL_REQUEST[row.status].text}
                     </span>
-                    {/* The documents count a silence as an approval. The
-                        sentence itself is read in the pane. */}
-                    {row.silence_approves && (
-                      <span className="architectural-silence">
-                        <span className={pillClass(SILENCE_APPROVES.approves)}>
-                          {SILENCE_APPROVES.approves.text}
-                        </span>
-                      </span>
-                    )}
+                    <SilencePill row={row} />
                   </td>
                 </tr>
               ))}

@@ -796,8 +796,9 @@ def test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it() -> No
     )
     # The guard's one list of records: the five agents', the repair
     # eval's after them, the sixth, the homeowner assistant's, the
-    # seventh, and then the tuning harness's, which this checkout's files
-    # name (docs/specs/t2-a-tuning-harness.md).
+    # seventh, the architectural request agent's, the eighth, and then the
+    # tuning harness's, which this checkout's files name
+    # (docs/specs/t2-a-tuning-harness.md).
     assert tracked.spend.runs_records == (
         tracked.runs_record,
         tracked.lender_runs_record,
@@ -806,6 +807,7 @@ def test_the_tracked_page_is_the_tracked_record_as_the_module_renders_it() -> No
         tracked.owner_reply_runs_record,
         tracked.owner_reply_repair_runs_record,
         tracked.homeowner_assistant_runs_record,
+        tracked.architectural_request_runs_record,
         tracked.tuning_runs_record,
     )
     lines = read_record(tracked.owner_reply_repair_runs_record)

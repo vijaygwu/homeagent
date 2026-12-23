@@ -57,6 +57,7 @@ The stack is `-apple-system, "Segoe UI", Helvetica, Arial, sans-serif`. GitHub s
 | `title` | 34, weight 600 | The diagram's name |
 | `sub` | 20, muted | The question it answers |
 | `label` | 22, weight 600, centred | A box's name |
+| `step` | 17, weight 600, centred | The name of a box in a row of eight |
 | `note` | 17, muted, centred | One or two lines under or inside a box |
 | `tag` | 17, muted | A group's name, a plain arrow's word |
 | `on-accent` | 17, weight 600, accent | A word on the main path |

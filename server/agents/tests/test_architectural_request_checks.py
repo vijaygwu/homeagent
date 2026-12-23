@@ -51,6 +51,8 @@ GUIDE = "01960000-0000-7000-8000-0000000000a3"
 
 DECIDES = "The committee gives a written decision within 45 days."
 SILENT = "A request not answered in time is treated as denied."
+# One of the few sentences that agents/silence.py lets stand beside it.
+REVIEW = "The owner may ask the Board to review the result."
 ROOFS = "The roofs are maintained by the Association."
 SHARED = "The Association maintains the walls, and each owner the paint."
 OWNERS_ASSOCIATION = "The gates are maintained by the Alder Court Owners Association."
@@ -66,7 +68,7 @@ DOCUMENTS = (
         "Declaration of Alder Court",
         (
             SectionGiven("7.1", "Review", DECIDES),
-            SectionGiven("7.2", "Silence", f"{SILENT} The Board may review it."),
+            SectionGiven("7.2", "Silence", f"{SILENT} {REVIEW}"),
             SectionGiven("7.3", "An Old Rule", OLD, is_replaced=True),
             SectionGiven("5.1", "Roofs", ROOFS),
             SectionGiven("5.2", "Walls", SHARED),
@@ -647,15 +649,90 @@ def test_a_reading_of_more_than_it_may_hold_is_no_answer() -> None:
 
 def test_what_silence_means_is_lowered_to_the_words() -> None:
     """protects=nobody is told that an unanswered request is approved, or
-    denied, where the quoted sentence does not say so;
-    fails_when=`approved` on "treated as denied" stays or becomes `denied`,
-    or the sentence is lost;
+    denied, where the quoted sentence says the opposite;
+    fails_when=`approved` on "treated as denied" stays, marked or not, or
+    becomes `denied`, or the sentence is lost;
     no_claim=each sentence's own reading is `agents/tests/test_silence.py`.
     """
     source = Source(DECLARATION, "7.2", SILENT)
     assert checked(silence=silence("approved")).silence == Silence(source, "other")
     assert checked(silence=silence("other")).silence == Silence(source, "other")
     assert checked(silence=silence("denied")).silence == Silence(source, "denied")
+
+
+def test_a_quotation_that_leaves_out_its_condition_says_nothing() -> None:
+    """protects=nobody is told that an unanswered request is approved on a
+    quotation that stops at "Hale Inc.", with its last mark or without,
+    before "only if the owner asks again"; nor, with no mark, before a next
+    sentence that limits it;
+    fails_when=the first is shown, marked or not, or the second is confirmed;
+    no_claim=a limit in a sentence of its own is shown as unconfirmed. A
+    harmless sentence after such a stop costs the meaning too.
+    """
+    cut = "An open request is deemed approved by Hale Inc."
+    whole = "A request not answered in time is deemed approved."
+    for quotation, body, means, unconfirmed in (
+        (cut, f"{cut} only if the owner asks again.", "other", False),
+        (cut[:-1], f"{cut} only if the owner asks again.", "other", False),
+        (cut, f"{cut} Only the owner may ask again.", "other", False),
+        # The section ends there, so nothing is left out.
+        (cut, cut, "approved", False),
+        (whole, f"{whole} This applies only if asked again.", "approved", True),
+        (whole, f"{whole} {REVIEW}", "approved", False),
+        # Harmless, and not known to be.
+        (whole, f"{whole} The Board is told.", "approved", True),
+    ):
+        document = DocumentGiven(
+            DECLARATION, "declaration", "D", (SectionGiven("7.2", "Silence", body),)
+        )
+        made = check_reading(
+            reading(silence=silence("approved", quotation)), request(TEXT, document)
+        )
+        assert made.silence == Silence(
+            Source(DECLARATION, "7.2", quotation), means, unconfirmed
+        )
+        assert made.dropped == ()
+
+
+def test_an_unconfirmed_meaning_needs_a_quotation_in_force() -> None:
+    """protects=every other check on the quotation stands as it was: a
+    meaning the strict rule cannot tell is kept only on a sentence that stands
+    in a section in force, and `other` is never marked;
+    fails_when=one that is not quoted word for word, is of a replaced section
+    or of none, or is no meaning, is kept; or a kept one has no mark;
+    no_claim=whether the sentence bears the meaning is for a person.
+    """
+    odd = "An application the panel sits on past the month counts as approved."
+    document = DocumentGiven(
+        DECLARATION,
+        "declaration",
+        "D",
+        (
+            SectionGiven("7.2", "Silence", f"{odd} The Board is told."),
+            SectionGiven("7.3", "Old", odd, is_replaced=True),
+        ),
+    )
+    sent = request(TEXT, document)
+
+    def made(means: Any, quotation: str, section: str = "7.2") -> CheckedReading:
+        part = SilenceRead.model_construct(
+            document="D1", section=section, quotation=quotation, means=means
+        )
+        return check_reading(reading(silence=part), sent)
+
+    source = Source(DECLARATION, "7.2", odd)
+    assert made("approved", odd).silence == Silence(source, "approved", True)
+    assert made("denied", odd).silence == Silence(source, "other", False)
+    assert made("other", odd).silence == Silence(source, "other", False)
+    for part, rule in (
+        (made("approved", odd.replace("month", "year")), "false_quotation"),
+        (made("approved", "counts as approved."), "false_quotation"),
+        (made("approved", odd, "7.3"), "unknown_source"),
+        (made("approved", odd, "9"), "unknown_source"),
+        (made("perhaps", odd), "malformed"),
+    ):
+        assert part.silence is None
+        assert part.dropped == (("silence", rule),)
 
 
 def test_who_maintains_must_stand_in_the_quotation() -> None:

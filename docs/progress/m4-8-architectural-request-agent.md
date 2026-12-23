@@ -1,14 +1,38 @@
 # Progress: the architectural request agent
 
-Spec: `docs/specs/m4-8-architectural-request-agent.md`. Build 1, the card with the stand-in, is being built. Build 2, the model and its measurement, is not begun.
+Spec: `docs/specs/m4-8-architectural-request-agent.md`. Build 1, the card with the stand-in, is on `main`. Build 2, the model and its measurement, is written and has called no model.
 
 ## What the founder agreed to spend
 
-On 2026-12-22, in the session that wrote the spec, the founder agreed to a run of 2 to 4 dollars. **4 dollars is for all of this agent's runs together**, those on `dev` among them. The builder stops at 4 dollars by the ledger. Build 1 calls no model and spends nothing.
+On 2026-12-22, in the session that wrote the spec, the founder agreed to a run of 2 to 4 dollars. Later that day the founder raised it to **20 dollars for all of this agent's runs together**, those on `dev` among them, inside the overall limit of 60. The builder stops at 20 dollars by the ledger; no code holds that figure. Build 1 calls no model and spends nothing.
 
-| Run | Set | Spent | Left of 4 dollars |
+| Run | Set | Spent | Left of 20 dollars |
 |---|---|---|---|
-| none yet | | 0 | 4.00 |
+| none yet | | 0 | 20.00 |
+
+Nearly every case has documents of its own, which are written to the cache and not read from it. Until `dev` has run, the estimate is 0.70 to 0.95 dollars for `dev` and 2.90 to 3.90 for `test`, from byte counts and the homeowner assistant's recorded run. `dev` is run with `MAX_USD=2`. `test` is run with the least it asks room for: 180 times the dearest call of the completed run of `dev`, rounded up to a cent, by the estimate 5.20 to 6.70.
+
+## The golden file and the fixed text
+
+The golden file was read on 2026-12-22 by an agent that did not write it. It asked for ten changes, all made before any model saw the set, and the file was then pinned. The founder has not read it.
+
+After reading `test` the same reader suggested two changes to the "silence" paragraph of the fixed text. They were seen and not made, for that reason: a text changed by what somebody read in `test` is no longer measured by it. They may be made only if a run of `dev` shows the need. What they are is not written here, so that whoever tunes the text does not learn it from this page.
+
+Known limits: the golden file and the first version of the fixed text were written by one hand.
+
+## An unconfirmed meaning of silence
+
+The founder approved it on 2026-12-22, before any run (decision log `0091`; the spec, "What silence means, confirmed or not"). Where the strict rule of `silence.py` cannot tell and the looser one of `silence_words.py` agrees with the model, the meaning stands, marked "Unconfirmed: read the sentence". Everything else is for a person. **The test counts a right one as found and a wrong one as wrong**, as it does a confirmed one; a run's report, its closing line and the results page give the four numbers apart. How many a model leaves unconfirmed is not known until `dev` has run.
+
+| What is held | Test, in `server/` unless said |
+|---|---|
+| A meaning the looser rule does not bear or the strict one is against is `other`; `other` stays `other`; no text of the reviews is confirmed; onboarding rests on the strict rule alone | `agents/tests/test_silence_held.py` |
+| The looser rule answers as it did while it was the one rule | `agents/tests/test_silence_words.py` |
+| Every other check of the quotation stands | `test_an_unconfirmed_meaning_needs_a_quotation_in_force` |
+| Nothing takes it as settled, and the owner sees nothing | `architectural/tests/test_found.py`, `test_log_reading.py` |
+| The mark beside the sentence | `web/src/pages/architectural-requests/FoundInDocuments.test.tsx` |
+| The grading, the four numbers, the closing line | `test_architectural_request_grading.py`, `_eval.py`, `_record.py` |
+| The golden file does not hang on the strict rule and keeps its hash; a key its sentence does not bear stops the build; all 138 true meanings of `test` and `dev` are shown, 73 confirmed | `world/tests/test_architectural_cases.py` |
 
 ## What build 1 does
 

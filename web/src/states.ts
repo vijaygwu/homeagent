@@ -321,9 +321,17 @@ export const ARCHITECTURAL_REQUEST: Record<
 /** What the documents of a request that waits say of silence, beside its
  * status in the staff's list
  * (docs/specs/m4-8-architectural-request-agent.md): nobody need decide for it
- * to count as approved, so a person must act. */
-export const SILENCE_APPROVES: Record<"approves", State> = {
+ * to count as approved, so a person must act. The second stands in the place
+ * of the first where the server could not confirm what was read. */
+export const SILENCE_APPROVES: Record<"approves" | "may_approve", State> = {
   approves: { text: "Silence approves", colour: "amber" },
+  may_approve: { text: "Silence may approve: unconfirmed", colour: "amber" },
+};
+
+/** A meaning of silence the server's strict rule cannot confirm, beside its
+ * sentence on the open request: a person reads it. */
+export const SILENCE_MEANING: Record<"unconfirmed", State> = {
+  unconfirmed: { text: "Unconfirmed: read the sentence", colour: "amber" },
 };
 
 /** What the Architectural request agent's reading of a request has come to,
@@ -919,6 +927,7 @@ export const STATES = {
   ownChange: OWN_CHANGE,
   architecturalRequest: ARCHITECTURAL_REQUEST,
   silenceApproves: SILENCE_APPROVES,
+  silenceMeaning: SILENCE_MEANING,
   architecturalReading: ARCHITECTURAL_READING,
   sheetReading: SHEET_READING,
   reserveYear: RESERVE_YEAR,
