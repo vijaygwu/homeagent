@@ -267,10 +267,12 @@ class Seen:
 
     def __init__(self, resources: Any) -> None:
         self.hidden = False
+        self.lost = False
         self.pictures = 0
         self.dots = 0
         self._fonts: dict[str, Any] = {}
         self._dots_of: dict[str, int] = {}
+        self._bare: dict[str, Any] = {}
         self._read_resources(resources, 0, set())
         self._widths: dict[str, Any] = {}
         # What `q` keeps and `Q` brings back: how text is drawn, the font
@@ -300,8 +302,10 @@ class Seen:
                 continue
             if one.get("/Subtype") == "/Image":
                 self._dots_of[name] = _dots(one.get("/Width"), one.get("/Height"))
-            else:
+            elif _plain(one.get("/Resources")):
                 self._read_resources(one.get("/Resources"), depth + 1, seen)
+            else:
+                self._bare[name] = one
 
     def before(self, operator: Any, operands: Any, cm: Any, tm: Any) -> None:
         """Called by `pypdf` before each step of the drawing. What it cannot
@@ -330,6 +334,8 @@ class Seen:
         elif operator == b"Do" and operands[0] in self._dots_of:
             self.pictures += 1
             self.dots += self._dots_of[operands[0]]
+        elif operator == b"Do" and operands[0] in self._bare:
+            self.lost = self.lost or _can_draw_text(self._bare[operands[0]])
         elif operator == b"INLINE IMAGE":
             self.pictures += 1
             given = operands["settings"]
@@ -404,6 +410,18 @@ class Seen:
 def _plain(given: Any) -> Any:
     """An object of the PDF itself, where its place in the file is given."""
     return given.get_object() if hasattr(given, "get_object") else given
+
+
+def _can_draw_text(form: Any) -> bool:
+    """Whether a form that names no fonts of its own may hold text, which it
+    then draws in the page's. `pypdf` passes it by and says nothing."""
+    try:
+        drawing = form.get_data()
+    except Exception as exc:
+        if _ran_out(exc):
+            raise MemoryError from exc
+        return True
+    return any(one in drawing for one in (b"Tj", b"TJ", b"Do", b"'", b'"'))
 
 
 def _dots(width: Any, height: Any) -> int:
@@ -490,7 +508,7 @@ def _read_page(reader: Any, at: int, heard: Heard) -> tuple[dict[str, Any], bool
     text = text.encode("utf-8", "replace").decode("utf-8")
     return {
         "text": text,
-        "failed": failed or heard.lost,
+        "failed": failed or heard.lost or (seen is not None and seen.lost),
         "hidden": seen is not None and seen.hidden,
         "pictures": 0 if seen is None else seen.pictures,
         "dots": 0 if seen is None else seen.dots,
