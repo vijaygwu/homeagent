@@ -421,6 +421,15 @@ HOMEOWNER_ASSISTANT_CASES_SEED_OFFSET = 20_000_003
 # and the line stands above the eighth stream's offset too.
 ARCHITECTURAL_CASES_SEED_OFFSET = 18_000_003
 
+# The second golden file of the architectural request agent
+# (world/architectural_cases_2.py). Every draw there comes from a stream of
+# its own as well, random.Random(seed + ARCHITECTURAL_CASES_2_SEED_OFFSET),
+# so that no draw of another stream moves, and the first file stays what it
+# was. The number is one that no stream takes: it stands below the homeowner
+# assistant's, which a test of that file holds to be the largest, and it is
+# not 17,000,003, which is kept for the repair cases' piece.
+ARCHITECTURAL_CASES_2_SEED_OFFSET = 16_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw
