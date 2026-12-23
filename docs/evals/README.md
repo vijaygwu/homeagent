@@ -17,7 +17,7 @@ The bars hold more than this table shows. Each record states its own in full.
 ## What the scores do not show
 
 - **This project wrote the cases.** They are tidier than real ones, and perfect scores on them do not show where an agent would start to fail.
-- **ARC requests.** The clauses were written by this project, and none was included that the agent's own checks cannot handle, so what those checks would lose in real documents is not measured. Of the 108 readings of what silence means that were right, code could confirm 48; the other 60 are marked for a person to read. One hand wrote the cases and the first instructions.
+- **ARC requests.** The clauses were written by this project, and none was included that the agent's own checks cannot handle, so this test does not measure what those checks lose in real documents. [One trial on five real declarations](../plans/2026-12-22-arc-on-real-declarations.md#result) showed that they lose much. Of the 108 readings of what silence means that were right, code could confirm 48; the other 60 are marked for a person to read. One hand wrote the cases and the first instructions.
 - **Invoices.** They share one layout with nine variations. None was a credit memo or a duplicate, and each was text in an email.
 - **Owners' questions and email.** The figures were supplied with each case. In the product code takes them from the ledger, and these tests did not measure that. For the portal questions, whether another section limits the one quoted is not scored.
 - **Inspections.** The photos are drawings. The score does not show that the agent read each association's wording: a reader with one fixed list of conditions would score the same.

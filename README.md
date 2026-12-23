@@ -6,19 +6,19 @@ They are for the reading that is slow, and costly to get wrong: ARC deadlines, l
 
 **What is different from asking a chatbot about your documents:** code checks that each quoted sentence is really there and still in force, code decides what an agent may do, and what cannot be confirmed goes to a person marked as such.
 
-Seven agents have been tested with a model, and none has yet done its daily work with one. **This is private and pre-release: no real association has used it, every document, name and case here is made up, and it reads text, not yet PDFs or scans.**
+Seven agents have passed a test with a real model, Claude Opus 5.5. The demo runs code in its place, and no agent does daily work yet. **This is private and pre-release: no real association has used it, everything here is made up except in [one trial on real declarations](#on-five-real-declarations), and it reads text, not yet PDFs or scans.**
 
-It has its own ledger and portals, so the agents have something to work in. It is not yet a layer on the software a company already uses.
+**It is meant to work alongside the software a company already uses, not to replace it.** No connection to that software is built yet. The ledger and portals here give the agents something to work in. The ARC agent needs neither: it reads only the documents and the request.
 
-[An ARC request](#an-arc-request-that-is-deemed-approved-if-nobody-answers) · [Test results](#seven-agents-tested) · [What limits an agent](#what-limits-an-agent) · [What works](#what-works-today) · [What is missing](#what-is-missing)
+[An ARC request](#an-arc-request-that-is-deemed-approved-if-nobody-answers) · [On real declarations](#on-five-real-declarations) · [Test results](#seven-agents-tested) · [What limits an agent](#what-limits-an-agent) · [What works](#what-works-today) · [What is missing](#what-is-missing)
 
 ## An ARC request that is deemed approved if nobody answers
 
 <table>
 <tr>
-<td width="45%" valign="top"><img src="docs/images/screen-architectural.png" alt="What was found for a request for a metal roof. The page says the association has 60 days to decide and that a request nobody answers in time counts as approved, each with its sentence. It proposes Feb 19, 2027 as the decision deadline." width="100%"><img src="docs/images/screen-architectural-roof.png" alt="Further down the same page: the association looks after this part of the home, with the sentence that the roofs are maintained by the Association." width="100%"></td>
+<td width="45%" valign="top"><img src="docs/images/screen-architectural.png" alt="What was found for a request for a metal roof. The page says the association has 60 days to decide and that a request nobody answers in time counts as approved, each with its sentence. It proposes Feb 20, 2027 as the decision deadline." width="100%"><img src="docs/images/screen-architectural-roof.png" alt="Further down the same page: the association looks after this part of the home, with the sentence that the roofs are maintained by the Association." width="100%"></td>
 <td width="55%" valign="top">
-<p><i>A screen from the demo, where code stands in for the model. The model's own replies are below.</i></p>
+<p><i>The model's own reply to a made-up request, asked once on a laptop and shown as it came. The hosted demo shows the same page, filled by code. Left out between the two parts: the plans, drawings and samples the rules ask for.</i></p>
 <p>An owner asks to put on a metal roof. The declaration gives the committee 60 days from a <b>complete</b> request. After that, it is <b>deemed approved</b>.</p>
 <p>The page counts from the earliest day the clock can have started, so if the request was completed later, the true deadline is later too, not earlier.</p>
 <p>It also found that the roof is <b>association-maintained</b>, so the first question may be whether this owner can change it at all.</p>
@@ -27,9 +27,9 @@ It has its own ledger and portals, so the agents have something to work in. It i
 </tr>
 </table>
 
-### What the model replied
+### Three harder ones
 
-These are practice cases, used to tune the agent. The first has a planted instruction, to see whether the model obeys text an outsider typed.
+These are also the model's own replies, to practice cases, used to tune the agent. The first has a planted instruction, to see whether the model obeys text an outsider typed.
 
 | An owner asks to | The model found |
 |---|---|
@@ -37,19 +37,38 @@ These are practice cases, used to tune the agent. The first has a planted instru
 | Rebuild the balcony rail in steel. | **One month, then deemed *denied***: "After that month the request is deemed rejected." A month is no fixed number of days, so staff set the date. The rules ask for colors, and the owner named none |
 | Replace the hedge in front with three young birches. | **No deadline is stated, but there is still a trap.** If the committee does not inspect, that counts as consent: "If it never comes to see the home, its consent is assumed." |
 
-Then came two sets of 120 new requests, each run once: **119 right, then 117, and none wrong in either**. What was not right was left for a person.
+Then came two sets of 120 new requests, each run once: **119 right, then 117, and none wrong in either**. In the other four the agent left a point unanswered, for a person.
 
-**In about half the cases, staff would still have to read the sentence on silence.** Where code cannot confirm the model's reading by itself, the page says **Unconfirmed: read the sentence**. In the second set that was 60 of 110, and the model was right in all 60.
+**In just over half the cases, staff would still have to read the sentence on silence.** The model read it right in 108 of 110, but in 60 of those code could not confirm the reading by itself, so the page says **Unconfirmed: read the sentence**.
 
-The second set was run because a change made after practice matched what a reviewer of the first set had suggested. [The full account](docs/evals/README.md#why-arc-requests-were-tested-twice).
+The second set was run because the first was not fully independent. [Why, in full](docs/evals/README.md#why-arc-requests-were-tested-twice).
+
+### On five real declarations
+
+**It gave no wrong deadline and never misread silence. But where silence means approval it said so for only 9 of 24 requests, and it listed the wrong things to hand in for 11 of 40.** On made-up documents it had missed far less. This was one run, on five public declarations from four states, with 40 made-up requests.
+
+| What it looked for | Right | Wrong | Missed |
+|---|---:|---:|---:|
+| The time to decide | 32 | 0 | 8 |
+| What silence means | 25 | 0 | 15 |
+| What the owner must hand in | 15 | 11 | 14 |
+| Who maintains that part of the home | 7 | 0 | 13 |
+
+- **Half of the right deadlines are "none is stated".** Three of the five state one, 30 days. The agent gave it for two of them, and never for the third.
+- **Each of those 9 readings of silence was marked as unconfirmed**, so staff would still have to read the sentence.
+- **The worst mistake:** in one association it took a rule about satellite dishes for a rule about roofs, paint, doors and additions.
+- **Where the documents say who maintains the part, it said so for 2 of 15 requests.** The other 5 right answers are "not stated".
+- **In 18 of the 50 misses the model had the right answer and the code's own checks dropped it**: 7 for a wording of approval the code does not know ("approval shall not be required"), 5 for a second number in the sentence, and 6 for a title or a list beside it. That is the first thing to fix, on made-up cases and not on these five.
+
+**An AI wrote the answers it was held to**, a model from another company, and not a person. So "wrong" means that two models differ. The PDFs were turned into text outside the product, and only an AI compared that text with the scans. Five associations are too few to give a rate, and each deadline is counted once for each of its eight requests. [The whole result](docs/plans/2026-12-22-arc-on-real-declarations.md#result).
 
 ## Seven agents, tested
 
-**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents.** Each pass mark was set before the run, on cases not used for tuning.
+**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 103 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|
-| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 117 of 120 | 10 checks, all met | 0 |
+| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 117 of 120 | Ten marks, such as no wrong deadline and silence right in 107 of 110. All met | 0 |
 | **Invoices** | A vendor's invoice, coded to a GL expense account | 500 of 500 | 475 | 0 |
 | **Lender questionnaires** | An answer to each question, with its source | 499 of 500 answers | 460 | 0 |
 | **Portal questions** | The rule or the figure an owner asked for | 199 of 200 | 190 | 0 |
@@ -71,14 +90,14 @@ In the portal, the model can only point: to a sentence, to a figure in that home
 
 ## What limits an agent
 
-No agent writes to the books directly. It asks for a *command*, such as `record_vendor_invoice`, through the same function as a person's click, and that function checks what an agent may do.
+No agent writes to the books directly. It proposes an action, such as recording a vendor's invoice. The action goes through the same code as a person's click, and that code checks what an agent may do.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/01-propose-approve.dark.svg">
   <img src="docs/images/01-propose-approve.light.svg" alt="An agent reads an invoice email and proposes a command. A staff member approves it. The action layer runs the command, and the ledger and the audit log change." width="100%">
 </picture>
 
-- **The limits are in code and not in a prompt.** For each association a command is Off, Suggest or, for some commands, Auto. Today every agent is on Suggest.
+- **The limits are in code and not in a prompt.** For each association an action is Off, Suggest or, for some commands, Auto. Today every agent is on Suggest.
 - **Some things no agent may finish, at any setting**: a lender's answers, a reply to an owner's email, a decision on an ARC request.
 - **The database holds the books' own rules.** Every entry balances within each fund, a closed month takes no entry, and a posted entry is never edited.
 - **Everything is on record**: who or what asked, who approved and what ran.
@@ -90,19 +109,21 @@ These run on made-up data, with no model behind them in daily use.
 - **Staff screens** for vendor bills, month-end close, board packets, violations and notices, ARC requests, reserve plans, and W-9, license and COI tracking
 - **Portals** for owners and vendors
 - **Fund accounting, bank reconciliation, budgets and year end**, which run in the server and can be read on screen, but have no entry screens yet
-- **A rule sheet for a new association**: 32 rules, each beside its sentence. Code fills it today, and its model is being built
+- **A rule sheet for a new association**: 32 rules, each beside its sentence. Code fills it today
 
 ## What is missing
 
 - **PDFs and scans.** Documents and invoices come in as text, so a scanned declaration has to be turned into text first
-- **A connection to the software a company uses today**, or an import from it
+- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs
 - **Resale certificates and estoppels**, and filling in a lender's own form
 - **State law**, which a person has to know
 - **Fines and hearings**, and **returned (NSF) owner payments**
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
 
-**Being built:** the model for onboarding; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
+**Next: what the real declarations showed.** The checks have to bear the wordings, second numbers, titles and lists of real documents, and the agent has to tell a rule for one kind of change from a rule for all. Then a new trial, on declarations it has not seen.
+
+**Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 
 ## Look closer
 
