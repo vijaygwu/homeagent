@@ -161,7 +161,7 @@ The company fence is set per transaction, so the runner works in short transacti
 For one email:
 
 1. Find the company's agent named "Invoice agent", creating it with `create_agent` as the system actor if there is none.
-2. Stop the run with an error if the level of `record_vendor_invoice` for agents is `auto` for the company or for any association. In this version the agent may only suggest.
+2. Stop the run with an error if the level of `record_vendor_invoice` for agents is `auto` for the company or for any association. In this version the agent may only suggest. An email that has a coding is passed over before this is looked at (amended with `a1-agent-track-record.md`), so a run with nothing left to do ends well whatever the level is.
 3. Build the request and call the model. No database transaction is open during the call.
 4. Check, with no database, what can be checked from the answer and from the lists that were sent. The model is not trusted:
    - The answer must have the fields its outcome needs, as stated under the schema above.

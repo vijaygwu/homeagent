@@ -25,7 +25,7 @@ import pytest
 from django.core.management import get_commands
 
 from accounts.models import StaffUser
-from actions.models import Proposal
+from actions.models import AutonomySetting, Proposal
 from agents import checks
 from agents.invoice import RunStopped
 from agents.management.commands import seed_invoice_checks as seeding
@@ -398,3 +398,91 @@ def test_the_step_says_another_amount_and_still_fails_on_a_fault(
         ]
         again = run(SEED, folder)
         assert (again.exit_code, left_so(again.output)) == (0, [])
+
+
+@pytest.mark.django_db
+def test_the_release_ends_well_at_auto(
+    tmp_path: Path, small_demo: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """protects=hosting rule 4: a visitor who set `record_vendor_invoice` to
+    `auto`, before this step first ran or after everything, fails no later
+    release, and under `auto` the agent reads nothing;
+    fails_when=with the level at `auto` after the 81st step the whole list
+    exits other than 0, once or a second time, does not say in one line that
+    this step was held back, takes in or codes an email, proposes a bill or
+    gains another entry than the matchings; the level is changed; the
+    release after the level is back does not get the three bills; or with the
+    level at `auto` after everything the list exits other than 0, once or a
+    second time, says that a step was held back, codes an email or gains an
+    entry;
+    no_claim=seed 1 at the small scale; the level is the company's.
+    """
+    folder = tmp_path / "world"
+    ran = run("load_demo", folder, "--steps", str(BEFORE))
+    assert ran.exit_code == 0, ran.output
+    ids = read_id_map(folder)
+    company_id = UUID(ids["company"])
+    set_company(company_id)
+    admin = person(ids, "staff-admin")
+
+    def set_level(level: str) -> None:
+        executed(
+            "set_autonomy_level",
+            {"command_name": "record_vendor_invoice", "level": level},
+            admin,
+        )
+
+    def held() -> tuple[int, int, int, list[str]]:
+        """The emails, the codings, the bills proposed and the level."""
+        set_company(company_id)
+        return (
+            InboundEmail.objects.count(),
+            InvoiceCoding.objects.count(),
+            Proposal.objects.filter(command_name="record_vendor_invoice").count(),
+            list(
+                AutonomySetting.objects.filter(
+                    command_name="record_vendor_invoice"
+                ).values_list("level", flat=True)
+            ),
+        )
+
+    def held_back(output: str) -> list[str]:
+        return [line for line in output.splitlines() if "no email was taken" in line]
+
+    # Before the step first ran.
+    set_level("auto")
+    at_auto, before = held(), entries(company_id)
+    assert at_auto[3] == ["auto"]
+    for flags, gained in (
+        (["--expect-replay"], Counter({MATCHING: MATCHINGS})),
+        (["--expect-replay", "--expect-entries", "0"], Counter[str]()),
+    ):
+        said = printed(capsys, folder, *flags)
+        assert held_back(said) == [
+            (
+                "invoice checks: the level of record_vendor_invoice is auto, for the "
+                "company or for an association; no email was taken in or read"
+            )
+        ]
+        assert held() == at_auto
+        assert entries(company_id) - before == gained
+        before = entries(company_id)
+    assert not InboundEmail.objects.filter(source_key__in=KEYS).exists()
+
+    # The visitor sets it back, and the next release gets the three.
+    set_level("suggest")
+    before = entries(company_id)
+    said = printed(capsys, folder, "--expect-replay")
+    assert held_back(said) == []
+    set_company(company_id)
+    assert checks.covered_count() == {company_id: 3}
+    assert entries(company_id) - before == Counter(BY_COMMAND)
+
+    # After everything.
+    set_level("auto")
+    at_auto = held()
+    assert at_auto[3] == ["auto"]
+    for _ in range(2):
+        said = printed(capsys, folder, "--expect-replay", "--expect-entries", "0")
+        assert held_back(said) == left_so(said) == []
+        assert held() == at_auto

@@ -88,6 +88,7 @@ The spec was written against 79 demo steps and 13 kinds of proposal. Main moved 
 - The browser file of the checks runs after the inbox's, as it must, and before onboarding's, whose own test says that it is the last.
 - The architectural agent's two passed measurements are in `server/agents/measured.py`.
 - The step no longer fails where a visitor of a hosted copy marked `vendor-002` inactive, changed its address or turned `record_vendor_invoice` off before the step first ran there. It says so in one line and ends well; `scripts/check_invoice_checks.sh` and `scripts/check_prod.sh` hold the three bills of a fresh world. The spec asked it to fail, and is corrected.
+- With `record_vendor_invoice` at `auto` the runner stopped even where every email was coded, so a visitor who set it failed every later release at `seed_invoice_inbox`. An email that is coded is now passed over before the level is looked at, and the two steps of the inbox take in and read nothing at `auto` and say so. The stop before an email that has no coding is as it was.
 - `test_invoice_checks_cover.py` compared the times of rows that are written with the clock, and the id of an agent that each answer created anew. It now compares the order of those times, and creates the agent first. No reading told anything of the answer.
 
 ## Still to do

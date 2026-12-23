@@ -685,6 +685,36 @@ def test_agent_only_suggests(inbox: Inbox) -> None:
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("everywhere", [True, False])
+def test_at_auto_a_run_with_nothing_left_to_do_ends_well(
+    inbox: Inbox, everywhere: bool
+) -> None:
+    """protects=a setting a person changed fails no run that has nothing to
+    code, and the stop at `auto` is as strict as before for any email that
+    has no coding;
+    fails_when=with every email coded the run stops, calls the model or
+    writes a row; or with one email uncoded, asked for alone or after a
+    coded one, it does not stop, calls the model, or writes a row;
+    no_claim=the level is set for the company, or for an association the
+    emails are not of; a level changed during the call is held above.
+    """
+    done, waits = inbox.take_in(), inbox.take_in()
+    code(inbox, ScriptedInvoiceModel(inbox.coded()), done)
+    set_level(inbox, "auto", None if everywhere else inbox.bare_association_id)
+    model = ScriptedInvoiceModel(inbox.coded())
+    before = table_counts()
+
+    assert code(inbox, model, done) == [Coded(email_id=done, state="skipped")]
+    assert code(inbox, model) == []
+    for asked in ((waits,), (done, waits), (waits, done)):
+        with pytest.raises(RunStopped, match="is auto"):
+            code(inbox, model, *asked)
+    assert model.requests == []
+    assert table_counts() == before
+    assert not InvoiceCoding.objects.filter(email_id=waits).exists()
+
+
+@pytest.mark.django_db
 def test_any_refusal_of_the_proposal_hands_the_email_over(inbox: Inbox) -> None:
     """When the action layer refuses the agent's call, as for an agent that
     is no longer active, the email needs a person, with how the call ended

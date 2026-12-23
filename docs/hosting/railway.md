@@ -247,7 +247,7 @@ When this is needed:
 
 - After a change to the made-up world, to a template of its documents, or to the payload of a command the load issues. The load's commands are stored under their keys, and reloading one with another payload is refused.
 - To change the demo's password.
-- When a visitor signed in as the admin has changed something that makes the next `release` fail at the load. One example is letting agents record invoices by themselves, which the invoice step refuses to run under.
+- When a visitor signed in as the admin has changed something that makes the next `release` fail at the load.
 - With a revert of the merge of the three more kinds, once their steps have run (see 8).
 - To gain what the steps of the three more kinds passed over, on a copy where a visitor's round or document stood in their way (see 8).
 
