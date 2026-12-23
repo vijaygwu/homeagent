@@ -108,7 +108,10 @@ def test_a_second_time_of_any_form_withholds_the_day(name: str) -> None:
     months, or beside a time for the decision that is no plain number of days;
     fails_when=one form lets a day through, the other thing's day least of all;
     no_claim=a time that is written with no number, as "a season", is no second
-    number: the day beside it is shown, and is the one for the decision.
+    number, so the day beside it is shown. It is the one for the decision only where
+    the other thing's time is the one with no number. Where the decision's own time
+    is ("within a fortnight", "promptly"), the check does not see it, and only the
+    instructions hold the other thing's day back.
     """
     sentence = OWN[name]
     body = f"The Panel has five members. {sentence} It meets in the hall."

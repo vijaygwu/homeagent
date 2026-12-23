@@ -126,6 +126,7 @@ from agents.architectural_request_grading_2 import (
     UPKEEP_CASES_2,
     Comparison,
     Score2,
+    compare,
 )
 from agents.grading import share
 from agents.prices import micro_to_dollars
@@ -158,6 +159,16 @@ SET_NAMES_2 = (DEV_SET_2, TEST_SET_2, COMPARE_SET)
 DEV_SETS = (DEV_SET, DEV_SET_2)
 # How many cases each of its two measured sets holds.
 MEASURED_SETS_2 = {TEST_SET_2: MEASURED_CASES_2, COMPARE_SET: COMPARED_CASES}
+# The kinds of `compare-2` in two parts: those it was planned with, and those the
+# founder added on 2026-12-23, after the practice results on `dev-2` were seen. The
+# comparison is told for each part as well, so that anybody sees which of them a
+# result rests on. Neither part decides anything: "better" is of all the cases.
+FIRST_PLANNED = "first_planned"
+ADDED = "added"
+KINDS_OF_PART = {
+    FIRST_PLANNED: ("one_kind", "general_upkeep", "spread"),
+    ADDED: ("titles", "second_number"),
+}
 MEASUREMENT = "measurement"
 # The event of the line a run of `dev-2` leaves that is not completed.
 ENDED = "ended"
@@ -304,11 +315,43 @@ def _numbers_of_2(result: Score2) -> dict[str, Any]:
     }
 
 
-def comparison_of(whole: Comparison, plain: Comparison, *, new_run: str) -> Json:
+def comparison_of_run(
+    cases: Sequence[Mapping[str, Any]],
+    *,
+    new_run: str,
+    new: Mapping[str, str],
+    old: Mapping[str, str],
+    new_failed: Sequence[str] = (),
+    old_failed: Sequence[str] = (),
+) -> Json:
+    """The comparison a run of `compare-2` ends with, as `comparison_of` holds it:
+    of all its cases, and of each part of `KINDS_OF_PART`. The arguments are those
+    of the grader's `compare`, which counts each of them."""
+
+    def counted(some: Sequence[Mapping[str, Any]]) -> tuple[Comparison, Comparison]:
+        return compare(
+            some, new=new, old=old, new_failed=new_failed, old_failed=old_failed
+        )
+
+    parts = {
+        name: counted([case for case in cases if case["kind"] in kinds])[0]
+        for name, kinds in KINDS_OF_PART.items()
+    }
+    return comparison_of(*counted(cases), parts=parts, new_run=new_run)
+
+
+def comparison_of(
+    whole: Comparison,
+    plain: Comparison,
+    *,
+    parts: Mapping[str, Comparison],
+    new_run: str,
+) -> Json:
     """What the closing line of `compare-2` holds of the comparison: the run of
     `test-2` it is with, how many cases only one of the two versions has right,
     whether that shows the new one better, and the same counts without the cases
-    that ask for elevations, which decide nothing. `failed_new` and `failed_old`
+    that ask for elevations and for each part of the kinds, which decide nothing.
+    `failed_new` and `failed_old`
     say in how many cases a call of the one or of the other failed; each such
     case counts as right for the old version."""
     return {
@@ -324,7 +367,11 @@ def comparison_of(whole: Comparison, plain: Comparison, *, new_run: str) -> Json
                 "failed_new": one.failed_new,
                 "failed_old": one.failed_old,
             }
-            for name, one in (("all", whole), ("without_elevations", plain))
+            for name, one in (
+                ("all", whole),
+                ("without_elevations", plain),
+                *parts.items(),
+            )
         },
     }
 
@@ -978,7 +1025,10 @@ seen and before `{TEST_SET_2}` was opened, and was approved by the founder on \
 2026-12-23.** So
 the two kinds that were added are ones in which the later instructions had been \
 seen to do
-better, or had been mended. Where a call of either version failed there, version 2 counts
+better, or had been mended. Therefore the comparison is also told for the 42 cases first
+planned and for the 26 added, each by itself. **Those two decide nothing: the verdict is of
+all {COMPARED_CASES}**, as was approved, and this was settled before `{TEST_SET_2}` or
+`{COMPARE_SET}` was run. Where a call of either version failed there, version 2 counts
 as right. All of these runs are made with the same checks, by a digest of their
 code. A part is **held** where the documents say something and code is expected to withhold
 it. The marks are {MARKS_IN_WORDS} rows:
@@ -1195,7 +1245,8 @@ def number_lines_of(set_name: object, numbers: Mapping[str, Any]) -> list[str]:
 
 def comparison_lines(comparison: Mapping[str, Any]) -> list[str]:
     """What a comparison says, one text each: the counts, whether the new
-    version is better by the table, and the counts without elevations."""
+    version is better by the table, the counts without elevations, and those of the
+    cases first planned and of the cases added."""
 
     def of(name: str) -> str:
         one = comparison[name]
@@ -1228,6 +1279,14 @@ def comparison_lines(comparison: Mapping[str, Any]) -> list[str]:
         (
             "without the cases that ask for elevations, which decides nothing, "
             f"{of('without_elevations')}"
+        ),
+        *(
+            f"of {named} alone ({', '.join(KINDS_OF_PART[name])}), which decides "
+            f"nothing, {of(name)}"
+            for name, named in (
+                (FIRST_PLANNED, "the cases first planned"),
+                (ADDED, "the cases added on 2026-12-23"),
+            )
         ),
     ]
 
@@ -1429,6 +1488,7 @@ __all__ = [
     "classes_text",
     "comparison_lines",
     "comparison_of",
+    "comparison_of_run",
     "dev_set_of",
     "is_completed_dev_run",
     "is_second",

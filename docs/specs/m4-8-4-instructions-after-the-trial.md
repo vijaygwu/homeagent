@@ -146,6 +146,7 @@ New:
 - **Answers:** `dev-2-002` and `dev-2-024`. Their one sentence states the time to decide and the time to begin the work. Both versions gave no limit at all, since they were told that a second time makes the quotation useless. It does not: code withholds the day, and a person reads the sentence.
 - **Why no wrong day comes of it.** A quotation is of whole sentences, so both times stand in it. `why_no_day` shows a day only where every number of the quotation that counts a time is that very day. With two different numbers none is shown, whichever the reply gives, and the same holds where one of them is in months, weeks or business days. With two equal numbers the day is right for the decision too. `test_architectural_request_second_time.py` tries every number from 1 to 365 on the sentences of `dev-2` and on eight others.
 - **What stays with the model.** A sentence that gives the decision no number and another thing one, such as "decides at its next meeting, and the work begins within 45 days", holds a single number, and code cannot tell whose it is. That was so before. The new words begin only where the sentence states the time to decide, and end with "never the other".
+- **The limit of the check: a time for the decision that has no number.** "Within a fortnight", "within the quarter" and "promptly" hold no number, so the check does not see them. In "The Panel rules within a fortnight, and the work begins within 45 days" the 45 is the only number, and if the reply gave it, code would show it as the day for the decision. Only the instructions hold it back, with "never the other". Neither the check nor the instructions are changed for this before the measurement.
 - **What does not change:** where the sentence leans on the one before it, the quotation stays one sentence.
 
 ### What is handed in, beside a rule for the request's own kind
@@ -349,6 +350,8 @@ By chance alone, with two versions equally good, each row is met less than 1 tim
 | 3 | 10 | 0.046 | 0.073 |
 
 "4 or more: not shown" does not follow from this. It was chosen with 42 cases in view, and stands. By the same method 4 would need 12 (0.038), 5 would need 13 (0.048) and 6 would need 15 (0.039). With more cases 4 is reached more easily, so the cut-off is stricter now than it was.
+
+**The two parts are told as well, and decide nothing.** Beside the 68, the report gives the same counts for the 42 cases first planned (`one_kind`, `general_upkeep`, `spread`) and for the 26 added (`titles`, `second_number`), each with the cases only version 2 and only version 4 has right. So anybody sees whether a result rests on the kinds that were added after the practice results. **The verdict is of all 68, as approved**, whatever the parts say. This was settled on 2026-12-23, before `test-2` or `compare-2` was run.
 
 **What follows from it:**
 

@@ -97,3 +97,7 @@ def test_a_reader_that_makes_no_mistake_passes_the_real_file(
     right = {name: one.grade for name, one in graded.items()}
     whole, plain = compare(compared, new=right, old=right)
     assert (whole.both, whole.better, plain.both) == (68, False, 63)
+    told = architectural_request_record.comparison_of_run(
+        compared, new_run="made here", new=right, old=right
+    )
+    assert (told["first_planned"]["cases"], told["added"]["cases"]) == (42, 26)

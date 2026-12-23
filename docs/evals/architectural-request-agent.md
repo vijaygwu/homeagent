@@ -254,7 +254,10 @@ call failed, that run settles nothing and version 2 is run there again.
 `titles` and `second_number`, was suggested after the practice results on `dev-2` were
 seen and before `test-2` was opened, and was approved by the founder on 2026-12-23.** So
 the two kinds that were added are ones in which the later instructions had been seen to do
-better, or had been mended. Where a call of either version failed there, version 2 counts
+better, or had been mended. Therefore the comparison is also told for the 42 cases first
+planned and for the 26 added, each by itself. **Those two decide nothing: the verdict is of
+all 68**, as was approved, and this was settled before `test-2` or
+`compare-2` was run. Where a call of either version failed there, version 2 counts
 as right. All of these runs are made with the same checks, by a digest of their
 code. A part is **held** where the documents say something and code is expected to withhold
 it. The marks are 14 rows:

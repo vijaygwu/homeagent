@@ -21,7 +21,9 @@ from agents.architectural_request_record import (
     append_measurement_opened,
     append_tuning_closed,
     append_tuning_opened,
+    comparison_lines,
     comparison_of,
+    comparison_of_run,
     dev_set_of,
     last_completed_dev_run,
     refusal_to_open,
@@ -370,6 +372,10 @@ def test_the_lines_and_the_page_of_the_second_files_runs(tmp_path: Path) -> None
     comparison = comparison_of(
         Comparison(both=56, only_new=8, only_old=1, neither=3),
         Comparison(both=54, only_new=6, only_old=1, neither=2),
+        parts={
+            "first_planned": Comparison(both=37, only_new=3, only_old=1, neither=1),
+            "added": Comparison(both=19, only_new=5, only_old=0, neither=2),
+        },
         new_run="measured",
     )
     for run_id, set_name, completed in (
@@ -430,8 +436,76 @@ def test_the_lines_and_the_page_of_the_second_files_runs(tmp_path: Path) -> None
             "least 7 are asked\n"
         ),
         "- Without the cases that ask for elevations, which decides nothing, 63 cases",
+        (
+            "- Of the cases first planned alone (one_kind, general_upkeep, spread), "
+            "which decides nothing, 42 cases: both right 37, only the later version "
+            "right 3, only version 2 right 1, neither right 1\n"
+        ),
+        (
+            "- Of the cases added on 2026-12-23 alone (titles, second_number), which "
+            "decides nothing, 26 cases: both right 19, only the later version right 5, "
+            "only version 2 right 0, neither right 2\n"
+        ),
+        "**Those two decide nothing: the verdict is of",
         "- Result: not completed.",
         "## Live runs of `dev-2`",
     ):
         assert words in below, words
     assert "No run has been made on a set of 120 cases." in page
+
+
+@pytest.mark.parametrize(
+    ("missed_by_old", "missed_by_new", "failed_old", "better", "planned", "added"),
+    [
+        # Only the added kinds show it, and then the first planned: the verdict is
+        # the same, and the parts say which it rests on.
+        (range(43, 50), (), (), True, (0, 0), (7, 0)),
+        (range(1, 8), (), (), True, (7, 0), (0, 0)),
+        # Enough in one part by itself, and not in all 68.
+        (range(43, 48), (1,), (), False, (0, 1), (5, 0)),
+        # A failed call of version 2 counts as right for it, in its part too.
+        (range(43, 50), (), (43, 44, 45), False, (0, 0), (4, 0)),
+    ],
+)
+def test_the_two_parts_are_told_and_decide_nothing(
+    missed_by_old: Any,
+    missed_by_new: Any,
+    failed_old: Any,
+    better: bool,
+    planned: tuple[int, int],
+    added: tuple[int, int],
+) -> None:
+    """protects=the comparison is told for the 42 cases first planned and for the 26
+    added, each by its own kinds, and the verdict is of all 68 alone;
+    fails_when=a part decides, a case is counted in the other part or in none, or a
+    failed call speaks for the later version in a part;
+    no_claim=the classes are made here.
+    """
+    cases = [
+        {**case, "id": f"compare-2-{at:03d}", "twin": case["id"]}
+        for at, case in enumerate(measured_cases()[:68], 1)
+    ]
+    told = comparison_of_run(
+        cases,
+        new_run="measured",
+        new={
+            case["twin"]: MISSED if at in missed_by_new else RIGHT
+            for at, case in enumerate(cases, 1)
+        },
+        old={
+            case["id"]: MISSED if at in missed_by_old else RIGHT
+            for at, case in enumerate(cases, 1)
+        },
+        old_failed=[f"compare-2-{at:03d}" for at in failed_old],
+    )
+    assert told["better"] is better
+    assert (told["first_planned"]["cases"], told["added"]["cases"]) == (42, 26)
+    for name, counts in (("first_planned", planned), ("added", added)):
+        assert (told[name]["only_new"], told[name]["only_old"]) == counts, name
+        assert "better" not in told[name]
+    for count in ("both", "only_new", "only_old", "neither", "failed_old"):
+        assert told["all"][count] == (
+            told["first_planned"][count] + told["added"][count]
+        ), count
+    verdicts = [text for text in comparison_lines(told) if "later version is" in text]
+    assert len(verdicts) == 1

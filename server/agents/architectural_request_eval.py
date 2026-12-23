@@ -106,7 +106,6 @@ from agents.architectural_request_grading_2 import (
     MARKS_IN_WORDS,
     Graded2,
     Score2,
-    compare,
     compared_with,
     count_faults_2,
     grade_case_2,
@@ -140,7 +139,7 @@ from agents.architectural_request_record import (
     append_tuning_opened,
     classes_text,
     comparison_lines,
-    comparison_of,
+    comparison_of_run,
     dev_set_of,
     is_second,
     last_completed_dev_run,
@@ -980,15 +979,13 @@ def run_eval(
         if opening is not None and set_name == COMPARE_SET and stopped is None:
             with_run = measurement_of(lines, TEST_SET_2)
             assert with_run is not None
-            comparison = comparison_of(
-                *compare(
-                    cases,
-                    new=classes_of_test_2(lines),
-                    old=classes,
-                    new_failed=failed_calls_of_test_2(lines),
-                    old_failed=failed_calls,
-                ),
+            comparison = comparison_of_run(
+                cases,
                 new_run=str(with_run["run"]),
+                new=classes_of_test_2(lines),
+                old=classes,
+                new_failed=failed_calls_of_test_2(lines),
+                old_failed=failed_calls,
             )
             for said in comparison_lines(comparison):
                 write(said)

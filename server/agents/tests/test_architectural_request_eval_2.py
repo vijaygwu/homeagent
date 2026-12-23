@@ -253,6 +253,11 @@ def test_the_sets_from_dev_2_to_the_comparison(
     assert last["comparison"]["with"] == closing["run"]
     assert last["comparison"]["better"] is True
     assert last["comparison"]["without_elevations"]["cases"] == 63
+    for name, counts in (("first_planned", (42, 7, 1)), ("added", (26, 0, 0))):
+        part = last["comparison"][name]
+        assert (part["cases"], part["only_new"], part["only_old"]) == counts, name
+    assert "of the cases first planned alone" in ran.output
+    assert "of the cases added on 2026-12-23 alone" in ran.output
     assert json.loads(api.bodies[-1])["system"][0]["text"] == INSTRUCTIONS_V2
     refused = run(made, "compare-2", **V2)
     assert "compare-2 is spent" in refused.output
