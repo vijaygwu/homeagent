@@ -47,47 +47,109 @@ export function needsALook(page: PdfPage): boolean {
 
 // --- Lines that repeat -----------------------------------------------------------
 
-/** A line that stands on many pages, and is the same but for its digits. */
+/** A line that stands on many pages: the same on each, or the same but for one
+ * number that goes up with the pages. */
 export type Repeated = {
-  /** What its lines have in common. A person is never shown it: each line is
-   * shown as it stands. */
+  /** Names it among the others. A person is never shown it: each line is shown
+   * as it stands. */
   name: string;
   lines: { page: number; text: string }[];
-  /** Whether every one of them is the same. */
+  /** The pages it stands on, each once: a title can be in a header and in a
+   * footer. */
+  pages: number[];
+  /** Whether every one of its lines is the same. If not, their number goes up
+   * with the pages. */
   isSame: boolean;
 };
 
-function nameOf(line: string): string {
-  return line
-    .trim()
-    .split(/\s+/)
-    .join(" ")
-    .replace(/[0-9]+/g, "#");
+/** The server looks at no more numbers of a line. */
+const MOST_NUMBERS = 10;
+
+/** What a line can be on other pages, as the server has it (`_same_as` in
+ * `server/pdfreading/report.py`): the same but for one number that is as far
+ * ahead of the page there, for each of its numbers, or the same. */
+function kindsOf(text: string, page: number): { key: string; name: string }[] {
+  const words = text.trim().split(/\s+/).join(" ");
+  const numbers = [...words.matchAll(/[0-9]+/g)];
+  const counting = numbers.length > MOST_NUMBERS ? [] : numbers;
+  return [
+    ...counting.map((found) => {
+      const after = found.index + found[0].length;
+      const name = `${words.slice(0, found.index)}#${words.slice(after)}`;
+      return { key: `${Number(found[0]) - page} ${name}`, name };
+    }),
+    { key: `= ${words}`, name: words },
+  ];
+}
+
+type Grouped = {
+  groups: Repeated[];
+  /** The group of each line that repeats, by its page and its place there. */
+  nameAt: ReadonlyMap<string, string>;
+};
+const grouped = new WeakMap<Pdf, Grouped>();
+
+/** Each line that repeats is of the kind that stands on the most pages. */
+function groupsOf(pdf: Pdf): Grouped {
+  const known = grouped.get(pdf);
+  if (known !== undefined) {
+    return known;
+  }
+  const lines = pdf.pages.flatMap(({ page, lines: all }) =>
+    all.flatMap(({ text, repeated }, at) =>
+      repeated ? [{ page, at, text, kinds: kindsOf(text, page) }] : [],
+    ),
+  );
+  const pagesOf = new Map<string, Set<number>>();
+  for (const { page, kinds } of lines) {
+    for (const { key } of kinds) {
+      const on = pagesOf.get(key) ?? new Set();
+      pagesOf.set(key, on.add(page));
+    }
+  }
+  const on = (key: string) => pagesOf.get(key)?.size ?? 0;
+  const byKey = new Map<string, Repeated>();
+  const names = new Set<string>();
+  const nameAt = new Map<string, string>();
+  for (const { page, at, text, kinds } of lines) {
+    const kind = kinds.reduce((most, one) =>
+      on(one.key) > on(most.key) ? one : most,
+    );
+    let group = byKey.get(kind.key);
+    if (group === undefined) {
+      let { name } = kind;
+      while (names.has(name)) {
+        name += "'";
+      }
+      names.add(name);
+      group = { name, lines: [], pages: [], isSame: true };
+      byKey.set(kind.key, group);
+    }
+    group.isSame &&= (group.lines[0]?.text ?? text) === text;
+    group.lines.push({ page, text });
+    if (group.pages.at(-1) !== page) {
+      group.pages.push(page);
+    }
+    nameAt.set(`${page} ${at + 1}`, group.name);
+  }
+  const made = { groups: [...byKey.values()], nameAt };
+  grouped.set(pdf, made);
+  return made;
 }
 
 export function repeatedLines(pdf: Pdf): Repeated[] {
-  const found = new Map<string, Repeated["lines"]>();
-  for (const { page, lines } of pdf.pages) {
-    for (const { text, repeated } of lines) {
-      if (repeated) {
-        const name = nameOf(text);
-        found.set(name, [...(found.get(name) ?? []), { page, text }]);
-      }
-    }
-  }
-  return [...found].map(([name, lines]) => ({
-    name,
-    lines,
-    isSame: new Set(lines.map(({ text }) => text)).size === 1,
-  }));
+  return groupsOf(pdf).groups;
 }
 
-/** Whether a line is not in the text as the person has it now. */
+/** Whether a line, by its place on its page from 1, is not in the text as the
+ * person has it now. */
 export function isLeftOut(
-  line: PdfPage["lines"][number],
-  staying: readonly string[],
+  { pdf, staying }: Pick<PdfReading, "pdf" | "staying">,
+  page: number,
+  place: number,
 ): boolean {
-  return line.repeated && !staying.includes(nameOf(line.text));
+  const name = groupsOf(pdf).nameAt.get(`${page} ${place}`);
+  return name !== undefined && !staying.includes(name);
 }
 
 // --- The text --------------------------------------------------------------------
@@ -98,7 +160,8 @@ export type Made = { text: string; pages: number[] };
 type Row = { page: number; place: number; text: string; repeated: boolean };
 
 /** The text as the person has it now. */
-export function textOfReading({ pdf, staying, words }: PdfReading): Made {
+export function textOfReading(reading: PdfReading): Made {
+  const { pdf, words } = reading;
   const rows: Row[] = pdf.pages.flatMap(({ page, lines }) =>
     lines
       .map(({ text, repeated }, at) => ({
@@ -107,7 +170,7 @@ export function textOfReading({ pdf, staying, words }: PdfReading): Made {
         text,
         repeated,
       }))
-      .filter((row) => !isLeftOut(row, staying)),
+      .filter((row) => !isLeftOut(reading, row.page, row.place)),
   );
   const at = new Map(
     rows.map((row, place) => [`${row.page} ${row.place}`, place]),
@@ -232,6 +295,8 @@ const DOUBTS: Record<PdfDoubt, (pages: string, one: boolean) => string> = {
     `${pages} ${one ? "is a picture" : "are pictures"} with text added by a scanner's software. Letters and numbers can be wrong. Compare every amount and number of days.`,
   columns_or_table: (pages, one) =>
     `${pages} ${one ? "seems" : "seem"} to hold columns or a table. ${one ? "Its" : "Their"} words may be in the wrong order.`,
+  drawn_later: (pages, one) =>
+    `${pages} ${one ? "has" : "have"} words that were put in after the rest of their line, as into a form. They can stand below it, or at the end of the page. Look where they belong.`,
   not_read_parts: (pages, one) =>
     `${pages} ${one ? "has" : "have"} notes or filled-in fields that are not in this text.`,
   signs_not_read: (pages, one) =>

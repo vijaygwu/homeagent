@@ -941,6 +941,56 @@ def test_a_line_under_an_unfinished_one_is_asked_about(above: str, line: str) ->
 
 
 @pytest.mark.parametrize(
+    "between",
+    ["", "\n", "7", "- 7 -\n", "\nPage 7 of 40\n"],
+    ids=["empty", "two", "number", "dashes", "of"],
+)
+def test_a_line_is_asked_about_past_a_pages_end(between: str) -> None:
+    """protects="must answer within" at the end of a page and "5 Business
+    Days" on the next, with empty lines or the page's number between: it is
+    asked about, and is the section it was until then;
+    fails_when=it is section 5 with no word;
+    no_claim=a header with words that stands between is not looked past.
+    """
+    above = "The Board must answer within"
+    text = text_of("4 Answers.", above, between, "5 Business Days of the notice.")
+    split = split_sections(text)
+    assert isinstance(split.question, Wrapped)
+    assert (split.question.above, numbers(split)) == (above, ["4", "5"])
+
+
+def test_a_rule_under_an_empty_line_asks_nothing_for_its_full_stop() -> None:
+    """protects=rules with no full stop and an empty line between them bring no
+    question each, however long they are;
+    fails_when=each does;
+    no_claim=a sentence that an empty line breaks behind an ordinary word is not
+    asked about.
+    """
+    split = split_sections(text_of("4 Answers.", LONG_LINE, "", "5 Lilies", "So."))
+    assert (numbers(split), split.question) == (["4", "5"], None)
+
+
+def test_every_line_that_waits_is_given_with_the_first() -> None:
+    """protects=a person can say of all the lines at once that each begins a
+    section, and sees each before: they are given together, and those answers
+    leave no question and the same sections;
+    fails_when=one is missing, so that it is asked about after the press, or
+    one that was answered is among them;
+    no_claim=nothing beyond this.
+    """
+    lines = [f"{one} Rule for each boat on the" for one in range(1, 30)]
+    asked = split_sections(text_of(*lines))
+    assert [one.line for one in asked.wrapped] == list(range(2, 30))
+    assert asked.question == asked.wrapped[0]
+    answers = dict.fromkeys(range(2, 30), True)
+    whole = split_sections(text_of(*lines), answers=Answers(wrapped=answers))
+    assert (whole.question, whole.wrapped) == (None, ())
+    assert whole.sections == asked.sections
+    left = split_sections(text_of(*lines), answers=Answers(wrapped={2: False}))
+    assert 2 not in [one.line for one in left.wrapped]
+
+
+@pytest.mark.parametrize(
     "above",
     [
         "It is sent.",

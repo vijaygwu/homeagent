@@ -294,3 +294,33 @@ def test_the_schema_names_why_a_text_stands_outside() -> None:
     assert get_args(OutsideOut.model_fields["reason"].annotation) == (
         *(BEFORE, ARTICLE, CONTENTS),
     )
+
+
+def test_a_question_brings_all_the_lines_that_wait_for_its_answer(
+    world: World,
+) -> None:
+    """protects=the page can show each line that waits before one press answers
+    them all, and that answer leaves no question;
+    fails_when=a line that waits is not in the answer, or the asked one is in it
+    twice;
+    no_claim=nothing beyond this.
+    """
+    client = world.client("admin")
+    path = f"/api/associations/{world.association_id}/document-sections"
+    given = {
+        "text": "1 Each boat on the\n2 Ducks on the\n3 Lamps on the\n4 Hats",
+        "amends_document_id": None,
+    }
+    question = client.post(path, given).json()["question"]
+    assert (question["kind"], question["line"], question["above"]) == (
+        *("wrapped", 2),
+        "1 Each boat on the",
+    )
+    assert [(one["line"], one["heading"]) for one in question["rest"]] == [
+        (3, "Lamps on the"),
+        (4, "Hats"),
+    ]
+    given["wrapped"] = [{"line": line, "begins": True} for line in (2, 3, 4)]
+    answered = client.post(path, given).json()
+    assert answered["question"] is None
+    assert [one["number"] for one in answered["sections"]] == ["1", "2", "3", "4"]

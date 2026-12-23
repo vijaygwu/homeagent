@@ -256,6 +256,56 @@ test("the pages to look at stay above the box until the text is split", async ()
   expect(screen.queryByText("Page 3 gave little: 25 letters.")).toBeNull();
 });
 
+// protects=what was said of a PDF's pages is not said of another text that is pasted in the place of the PDF's;
+// fails_when=it stays above that text, or goes where only a part is pasted in, as what was missing is, or the same text is pasted back;
+// no_claim=a text that is typed anew by hand keeps it until it is split.
+test("another text in the box takes the pages to look at away", async () => {
+  show();
+  await openForm();
+  choose();
+  await userEvent.click(await screen.findByLabelText(LOOKED));
+  await press("Use this text");
+  const named = () => screen.queryByText("Page 3 gave little: 25 letters.");
+  const whole = textBox().value;
+  const paste = (text: string) =>
+    fireEvent.paste(textBox(), { clipboardData: { getData: () => text } });
+  textBox().setSelectionRange(3, 3);
+  paste("What was missing.");
+  expect(named()).not.toBeNull();
+  fireEvent.change(textBox(), { target: { value: "" } });
+  paste(whole);
+  expect(named()).not.toBeNull();
+  paste("1. Lamps\nAnother text.");
+  expect(named()).toBeNull();
+});
+
+// protects=every reading says what no text can hold: an amount that is a small picture, or is drawn as lines, has no mark of its own;
+// fails_when=a page that reads well says nothing of it;
+// no_claim=no page is named for it.
+test("each reading says that a picture's words are not in the text", async () => {
+  show();
+  await openForm();
+  choose();
+  expect((await screen.findByText(/^3 pages were read/)).textContent).toContain(
+    "Words that are a picture or are drawn as lines are not in this text.",
+  );
+});
+
+// protects=after a reading was stopped the server can still be at it, and the next try says so;
+// fails_when=the person is told of another PDF alone, and knows of none;
+// no_claim=how long it takes.
+test("a try after a stopped reading says why the reader is busy", async () => {
+  show({
+    [`POST ${PDF_PATH}`]: () =>
+      json(503, { detail: "pdf_reader_busy", number: null }),
+  });
+  await openForm();
+  choose();
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "If you stopped a reading, the server can take half a minute to end it.",
+  );
+});
+
 // protects=what was read of one PDF, and what the person said of it, stays while another is read, and is replaced only by one that was read; and the keyboard goes to what came of it;
 // fails_when=a second file that is refused leaves nothing, or an answer comes in silence;
 // no_claim=what a screen reader says of it was not heard.
@@ -375,6 +425,49 @@ test("a line that may go on from the one above is asked about", async () => {
     expect(asked).toEqual([[], [{ line: 3, begins: false }]]),
   );
   await screen.findByRole("button", { name: "Answer the questions again" });
+});
+
+// protects=one press answers every line that waits for the same question, and each of them is shown, with the line above it, before the press;
+// fails_when=a line is answered that was not shown, the press stands above one, or an answer is sent that nobody pressed;
+// no_claim=which lines wait is the server's.
+test("one press says that each of the rest begins a section", async () => {
+  const asked: unknown[] = [];
+  const line = (at: number) => ({
+    number: `${at}`,
+    line: at,
+    heading: `Rule ${at}`,
+    above: `Each boat on the ${at}`,
+  });
+  show({
+    [`POST ${SPLIT_PATH}`]: async (request) => {
+      asked.push(((await request.json()) as { wrapped: unknown }).wrapped);
+      const question =
+        asked.length > 1
+          ? null
+          : { kind: "wrapped", ...line(2), rest: [line(3), line(4)] };
+      return json(200, { ...TITLED.split, question });
+    },
+  });
+  await toSections();
+  const each = await screen.findByRole("button", {
+    name: "Each of the rest begins a section, this one too",
+  });
+  expect(asked).toEqual([[]]);
+  for (const words of [
+    'Line 3 begins with 3: "Rule 3". Above it: "Each boat on the 3"',
+    'Line 4 begins with 4: "Rule 4". Above it: "Each boat on the 4"',
+  ]) {
+    expect(
+      screen.getByText(words).compareDocumentPosition(each) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  }
+  await userEvent.click(each);
+  await waitFor(() =>
+    expect(asked[1]).toEqual(
+      [2, 3, 4].map((at) => ({ line: at, begins: true })),
+    ),
+  );
 });
 
 // protects=each refusal says why in plain words, and what the person can do;

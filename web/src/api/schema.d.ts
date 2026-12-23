@@ -11408,7 +11408,7 @@ export interface components {
         /** PdfPageOut */
         PdfPageOut: {
             /** Doubts */
-            doubts: ("picture_text" | "columns_or_table" | "not_read_parts" | "signs_not_read" | "raised_number" | "may_be_missing")[];
+            doubts: ("picture_text" | "columns_or_table" | "drawn_later" | "not_read_parts" | "signs_not_read" | "raised_number" | "may_be_missing")[];
             /** Has Picture */
             has_picture: boolean;
             /** Lines */
@@ -16505,6 +16505,17 @@ export interface components {
             /** Line */
             line: number;
         };
+        /** WrappedLineOut */
+        WrappedLineOut: {
+            /** Above */
+            above: string;
+            /** Heading */
+            heading: string;
+            /** Line */
+            line: number;
+            /** Number */
+            number: string;
+        };
         /** WrappedQuestionOut */
         WrappedQuestionOut: {
             /** Above */
@@ -16520,6 +16531,8 @@ export interface components {
             line: number;
             /** Number */
             number: string;
+            /** Rest */
+            rest: components["schemas"]["WrappedLineOut"][];
         };
     };
     responses: never;

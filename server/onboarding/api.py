@@ -29,7 +29,6 @@ from onboarding.splitting import (
     Answers,
     Contents,
     Split,
-    Twice,
     Wrapped,
     named_sections,
     split_sections,
@@ -187,13 +186,19 @@ class TwiceQuestionOut(Schema):
     later_heading: str
 
 
-class WrappedQuestionOut(Schema):
-    kind: Literal["wrapped"]
+class WrappedLineOut(Schema):
     number: str
     line: int
     heading: str
     # The line above it, which ends no sentence.
     above: str
+
+
+class WrappedQuestionOut(WrappedLineOut):
+    kind: Literal["wrapped"]
+    # The later lines that wait for the same answer, if each before them begins
+    # a section. A person can say that of all of them at once.
+    rest: list[WrappedLineOut]
 
 
 class SplitOut(Schema):
@@ -326,9 +331,17 @@ def _amends_out(number: str, body: str, document: DocumentRead) -> dict[str, Any
     }
 
 
-def _question_out(
-    question: Twice | Wrapped | Contents | None,
-) -> dict[str, Any] | None:
+def _wrapped_out(line: Wrapped) -> dict[str, Any]:
+    return {
+        "number": line.number,
+        "line": line.line,
+        "heading": line.heading,
+        "above": line.above,
+    }
+
+
+def _question_out(split: Split) -> dict[str, Any] | None:
+    question = split.question
     if question is None:
         return None
     if isinstance(question, Contents):
@@ -336,10 +349,8 @@ def _question_out(
     if isinstance(question, Wrapped):
         return {
             "kind": "wrapped",
-            "number": question.number,
-            "line": question.line,
-            "heading": question.heading,
-            "above": question.above,
+            **_wrapped_out(question),
+            "rest": [_wrapped_out(one) for one in split.wrapped if one != question],
         }
     return {
         "kind": "twice",
@@ -386,7 +397,7 @@ def _split_out(split: Split, amended: DocumentRead | None) -> dict[str, Any]:
             }
             for one in split.outside
         ],
-        "question": _question_out(split.question),
+        "question": _question_out(split),
     }
 
 

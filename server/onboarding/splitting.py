@@ -124,6 +124,9 @@ class Split:
     outside: tuple[Outside, ...]
     question: Twice | Wrapped | Contents | None
     begins_again: bool
+    # Every line that waits for the same answer as a `Wrapped` question, that
+    # one among them, as long as each begins a section.
+    wrapped: tuple[Wrapped, ...] = ()
 
 
 # --- The lines -----------------------------------------------------------------------
@@ -412,6 +415,7 @@ class _Walk:
     taken: dict[int, _Taken]
     refused: list[int]
     question: Twice | Wrapped | None
+    wrapped: tuple[Wrapped, ...]
 
 
 def _items(starts: Mapping[int, _Start]) -> set[int]:
@@ -478,6 +482,18 @@ _GOES_ON = re.compile(
 _SHORT_LINE = 40
 
 
+# "7", "- 7 -", "Page 7", "Page 7 of 40".
+_PAGE_NUMBER = re.compile(
+    r"(?:page\s+)?[-\u2013\u2014]?\s*[0-9]{1,4}\s*[-\u2013\u2014]?(?:\s*of\s+[0-9]{1,4})?",
+    re.IGNORECASE,
+)
+
+
+def _is_between(line: str) -> bool:
+    """Whether a line is empty or is a page's number and nothing else."""
+    return not line or (len(line) <= 30 and _PAGE_NUMBER.fullmatch(line) is not None)
+
+
 def _unfinished_above(
     place: int,
     rows: Sequence[str],
@@ -489,13 +505,21 @@ def _unfinished_above(
     no title. A number written as a section's, "4.2", "Section 5" or "5.", is
     asked about only where the line above ends as no text does, as with
     "within": rules are often written with no full stop at their end. And so
-    is any number under a short line."""
-    above = rows[place - 1].strip() if place else ""
-    if not above or place - 1 in articles or _ended_a_sentence(above):
+    is any number under a short line, or under an empty one.
+
+    Empty lines, and a page's number between two pages of a PDF, are looked
+    past."""
+    at = place - 1
+    while at >= 0 and _is_between(rows[at].strip()):
+        at -= 1
+    above = rows[at].strip() if at >= 0 else ""
+    if not above or at in articles or _ended_a_sentence(above):
         return None
     if _GOES_ON.search(above[-20:]) is not None:
         return above
-    start, begun = starts[place], starts.get(place - 1)
+    if at < place - 1:
+        return None
+    start, begun = starts[place], starts.get(at)
     if start.is_worded or start.has_stop or len(above) < _SHORT_LINE:
         return None
     text = above if begun is None else begun.rest
@@ -517,6 +541,7 @@ def _walk(
     taken: dict[int, _Taken] = {}
     refused: list[int] = []
     question: Twice | Wrapped | None = None
+    wrapped: list[Wrapped] = []
     last: _Start | None = None
     # The last number that was refused, while nothing was taken since.
     passed: _Start | None = None
@@ -612,16 +637,18 @@ def _walk(
                 if begins is False:
                     refused.append(place)
                     continue
-                if begins is None and question is None:
-                    question = Wrapped(
+                if begins is None:
+                    waiting = Wrapped(
                         _dotted(start.number),
                         start.line,
                         start.heading,
                         above,
                     )
+                    wrapped.append(waiting)
+                    question = question or waiting
         taken[place] = _Taken(start, missing)
         last, passed = start, None
-    return _Walk(taken, refused, question)
+    return _Walk(taken, refused, question, tuple(wrapped))
 
 
 def _begins_later(
@@ -791,7 +818,7 @@ def split_sections(
                 ),
             )
         )
-    return Split(tuple(sections), tuple(outside), question, begins_again)
+    return Split(tuple(sections), tuple(outside), question, begins_again, walk.wrapped)
 
 
 # --- What an amendment's text says it replaces ---------------------------------------

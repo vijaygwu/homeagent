@@ -83,6 +83,44 @@ test("repeated lines are left out, and stay where a person says so", () => {
   );
 });
 
+// protects=what is said of the lines that repeat is true of them: the same line with another number is another line unless its number goes up with the pages, and a page counts once;
+// fails_when="Limit 3 boats" and "Limit 5 boats" are one, said to go up with the pages; a title in the header and in the footer stands on 12 of 6 pages; or a line that is kept keeps another;
+// no_claim=which lines repeat is the server's to say.
+test("lines are grouped as the server found them", () => {
+  const six = [1, 2, 3, 4, 5, 6];
+  const rules = pdf(
+    six.map((at) =>
+      page(at, [
+        again("Pond Rules"),
+        again(at % 2 ? "Limit 3 boats" : "Limit 5 boats"),
+        `Words ${at}`,
+        again(`Page ${at} of 6`),
+        again(`Sheet ${at + 4}`),
+        again("Pond Rules"),
+      ]),
+    ),
+  );
+  expect(
+    repeatedLines(rules).map(({ lines, pages, isSame }) => [
+      lines[0]?.text,
+      isSame,
+      lines.length,
+      pages,
+    ]),
+  ).toEqual([
+    ["Pond Rules", true, 12, six],
+    ["Limit 3 boats", true, 3, [1, 3, 5]],
+    ["Page 1 of 6", false, 6, six],
+    ["Sheet 5", false, 6, six],
+    ["Limit 5 boats", true, 3, [2, 4, 6]],
+  ]);
+  const name = repeatedLines(rules)[1]?.name ?? "";
+  const { text } = textOfReading({ ...begunWith(rules), staying: [name] });
+  expect(text.split("\n").filter((one) => one.startsWith("Limit"))).toEqual(
+    Array(3).fill("Limit 3 boats"),
+  );
+});
+
 // protects=a broken word is written as the document writes it, or as a person says, with the sign that follows it, over the end of a page too, and no other sign is changed;
 // fails_when=a word is put together on a guess, a letter goes or comes twice, or a header stands in the middle of a word;
 // no_claim=which way is right is the server's to suggest and the person's to say.
@@ -174,12 +212,13 @@ test("each page to look at is named with why", () => {
           doubts: ["signs_not_read", "raised_number", "may_be_missing"],
           raised: [2],
         }),
+        page(10, ["ok"], { doubts: ["drawn_later"] }),
       ],
       { repaired: true, attachments: true },
     ),
   );
   expect(said).toEqual([
-    "This file is damaged. 9 pages were found. Check that the PDF has as many.",
+    "This file is damaged. 10 pages were found. Check that the PDF has as many.",
     "Page 4 could not be read.",
     "Page 2 gave no text.",
     "Page 3 gave no text and holds a picture.",
@@ -188,6 +227,7 @@ test("each page to look at is named with why", () => {
     "Page 5 gave letters that make no words.",
     "Pages 6 and 7 are pictures with text added by a scanner's software. Letters and numbers can be wrong. Compare every amount and number of days.",
     "Page 6 seems to hold columns or a table. Its words may be in the wrong order.",
+    "Page 10 has words that were put in after the rest of their line, as into a form. They can stand below it, or at the end of the page. Look where they belong.",
     "Page 7 has notes or filled-in fields that are not in this text.",
     "Page 9 holds signs that could not be read. Each is shown as \uFFFD. One can stand for a number.",
     "Page 9 has a small raised number, as of a note, right behind another number. A space was put between the two.",

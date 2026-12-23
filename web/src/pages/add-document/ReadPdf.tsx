@@ -68,20 +68,14 @@ function Opens({
 
 /** A page's text as it was read, with a word beside each line that does not
  * go into the box. */
-function PageText({
-  page,
-  staying,
-}: {
-  page: PdfPage;
-  staying: readonly string[];
-}) {
+function PageText({ page, reading }: { page: PdfPage; reading: PdfReading }) {
   return (
     <div className="add-document-text">
       {page.lines.map((line, at) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a page's lines never change, and two can be the same
         <Fragment key={at}>
           {line.text}
-          {isLeftOut(line, staying) && (
+          {isLeftOut(reading, page.page, at + 1) && (
             <>
               {" "}
               <span className="add-document-left-out">{LEFT_OUT}</span>
@@ -96,17 +90,17 @@ function PageText({
 
 function Pages({
   pages,
-  staying,
+  reading,
 }: {
   pages: readonly PdfPage[];
-  staying: readonly string[];
+  reading: PdfReading;
 }) {
   return pages.map((page) => (
     <Opens
       key={page.page}
       title={`Page ${page.page}: ${lettersWords(lettersOf(page))}`}
     >
-      {() => <PageText page={page} staying={staying} />}
+      {() => <PageText page={page} reading={reading} />}
     </Opens>
   ));
 }
@@ -116,7 +110,7 @@ const MOST_LINES_SHOWN = 20;
 
 /** Every line that is proposed to be left out, as it stands. */
 function RepeatedLines({ one, pages }: { one: Repeated; pages: number }) {
-  const on = one.lines.map(({ page }) => page);
+  const on = one.pages;
   if (one.isSame) {
     return (
       <p className="add-document-line">
@@ -127,8 +121,9 @@ function RepeatedLines({ one, pages }: { one: Repeated; pages: number }) {
   }
   const lines = () => (
     <ul className="add-document-lines">
-      {one.lines.map(({ page, text }) => (
-        <li key={`${page} ${text}`}>{`Page ${page}: "${text.trim()}"`}</li>
+      {one.lines.map(({ page, text }, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the lines never change, and two of one page can be the same
+        <li key={at}>{`Page ${page}: "${text.trim()}"`}</li>
       ))}
     </ul>
   );
@@ -245,10 +240,10 @@ export function ReadPdf({
           ))}
         </div>
       )}
-      <Pages pages={doubtful} staying={staying} />
+      <Pages pages={doubtful} reading={reading} />
       {others.length > 0 && (
         <Opens title={otherPages(others.length, doubtful.length === 0)}>
-          {() => <Pages pages={others} staying={staying} />}
+          {() => <Pages pages={others} reading={reading} />}
         </Opens>
       )}
       {pdf.pages.length < 3 && <p className="add-document-note">{FEW_PAGES}</p>}

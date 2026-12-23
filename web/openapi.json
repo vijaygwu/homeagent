@@ -18079,6 +18079,7 @@
               "enum": [
                 "picture_text",
                 "columns_or_table",
+                "drawn_later",
                 "not_read_parts",
                 "signs_not_read",
                 "raised_number",
@@ -31951,6 +31952,34 @@
         "title": "WrappedAnswerIn",
         "type": "object"
       },
+      "WrappedLineOut": {
+        "properties": {
+          "above": {
+            "title": "Above",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "line",
+          "heading",
+          "above"
+        ],
+        "title": "WrappedLineOut",
+        "type": "object"
+      },
       "WrappedQuestionOut": {
         "properties": {
           "above": {
@@ -31973,14 +32002,22 @@
           "number": {
             "title": "Number",
             "type": "string"
+          },
+          "rest": {
+            "items": {
+              "$ref": "#/components/schemas/WrappedLineOut"
+            },
+            "title": "Rest",
+            "type": "array"
           }
         },
         "required": [
-          "kind",
           "number",
           "line",
           "heading",
-          "above"
+          "above",
+          "kind",
+          "rest"
         ],
         "title": "WrappedQuestionOut",
         "type": "object"

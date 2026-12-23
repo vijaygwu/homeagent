@@ -38,6 +38,15 @@ export function wrappedQuestion(
 ): string {
   return `Line ${question.line} begins with ${question.number}: "${question.heading}". The line above it ends no sentence: "${question.above}". Does section ${question.number} begin here?`;
 }
+/** The later lines that wait for the same answer, above the one press for them
+ * all. */
+export const THE_REST = "The same is asked of each of these lines:";
+export function restWords(
+  line: Extract<SplitQuestion, { kind: "wrapped" }>["rest"][number],
+): string {
+  return `Line ${line.line} begins with ${line.number}: "${line.heading}". Above it: "${line.above}"`;
+}
+export const EACH_BEGINS = "Each of the rest begins a section, this one too";
 export const IT_BEGINS_HERE = "Yes, the section begins here";
 export const IT_GOES_ON = "No, it goes on from the line above";
 
@@ -281,7 +290,7 @@ export const PDF_NOT_KEPT =
 
 /** Stands on every reading. */
 export function pagesRead(pages: number): string {
-  return `${pages === 1 ? "1 page was" : `${pages} pages were`} read. Compare this number with your PDF. Words that are struck out, or hidden in the PDF, as in white or beside the page, are read like any other and are in this text. Check a marked-up document by eye.`;
+  return `${pages === 1 ? "1 page was" : `${pages} pages were`} read. Compare this number with your PDF. Words that are struck out, or hidden in the PDF, as in white or beside the page, are read like any other and are in this text. Words that are a picture or are drawn as lines are not in this text. Check a marked-up document by eye.`;
 }
 export const LOOKED =
   "I looked at these pages in the PDF. What is missing I will type in, or it is not needed.";
@@ -360,7 +369,8 @@ const PDF_REFUSED: Record<string, string> = {
     "This PDF took too long to read, so nothing of it is shown. Paste its text below.",
   pdf_too_slow_to_arrive:
     "This PDF took too long to arrive, so nothing of it was read. Try again, or paste its text below.",
-  pdf_reader_busy: "Another PDF is being read. Try again in a moment.",
+  pdf_reader_busy:
+    "Another PDF is being read. Try again in a moment. If you stopped a reading, the server can take half a minute to end it.",
   pdf_reader_failed:
     "This PDF could not be read, so nothing of it is shown. Paste its text below.",
   pdf_reader_unavailable:

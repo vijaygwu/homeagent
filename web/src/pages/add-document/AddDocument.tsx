@@ -85,6 +85,7 @@ import {
   CONTENTS_QUESTION,
   DRAFT_KEPT,
   documentProblemWords,
+  EACH_BEGINS,
   EARLIER_STAYS,
   FOR_GOOD,
   IT_BEGINS_HERE,
@@ -106,12 +107,14 @@ import {
   READING_PDF,
   READING_STOPPED,
   refusalWords,
+  restWords,
   SAVE,
   SHOW_SECTIONS,
   SPLIT_AGAIN,
   SPLITTING_LOSES,
   STOP_READING,
   savedAs,
+  THE_REST,
   THE_REST_ARE_PART,
   TYPE_IN,
   titlesLeft,
@@ -123,6 +126,8 @@ import {
 } from "./words";
 
 type Item = components["schemas"]["DocumentItemOut"];
+/** The server takes so many answers of a kind, and a document so many sections. */
+const MOST_ANSWERS = 200;
 const NOTHING_ANSWERED: Answers = { contents: null, twice: [], wrapped: [] };
 
 type Props = {
@@ -758,6 +763,20 @@ export function AddDocument({
             value={text}
             disabled={busy}
             onChange={(event) => put({ text: event.target.value })}
+            onPaste={(event) => {
+              // Another text in the place of the whole of this one: what was
+              // said of the PDF is not true of it.
+              const { selectionStart, selectionEnd, value } =
+                event.currentTarget;
+              if (
+                selectionStart === 0 &&
+                selectionEnd === value.length &&
+                clean(event.clipboardData.getData("text")) !==
+                  clean(source?.text ?? "")
+              ) {
+                put({ missing: [] });
+              }
+            }}
           />
         </label>
         <p className="add-document-note">{LEAVE_OUT_CONTENTS}</p>
@@ -957,6 +976,16 @@ export function AddDocument({
                 answers: twice(question.later_line),
               },
             ];
+    const rest = question.kind === "wrapped" ? (question.rest ?? []) : [];
+    const each: Answers = {
+      ...answers,
+      wrapped: [
+        ...(answers.wrapped ?? []),
+        ...(question.kind === "wrapped" ? [question, ...rest] : []).map(
+          ({ line }) => ({ line, begins: true }),
+        ),
+      ],
+    };
     return (
       <section className="add-document-question" aria-label="A question">
         <p className="add-document-line">
@@ -979,6 +1008,27 @@ export function AddDocument({
             </button>
           ))}
         </div>
+        {rest.length > 0 && (
+          <>
+            <p className="add-document-line">{THE_REST}</p>
+            <ul className="add-document-lines">
+              {rest.map((one) => (
+                <li key={one.line}>{restWords(one)}</li>
+              ))}
+            </ul>
+            {(each.wrapped ?? []).length <= MOST_ANSWERS && (
+              <div className="form-buttons">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void split(each)}
+                >
+                  {EACH_BEGINS}
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </section>
     );
   }
