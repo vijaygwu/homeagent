@@ -847,6 +847,41 @@ sys.exit(0 if len(assigned) == 1 and made is not None and len(operating) > 0 and
 # Inside the running app.
 $C exec -T prod-app sh -c '[ "$(id -u)" = 10001 ] && [ -z "${HA_DB_OWNER_PASSWORD:-}" ] && [ -z "${HA_STAFF_PASSWORD:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && python manage.py shell -c "from django.conf import settings; import sys; sys.exit(0 if \"owner\" not in settings.DATABASES and settings.DEBUG is False and settings.TESTING is False and settings.PHOTOGRAPH_UPLOADS is False else 1)" && python -m homeagent.probe --port 8080 --closed-port 8000 --host prod-app --origin https://prod-app'
 
+# The process that reads a PDF can lock itself in here, as the app's own user
+# (docs/specs/m5-2-a-pdf-that-holds-text.md): there is no reading without the
+# lock, so a page that is read says that it holds. This copy refuses every PDF
+# that is sent to it, which is asked further down.
+READS_LOCKED='
+import io
+
+from pdfreading.report import Reading
+from pdfreading.run import read_pdf
+
+drawn = b"BT /F1 11 Tf 72 700 Td (A made-up boat is green.) Tj ET"
+made = b"%PDF-1.7\n"
+places = []
+for number, one in enumerate(
+    (
+        b"<</Type/Catalog/Pages 2 0 R>>",
+        b"<</Type/Pages/Count 1/Kids[3 0 R]>>",
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+        b"<</Length %d>>stream\n%s\nendstream" % (len(drawn), drawn),
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ),
+    1,
+):
+    places.append(b"%010d 00000 n \n" % len(made))
+    made += b"%d 0 obj%s\nendobj\n" % (number, one)
+start = len(made)
+made += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(places)
+made += b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % start
+found = read_pdf(io.BytesIO(made), len(made))
+if not isinstance(found, Reading) or found.pages[0].lines[0].text != "A made-up boat is green.":
+    raise SystemExit(f"check_prod: FAILED: a PDF is not read behind the lock: {found}")
+print("check_prod: a made-up PDF was read by a process that locked itself in")
+'
+$C exec -T prod-app python manage.py shell -c "$READS_LOCKED"
+
 # A person signs in through a real browser.
 $C --profile e2e run --rm -e E2E_ASSOCIATIONS=51 prod-e2e
 
@@ -860,6 +895,9 @@ $C --profile e2e run --rm -e E2E_ASSOCIATIONS=51 prod-e2e
 # marker stands in no answer. The app is not given the staff password: the
 # release's container hands it over a pipe, so that it stands in no command
 # line and in no output.
+#
+# A PDF that is sent is refused in the same way, small or near the limit, and
+# leaves no audit entry (docs/specs/m5-2-a-pdf-that-holds-text.md, decision 3).
 REFUSED_UNREAD='
 import http.client
 import json
@@ -872,13 +910,13 @@ password = sys.stdin.read()
 cookies = {}
 
 
-def ask(method, path, body=None):
+def ask(method, path, body=None, kind="application/json"):
     connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=30)
     headers = {
         "Host": "prod-app",
         "Cookie": "; ".join(f"{name}={value}" for name, value in cookies.items()),
         "X-CSRFToken": cookies.get("csrftoken", ""),
-        "Content-Type": "application/json",
+        "Content-Type": kind,
     }
     try:
         connection.request(method, path, body=body, headers=headers)
@@ -939,6 +977,25 @@ for size in [100] + [1_000_000] * 10:
     hold(found == ["record_document", "document_entry_off", {}, None, ADMIN], "the newest audit entry is another")
     hold(marker.encode() not in page, "the audit log holds the text")
 print(f"check_prod: a small document got the 409; of ten of about 1 MB {refused} got the 409 and {dropped} a dropped connection; each left one audit entry with nothing of its text")
+
+status, answer = ask("GET", "/api/associations")
+hold(status == 200, f"the associations answered {status}")
+address = "/api/associations/" + json.loads(answer)["items"][0]["id"] + "/document-pdf"
+for size in (100, 19_000_000):
+    body = (b"%PDF-1.7\n" + marker.encode()).ljust(size)
+    try:
+        status, answer = ask("POST", address, body, "application/pdf")
+    except (ConnectionError, http.client.IncompleteRead) as exc:
+        hold(size > 100, f"the small PDF got no answer: {type(exc).__name__}")
+        said = "a dropped connection"
+    else:
+        hold(status == 403, f"a PDF was answered {status}, not 403")
+        hold(json.loads(answer) == {"detail": "document_entry_off"}, "a PDF got a 403 with another code")
+        said = "the 403"
+    entry, page = newest()
+    hold(entry["id"] in seen, "a PDF that was refused left an audit entry")
+    hold(marker.encode() not in page, "the audit log holds the PDF")
+    print(f"check_prod: a PDF of {size} bytes got {said} and left no audit entry")
 '
 $C run --rm --no-deps -T prod-release sh -c 'printf %s "$HA_STAFF_PASSWORD"' </dev/null | $C exec -T prod-app python -c "$REFUSED_UNREAD"
 

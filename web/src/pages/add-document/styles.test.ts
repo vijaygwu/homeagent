@@ -6,6 +6,7 @@ import listSource from "../Associations.tsx?raw";
 import pageSource from "../Documents.tsx?raw";
 import formSource from "./AddDocument.tsx?raw";
 import beginSource from "./BeginSection.tsx?raw";
+import readSource from "./ReadPdf.tsx?raw";
 import cardSource from "./SectionCard.tsx?raw";
 
 type FileSystem = { readFileSync(path: string, encoding: "utf8"): string };
@@ -25,6 +26,7 @@ const SOURCES = [
   pageSource,
   formSource,
   beginSource,
+  readSource,
   cardSource,
 ];
 

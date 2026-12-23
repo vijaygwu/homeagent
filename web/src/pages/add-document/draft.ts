@@ -12,6 +12,17 @@ import type { Amends, Split } from "../../api/onboarding";
  * section of its number, or that it is an addition. */
 export type Tick = "replaces" | "addition";
 
+/** What the page knows of one line of a piece's text. */
+export type Mark = {
+  /** The page of the PDF it came from, or null where that is not known. */
+  page: number | null;
+  /** Whether it looks like a title: "asked" until a person says what it is,
+   * and "part" once they said that it is part of the text. Null for every
+   * other line. */
+  title: "asked" | "part" | null;
+};
+const NO_MARK: Mark = { page: null, title: null };
+
 export type DraftSection = {
   is: "section";
   /** The piece's own name in the page, which no other piece shares. */
@@ -33,9 +44,18 @@ export type DraftSection = {
   /** Whether a person wrote its number or its heading, so that the line it
    * was pasted with no longer has them. */
   written: boolean;
+  /** The page of the PDF it begins on, where that is known. */
+  page?: number | null;
+  /** One for each line of its text. */
+  marks?: readonly Mark[];
 };
 
-export type LooseText = { is: "loose"; id: number; text: string };
+export type LooseText = {
+  is: "loose";
+  id: number;
+  text: string;
+  marks?: readonly Mark[];
+};
 export type Piece = DraftSection | LooseText;
 
 /** The server's limits (server/documents/). */
@@ -78,6 +98,133 @@ function trimmed(text: string): string {
   return text.replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
 }
 
+// --- The lines of a piece ------------------------------------------------------
+//
+// What is known of a line goes where the line goes. A person's answer to what
+// looks like a title is of the line where it stands: a line that comes to
+// another section is asked about again.
+
+type Row = Mark & { text: string };
+
+function rowsOf(piece: Piece): Row[] {
+  const text = textOf(piece);
+  return text === ""
+    ? []
+    : text
+        .split("\n")
+        .map((line, at) => ({ ...NO_MARK, ...piece.marks?.[at], text: line }));
+}
+
+/** The rows without the empty lines at their ends, as a text and its marks. */
+function whole(rows: readonly Row[]): { text: string; marks: Mark[] } {
+  const full = rows.map(({ text }) => text.trim() !== "");
+  const kept = rows.slice(full.indexOf(true), full.lastIndexOf(true) + 1);
+  return {
+    text: trimmed(kept.map(({ text }) => text).join("\n")),
+    marks: kept.map(({ page, title }) => ({ page, title })),
+  };
+}
+
+/** Whether a line that comes into a section from outside it could be a title.
+ * The server looks at the lines of its own sections alone, and more closely;
+ * this errs towards asking. */
+function couldBeTitle(text: string): boolean {
+  const line = text.trim();
+  return (
+    CAPITAL.test(line) &&
+    lengthOf(line) <= HEADING_LINE &&
+    !/[.;:,!?]["'\u201d\u2019)\]]*$/.test(line)
+  );
+}
+
+/** Rows as they come into another section. */
+function movedRows(rows: readonly Row[], fromOutside: boolean): Row[] {
+  return rows.map((row) => ({
+    ...row,
+    title:
+      row.title !== null || (fromOutside && couldBeTitle(row.text))
+        ? "asked"
+        : null,
+  }));
+}
+
+/** The places, from 0, of a section's lines that wait for a person to say
+ * what they are. */
+export function titlesAsked(section: DraftSection): number[] {
+  return (section.marks ?? []).flatMap(({ title }, at) =>
+    title === "asked" ? [at] : [],
+  );
+}
+
+/** Whether a line is the last of its text, so that it can stand above the
+ * section that comes next. */
+export function endsTheText(section: DraftSection, at: number): boolean {
+  return section.body
+    .split("\n")
+    .slice(at + 1)
+    .every((line) => line.trim() === "");
+}
+
+/** Says that a line is part of its section's text. */
+export function sayPart(
+  pieces: readonly Piece[],
+  id: number,
+  at: number,
+): Piece[] {
+  return pieces.map((piece) =>
+    piece.id === id && isSection(piece)
+      ? {
+          ...piece,
+          marks: (piece.marks ?? []).map((mark, place) =>
+            place === at ? { ...mark, title: "part" as const } : mark,
+          ),
+        }
+      : piece,
+  );
+}
+
+/** Says it of every line that is left. */
+export function sayAllParts(pieces: readonly Piece[]): Piece[] {
+  return pieces.map((piece) =>
+    isSection(piece) && titlesAsked(piece).length > 0
+      ? {
+          ...piece,
+          marks: (piece.marks ?? []).map((mark) =>
+            mark.title === "asked" ? { ...mark, title: "part" as const } : mark,
+          ),
+        }
+      : piece,
+  );
+}
+
+/** Takes the last line of a section's text out of it: it is a title above the
+ * next section, and stands in no section, where it is shown and not saved. The
+ * section's text is another now, so a tick it had is taken back. */
+export function takeOutTitle(
+  pieces: readonly Piece[],
+  id: number,
+  at: number,
+): Piece[] {
+  return pieces.flatMap((piece): Piece[] => {
+    if (piece.id !== id || !isSection(piece) || !endsTheText(piece, at)) {
+      return [piece];
+    }
+    const rows = rowsOf(piece);
+    const left = whole(rows.slice(0, at));
+    const title = whole(rows.slice(at).map((row) => ({ ...row, title: null })));
+    return [
+      {
+        ...piece,
+        body: left.text,
+        marks: left.marks,
+        tick: null,
+        inText: piece.inText.filter((one) => hasLineOf(left.text, one)),
+      },
+      { is: "loose", id: nextId(pieces), ...title },
+    ];
+  });
+}
+
 /** A name for a new piece. */
 function nextId(pieces: readonly Piece[]): number {
   return pieces.reduce((most, piece) => Math.max(most, piece.id), 0) + 1;
@@ -85,9 +232,14 @@ function nextId(pieces: readonly Piece[]): number {
 
 /**
  * The pieces of a text as the server split it, in the text's order, each
- * with the line it began with as it was pasted.
+ * with the line it began with as it was pasted. `pages` has the page of each
+ * line, where the text came from a PDF.
  */
-export function piecesOf(split: Split, text: string): Piece[] {
+export function piecesOf(
+  split: Split,
+  text: string,
+  pages: readonly number[] = [],
+): Piece[] {
   const lines = text.split("\n");
   return [
     ...split.sections.map((one) => ({
@@ -102,10 +254,27 @@ export function piecesOf(split: Split, text: string): Piece[] {
     })),
   ]
     .sort((left, right) => left.at - right.at)
-    .map((piece, index): Piece => {
+    .map((piece, index, all): Piece => {
       const id = index + 1;
+      // The last line of a piece's text is its last that is not empty, so the
+      // others are counted back from there.
+      let last = (all[index + 1]?.at ?? lines.length + 1) - 1;
+      while (last > piece.at && (lines[last - 1] ?? "").trim() === "") {
+        last -= 1;
+      }
+      const marksOf = (text: string, titles: readonly number[]): Mark[] => {
+        const count = text === "" ? 0 : text.split("\n").length;
+        return Array.from({ length: count }, (_, at) => {
+          const line = last - count + 1 + at;
+          return {
+            page: pages[line - 1] ?? null,
+            title: titles.includes(line) ? "asked" : null,
+          };
+        });
+      };
       if (piece.is === "loose") {
-        return { is: "loose", id, text: piece.one.text };
+        const { text } = piece.one;
+        return { is: "loose", id, text, marks: marksOf(text, []) };
       }
       const { number, heading, body, line, missing, article } = piece.one;
       return {
@@ -120,6 +289,8 @@ export function piecesOf(split: Split, text: string): Piece[] {
         article,
         tick: null,
         written: false,
+        page: pages[line - 1] ?? null,
+        marks: marksOf(body, piece.one.titles_in_text),
       };
     });
 }
@@ -189,12 +360,21 @@ export function beginningOf(line: string): Beginning {
 
 function begun(
   id: number,
-  lines: readonly string[],
+  rows: readonly Row[],
   at: number,
   given: { number: string; heading: string },
 ): DraftSection {
-  const line = lines[at] ?? "";
-  const { number, heading, rest } = beginningOf(line);
+  const row = rows[at] ?? { ...NO_MARK, text: "" };
+  const line = row.text;
+  const first = beginningOf(line);
+  // A title with no number is a heading whole, where the person says so.
+  const isTitle =
+    first.number === "" &&
+    line.trim() !== "" &&
+    line.trim() === given.heading.trim();
+  const { number, heading, rest } = isTitle
+    ? { number: "", heading: line.trim(), rest: "" }
+    : first;
   // A line that gave the heading gives its rest to the text. Where the person
   // wrote another heading the whole line stays in the text: nothing is lost.
   // A line with a number and no heading keeps all but that number.
@@ -202,9 +382,10 @@ function begun(
     heading !== ""
       ? heading === given.heading.trim()
       : number !== "" && number === given.number.trim();
-  const body = trimmed(
-    [taken ? rest : line, ...lines.slice(at + 1)].join("\n"),
-  );
+  const { text: body, marks } = whole([
+    { ...row, text: taken ? rest : line, title: taken ? null : row.title },
+    ...rows.slice(at + 1),
+  ]);
   return {
     is: "section",
     id,
@@ -220,6 +401,8 @@ function begun(
       !taken ||
       number !== given.number.trim() ||
       heading !== given.heading.trim(),
+    page: row.page,
+    marks,
   };
 }
 
@@ -250,16 +433,18 @@ export function beginSection(
     if (piece.id !== id) {
       return [piece];
     }
-    const lines = textOf(piece).split("\n");
-    const made = begun(nextId(pieces), lines, at, given);
-    const above = trimmed(lines.slice(0, at).join("\n"));
+    const rows = rowsOf(piece);
+    const below = movedRows(rows.slice(at), !isSection(piece));
+    const made = begun(nextId(pieces), below, 0, given);
+    const { text: above, marks } = whole(rows.slice(0, at));
     if (!isSection(piece)) {
-      return above === "" ? [made] : [{ ...piece, text: above }, made];
+      return above === "" ? [made] : [{ ...piece, text: above, marks }, made];
     }
     return [
       {
         ...piece,
         body: above,
+        marks,
         tick: null,
         inText: piece.inText.filter((one) => hasLineOf(above, one)),
       },
@@ -297,16 +482,21 @@ export function joinWithAbove(pieces: readonly Piece[], id: number): Piece[] {
   ) {
     return [...pieces];
   }
-  const between = pieces.slice(above + 1, at).map(textOf);
+  const between = pieces.slice(above + 1, at).flatMap(rowsOf);
   // What says that there is no heading is no word of the document.
   const words =
     joined.heading.trim() === NO_HEADING ? "" : joined.heading.trim();
   const line = joined.written
     ? `${joined.number.trim()} ${words}`.trim()
     : joined.line;
-  const body = [target.body, ...between, line, joined.body]
-    .filter((text) => text !== "")
-    .join("\n");
+  // A heading with no number is a title inside a text again.
+  const first =
+    line === "" ? [] : [{ ...NO_MARK, page: joined.page ?? null, text: line }];
+  const { text: body, marks } = whole([
+    ...rowsOf(target),
+    ...movedRows([...between, ...first], true),
+    ...movedRows(rowsOf(joined), false),
+  ]);
   // The line it began with is a line of the text now, with its number.
   const own = [BEGINS.exec(line)?.[1]].filter((number) => number !== undefined);
   return [
@@ -314,6 +504,7 @@ export function joinWithAbove(pieces: readonly Piece[], id: number): Piece[] {
     {
       ...target,
       body,
+      marks,
       tick: null,
       inText: [...target.inText, ...own, ...joined.inText],
     },
@@ -355,6 +546,11 @@ export function endHeadingAt(
         ? piece.line.slice(0, -rest.length).trimEnd()
         : piece.line,
       body: [rest, piece.body].filter((text) => text !== "").join("\n"),
+      // The person put it into the text, so it is not asked about.
+      marks: [
+        { page: piece.page ?? null, title: null },
+        ...(piece.marks ?? []),
+      ],
       tick: null,
     };
   });

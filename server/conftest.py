@@ -1060,3 +1060,13 @@ def two_companies(db: None) -> TwoCompanies:
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")
     set_company(None)
     return TwoCompanies(a=a, b=b)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _a_lock_of_ones_own(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """One PDF is read at a time on a machine. The tests run in several
+    processes there, and each process has a machine to itself in that."""
+    from pdfreading import run
+
+    run.LOCK = tmp_path_factory.mktemp("lock") / "lock"
+    run.LOCK.touch()

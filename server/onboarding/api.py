@@ -12,6 +12,8 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.conf import settings
+from django.db import transaction
+from django.http import HttpRequest
 from ninja import Field, Router, Schema, Status
 from pydantic import AfterValidator, ConfigDict
 from pydantic_core import PydanticCustomError
@@ -27,10 +29,13 @@ from onboarding.splitting import (
     Answers,
     Contents,
     Split,
-    Twice,
+    Wrapped,
     named_sections,
     split_sections,
 )
+from pdfreading.report import Doubt, Hyphen, Page, Reading, Refused, State, Suggested
+from pdfreading.run import MOST_FILE_BYTES, read_pdf
+from tenancy.context import set_company
 from tenancy.models import Association
 
 router = Router()
@@ -38,6 +43,7 @@ router = Router()
 _NOT_FOUND = {"detail": "not found"}
 _FORBIDDEN = {"detail": "forbidden"}
 _ENTRY_OFF = {"detail": "document_entry_off"}
+_PDF = "application/pdf"
 
 # A number as a person may still be typing it. What it may be written with is
 # `record_document`'s to say when the document is saved.
@@ -69,6 +75,16 @@ class TwiceAnswerIn(Schema):
     line: int
 
 
+class WrappedAnswerIn(Schema):
+    """The answer to one question of a line that may go on from the one above
+    it: whether it begins a section."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    line: int
+    begins: bool
+
+
 class SplitIn(Schema):
     model_config = ConfigDict(extra="forbid")
 
@@ -76,9 +92,13 @@ class SplitIn(Schema):
     # The document an amendment amends, and null for every other kind.
     amends_document_id: UUID | None
     # The answers given so far: whether a table of contents stands above,
-    # and which line is the section of each number that stands twice.
+    # which line is the section of each number that stands twice, and which
+    # lines go on from the one above them.
     contents: bool | None = None
     twice: list[TwiceAnswerIn] = Field(default_factory=list, max_length=MAX_SECTIONS)
+    wrapped: list[WrappedAnswerIn] = Field(
+        default_factory=list, max_length=MAX_SECTIONS
+    )
 
 
 class ReplacedSectionOut(Schema):
@@ -134,6 +154,9 @@ class SplitSectionOut(Schema):
     article: ArticleOut | None
     # Lines of its text that begin with a number.
     numbers_in_text: list[LineNumberOut]
+    # Lines of its text that look like a title, each by its line of the
+    # pasted text. What each is, a person says.
+    titles_in_text: list[int]
     # Null where the document is no amendment.
     amends: AmendsOut | None
 
@@ -163,11 +186,71 @@ class TwiceQuestionOut(Schema):
     later_heading: str
 
 
+class WrappedLineOut(Schema):
+    number: str
+    line: int
+    heading: str
+    # The line above it, which ends no sentence.
+    above: str
+
+
+class WrappedQuestionOut(WrappedLineOut):
+    kind: Literal["wrapped"]
+    # The later lines that wait for the same answer, if each before them begins
+    # a section, and how many they are: no more are given than a document has
+    # sections. A person can say that of all of them at once.
+    rest: list[WrappedLineOut]
+    rest_count: int
+
+
 class SplitOut(Schema):
     sections: list[SplitSectionOut]
     outside: list[OutsideOut]
     # The one question that waits. Saving waits for it.
-    question: ContentsQuestionOut | TwiceQuestionOut | None
+    question: ContentsQuestionOut | TwiceQuestionOut | WrappedQuestionOut | None
+
+
+class PdfLineOut(Schema):
+    text: str
+    # Whether it is a header, a footer or a page's number, by what repeats.
+    repeated: bool
+
+
+class PdfPageOut(Schema):
+    # The page's place in the file, from 1, whatever number is printed on it.
+    page: int
+    lines: list[PdfLineOut]
+    state: State
+    doubts: list[Doubt]
+    has_picture: bool
+    # The lines, from 1, where a small raised number stands behind another.
+    raised: list[int]
+
+
+class PdfHyphenOut(Schema):
+    """A word that a line's end breaks, the two ways to write it, and the one
+    that stands elsewhere in the document, or null where a person says."""
+
+    page: int
+    # The line it is broken at, from 1, on that page.
+    line: int
+    joined: str
+    kept: str
+    suggested: Suggested | None
+
+
+class PdfOut(Schema):
+    pages: list[PdfPageOut]
+    hyphens: list[PdfHyphenOut]
+    repaired: bool
+    attachments: bool
+
+
+class PdfRefusedOut(Schema):
+    # The code of the refusal, which the page has the words for.
+    detail: str
+    # How many pages, or bytes of text, where there are too many.
+    number: int | None = None
 
 
 class AmendingSectionIn(Schema):
@@ -250,11 +333,29 @@ def _amends_out(number: str, body: str, document: DocumentRead) -> dict[str, Any
     }
 
 
-def _question_out(question: Twice | Contents | None) -> dict[str, Any] | None:
+def _wrapped_out(line: Wrapped) -> dict[str, Any]:
+    return {
+        "number": line.number,
+        "line": line.line,
+        "heading": line.heading,
+        "above": line.above,
+    }
+
+
+def _question_out(split: Split) -> dict[str, Any] | None:
+    question = split.question
     if question is None:
         return None
     if isinstance(question, Contents):
         return {"kind": "contents", "until_line": question.until_line}
+    if isinstance(question, Wrapped):
+        rest = [one for one in split.wrapped if one != question]
+        return {
+            "kind": "wrapped",
+            **_wrapped_out(question),
+            "rest": [_wrapped_out(one) for one in rest[:MAX_SECTIONS]],
+            "rest_count": len(rest),
+        }
     return {
         "kind": "twice",
         "number": question.number,
@@ -284,6 +385,7 @@ def _split_out(split: Split, amended: DocumentRead | None) -> dict[str, Any]:
                     {"number": one.number, "line": one.line}
                     for one in section.numbers_in_text
                 ],
+                "titles_in_text": list(section.titles_in_text),
                 "amends": None
                 if amended is None
                 else _amends_out(section.number, section.body, amended),
@@ -299,7 +401,7 @@ def _split_out(split: Split, amended: DocumentRead | None) -> dict[str, Any]:
             }
             for one in split.outside
         ],
-        "question": _question_out(split.question),
+        "question": _question_out(split),
     }
 
 
@@ -341,6 +443,7 @@ def document_sections(
         answers=Answers(
             contents=body.contents,
             twice={answer.first_line: answer.line for answer in body.twice},
+            wrapped={answer.line: answer.begins for answer in body.wrapped},
         ),
     )
     return Status(200, _split_out(split, amended))
@@ -372,3 +475,112 @@ def amendment_sections(
             ],
         },
     )
+
+
+def _pdf_out(reading: Reading) -> dict[str, Any]:
+    return {
+        "pages": [_page_out(page) for page in reading.pages],
+        "hyphens": [_hyphen_out(one) for one in reading.hyphens],
+        "repaired": reading.repaired,
+        "attachments": reading.attachments,
+    }
+
+
+def _page_out(page: Page) -> dict[str, Any]:
+    return {
+        "page": page.page,
+        "lines": [
+            {"text": line.text, "repeated": line.repeated} for line in page.lines
+        ],
+        "state": page.state,
+        "doubts": list(page.doubts),
+        "has_picture": page.has_picture,
+        "raised": list(page.raised),
+    }
+
+
+def _hyphen_out(one: Hyphen) -> dict[str, Any]:
+    return {
+        "page": one.page,
+        "line": one.line,
+        "joined": one.joined,
+        "kept": one.kept,
+        "suggested": one.suggested,
+    }
+
+
+class StaffSessionAuthBefore(StaffSessionAuth):
+    """Who sends a PDF, asked in a transaction of its own: none is held while
+    the file arrives and is read, which can take 25 seconds."""
+
+    def __call__(self, request: HttpRequest) -> Any:
+        with transaction.atomic():
+            return super().__call__(request)
+
+
+# The schema names a kind of session by its class, and this is the staff's.
+StaffSessionAuthBefore.__name__ = StaffSessionAuth.__name__
+
+
+def _size_of(request: StaffRequest) -> int | None:
+    """How many bytes the request says it holds, or None where it does not
+    say."""
+    given = request.META.get("CONTENT_LENGTH") or ""
+    if not (given.isascii() and given.isdigit()):
+        return None
+    # A number of more digits is over every limit, and is not worked out.
+    return int(given) if len(given) <= 15 else MOST_FILE_BYTES + 1
+
+
+# Of the server and not of the file: the same PDF can be read later.
+_NOT_NOW = ("pdf_reader_unavailable", "pdf_reader_busy")
+
+
+@router.post(
+    "/associations/{association_id}/document-pdf",
+    auth=StaffSessionAuthBefore(),
+    response={
+        200: PdfOut,
+        403: DetailOut,
+        404: DetailOut,
+        411: PdfRefusedOut,
+        413: PdfRefusedOut,
+        415: PdfRefusedOut,
+        422: PdfRefusedOut,
+        503: PdfRefusedOut,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {_PDF: {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+def document_pdf(request: StaffRequest, association_id: UUID) -> Status[dict[str, Any]]:
+    """The text of a PDF that holds text, page by page, with each page to
+    doubt. The body is the file and nothing else, so that no file name comes
+    with it. Stores nothing: the file is in memory while it is read.
+
+    Every refusal but the reader's own comes before the body is touched. The
+    forgery check, before this, would look for its token among a form's
+    fields: `homeagent/middleware.py` leaves it none to look through, and has
+    Django hold no transaction around this view."""
+    with transaction.atomic():
+        set_company(request.auth.company_id)
+        refused = _refused(request, association_id)
+    if refused is not None:
+        return refused
+    if request.META.get("CONTENT_TYPE") != _PDF:
+        return Status(415, {"detail": "not_sent_as_a_pdf"})
+    size = _size_of(request)
+    if size is None:
+        return Status(411, {"detail": "length_required"})
+    if size > MOST_FILE_BYTES:
+        return Status(413, {"detail": "pdf_too_large"})
+    found = read_pdf(request, size, request.META.get("gunicorn.socket"))
+    if isinstance(found, Refused):
+        return Status(
+            503 if found.code in _NOT_NOW else 422,
+            {"detail": found.code, "number": found.number},
+        )
+    return Status(200, _pdf_out(found))

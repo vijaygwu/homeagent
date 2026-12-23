@@ -42,13 +42,16 @@ from audit.models import AuditEntry
 # The name actions/api.py gives the command's address.
 _URL_NAME = "command_record_document"
 _CODE = "document_entry_off"
+# The name onboarding/api.py gives the address a PDF is sent to.
+_PDF_URL_NAME = "document_pdf"
 
 
 class DocumentEntryOff:
     """Answers `POST /api/commands/record_document` while `DOCUMENT_ENTRY` is
-    off. Django's own forgery check passes the API's addresses by, and ninja
-    makes that check inside `StaffSessionAuth`. That one reads a form's
-    fields, and the empty `request.POST` below is what stops it."""
+    off, and keeps the forgery check from reading a PDF that is sent.
+    Django's own forgery check passes the API's addresses by, and ninja makes
+    that check inside `StaffSessionAuth`. That one reads a form's fields, and
+    the empty `request.POST` below is what stops it."""
 
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self._get_response = get_response
@@ -68,6 +71,16 @@ class DocumentEntryOff:
         it does today, and its own look at both comes before it reads the
         body."""
         match = request.resolver_match
+        if match is not None and match.url_name == _PDF_URL_NAME:
+            # On every copy: a file sent as a form would otherwise be read, and
+            # a large one written to a disk, by the forgery check below, before
+            # anything asked who sends it. The view refuses it unread
+            # (docs/specs/m5-2-a-pdf-that-holds-text.md, "The upload").
+            request.POST = QueryDict()
+            # Nor does Django hold a transaction while the file arrives and is
+            # read: the view has its own, around what it asks the database.
+            transaction.non_atomic_requests(_view)
+            return None
         if (
             settings.DOCUMENT_ENTRY
             or request.method != "POST"

@@ -4,9 +4,13 @@
 
 They are for the reading that is slow, and costly to get wrong: ARC deadlines, lender questionnaires, owners' questions, vendor bills. A person approves everything an agent drafts, before it reaches the books, an owner or a lender.
 
-**What is different from asking a chatbot about your documents:** code checks that each quoted sentence is really there and still in force, code decides what an agent may do, and what cannot be confirmed goes to a person marked as such.
+**What is different from asking a chatbot about your documents:** code checks that each quoted sentence is really in the documents, and that no amendment loaded with them has replaced its section. Code also decides what an agent may do. A real sentence can still be the wrong rule for the question, as [the trial](#on-five-real-declarations) showed, so the sentence stands beside every answer and a person reads it.
 
-Seven agents have passed a test with a real model, Claude Opus 5.5. The demo runs code in its place, and no agent does daily work yet. **This is private and pre-release: no real association has used it, everything here is made up except in [one trial on real declarations](#on-five-real-declarations), and it reads text, not yet PDFs or scans.**
+**Where it stands:**
+
+- **Tested on made-up cases.** Seven agents have passed, with a real model, Claude Opus 5.5.
+- **Tried once on real documents.** On five public declarations the ARC agent [gave no wrong deadline, but missed a lot and got 11 of 40 hand-in lists wrong](#on-five-real-declarations).
+- **Not in use.** It is private and pre-release, and no real association has used it. It reads text and PDFs that hold text, so far only made-up ones, and no scans. The demo shows the screens and the controls with made-up data, and code stands in for the model there.
 
 **It is meant to work alongside the software a company already uses, not to replace it.** No connection to that software is built yet. The ledger and portals here give the agents something to work in. The ARC agent needs neither: it reads only the documents and the request.
 
@@ -37,15 +41,17 @@ These are also the model's own replies, to practice cases, used to tune the agen
 | Rebuild the balcony rail in steel. | **One month, then deemed *denied***: "After that month the request is deemed rejected." A month is no fixed number of days, so staff set the date. The rules ask for colors, and the owner named none |
 | Replace the hedge in front with three young birches. | **No deadline is stated, but there is still a trap.** If the committee does not inspect, that counts as consent: "If it never comes to see the home, its consent is assumed." |
 
-Then came two sets of 120 new requests, each run once: **119 right, then 117, and none wrong in either**. In the other four the agent left a point unanswered, for a person.
+Then came three sets of 120 new requests, each run once: **119 right, then 117, then 116 with new instructions, and none wrong in any**. In the others the agent left a point unanswered, for a person.
 
-**In just over half the cases, staff would still have to read the sentence on silence.** The model read it right in 108 of 110, but in 60 of those code could not confirm the reading by itself, so the page says **Unconfirmed: read the sentence**.
+**The new instructions beat the old ones, but only on two kinds of case.** On 68 of the same requests they had 64 right against 52. The whole gain was in rules that stand under a title and in sentences with a second number, two kinds added to the comparison after practice results were seen. On the other 42 cases neither did better.
+
+**Staff still have to read the sentence on silence.** In the third set the documents say what silence means for 90 requests. The model read all 90 right, but code could confirm none of them by itself, so the page says **Unconfirmed: read the sentence**. What the agent saves there is the search: the sentence is found, quoted and linked. How much time that is has not been measured.
 
 The second set was run because the first was not fully independent. [Why, in full](docs/evals/README.md#why-arc-requests-were-tested-twice).
 
 ### On five real declarations
 
-**It gave no wrong deadline and never misread silence. But where silence means approval it said so for only 9 of 24 requests, and it listed the wrong things to hand in for 11 of 40.** On made-up documents it had missed far less. This was one run, on five public declarations from four states, with 40 made-up requests.
+**It gave no wrong deadline and never misread silence. But where silence means approval it said so for only 9 of 24 requests, and it listed the wrong things to hand in for 11 of 40, with no mark of doubt on them.** This was one run, with the instructions before the present ones, on five public declarations from four states, with eight made-up requests for each. The answers it was held to were written by an AI from another company, not by a person.
 
 | What it looked for | Right | Wrong | Missed |
 |---|---:|---:|---:|
@@ -54,21 +60,21 @@ The second set was run because the first was not fully independent. [Why, in ful
 | What the owner must hand in | 15 | 11 | 14 |
 | Who maintains that part of the home | 7 | 0 | 13 |
 
-- **Half of the right deadlines are "none is stated".** Three of the five state one, 30 days. The agent gave it for two of them, and never for the third.
-- **Each of those 9 readings of silence was marked as unconfirmed**, so staff would still have to read the sentence.
+- **Half of the right deadlines are "none is stated".** Three of the five declarations state one, 30 days. The agent gave it for two of them, and never for the third.
+- **All 9 readings of silence as approval were marked Unconfirmed.**
 - **The worst mistake:** in one association it took a rule about satellite dishes for a rule about roofs, paint, doors and additions.
-- **Where the documents say who maintains the part, it said so for 2 of 15 requests.** The other 5 right answers are "not stated".
-- **In 18 of the 50 misses the model had the right answer and the code's own checks dropped it**: 7 for a wording of approval the code does not know ("approval shall not be required"), 5 for a second number in the sentence, and 6 for a title or a list beside it. That is the first thing to fix, on made-up cases and not on these five.
+- **Where the documents say who maintains the part, it said so for 2 of 15 requests.** The other 5 right answers are "not stated". This was asked for 20 of the 40.
+- **In 18 of the 50 misses the model had the right answer and the code's own checks dropped it**, for a wording, a second number or a title the code did not allow. Most of those checks [have been widened since](#what-is-missing), on made-up cases and not on these five.
 
-**An AI wrote the answers it was held to**, a model from another company, and not a person. So "wrong" means that two models differ. The PDFs were turned into text outside the product, and only an AI compared that text with the scans. Five associations are too few to give a rate, and each deadline is counted once for each of its eight requests. [The whole result](docs/plans/2026-12-22-arc-on-real-declarations.md#result).
+So "wrong" means that two models differ. The PDFs were turned into text outside the product, and only an AI compared that text with the scans. Five associations are too few to give a rate, and each deadline is counted once for each of its eight requests. [The whole result](docs/plans/2026-12-22-arc-on-real-declarations.md#result).
 
 ## Seven agents, tested
 
-**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 115 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
+**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents**, as [the trial on real ones](#on-five-real-declarations) shows. Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 105 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|
-| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 117 of 120 | Ten marks, such as no wrong deadline and silence right in 107 of 110. All met | 0 |
+| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 116 of 120 | Fourteen marks, such as no wrong deadline and no silence misread. All met | 0 |
 | **Invoices** | A vendor's invoice, coded to a GL expense account | 500 of 500 | 475 | 0 |
 | **Lender questionnaires** | An answer to each question, with its source | 499 of 500 answers | 460 | 0 |
 | **Portal questions** | The rule or the figure an owner asked for | 199 of 200 | 190 | 0 |
@@ -76,7 +82,7 @@ The second set was run because the first was not fully independent. [Why, in ful
 | **Site inspections** | A finding for each violation, in *drawings* of homes, not photos | 200 of 200 | 190 | 0 |
 | **Board reports** | The management report of a closed month. Only figures and names are scored | 50 of 50 | 47 | not counted |
 
-**Read the perfect scores with care.** The invoices share one layout with nine variations, with no duplicates or credit memos. A fixed list of violations would score the same on the drawings, and a template would pass the board reports.
+**Three of these scores say little about the model.** A fixed list of violations would score the same on the drawings, and a template would pass the board reports. The invoices share one layout with nine variations, with no duplicates or credit memos.
 
 The lender agent failed its first test, at 453 of 500. It passed a second, of which about a fifth repeated questions from the first.
 
@@ -116,17 +122,19 @@ These run on made-up data, with no model behind them in daily use.
 
 ## What is missing
 
-- **PDFs and scans.** Documents and invoices come in as text, so a scanned declaration has to be turned into text first
-- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs. [A first import is planned](docs/plans/2026-12-22-first-import.md): PDFs that hold text, then homes, owners and vendors from a spreadsheet
+- **Scans.** An association's documents can be pasted, or read from a PDF that holds text. Only made-up PDFs have been read so far. A scanned declaration has to be turned into text first, and invoices still come in as text
+- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs. [A first import is planned](docs/plans/2026-12-22-first-import.md), and only its first step is built: PDFs that hold text can be read. Homes, owners and vendors from a spreadsheet are not begun
 - **Resale certificates and estoppels**, and filling in a lender's own form
 - **State law**, which a person has to know
 - **Fines and hearings**, and **returned (NSF) owner payments**
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
 
-**Next: what the real declarations showed.** Since the trial the checks accept one more wording of approval, always marked unconfirmed, and, for what to hand in and who maintains a part, some titles and plain lists. A sentence with a second number still gives no deadline. No real document has been tried with these changes. The agent still has to tell a rule for one kind of change from a rule for all, which needs a new test. Then a new trial, on declarations it has not seen.
+**Planned next, with no date and nothing under way:**
 
-**Being built now:** a model to fill a new association's rule sheet, and delinquency letters that stop when a rule or a person says stop.
+1. **A new trial of the ARC agent, on declarations it has not seen.** Its checks now accept more wordings, titles and lists, and its instructions have changed, all on made-up cases. Those cases did not bring out the mistakes seen on real declarations, so nothing shows them fixed.
+2. **A trial of the PDF import on real files.** It marks pages whose words may be missing or out of order, and a person reads the text before it is saved. How often it marks a real file is not known.
+3. **Homes, owners and vendors from a spreadsheet**, then delinquency letters that stop when a rule or a person says stop.
 
 ## Look closer
 

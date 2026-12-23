@@ -9,7 +9,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 // Quillmere Commons with 82 homes, six documents and nothing read. It reads
 // that one, confirms its groups, settles its contradiction and changes a
 // value, so that nothing of it waits; then it adds an association of its own
-// with two documents, by pasting, and reads those. The stand-in answers each
+// with two documents, by pasting, and reads those, and a third with one from
+// a PDF that Chromium prints of a made-up page. The stand-in answers each
 // reading in the request that asks for it: no model is called.
 //
 // An association, a document and a recorded rule are never deleted, so this
@@ -192,6 +193,36 @@ test("the demo's new association is read, confirmed and settled", async ({
   ).toHaveCount(0);
 });
 
+/** Adds an association from the list, and opens its documents. */
+async function addsAssociation(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole("button", { name: "Add an association", exact: true })
+    .click();
+  const adding = page.locator("form.add-association");
+  await expect(adding).toContainText(
+    "The kind, the state and the first month cannot be changed later.",
+  );
+  await adding.getByLabel("Name", { exact: true }).fill(name);
+  await adding
+    .getByRole("combobox", { name: "Kind", exact: true })
+    .selectOption("hoa");
+  await adding
+    .getByRole("combobox", { name: "State", exact: true })
+    .selectOption("OH");
+  await adding
+    .getByRole("combobox", {
+      name: "First month of the fiscal year",
+      exact: true,
+    })
+    .selectOption({ label: "January" });
+  await expectFitsBoth(page, adding, "the form of an association");
+  await adding
+    .getByRole("button", { name: "Add an association", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Add its documents" }).click();
+  await expect(page).toHaveURL(/\/documents$/);
+}
+
 /** Opens the form, fills in its first step and asks for the sections. */
 async function pastes(
   page: Page,
@@ -227,32 +258,7 @@ test("an association and its documents are added by pasting, and read", async ({
   page,
 }) => {
   await signIn(page);
-  await page
-    .getByRole("button", { name: "Add an association", exact: true })
-    .click();
-  const adding = page.locator("form.add-association");
-  await expect(adding).toContainText(
-    "The kind, the state and the first month cannot be changed later.",
-  );
-  await adding.getByLabel("Name", { exact: true }).fill(OWN);
-  await adding
-    .getByRole("combobox", { name: "Kind", exact: true })
-    .selectOption("hoa");
-  await adding
-    .getByRole("combobox", { name: "State", exact: true })
-    .selectOption("OH");
-  await adding
-    .getByRole("combobox", {
-      name: "First month of the fiscal year",
-      exact: true,
-    })
-    .selectOption({ label: "January" });
-  await expectFitsBoth(page, adding, "the form of an association");
-  await adding
-    .getByRole("button", { name: "Add an association", exact: true })
-    .click();
-  await page.getByRole("link", { name: "Add its documents" }).click();
-  await expect(page).toHaveURL(/\/documents$/);
+  await addsAssociation(page, OWN);
 
   const rules = await pastes(page, {
     kind: "rules",
@@ -309,4 +315,105 @@ test("an association and its documents are added by pasting, and read", async ({
   await expect(sheet(page)).not.toContainText("$50.00");
   await expect(sheet(page).locator("img")).toHaveCount(0);
   await expectFitsBoth(page, sheet(page), "the sheet of a pasted document");
+});
+
+const POND = "Larkfen Pond Homeowners";
+const POND_TITLE = "Rules of Larkfen Pond";
+const PROSE = [
+  "A duck that is found on the pond belongs to nobody, and it is left where it is. Each spring the reeds are cut back by hand, and what is cut is taken away the same week so that the water stays clear for the frogs.",
+  "A boat is tied to the post that has its number, and it is taken in before the first frost. Whoever finds a loose boat ties it up and says so at the gate, where a list of the boats hangs beside the lamp and the bell.",
+  "The path around the water is swept on Mondays, and leaves are kept in a heap behind the shed. A bench that is broken is moved off the path until somebody has the time to mend it, and a note is left where it stood.",
+];
+// Three printed pages, each with a footer, a title inside a section and a tag
+// that has to stay text.
+const POND_PAGES = [
+  `<h1>${POND_TITLE}</h1><h2>1. Late Fees</h2><p>The regular assessments are due each month. The board charges a late fee of $25.00 after a grace period of 10 days.</p><p>${PROSE[0]}</p>`,
+  `<h2>2. Pets</h2><p>Owners must limit the number of pets kept in a home to 2.</p><h3>Use of the Pond</h3><p>${PROSE[1]} &lt;img src=x onerror=alert(1)&gt;</p>`,
+  `<h2>3. Fines</h2><p>The board may impose a fine of $50.00 for a first violation.</p><p>${PROSE[2]}</p>`,
+];
+
+/** A PDF as Chromium prints one. */
+async function printed(page: Page): Promise<Buffer> {
+  const sheet = await page.context().newPage();
+  await sheet.setContent(
+    POND_PAGES.map(
+      (one) => `<section style="break-after: page">${one}</section>`,
+    ).join(""),
+  );
+  const pdf = await sheet.pdf({
+    format: "Letter",
+    margin: { top: "1in", bottom: "1in", left: "1in", right: "1in" },
+    displayHeaderFooter: true,
+    headerTemplate: "<span></span>",
+    footerTemplate: `<div style="font-size: 9px; margin-left: 1in">${POND_TITLE}, page <span class="pageNumber"></span></div>`,
+  });
+  await sheet.close();
+  return pdf;
+}
+
+// protects=the gate's walk of a PDF: one that Chromium prints is chosen in the form, read by the locked process, shown page by page, used without its footer once a person says that they looked, asked about where a line looks like a title, saved, and then read for the sheet;
+// fails_when=the file is refused or its words are others, the footer stays in the text, the document can be saved before the title has an answer, a tag becomes an element, or a page is wider than a window or a target lower than 44px;
+// no_claim=Chromium's own PDF of a made-up page: nothing is said of one by Word, by a county or by a scanner.
+test("a document is added from a PDF, and read", async ({ page }) => {
+  await signIn(page);
+  await addsAssociation(page, POND);
+  await page
+    .getByRole("button", { name: "Add a document", exact: true })
+    .click();
+  const form = page.locator(".add-document");
+  await form
+    .getByRole("combobox", { name: "Kind", exact: true })
+    .selectOption("rules");
+  await form.getByLabel("Title", { exact: true }).fill(POND_TITLE);
+  await form.getByLabel("Date it takes effect").fill("2026-01-01");
+  const choosing = page.waitForEvent("filechooser");
+  await form.getByRole("button", { name: "Choose a PDF" }).click();
+  await (await choosing).setFiles({
+    name: "made-up.pdf",
+    mimeType: "application/pdf",
+    buffer: await printed(page),
+  });
+
+  await expect(form).toContainText("3 pages were read.");
+  for (const number of [1, 2, 3]) {
+    await expect(form).toContainText(
+      `Page ${number}: "${POND_TITLE}, page ${number}"`,
+    );
+  }
+  const use = form.getByRole("button", { name: "Use this text" });
+  await expect(use).toBeDisabled();
+  await form.getByRole("button", { name: "Every page: 3 pages" }).click();
+  await form.getByRole("button", { name: /^Page 2: / }).click();
+  await expect(form).toContainText(MARKUP);
+  await expect(form).toContainText(`${POND_TITLE}, page 2 left out`);
+  await expectFitsBoth(page, form, "what was read of a PDF");
+  await form.getByLabel(/^I looked at these pages in the PDF\./).check();
+  await use.click();
+  const text = form.getByRole("textbox", { name: "Text", exact: true });
+  await expect(text).toHaveValue(/1\. Late Fees\nThe regular assessments/);
+  await expect(text).not.toHaveValue(/page \d/);
+
+  await form
+    .getByRole("button", { name: "Show the sections", exact: true })
+    .click();
+  await expect(form).toContainText("3 sections");
+  await expect(form).toContainText("Begins on page 2.");
+  const save = form.getByRole("button", { name: "Save the document" });
+  await expect(save).toBeDisabled();
+  await expectFitsBoth(page, form, "a line that looks like a title");
+  await form
+    .getByRole("region", { name: '"Use of the Pond" looks like a title.' })
+    .getByRole("button", { name: "It is part of the text" })
+    .click();
+  await expect(save).toBeEnabled();
+  await expect(form.locator("img")).toHaveCount(0);
+  await save.click();
+  await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}$/);
+
+  await openSheet(page, POND);
+  await page
+    .getByRole("button", { name: "Read the documents", exact: true })
+    .click();
+  await expect(group(page, "Money owed")).toContainText("$25.00");
+  await expect(group(page, "Fines and approvals")).toContainText("$50.00");
 });
