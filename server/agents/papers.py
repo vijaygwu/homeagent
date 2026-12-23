@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from accounts.auth import StaffRequest
+from agents.list_edges import Part, stands_at_an_edge
 from documents.api import (
     CitedSection,
     list_documents,
@@ -42,6 +43,12 @@ class SectionRead:
     @property
     def is_replaced(self) -> bool:
         return self.replaced_by_id is not None
+
+    def holds_beside_an_edge(self, quotation: str, part: Part) -> bool:
+        """Whether a quotation of one of two parts of an architectural reading
+        stands here by the looser rule for titles and lists. Everything else
+        is held to `stands_in` of `agents/quoting.py`."""
+        return stands_at_an_edge(quotation, self.body, part)
 
 
 @dataclass(frozen=True)

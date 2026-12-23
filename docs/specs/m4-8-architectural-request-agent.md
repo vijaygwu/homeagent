@@ -108,7 +108,7 @@ At most three entries of `asked` and six of `given`; more is no answer at all. T
 |---|---|
 | `malformed` | A field is missing, or a quotation is over 2,000 characters |
 | `unknown_source` | A document or section that was not sent |
-| `false_quotation` | The quotation does not stand in that section, by `stands_in` of `quoting.py` |
+| `false_quotation` | The quotation does not stand in that section, by `stands_in` of `quoting.py` or, for `asked` and `upkeep` alone, by `stands_at_an_edge` of `list_edges.py` (below) |
 | `words_not_given` | For `given`: an entry that is `named` has no words, or words that are not whole words of the request's text |
 | `who_not_quoted` | For `upkeep`: the word of the party claimed, "association" or "owner", does not stand in the quotation; for `shared`, both must |
 
@@ -120,6 +120,15 @@ At most three entries of `asked` and six of `given`; more is no answer at all. T
 | `number_not_quoted` | `days` does not stand in the quotation as a whole number before "day", "days" or "calendar days". Figures, English words up to "three hundred and sixty-five", and "forty-five (45) days" all count. "Business days" and "working days" do not |
 | `other_number` | The quotation holds two different numbers before a word for days, weeks, months or years |
 | `out_of_range` | Fewer than 1 or more than 365 |
+
+**Titles and lists.** A title and a list often end with no full stop. So since decision log `0092` a quotation of two parts alone, `asked` and `upkeep`, may also stand in one of two written forms, by `stands_at_an_edge` of `list_edges.py`. **A time to decide and a meaning of silence are held to whole sentences by `stands_in`**, as every other agent's quotations are. A line break by itself is no edge. What is not one of the two forms is refused, true or not.
+
+- **Whole sentences right below a title.** A title is a line of its own of at most 60 letters, above the first mark of a list. Each word begins with a capital, but for small ones such as "of" and "to", after a number that may open it. It holds no word of a sentence or a condition ("shall", "is", "each", "within"), nor one that limits ("except", "repealed"). A sentence ended before it, or another title did, or the section begins there, and the text since the title before does not speak of what follows ("The following is untrue."). The first word of the next line had room beside it: the two fill at most three quarters of the widest line. The quotation begins right below it and ends as `stands_in` ends one, and the next sentence does not begin with a word that may bind it ("only", "this").
+- **A list with the words that lead to it.** The quotation begins with those words and ends with an entry; an entry alone is refused.
+  - The words are, whole: for `upkeep`, that the owner or the association is, shall be or must be responsible for something or for its maintenance, repair or replacement, or shall or must maintain, repair or replace; for `asked`, that the owner, the request or the application shall or must submit, include, provide, contain or state. "The following" may come after, and a colon ends them. "An owner may omit:" is no such form.
+  - The list is two lines or more with marks of one form, in order from the first: "(a)", "a)", "a.", "(1)", "1.", "(i)", "•", "▪" or "◦". It ends the section, and no other mark stands there.
+  - Every entry, the last too, is at most 8 words from a written list of things and kinds of things ("two samples of the paint", "roofs, gutters, and exterior walls"). No verb of a sentence, condition, reference, person or body is on that list. One entry with any other word refuses the whole list.
+- `log_architectural_reading` holds a stored reading to the same rule, part by part, and refuses what breaks it as `false_quotation`.
 
 **A code is lowered to what the words bear:**
 
@@ -137,7 +146,9 @@ At most three entries of `asked` and six of `given`; more is no answer at all. T
 | `other` | Anything | Anything | `other` |
 
 - A quotation that ends at a stop in the section that may not end its sentence is `other` too, whatever the rules say: "deemed approved by Hale Inc.", where the section goes on "only if the owner asks again".
-- So nothing is shown that the looser rule alone would not have shown, and "not deemed approved" read as an approval says nothing.
+- So nothing is shown that the looser rule alone would not have shown, but for the wording under "Approval that is not needed", and "not deemed approved" read as an approval says nothing.
+
+**Approval that is not needed.** "If the committee does not act on a request within 30 days, approval shall not be required" is an approval by silence, in words neither rule knew. Since decision log `0092` a later step, `approval_not_needed` of `silence_words.py`, bears it. It is asked only where `meaning_by_words` says `other`, so that every answer of that rule is as it was. It bears one whole sentence, made of parts written there: a body that did not decide, in a time that is named or "in time", and approval that is "not", "no longer" required, needed or necessary, in either order. What it bears is always unconfirmed. "Approval is not required for work inside a home", one with "unless", an owner or a neighbor who is silent, a time that runs from anything but the request being submitted, filed, delivered or received by who decides ("after the change is made", "after it is made", "after the owner receives it"), another body named than the one that did not act, and "fails to approve" with no "or disapprove" have no meaning by it.
 
 - An unconfirmed meaning still needs a quotation that stands word for word in a section in force: every other check is as it was.
 - Nothing takes it as settled. The pill **Silence approves** is for a confirmed meaning alone, and an unconfirmed approval has a pill that says so. The log's payload, which the Audit log keeps, says `unconfirmed`, and `meaning_not_held` refuses one that does not. The proposed day is worked out from the limit alone, there is no filter and no file of meanings, and Work, the Audit log's page and the run's page show none. The owner sees nothing of it.
@@ -396,7 +407,7 @@ The hosted demo is the same after either.
 
 | Path | Change |
 |---|---|
-| `server/agents/architectural_request.py`, `architectural_request_stand_in.py`, `silence.py`; in build 2 `silence_held.py`, `silence_words.py`, `_model`, `_record`, `_eval`, `_grading` | New |
+| `server/agents/architectural_request.py`, `architectural_request_stand_in.py`, `silence.py`; in build 2 `silence_held.py`, `silence_words.py`, `list_edges.py`, `_model`, `_record`, `_eval`, `_grading` | New |
 | `server/architectural/`: `models.py`, `api.py`, `reading_at_once.py`, `commands/log_architectural_reading.py`, `commands/record_architectural_decide_by_day.py` | The table, the reading, the log, the one field |
 | `server/architectural/migrations/0002` | **Shared folder**: one table |
 | `server/actions/registry.py` and the lists of `server/actions/tests/` | **Shared folder**: one name in `CONTROL_COMMANDS`; one module in `SYSTEM_ACTOR_FILES` |
@@ -430,6 +441,11 @@ New, under "Architectural request agent rules":
 - An amendment recorded after the reading changes nothing on the card but the mark that a section was replaced.
 - "Complete" is a person's judgement, and the product still does not record it.
 - A limit that depends on the kind of change ("60 days for an addition, 30 for all else") holds two numbers, and gets no proposed day. So does a sentence that names a time to acknowledge beside the time to decide.
+- A sentence that times something after the decision as well, such as a neighbor's suit, still gets no day (decision log `0092`).
+- The looser rule reads "approval" as an approval where the "not" stands more than three words after it, or where there is none: "Approval of the Committee is not required for work inside a home", "if the committee does not act within 30 days, approval by the board shall not be required", and "if the committee does not act within 30 days, approval shall be required". Where a model reads such a sentence as an approval by silence, it is shown, marked. The rule answered so before 2026-12-22 and is held to it.
+- A time or a meaning of silence that stands right after a title with no full stop, or in a list that ends with none, is not shown: the part is dropped, and a person looks.
+- A list that asks for or names a thing by a word that is not on the written list, or that any text follows, is dropped where it ends with no full stop, and a person looks.
+- Code cannot tell whether the title or the words above a quoted line name another kind of thing ("Satellite Dishes" above "The owner maintains the bracket"), or whether a sentence further up takes it back ("The rules of 1990 said this."). The card shows the sentence and its section, and not what stands above it in the section. The person has to open the section and read that.
 - A rule that only a state's law sets is not in the documents, and the card does not know it.
 - A request whose reading failed is not read again. A person looks, as today.
 - A wording that both the looser rule and the model read backwards is shown, marked, such as "deemed approved once the owner asks again" read as an approval. The mark and the sentence under it are all that says so.

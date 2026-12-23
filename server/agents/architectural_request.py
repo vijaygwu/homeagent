@@ -56,6 +56,7 @@ from agents.invoice import (
     RunStopped,
     wait_between_attempts,
 )
+from agents.list_edges import Part, stands_at_an_edge
 from agents.model import STAND_IN_MODEL, ModelNoAnswer, ModelRejected, ModelRetryable
 
 # A document and a section as they were read are the Owner reply agent's
@@ -811,9 +812,12 @@ def _named(text: object) -> str:
     return text.strip() if isinstance(text, str) else ""
 
 
-def _source(part: Any, request: ArchitecturalModelRequest) -> Source | str:
+def _source(
+    part: Any, request: ArchitecturalModelRequest, edges: Part | None = None
+) -> Source | str:
     """The source of a part, held to what was sent, or the first of the
-    first three rules it breaks."""
+    first three rules it breaks. It is of whole sentences, and for the part
+    `edges` names it may also stand beside a title or in a list."""
     reference = _named(getattr(part, "document", None))
     number = _named(getattr(part, "section", None))
     quotation = _named(getattr(part, "quotation", None))
@@ -825,7 +829,11 @@ def _source(part: Any, request: ArchitecturalModelRequest) -> Source | str:
     section = None if document is None else document.section(number)
     if document is None or section is None:
         return UNKNOWN_SOURCE
-    if not stands_in(quotation, section.body):
+    if not (
+        stands_in(quotation, section.body)
+        or edges is not None
+        and stands_at_an_edge(quotation, section.body, edges)
+    ):
         return FALSE_QUOTATION
     return Source(document.id, section.number, one_spaced(quotation))
 
@@ -899,7 +907,7 @@ def _asked(part: Any, request: ArchitecturalModelRequest) -> Asked | str:
     things = getattr(part, "things", None)
     if not isinstance(things, list) or any(thing not in THINGS for thing in things):
         return MALFORMED
-    source = _source(part, request)
+    source = _source(part, request, "asked")
     if isinstance(source, str):
         return source
     return Asked(
@@ -972,7 +980,7 @@ def _upkeep(part: Any, request: ArchitecturalModelRequest) -> Upkeep | str:
     who = _named(getattr(part, "who", None))
     if who not in get_args(Who):
         return MALFORMED
-    source = _source(part, request)
+    source = _source(part, request, "upkeep")
     if isinstance(source, str):
         return source
     if not all(party.search(source.quotation) for party in _PARTIES[who]):

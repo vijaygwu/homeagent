@@ -13,6 +13,10 @@ is held to what it answered then. So what says where a sentence ends is its own,
 and nothing but the type of an answer is taken from that module: a later edit
 there cannot change this rule.
 
+`approval_not_needed` came later and is a step of its own. `meaning_by_words` does
+not ask it, so every answer it gave stands. It is asked only of a sentence that
+`meaning_by_words` calls `other`.
+
 This module imports no model client and nothing that does. It reads no
 database.
 """
@@ -443,3 +447,128 @@ def meaning_by_words(quotation: str) -> Meaning:
     if sure == ends or _meaning(_Quotation(text, sure)) == meaning:
         return meaning
     return "other"
+
+
+# --- Approval that is not needed -----------------------------------------------------
+#
+# A later step, of its own: `meaning_by_words` does not ask it and answers as it
+# did. It bears one family of wordings, "approval shall not be required", and only
+# in a sentence made from its first word to its last of the parts below. So a
+# word that is not here, such as "unless" or "inside", makes it no such sentence.
+
+_BODY = (
+    r"(?:(?:the|said|such|its) )?(?:(?:architectural|design|review|control"
+    r"|designated) ){0,3}(?:committee|board(?: of directors)?|association|reviewer"
+    r"|panel)"
+)
+_BODIES = rf"{_BODY}(?:,? (?:or|and) {_BODY})?,?"
+_NUMBER = (
+    r"(?:[0-9]{1,3}|(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|fifteen"
+    r"|twenty|thirty|forty|fifty|sixty|ninety|hundred)[ -]?){1,3}(?: ?\([0-9]{1,3}\))?)"
+)
+_NAMED = (
+    r"(?:(?:(?:the|a|an|any|such|said|its) )?(?:owner['’]s )?(?:written )?"
+    r"(?:requests?|applications?|submissions?|proposals?"
+    r"|(?:plans|drawings)(?: and specifications)?))"
+)
+_REQUEST = rf"(?:{_NAMED}|it|them|they)"
+_COMES_IN = (
+    rf"(?:is|are|was|were|has been|have been) (?:(?:submitted|filed|delivered)"
+    rf"(?: (?:to|with) (?:{_BODY}|it))?|received(?: by (?:{_BODY}|it))?)"
+)
+# From when a time may run: the request was sent in or came to who decides. "After
+# it is made" may count from the change, and "after the owner receives it" counts
+# from something else, so neither is here.
+_FROM = (
+    rf"(?:{_REQUEST} {_COMES_IN}|{_BODY} (?:receives|received|has received) {_REQUEST}"
+    rf"|(?:(?:the|its|their) )?(?:receipt|submission)(?: of {_NAMED})?)"
+)
+_IN_TIME = (
+    rf"(?:(?:within|in|for) (?:a period of )?{_NUMBER} (?:(?:calendar|business"
+    rf"|working) )?(?:days?|weeks?|months?)(?: (?:after|of|from|following) {_FROM})?"
+    r"|in time|within (?:that|the|such) (?:time|period))"
+)
+_DECIDE = (
+    r"(?:approved? (?:or|nor) (?:disapproved?|deny|denied|reject(?:ed)?|refused?)"
+    r"|act(?:ed)?(?: (?:on|upon))?|decided?|respond(?:ed)?(?: to)?|answer(?:ed)?"
+    r"|(?:give|given|make|made|send|sent|issued?) (?:(?:a|its|any) )?(?:written )?"
+    r"(?:decision|answer|reply|response)(?: (?:on|to))?)"
+)
+_FAILS = (
+    r"(?:(?:fails?|failed|has failed|shall fail|neglects) to"
+    r"|(?:does|do|did|has|have) not|(?:does|did|has|have)n['’]t)"
+)
+_WHOSE = rf"(?: (?:by|from) {_BODY})"
+_NOBODY_DECIDED = (
+    rf"(?:{_BODIES} {_FAILS} (?:either )?{_DECIDE} (?:{_REQUEST} )?{_IN_TIME}"
+    rf"|{_BODIES} {_FAILS},? {_IN_TIME},? to (?:either )?{_DECIDE}(?: {_REQUEST})?"
+    rf"|no (?:written )?decision (?:is|was|has been) (?:given|made|sent|issued)"
+    rf"{_WHOSE}?(?: (?:on|upon) {_REQUEST})? {_IN_TIME}"
+    rf"|no (?:written )?(?:answer|reply|response) (?:is|was|has been)"
+    rf" (?:(?:given|made|sent){_WHOSE}|received from {_BODY}) {_IN_TIME}"
+    r"|(?:(?:the|a|an|any|such|said) )?(?:owner['’]s )?(?:request|application|plans)"
+    r" (?:is|are|has been|have been) not (?:approved or (?:disapproved|denied|rejected)"
+    rf"|decided|answered|acted (?:on|upon)){_WHOSE}? {_IN_TIME})"
+)
+_IF = r"(?:if|where|when|whenever|should|in the event(?: that)?)"
+_APPROVAL = (
+    rf"(?:(?:further|prior|written|formal) ){{0,2}}approval(?: (?:of|by|from) {_BODY})?"
+)
+_NOT_NEEDED = (
+    rf"(?:(?:(?:the|such|said|its) )?{_APPROVAL} (?:shall|will|is)(?: then)?"
+    r" (?:not|no longer)(?: then)?(?: be)? (?:required|needed|necessary)"
+    rf"|no {_APPROVAL} (?:is|shall be|will be) (?:required|needed|necessary))"
+)
+_AND_MET = (
+    r"(?:,? and (?:this|the|such) (?:section|article|part|rule|requirement)"
+    r" (?:is|shall be|will be)(?: (?:deemed|taken|treated)(?: as| to (?:be|have been))?)?"
+    r"(?: fully)? (?:met|satisfied|complied with))?"
+)
+_NOT_NEEDED_IN_TIME = re.compile(
+    r"(?:\(?[0-9a-z]{1,3}[.)] |[•▪◦] )?"
+    rf"(?:{_IF} {_NOBODY_DECIDED},? ?(?:then )?{_NOT_NEEDED}{_AND_MET}"
+    rf"|{_NOT_NEEDED},? {_IF} {_NOBODY_DECIDED})[.;]?",
+    re.IGNORECASE,
+)
+
+# Who did not decide, and whose approval is then not needed.
+_WHO_FAILED = re.compile(
+    rf"\b({_BODY})(?:,? (?:or|and) ({_BODY}))?,? {_FAILS}\b", re.IGNORECASE
+)
+_WHO_GAVE_NONE = re.compile(
+    rf"\b(?:given|made|sent|issued|received|decided|answered|denied|disapproved"
+    rf"|rejected|on|upon) (?:by|from) ({_BODY})\b",
+    re.IGNORECASE,
+)
+# "It" as what came in, which is the request only where one is named before it.
+_IT_COMES_IN = re.compile(rf"\b(?:it|they) {_COMES_IN}", re.IGNORECASE)
+_A_REQUEST = re.compile(rf"\b{_NAMED}\b", re.IGNORECASE)
+_ANY_BODY = re.compile(rf"\b{_BODY}\b", re.IGNORECASE)
+_WHICH = re.compile(r"^(?:the|said|such|its) ")
+
+
+def _names(*bodies: str | None) -> set[str]:
+    """The bodies named, in lower case, each without its article."""
+    return {_WHICH.sub("", name.lower()) for name in bodies if name}
+
+
+def approval_not_needed(quotation: str) -> bool:
+    """Whether a quotation is one sentence that says that nobody who decides did
+    so in time and that approval is then not needed: "If the committee does not
+    act on a request within 30 days, approval shall not be required".
+
+    "Approval is not required for work inside a home" says nothing of silence,
+    and one with "unless" or "except" says more than this reads: both are none.
+    So is one where somebody else is silent, where only an approval did not come
+    ("fails to approve"), where the time runs from anything but the request being sent
+    in or received, where another body than the silent one is named, for its approval
+    or for anything else, or that is two sentences. It settles nothing: what it bears
+    is shown as unconfirmed."""
+    text = one_spaced(quotation)
+    if _NOT_NEEDED_IN_TIME.fullmatch(text) is None:
+        return False
+    it = _IT_COMES_IN.search(text)
+    if it is not None and _A_REQUEST.search(text, 0, it.start()) is None:
+        return False
+    who = _WHO_FAILED.search(text) or _WHO_GAVE_NONE.search(text)
+    return _names(*_ANY_BODY.findall(text)) <= _names(*(who.groups() if who else ()))
