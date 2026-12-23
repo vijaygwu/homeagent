@@ -6,13 +6,17 @@ test 4).
 No test here has a database.
 """
 
+import io
 import os
+import select
 import signal
+import socket
 import subprocess
 import sys
 import textwrap
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -309,11 +313,163 @@ def test_too_much_text_is_refused_with_how_much_there_is() -> None:
     assert found.number is not None and found.number > child.MOST_KEPT_BYTES
 
 
+# --- One at a time, and in time for an answer -----------------------------------------
+
+
+def test_the_limits_leave_time_for_an_answer() -> None:
+    """protects=the time a PDF has to arrive and to be read, together, is under
+    the 30 seconds after which gunicorn ends its worker, which no file of the
+    repository changes;
+    fails_when=the time is raised past it, or the reading's own time is no part
+    of it;
+    no_claim=that gunicorn's own 30 seconds stay its default.
+    """
+    assert run.MOST_SECONDS_IN_ALL + 4 < 30
+    assert max(run.MOST_SECONDS, run.MOST_SECONDS_TO_ARRIVE) < run.MOST_SECONDS_IN_ALL
+
+
+def test_the_time_to_arrive_is_taken_from_the_time_to_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=one end for the two together: a PDF that took most of the time
+    to arrive has what is left to be read in;
+    fails_when=the reading has its own 20 seconds after a slow arrival;
+    no_claim=nothing beyond this.
+    """
+    monkeypatch.setattr(run, "MOST_SECONDS_IN_ALL", 2.0)
+    changed_child(tmp_path, monkeypatch, "child.lock = lambda: time.sleep(600)\n")
+
+    class Slow(io.BytesIO):
+        def read(self, size: int | None = -1, /) -> bytes:
+            time.sleep(1.5)
+            return super().read(size)
+
+    begun = time.monotonic()
+    assert run.read_pdf(Slow(GOOD), len(GOOD)) == Refused("pdf_too_slow")
+    assert time.monotonic() - begun < 3
+
+
+def test_the_lock_is_one_for_all_the_workers_of_a_container() -> None:
+    """protects=the lock that a server has, and not the one the tests have:
+    while one process holds it no other can, and it is free once that process
+    was killed;
+    fails_when=two processes read at once, or a worker that died keeps the lock;
+    no_claim=two containers beside each other each read one.
+    """
+    code = """
+        import time
+        from pdfreading import run
+        with run._alone() as is_alone:
+            print(is_alone, flush=True)
+            time.sleep(600)
+    """
+
+    def start() -> subprocess.Popen[bytes]:
+        return subprocess.Popen(
+            [sys.executable, "-c", textwrap.dedent(code)],
+            cwd=SERVER,
+            stdout=subprocess.PIPE,
+        )
+
+    said = []
+    for _ in range(2):
+        with start() as one, start() as other:
+            assert one.stdout is not None and other.stdout is not None
+            said.append({one.stdout.readline(), other.stdout.readline()})
+            one.kill()
+            other.kill()
+    assert said == [{b"True\n", b"False\n"}] * 2
+
+
+APP = """
+import sys
+from pathlib import Path
+sys.path.insert(0, {server!r})
+from pdfreading import run
+from pdfreading.report import Refused
+run.LOCK = Path({lock!r})
+run.MOST_SECONDS_TO_ARRIVE = 3.0
+run._TO_LET_GO = 1.0
+
+def app(environ, start):
+    found = run.read_pdf(
+        environ["wsgi.input"],
+        int(environ["CONTENT_LENGTH"]),
+        environ["gunicorn.socket"],
+    )
+    said = (found.code if isinstance(found, Refused) else "read").encode()
+    start("200 OK", [("Content-Length", str(len(said)))])
+    return [said]
+"""
+
+
+def _post(port: int, data: bytes, wait: float = 0.0, parts: int = 1) -> str:
+    """Sends a PDF, part by part, and gives what came back."""
+    with socket.create_connection(("127.0.0.1", port), timeout=20) as to:
+        head = "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n"
+        to.sendall((head % len(data)).encode())
+        size = len(data) // parts + 1
+        for at in range(0, len(data), size):
+            if select.select([to], [], [], 0)[0]:
+                break
+            to.sendall(data[at : at + size])
+            time.sleep(wait)
+        said = b""
+        while part := to.recv(65536):
+            said += part
+    return said.split(b"\r\n\r\n", 1)[1].decode()
+
+
+def test_a_slow_upload_is_answered_and_holds_up_no_other(tmp_path: Path) -> None:
+    """protects=under gunicorn, as both images run it: a PDF that comes a few
+    bytes at a time, or that stops coming, is answered in words once its time
+    is over; one that is sent meanwhile is told that another is being read, at
+    once; and the next is read;
+    fails_when=a worker waits for the next byte until gunicorn ends it, the
+    connection is closed with no answer, or two are read at once;
+    no_claim=what a proxy in front of the server does with a slow upload.
+    """
+    lock = tmp_path / "lock"
+    lock.touch()
+    (tmp_path / "slowly.py").write_text(APP.format(server=str(SERVER), lock=str(lock)))
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    command = [sys.executable, "-m", "gunicorn", "slowly:app", "--workers", "3"]
+    command += ["--chdir", str(tmp_path), "--bind", f"127.0.0.1:{port}"]
+    with (
+        subprocess.Popen(command, stderr=subprocess.DEVNULL) as server,
+        ThreadPoolExecutor() as pool,
+    ):
+        try:
+            ends = time.monotonic() + 20
+            while True:
+                try:
+                    assert _post(port, GOOD) == "read"
+                    break
+                except ConnectionRefusedError:
+                    assert time.monotonic() < ends
+                    time.sleep(0.1)
+            for wait, parts in ((0.2, 100), (8.0, 2)):
+                begun = time.monotonic()
+                slow = pool.submit(_post, port, GOOD, wait, parts)
+                time.sleep(0.5)
+                assert _post(port, GOOD) == "pdf_reader_busy"
+                assert time.monotonic() - begun < 2
+                # One that never sends the rest is let go too.
+                stuck = pool.submit(_post, port, GOOD, 8.0, 2)
+                assert slow.result() == "pdf_too_slow_to_arrive"
+                assert stuck.result() == "pdf_reader_busy"
+                assert _post(port, GOOD) == "read"
+        finally:
+            server.terminate()
+
+
 # --- What the child says is held to its shape ----------------------------------------
 
 PAGE = (
     b'{"text": "a", "failed": false, "hidden": false, "pictures": 0, "dots": 0,'
-    b' "columns": false, "parts": false}'
+    b' "columns": false, "parts": false, "faults": false}'
 )
 
 
@@ -341,6 +497,7 @@ def _said(pages: bytes, more: bytes = b"") -> bytes:
         _said(PAGE.replace(b'"dots": 0', b'"dots": "0"')),
         _said(PAGE.replace(b'"failed": false', b'"failed": 0')),
         _said(PAGE.replace(b', "parts": false', b"")),
+        _said(PAGE.replace(b', "faults": false', b"")),
         b'{"refused": "marigold", "number": null}',
         b'{"refused": "broken"}',
         b'{"refused": "too_many_pages", "number": 1.5}',
@@ -382,7 +539,7 @@ def test_the_parents_own_work_grows_with_the_text_alone(text: str) -> None:
     no_claim=the shapes here are those the patterns could be slow on.
     """
     page = report.PageSaid(
-        **dict.fromkeys(("failed", "hidden", "columns", "parts"), False),
+        **dict.fromkeys(("failed", "hidden", "columns", "parts", "faults"), False),
         text=text,
         pictures=0,
         dots=0,

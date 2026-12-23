@@ -77,6 +77,9 @@ class DocumentEntryOff:
             # anything asked who sends it. The view refuses it unread
             # (docs/specs/m5-2-a-pdf-that-holds-text.md, "The upload").
             request.POST = QueryDict()
+            # Nor does Django hold a transaction while the file arrives and is
+            # read: the view has its own, around what it asks the database.
+            transaction.non_atomic_requests(_view)
             return None
         if (
             settings.DOCUMENT_ENTRY

@@ -1,5 +1,5 @@
 """What code marks in the text of a PDF for a person to decide: lines that
-repeat, words that are broken, letters drawn as one
+repeat, words that are broken, signs that show nothing
 (docs/specs/m5-2-a-pdf-that-holds-text.md, "Making the text"; tests 9 and 10).
 
 Plain functions: no test here starts a process or has a database.
@@ -9,7 +9,16 @@ from collections.abc import Sequence
 
 import pytest
 
-from pdfreading.report import Hyphen, PageSaid, Reading, ReadSaid, Refused, reading_of
+from pdfreading import child
+from pdfreading.report import (
+    RAISED,
+    Hyphen,
+    PageSaid,
+    Reading,
+    ReadSaid,
+    Refused,
+    reading_of,
+)
 
 FILLER = "The boat of the pond is in good order"
 
@@ -25,6 +34,7 @@ def said(*pages: Sequence[str]) -> ReadSaid:
                 dots=0,
                 columns=False,
                 parts=False,
+                faults=False,
             )
             for lines in pages
         ],
@@ -79,7 +89,8 @@ def test_the_headers_of_odd_and_of_even_pages_are_both_proposed(count: int) -> N
     number of pages;
     fails_when=that of the even pages is missed, which stand on less than half
     of an odd number;
-    no_claim=nothing beyond two that take turns.
+    no_claim=nothing beyond two that take turns, and where one of its pages
+    but the first has no header, neither is seen.
     """
     heads = ("Rules of the Pond", "Made up for the Pond")
     found = read(*([heads[page % 2], *body(page)] for page in range(count)))
@@ -104,6 +115,82 @@ def test_what_only_looks_repeated_is_left() -> None:
     numbers = (25, 3, 100, 7, 7, 12)
     odd = read(*([*body(page), str(n)] for page, n in enumerate(numbers)))
     assert repeated(odd) == [[] for _ in range(6)]
+
+
+@pytest.mark.parametrize("end", ["top", "bottom"])
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [f"ARTICLE {one}" for one in range(1, 7)],
+        ["ARTICLE I", "ARTICLE II", "ARTICLE III", "ARTICLE IV", "ARTICLE V", "ARTICLE VI"],
+        [f"Section {one}." for one in range(1, 7)],
+        [f"Rule {one}" for one in range(1, 7)],
+        [f"{one}." for one in range(4, 10)],
+        [f"({one})" for one in range(4, 10)],
+        [f"4.{one}" for one in range(1, 7)],
+        [f"\u00a7 {one}" for one in range(1, 7)],
+        ["The fine is $50 a day.", "The fine is $100 a day.", "The fine is $250 a day."] * 2,
+        [f"The fine is ${one} a day." for one in range(1, 7)],
+        [f"It is due in {one} days." for one in range(1, 7)],
+        [f"It is due on May {one}." for one in range(1, 7)],
+        [f"Lot {one}" for one in range(1, 7)],
+        [f"It is due by 5/{one}/2020." for one in range(1, 7)],
+        [f"It holds {one},000 boats." for one in range(1, 7)],
+        [f"It holds {one * 5} boats." for one in range(1, 7)],
+        ["The fine is $50 a day."] * 6,
+        ["It is due in ten days."] * 6,
+        ["ARTICLE IV BOATS"] * 6,
+        ["Recorded on May 1, 2019"] * 6,
+        ["7"] * 6,
+    ],
+    ids=lambda lines: f"{lines[0]} {lines[1]}",
+)  # fmt: skip
+def test_no_line_a_rule_can_turn_on_is_proposed(lines: list[str], end: str) -> None:
+    """protects=a heading, a rule's number, money, days and a date are never
+    proposed to be left out, at either end of the page, whether they are the
+    same on each page or go up with them;
+    fails_when=one of these is marked;
+    no_claim=a body line that says none of these and stands on half of the
+    pages is proposed, and is shown to the person.
+    """
+    pages = [
+        [line, *body(page)] if end == "top" else [*body(page), line]
+        for page, line in enumerate(lines)
+    ]
+    assert repeated(read(*pages)) == [[]] * 6
+
+
+def test_half_of_the_pages_is_not_rounded_down() -> None:
+    """protects="at least half": of seven pages a line stands on four, or on
+    each of the odd or the even ones;
+    fails_when=a line on three of seven that takes no turns is marked, or one
+    on four is not;
+    no_claim=nothing beyond these.
+    """
+
+    def on(*places: int) -> list[list[str]]:
+        return repeated(
+            read(*([*(["A Head"] if n in places else []), *body(n)] for n in range(7)))
+        )
+
+    marked = ["A Head"]
+    assert on(0, 1, 2) == [[]] * 7
+    assert on(0, 1, 2, 3) == [marked] * 4 + [[]] * 3
+    assert on(1, 3, 5) == [[], marked] * 3 + [[]]
+    assert on(2, 4, 6) == [[], [], marked, [], marked, [], marked]
+    assert on(1, 3, 4) == [[]] * 7
+
+
+def test_of_two_numbers_on_one_page_the_one_at_the_edge_is_the_pages() -> None:
+    """protects=a number of the text that is by chance the page's own, in the
+    line above it, stays;
+    fails_when=both are marked, or the upper one is;
+    no_claim=nothing beyond this.
+    """
+    found = read(*([*body(page), str(page + 1), str(page + 1)] for page in range(4)))
+    assert [[line.repeated for line in page.lines[-2:]] for page in found.pages] == [
+        [False, True]
+    ] * 4
 
 
 def test_a_page_is_judged_without_its_repeated_lines() -> None:
@@ -162,8 +249,8 @@ def test_a_page_is_judged_without_its_repeated_lines() -> None:
             ("each mother-in-", "law is"),
             ("mother-inlaw", "mother-in-law", "kept"),
         ),
-        # A soft hyphen says that the word is one.
-        ("Nothing of it.", ("each marl\u00ad", "berry is"), ("marlberry", "marl-berry", "joined")),
+        # The document has it so with a number, and a number is asked about.
+        ("A 30day notice.", ("each 30-", "day notice"), ("30day", "30-day", None)),
     ],
 )  # fmt: skip
 def test_the_document_says_how_a_broken_word_is_written(
@@ -226,18 +313,107 @@ def test_a_dash_is_no_broken_word(line: str, below: str) -> None:
     assert read([*body(0), line, below]).hyphens == ()
 
 
+SOFT = "\u00ad"
+
+
+@pytest.mark.parametrize(
+    ("elsewhere", "broken", "expected"),
+    [
+        # A soft hyphen says that the word is one,
+        ("Nothing of it.", ("each marl", "berry is"), ("marlberry", "marl-berry", "joined")),
+        # unless the document says otherwise,
+        ("A marl-berry.", ("each marl", "berry is"), ("marlberry", "marl-berry", "kept")),
+        ("A marl-berry or marlberry.", ("each marl", "berry is"), ("marlberry", "marl-berry", None)),
+        # or writes each of its hyphens so.
+        (f"A co{SOFT}owner.", ("each marl", "berry is"), ("marlberry", "marl-berry", None)),
+        # A number is never put together unasked.
+        ("Nothing of it.", ("within 10", "15 days"), ("1015", "10-15", None)),
+        ("A 1015.", ("within 10", "15 days"), ("1015", "10-15", None)),
+        ("Nothing of it.", ("each 30", "day notice"), ("30day", "30-day", None)),
+        ("Nothing of it.", ("each covid", "19 rule"), ("covid19", "covid-19", None)),
+    ],
+)  # fmt: skip
+def test_a_soft_hyphen_at_a_lines_end_is_asked_about(
+    elsewhere: str, broken: tuple[str, str], expected: tuple[str, str, str | None]
+) -> None:
+    """protects=a word or a range that a soft hyphen breaks is listed, is
+    joined unasked only between letters, and shows its hyphen until then;
+    fails_when="10" and "15 days" are not listed or come joined, or the line
+    loses the hyphen;
+    no_claim=nothing beyond these.
+    """
+    lines = [elsewhere, *body(0), f"{broken[0]}{SOFT}", broken[1]]
+    found = read(lines)
+    joined, kept, suggested = expected
+    assert found.hyphens == (Hyphen(1, len(lines) - 1, joined, kept, suggested),)  # type: ignore[arg-type]
+    assert found.pages[0].lines[-2].text == f"{broken[0]}-"
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        (f"within 10{SOFT}15 days", "within 10-15 days"),
+        (f"a 30{SOFT}day notice", "a 30-day notice"),
+        (f"a co{SOFT}owner", "a co-owner"),
+        (f"a fee {SOFT} of $5", "a fee - of $5"),
+    ],
+)
+def test_a_soft_hyphen_inside_a_line_is_a_hyphen(line: str, shown: str) -> None:
+    """protects=a soft hyphen inside a line stays, as the hyphen that a reader
+    of the PDF sees: between two numbers, beside one, and between letters. This
+    stands in place of a test that held the opposite, by which "10-15 days"
+    became "1015 days": no program needs the sign inside a line, and many write
+    every hyphen with it;
+    fails_when=it goes, or stays a sign that shows nothing;
+    no_claim=a word that a program marked and did not break has a hyphen too
+    many now, which is seen, where a number put together is not.
+    """
+    assert read([line, *body(0)]).pages[0].lines[0].text == shown
+
+
 def test_letters_drawn_as_one_are_written_as_they_are_read() -> None:
-    """protects="No other character is changed": the one sign for "fi" becomes
-    two letters, a NUL the sign of a letter that was not read, and a soft
-    hyphen inside a line goes;
+    """protects=the one sign for "fi" becomes two letters, and no sign that is
+    a letter, a mark or a space is changed;
     fails_when=another sign is changed, or one of these stays;
     no_claim=nothing beyond this line.
     """
-    line = "The \ufb01rst o\ufb03ce \u201cof\u201d the assess\u00adment \u2014 \u00a7\u00a04\x00 caf\u00e9"
+    line = "The \ufb01rst o\ufb03ce \u201cof\u201d\tthe pond \u2014 \u00a7\u00a04\u00b9 \u00bd caf\u00e9"
     found = read([line, *body(0)])
     assert found.pages[0].lines[0].text == (
-        "The first office \u201cof\u201d the assessment \u2014 \u00a7\u00a04\ufffd caf\u00e9"
+        "The first office \u201cof\u201d\tthe pond \u2014 \u00a7\u00a04\u00b9 \u00bd caf\u00e9"
     )
+    assert found.pages[0].doubts == ()
+
+
+@pytest.mark.parametrize(
+    "sign",
+    ["\ufffd", "\x00", "\x15", "\x7f", "\x9f", "\ue001", "\uf0b7", "\U000f0001"]
+    + ["\u200b", "\u200d", "\u202e", "\u2066", "\ufeff", "\u2028", "\U000e0041", "\uffff"],
+)  # fmt: skip
+def test_one_sign_that_was_not_read_is_shown_and_told_of(sign: str) -> None:
+    """protects=a single sign on a page that is no letter, that shows nothing
+    or that turns a line round is drawn as one that a person sees, and its page
+    is named, however many letters the page has;
+    fails_when="A fine is ??? dollars" passes for a page that was read;
+    no_claim=a letter that the PDF gives as another letter is not seen.
+    """
+    clean = read(body(0, 40), body(1, 40)).pages
+    assert [page.doubts for page in clean] == [(), ()]
+    page = read(body(0, 40), [f"A fine is {sign} dollars.", *body(1, 40)]).pages[1]
+    assert page.lines[0].text == "A fine is \ufffd dollars."
+    assert (page.state, page.doubts) == ("read", ("signs_not_read",))
+
+
+def test_the_place_of_a_raised_number_is_named() -> None:
+    """protects=where the child put its sign before a small raised number a
+    space stands, and the line is named;
+    fails_when=the sign is shown, or the line is another;
+    no_claim=when the child puts it is `test_cases.py`'s.
+    """
+    assert child.RAISED == RAISED
+    page = read([*body(0), f"within 10{RAISED}1 days"]).pages[0]
+    assert page.lines[-1].text == "within 10 1 days"
+    assert (page.doubts, page.raised) == (("raised_number",), (9,))
 
 
 @pytest.mark.parametrize(

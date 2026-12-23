@@ -128,6 +128,42 @@ def in_an_encoding(line: str, name: str, codec: str) -> Page:
     )
 
 
+def beside(*runs: tuple[str, float, float], moved: bool = False) -> Page:
+    """A line of several runs, each right behind the one before it: its words,
+    its size and how far it is raised. Raised by the text's own rise, or, where
+    the pen is `moved`, by its place."""
+    out = [b"BT 1 0 0 1 72 60 Tm\n"]
+    x = 72.0
+    for words, size, rise in runs:
+        out.append(b"/F1 %g Tf " % size)
+        out.append(b"1 0 0 1 %g %g Tm " % (x, 60 + rise) if moved else b"%g Ts " % rise)
+        out.append(_shown(words) + b" Tj\n")
+        # Helvetica's own widths of the few signs that are used.
+        x += size * sum(
+            0.278 if one in " .,/" else 0.556 if one.isdigit() else 0.5 for one in words
+        )
+    return Page(text(prose()).content + b"".join(out) + b"ET\n")
+
+
+FORM = b"/Type/XObject/Subtype/Form/BBox[0 0 612 792]"
+WITH_FONT = b"/Resources<</Font<</F1 3 0 R>>>>"
+
+
+def in_a_font(
+    entries: bytes, table: bytes = b"", codes: bytes = b"A fine is 250 dollars."
+) -> tuple[Page, list[bytes]]:
+    """Prose, then a line in a font of its own, with its table of letters, and
+    the object of that table, which is the file's fourth."""
+    cmap = b"begincmap 1 begincodespacerange <00> <ff> endcodespacerange\n%s\nendcmap"
+    return (
+        Page(
+            text(prose()).content + b"BT /F2 11 Tf 72 60 Td (%s) Tj ET\n" % codes,
+            fonts={"F2": b"<</Type/Font/BaseFont/AAAAAA+Made%s>>" % entries},
+        ),
+        [stream(cmap % table)],
+    )
+
+
 def two_columns(lines: int = 12) -> Page:
     return Page(
         b"".join(
@@ -152,9 +188,12 @@ def pdf(
     trailer: bytes = b"",
     kids: bytes | None = None,
     more: Sequence[bytes] = (),
+    resources: bytes = b"",
+    count: int | None = None,
 ) -> bytes:
     """A whole file. The first objects are the catalog, the pages' own list and
-    the plain font; those of `more` come next, from 4."""
+    the plain font; those of `more` come next, from 4. `count` is how many pages
+    the file says it has, where that is another number than it holds."""
     objects = [b"<</Type/Catalog/Pages 2 0 R%s>>" % catalog, b""]
     objects.append(
         b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"
@@ -179,12 +218,12 @@ def pdf(
         places.append(
             add(
                 b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents %s"
-                b"/Resources<</Font<</F1 3 0 R%s>>/XObject<<%s>>>>/Annots[%s]>>"
-                % (content, fonts, drawn, notes)
+                b"/Resources<</Font<</F1 3 0 R%s>>/XObject<<%s>>%s>>/Annots[%s]>>"
+                % (content, fonts, drawn, resources, notes)
             )
         )
     objects[1] = b"<</Type/Pages/Count %d/Kids[%s]>>" % (
-        len(places),
+        len(places) if count is None else count,
         b" ".join(places) if kids is None else kids,
     )
     out = bytearray(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")

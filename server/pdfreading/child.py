@@ -22,12 +22,15 @@ import logging
 import os
 import pkgutil
 import platform
+import re
 import resource
 import select
 import signal
 import struct
 import sys
-from typing import Any
+import zlib
+from collections.abc import Callable
+from typing import Any, NamedTuple
 
 # What was imported before the lock is all there is: nothing is written to a
 # disk, compiled modules among it.
@@ -205,9 +208,13 @@ def import_all() -> None:
 # --- What a page holds beside its text -----------------------------------------------
 
 _SHOWS_TEXT = frozenset({b"Tj", b"TJ", b"'", b'"'})
+_MOVES = frozenset({b"BT", b"Td", b"TD", b"Tm", b"T*", b"cm"})
+# Stands in a page's text before a small raised number that follows another.
+# `report.py` holds the same one. No letter has this number.
+RAISED = "\ufdd0"
+_ENDS_IN_A_NUMBER = re.compile(r"\d[.,]?$")
 # Text that is drawn with neither its inside nor its line.
 _INVISIBLE = frozenset({3, 7})
-_TYPED_NOTES = frozenset({"/FreeText", "/Text", "/Stamp"})
 _MOST_NOTES = 10_000
 _DEEPEST = 10
 
@@ -233,12 +240,17 @@ _LOST = (
 
 class Heard(logging.Handler):
     """What `pypdf` logs, which is kept nowhere: whether it spoke at all, and
-    whether it said that something was lost."""
+    whether it said that something was lost. And whether a packed stream ended
+    before its end, of which `pypdf` says nothing."""
 
     def __init__(self) -> None:
         super().__init__()
         self.spoke = False
         self.lost = False
+        # The streams that were found to be cut, or that were spoken of: each
+        # is unpacked once, and can be drawn on many pages.
+        self._cut: dict[int, Any] = {}
+        self._faulty: dict[int, Any] = {}
 
     def emit(self, record: logging.LogRecord) -> None:
         self.spoke = True
@@ -246,6 +258,50 @@ class Heard(logging.Handler):
 
     def start_again(self) -> None:
         self.spoke = self.lost = False
+
+    def listen_to_streams(self) -> None:
+        """Has `pypdf` tell of a stream that was cut."""
+        from pypdf import filters
+        from pypdf.generic import EncodedStreamObject
+
+        filters._decompress_with_limit = self._unpack
+        whole = EncodedStreamObject.get_data
+
+        def get_data(stream: Any) -> bytes:
+            spoke, lost = self.spoke, self.lost
+            self.start_again()
+            try:
+                data = whole(stream)
+            finally:
+                if self.lost:
+                    self._cut[id(stream)] = stream
+                # An end that is missing is not seen where a stream is packed
+                # by LZW, so each of these is told of.
+                if self.spoke or "/LZW" in str(stream.get("/Filter")):
+                    self._faulty[id(stream)] = stream
+                self.spoke = spoke or id(stream) in self._faulty
+                self.lost = lost or id(stream) in self._cut
+            return data
+
+        setattr(EncodedStreamObject, "get_data", get_data)  # noqa: B010
+
+    def _unpack(self, data: bytes) -> bytes:
+        """What `pypdf` has under this name, but that it says where the stream
+        did not reach its end."""
+        from pypdf import get_configuration
+        from pypdf.errors import LimitReachedError
+
+        unpacker = zlib.decompressobj()
+        most = get_configuration().zlib_maximum_output_length
+        try:
+            unpacked = unpacker.decompress(data, max_length=most)
+        except zlib.error:
+            self.lost = True
+            raise
+        if unpacker.unconsumed_tail:
+            raise LimitReachedError("Limit reached while decompressing.")
+        self.lost = self.lost or not unpacker.eof
+        return unpacked
 
 
 def _times(one: list[float], other: list[float]) -> list[float]:
@@ -261,81 +317,120 @@ def _times(one: list[float], other: list[float]) -> list[float]:
     ]
 
 
+class Known:
+    """What was made of a font, a pattern or a drawing, which many pages
+    share. Each is held with what it was made of, so that its place in memory
+    names nothing else."""
+
+    def __init__(self) -> None:
+        self._made: dict[tuple[str, int], tuple[Any, Any]] = {}
+
+    def of(self, make: Callable[[Any], Any], one: Any) -> Any:
+        key = (make.__name__, id(one))
+        if key not in self._made:
+            self._made[key] = one, make(one)
+        return self._made[key][1]
+
+
+class Drawn(NamedTuple):
+    """How text is drawn, which `q` keeps and `Q` brings back: its way, the
+    font with its size, what is added after each letter and each space, and how
+    far it is raised."""
+
+    way: int = 0
+    font: str = ""
+    size: float = 0.0
+    letter: float = 0.0
+    space: float = 0.0
+    rise: float = 0.0
+
+
 class Seen:
     """What a page's drawing shows that its text does not say: text drawn
-    invisibly, the pictures drawn, and where on its line each run begins."""
+    invisibly, the pictures drawn, where on its line each run begins, text that
+    `pypdf` passes by, and a small raised number beside another."""
 
-    def __init__(self, resources: Any) -> None:
+    def __init__(self, resources: Any, known: Known) -> None:
         self.hidden = False
         self.lost = False
+        # Whether something on the page may not be in its text.
+        self.faults = False
         self.pictures = 0
         self.dots = 0
-        self._fonts: dict[str, Any] = {}
-        self._dots_of: dict[str, int] = {}
-        self._bare: dict[str, Any] = {}
-        self._read_resources(resources, 0, set())
-        self._widths: dict[str, Any] = {}
-        # What `q` keeps and `Q` brings back: how text is drawn, the font
-        # with its size, and what is added after each letter and each space.
-        self._state: tuple[int, str, float, float, float] = (0, "", 0.0, 0.0, 0.0)
-        self._kept: list[tuple[int, str, float, float, float]] = []
+        self._known = known
+        # The names of the page, and of each form that is being drawn.
+        self._names: list[Any] = [_plain(resources)]
+        self._outer: list[tuple[Drawn, list[Drawn]]] = []
+        self._state = Drawn()
+        self._kept: list[Drawn] = []
         self._runs: list[tuple[float, float, float, float]] = []
+        # The letters of each font that were looked at, and those that its
+        # table calls white space.
+        self._looked: set[tuple[int, str]] = set()
+        self._blank: dict[tuple[int, str], str] = {}
+        # The last run: its last signs, where it ends, how high it stands and
+        # its size; and whether the pen was moved since.
+        self._last: tuple[str, float, float, float] | None = None
+        self._moved = True
 
-    def _read_resources(self, given: Any, depth: int, seen: set[int]) -> None:
-        """The fonts and the pictures by the names a page draws them under,
-        those of the forms inside it too. Two forms can use one name for two
-        things: this is a hint, and no more."""
-        resources = _plain(given)
-        if not isinstance(resources, dict) or depth > _DEEPEST or id(resources) in seen:
-            return
-        seen.add(id(resources))
-        fonts = _plain(resources.get("/Font"))
-        if isinstance(fonts, dict):
-            for name in fonts:
-                self._fonts.setdefault(name, _plain(fonts[name]))
-        drawn = _plain(resources.get("/XObject"))
-        if not isinstance(drawn, dict):
-            return
-        for name in drawn:
-            one = _plain(drawn[name])
-            if not isinstance(one, dict):
-                continue
-            if one.get("/Subtype") == "/Image":
-                self._dots_of[name] = _dots(one.get("/Width"), one.get("/Height"))
-            elif _plain(one.get("/Resources")):
-                self._read_resources(one.get("/Resources"), depth + 1, seen)
-            else:
-                self._bare[name] = one
+    def _named(self, kind: str, name: Any) -> Any:
+        """What a name stands for in what is being drawn now."""
+        names = self._names[-1]
+        if not isinstance(names, dict):
+            return None
+        found = _plain(names.get(kind))
+        return _plain(found.get(name)) if isinstance(found, dict) else None
 
     def before(self, operator: Any, operands: Any, cm: Any, tm: Any) -> None:
-        """Called by `pypdf` before each step of the drawing. What it cannot
-        make sense of it leaves: the text is `pypdf`'s to read."""
+        """Called by `pypdf` before each step of the drawing. A step that
+        makes no sense is told of: the text is `pypdf`'s to read."""
         try:
             self._before(operator, operands, cm, tm)
         except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError):
-            return
+            self.faults = True
+        if operator == b"Do":
+            self._begin_form(operands)
+
+    def after(self, operator: Any, _operands: Any, _cm: Any, _tm: Any) -> None:
+        """Called by `pypdf` after each step: a form is drawn whole by then."""
+        if operator == b"Do":
+            self._names.pop()
+            self._state, self._kept = self._outer.pop()
+            self._last, self._moved = None, True
+
+    def _begin_form(self, operands: Any) -> None:
+        form = self._named("/XObject", operands[0]) if operands else None
+        self._names.append(
+            _plain(form.get("/Resources")) if isinstance(form, dict) else None
+        )
+        self._outer.append((self._state, self._kept))
+        self._kept = []
+        self._last, self._moved = None, True
 
     def _before(self, operator: bytes, operands: Any, cm: Any, tm: Any) -> None:
-        way, font, size, letter, space = self._state
+        state = self._state
         if operator in _SHOWS_TEXT:
-            self._shows(operands[-1], _times(tm, cm))
+            self._shows(operator, operands, _times(tm, cm))
+        elif operator in _MOVES:
+            self._moved = True
         elif operator == b"q":
-            self._kept.append(self._state)
+            self._kept.append(state)
         elif operator == b"Q":
-            self._state = self._kept.pop()
+            # One too many changes nothing.
+            self._state = self._kept.pop() if self._kept else state
+            self._moved = True
         elif operator == b"Tr":
-            self._state = (int(operands[0]), font, size, letter, space)
+            self._state = state._replace(way=int(operands[0]))
         elif operator == b"Tf":
-            self._state = (way, str(operands[0]), float(operands[1]), letter, space)
+            self._state = state._replace(font=operands[0], size=float(operands[1]))
         elif operator == b"Tc":
-            self._state = (way, font, size, float(operands[0]), space)
+            self._state = state._replace(letter=float(operands[0]))
         elif operator == b"Tw":
-            self._state = (way, font, size, letter, float(operands[0]))
-        elif operator == b"Do" and operands[0] in self._dots_of:
-            self.pictures += 1
-            self.dots += self._dots_of[operands[0]]
-        elif operator == b"Do" and operands[0] in self._bare:
-            self.lost = self.lost or _can_draw_text(self._bare[operands[0]])
+            self._state = state._replace(space=float(operands[0]))
+        elif operator == b"Ts":
+            self._state = state._replace(rise=float(operands[0]))
+        elif operator == b"Do":
+            self._draws(self._named("/XObject", operands[0]))
         elif operator == b"INLINE IMAGE":
             self.pictures += 1
             given = operands["settings"]
@@ -343,16 +438,68 @@ class Seen:
                 given.get("/W", given.get("/Width")),
                 given.get("/H", given.get("/Height")),
             )
+        elif operator in (b"scn", b"SCN") and operands:
+            if isinstance(operands[-1], str):
+                self._passes_by(self._named("/Pattern", operands[-1]))
+        elif operator == b"gs":
+            given = self._named("/ExtGState", operands[0])
+            mask = _plain(given.get("/SMask")) if isinstance(given, dict) else None
+            if isinstance(mask, dict):
+                self._passes_by(_plain(mask.get("/G")))
+            if isinstance(given, dict) and "/Font" in given:
+                # `pypdf` goes on with the font it had.
+                self.faults = True
 
-    def _shows(self, shown: Any, matrix: list[float]) -> None:
-        parts = shown if isinstance(shown, list) else [shown]
-        texts = [one for one in parts if isinstance(one, (bytes, str))]
-        if not any(texts):
+    def _draws(self, one: Any) -> None:
+        if not isinstance(one, dict):
             return
-        way, name, size, letter, space = self._state
+        if one.get("/Subtype") == "/Image":
+            self.pictures += 1
+            self.dots += _dots(one.get("/Width"), one.get("/Height"))
+        elif not _plain(one.get("/Resources")):
+            # It draws with the names of the page. `pypdf` passes it by.
+            self.lost = self.lost or self._known.of(_can_draw_text, one)
+
+    def _passes_by(self, one: Any) -> None:
+        """A pattern or a mask, whose text `pypdf` does not read."""
+        if hasattr(one, "get_data") and self._known.of(_holds_text, one):
+            self.faults = True
+
+    def _shows(self, operator: bytes, operands: Any, matrix: list[float]) -> None:
+        shown = operands[-1]
+        if len(operands) != (3 if operator == b'"' else 1):
+            self.faults = True
+        parts = shown if isinstance(shown, list) else [shown]
+        if any(isinstance(one, (list, dict)) for one in parts):
+            self.faults = True
+        texts = [one for one in parts if isinstance(one, (bytes, str)) and one]
+        if not texts:
+            return
+        way, name, size, letter, space, rise = self._state
         if way in _INVISIBLE:
             self.hidden = True
-        width = sum(self._width(name, one, size, letter, space) for one in texts)
+        resource = self._named("/Font", name)
+        if resource is None:
+            # Each of its letters is written as one that was not read.
+            self._last = None
+            return
+        font = self._known.of(_font_of, resource)
+        if self._known.of(_draws_with_text, resource):
+            self.faults = True
+        codes = [
+            font.decode(one) if isinstance(one, bytes) else str(one) for one in texts
+        ]
+        for code in set("".join(codes)):
+            self._look_at(resource, font, code)
+        width = sum(
+            float(
+                font.get_advance(
+                    one, font_size=size, character_spacing=letter, word_spacing=space
+                )
+            )
+            / 1000
+            for one in codes
+        )
         width -= sum(
             float(one) * size / 1000
             for one in parts
@@ -365,20 +512,83 @@ class Seen:
         self._runs.append(
             (across, start, start + width * abs(scale), size * abs(scale))
         )
-
-    def _width(
-        self, name: str, shown: Any, size: float, letter: float, space: float
-    ) -> float:
-        from pypdf.generic._font import Font
-
-        if name not in self._widths:
-            self._widths[name] = Font.from_font_resource(self._fonts[name])
-        font = self._widths[name]
-        codes = font.decode(shown) if isinstance(shown, bytes) else shown
-        advance = font.get_advance(
-            codes, font_size=size, character_spacing=letter, word_spacing=space
+        self._stands_beside(
+            "".join(one for part in codes for one in font.get_unicode_characters(part)),
+            (start, width * abs(scale)),
+            across + rise * abs(scale),
+            size * abs(scale),
+            operator,
+            operands,
         )
-        return float(advance) / 1000
+
+    def _stands_beside(
+        self,
+        text: str,
+        place: tuple[float, float],
+        height: float,
+        size: float,
+        operator: bytes,
+        operands: Any,
+    ) -> None:
+        """Puts a sign before a number that would be read as one with the
+        number before it, and is drawn higher, lower or in another size: the
+        note's number of "within 10\\u00b9 days", the half of "7 1/2". The sign
+        is a space to a person, and the place is named."""
+        start, width = place
+        if self._last is not None and not self._moved:
+            # `pypdf` gives where the pen was moved to last, and not where it
+            # stands after the text since.
+            start = self._last[1]
+        if (
+            self._last is not None
+            and _ENDS_IN_A_NUMBER.search(self._last[0])
+            and text[:1].isdecimal()
+            and operator in (b"Tj", b"TJ")
+        ):
+            _, end, other_height, other_size = self._last
+            most = max(size, other_size)
+            is_other = (
+                abs(height - other_height) > most * 0.1
+                or min(size, other_size) < most * 0.9
+            )
+            is_near = (
+                -2 * most < start - end < most * 0.6
+                and abs(height - other_height) < most
+            )
+            if is_other and is_near:
+                if operator == b"TJ":
+                    operands[0].insert(0, RAISED)
+                else:
+                    operands[0] = RAISED + text
+        before = "" if self._last is None or self._moved else self._last[0]
+        self._last = (before + text)[-2:], start + width, height, size
+        self._moved = False
+
+    def _look_at(self, resource: Any, font: Any, code: str) -> None:
+        """Whether a letter's drawing may be another than what the font's
+        tables say of it: nothing, a space, or no letter at all."""
+        key = (id(resource), code)
+        if key in self._looked:
+            return
+        self._looked.add(key)
+        written = font.character_map.get(code)
+        encoding = font.encoding
+        own = encoding.get(ord(code)) if isinstance(encoding, dict) else None
+        if written is None:
+            if isinstance(encoding, dict):
+                # A letter by a name that says nothing, as "/g50".
+                is_known = own is not None and not (len(own) > 1 and own[0] == "/")
+                self.faults = self.faults or not (is_known or code.isspace())
+            elif str(_plain(resource.get("/Encoding"))).startswith("/Identity"):
+                self.faults = True
+        elif not written.strip():
+            if written == "":
+                self.faults = True
+            elif own is not None and resource.get("/Encoding") is not None:
+                self.faults = self.faults or bool(own.strip())
+            # A font has one space, and one that does not break.
+            elif self._blank.setdefault((id(resource), written), code) != code:
+                self.faults = True
 
     def has_columns(self) -> bool:
         """Whether text begins at two places far apart on enough lines. A
@@ -412,16 +622,57 @@ def _plain(given: Any) -> Any:
     return given.get_object() if hasattr(given, "get_object") else given
 
 
-def _can_draw_text(form: Any) -> bool:
-    """Whether a form that names no fonts of its own may hold text, which it
-    then draws in the page's. `pypdf` passes it by and says nothing."""
+def _font_of(resource: Any) -> Any:
+    from pypdf.generic._font import Font
+
+    return Font.from_font_resource(resource)
+
+
+def _draws_with_text(resource: Any) -> bool:
+    """Whether the letters of a font are drawings that draw text."""
+    drawings = _plain(resource.get("/CharProcs"))
+    return isinstance(drawings, dict) and any(
+        _shows_text(_plain(one)) or (_draws_a_form(resource) and _can_draw_text(one))
+        for one in drawings.values()
+    )
+
+
+def _holds_text(one: Any) -> bool:
+    """Whether a pattern or a mask holds text. Most are a picture."""
+    return _shows_text(one) or (
+        _can_draw_text(one) and (not one.get("/Resources") or _draws_a_form(one))
+    )
+
+
+def _draws_a_form(one: Any) -> bool:
+    resources = _plain(one.get("/Resources"))
+    drawn = _plain(resources.get("/XObject")) if isinstance(resources, dict) else None
+    return isinstance(drawn, dict) and any(
+        _plain(each.get("/Subtype")) != "/Image"
+        for each in map(_plain, drawn.values())
+        if isinstance(each, dict)
+    )
+
+
+_TEXT = re.compile(rb"T[jJ]|Do|['\"]")
+# In a drawing with the dots of a picture in it, a sign alone says nothing.
+_TEXT_IS_SHOWN = re.compile(rb"[)>\]]\s*(?:T[jJ]|['\"])(?:\s|$)")
+
+
+def _shows_text(drawing: Any) -> bool:
+    return _can_draw_text(drawing, _TEXT_IS_SHOWN)
+
+
+def _can_draw_text(form: Any, text: re.Pattern[bytes] = _TEXT) -> bool:
+    """Whether a drawing that `pypdf` passes by, and says nothing of, may hold
+    text."""
     try:
-        drawing = form.get_data()
+        drawing = _plain(form).get_data()
     except Exception as exc:
         if _ran_out(exc):
             raise MemoryError from exc
         return True
-    return any(one in drawing for one in (b"Tj", b"TJ", b"Do", b"'", b'"'))
+    return text.search(drawing) is not None
 
 
 def _dots(width: Any, height: Any) -> int:
@@ -445,21 +696,50 @@ def _is_filled_in(note: Any) -> bool:
     return False
 
 
+def _is_drawn_with_text(note: Any) -> bool:
+    """Whether what a note or a field is drawn as may hold text: one drawing,
+    or one for each of its states."""
+    drawn = _plain(note.get("/AP"))
+    normal = _plain(drawn.get("/N")) if isinstance(drawn, dict) else None
+    if not isinstance(normal, dict):
+        return False
+    each = [normal] if hasattr(normal, "get_data") else map(_plain, normal.values())
+    return any(hasattr(one, "get_data") and _can_draw_text(one) for one in each)
+
+
+def _says_something(note: Any, kind: Any) -> bool:
+    """Whether a note holds words, or may. A link has neither, and an empty
+    field is drawn with none."""
+    if any(str(_plain(note.get(one)) or "").strip() for one in ("/Contents", "/RC")):
+        return True
+    if kind in ("/Link", "/Widget"):
+        return _is_drawn_with_text(note) or (kind == "/Widget" and _is_filled_in(note))
+    return (
+        kind in ("/FreeText", "/Text", "/Stamp") or _plain(note.get("/AP")) is not None
+    )
+
+
 def _notes(page: Any) -> tuple[bool, bool]:
-    """Whether a page has a note, a stamp or a filled-in field, none of which
-    is in its text, and whether a file is attached to it."""
+    """Whether a page has a note of any kind, a stamp or a filled-in field,
+    none of which is in its text, and whether a file is attached to it."""
     notes = _plain(page.get("/Annots"))
     parts = attached = False
     if isinstance(notes, list):
+        parts = len(notes) > _MOST_NOTES
         for given in notes[:_MOST_NOTES]:
             note = _plain(given)
             if not isinstance(note, dict):
                 continue
             kind = _plain(note.get("/Subtype"))
-            parts = parts or kind in _TYPED_NOTES
-            parts = parts or (kind == "/Widget" and _is_filled_in(note))
-            attached = attached or kind == "/FileAttachment"
+            is_file = kind == "/FileAttachment"
+            parts = parts or (not is_file and _says_something(note, kind))
+            attached = attached or is_file
     return parts, attached
+
+
+def _says_how_many(reader: Any) -> Any:
+    pages = _plain(_plain(reader.root_object).get("/Pages"))
+    return _plain(pages.get("/Count")) if isinstance(pages, dict) else None
 
 
 def _has_attachments(reader: Any) -> bool:
@@ -482,7 +762,9 @@ def _ran_out(exc: BaseException | None) -> bool:
     return False
 
 
-def _read_page(reader: Any, at: int, heard: Heard) -> tuple[dict[str, Any], bool]:
+def _read_page(
+    reader: Any, at: int, heard: Heard, known: Known
+) -> tuple[dict[str, Any], bool]:
     """One page's text and marks, and whether a file is attached to it. A page
     `pypdf` cannot read is given as failed, with what came of it."""
     heard.start_again()
@@ -491,8 +773,10 @@ def _read_page(reader: Any, at: int, heard: Heard) -> tuple[dict[str, Any], bool
     seen = None
     try:
         page = reader.pages[at]
-        seen = Seen(page.get("/Resources"))
-        text = page.extract_text(visitor_operand_before=seen.before)
+        seen = Seen(page.get("/Resources"), known)
+        text = page.extract_text(
+            visitor_operand_before=seen.before, visitor_operand_after=seen.after
+        )
     except Exception as exc:
         if _ran_out(exc):
             raise MemoryError from exc
@@ -514,6 +798,8 @@ def _read_page(reader: Any, at: int, heard: Heard) -> tuple[dict[str, Any], bool
         "dots": 0 if seen is None else seen.dots,
         "columns": seen is not None and seen.has_columns(),
         "parts": parts,
+        # What `pypdf` speaks of and mends may be mended wrongly.
+        "faults": heard.spoke or (seen is not None and seen.faults),
     }, attached
 
 
@@ -526,12 +812,14 @@ def read(data: bytes) -> dict[str, Any]:
     logger = logging.getLogger("pypdf")
     logger.handlers = [heard]
     logger.propagate = False
+    heard.listen_to_streams()
     try:
         reader = PdfReader(io.BytesIO(data), strict=False)
         if reader.is_encrypted:
             return {"refused": "protected", "number": None}
         count = len(reader.pages)
-        repaired = heard.spoke
+        # The file can say how many pages it has, and hold a part of them.
+        repaired = heard.spoke or heard.lost or _says_how_many(reader) != count
         attachments = _has_attachments(reader)
     except Exception as exc:
         if _ran_out(exc):
@@ -545,8 +833,9 @@ def read(data: bytes) -> dict[str, Any]:
         return {"refused": "too_many_pages", "number": count}
     pages = []
     size = 0
+    known = Known()
     for at in range(count):
-        page, attached = _read_page(reader, at, heard)
+        page, attached = _read_page(reader, at, heard, known)
         attachments = attachments or attached
         size += len(page["text"].encode())
         if size <= MOST_KEPT_BYTES:

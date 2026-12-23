@@ -21,6 +21,7 @@ from onboarding.splitting import (
     Named,
     Split,
     Twice,
+    Wrapped,
     named_sections,
     split_sections,
 )
@@ -896,3 +897,80 @@ def test_an_amendments_sentence_too_long_to_read_names_nothing() -> None:
     assert len(many) > splitting.MAX_SENTENCE == 2_000
     assert named_sections(f"{plain} See {many}.") == ()
     assert calls_of(lambda: named_sections(many)) < 5 * len(many)
+
+
+# --- A line that goes on from the one above it ---------------------------------------
+
+LONG_LINE = "The Board of the pond has to answer each owner who asks it in writing"
+
+
+@pytest.mark.parametrize(
+    ("above", "line"),
+    [
+        ("The Board must answer within", "5 Business Days of the notice."),
+        (LONG_LINE, "5 Business Days after that."),
+        ("as is said in", "5. The Board may waive it."),
+        ("as is said in", "4.10 The Board may waive it."),
+        ("It is due under", "Section 5. The Board may waive it."),
+        ("A boat, a duck,", "5 Lilies and a hat are kept."),
+    ],
+)
+def test_a_line_under_an_unfinished_one_is_asked_about(above: str, line: str) -> None:
+    """protects=a line that a number begins, and that can be a section by its
+    number, is asked about where the line above ended no sentence; until then
+    it is the section it was, and by the answer it is one or is text, which
+    names it;
+    fails_when="5 Business Days" becomes section 5 with no word, or an answer
+    does not hold;
+    no_claim=a line that wraps after a full stop is not told from a section.
+    """
+    text = text_of("4.9 Answers. It is sent.", above, line, "It is so.")
+    asked = split_sections(text)
+    number = asked.sections[1].number
+    assert isinstance(asked.question, Wrapped)
+    assert (asked.question.number, asked.question.line) == (number, 3)
+    assert asked.question.above == above
+    assert asked.question.heading in line
+    as_one = split_sections(text, answers=Answers(wrapped={3: True}))
+    assert (as_one.sections, as_one.question) == (asked.sections, None)
+    as_text = split_sections(text, answers=Answers(wrapped={3: False}))
+    assert as_text.question is None
+    (only,) = as_text.sections
+    assert line in only.body
+    assert [one.line for one in only.numbers_in_text] == [3]
+
+
+@pytest.mark.parametrize(
+    "above",
+    [
+        "It is sent.",
+        'It is "sent."',
+        "ARTICLE V",
+        "Boats and Ducks of the Owners of the Made-up Pond",
+        "",
+        # No full stop, on a line that no page's width broke.
+        "No boat may be left on the grass",
+    ],
+)
+def test_a_line_under_a_finished_one_asks_nothing(above: str) -> None:
+    """protects=a text that is pasted as before is split as before, with no
+    new question: under the end of a sentence, a title, an article, an empty
+    line, and a short line with no full stop;
+    fails_when=one of these asks;
+    no_claim=nothing beyond these.
+    """
+    text = text_of("4 Answers. It is sent.", above, "5 Lilies", "They are kept.")
+    split = split_sections(text)
+    assert (numbers(split), split.question) == (["4", "5"], None)
+
+
+@pytest.mark.parametrize("line", ["5. Boats may be kept.", "Section 5. Boats"])
+def test_a_written_out_number_asks_only_under_a_line_that_cannot_end(line: str) -> None:
+    """protects=rules that are written with no full stop at their end, one
+    after another, bring no question for each;
+    fails_when=each does;
+    no_claim=a wrapped line of this kind under a long line that ends in another
+    word is a section with no question, as it was.
+    """
+    split = split_sections(text_of("4. Ducks are fed.", LONG_LINE, line, "So it is."))
+    assert (numbers(split), split.question) == (["4", "5"], None)

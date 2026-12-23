@@ -7,18 +7,32 @@ it says, and nothing it says is believed beyond that. The PDF is never
 written to a disk: it stands in memory, and goes when the reading ends. It
 stores nothing, and what it logs of a failure is a code, the seconds and the
 size.
+
+One PDF is received and read at a time, in all the workers of a container
+together, and in a time that is under what gunicorn gives a worker.
 """
 
 import logging
 import os
 import select
 import signal
+import socket
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
-from fcntl import F_ADD_SEALS, F_SEAL_GROW, F_SEAL_SEAL, F_SEAL_SHRINK, F_SEAL_WRITE
+from contextlib import contextmanager, suppress
+from fcntl import (
+    F_ADD_SEALS,
+    F_SEAL_GROW,
+    F_SEAL_SEAL,
+    F_SEAL_SHRINK,
+    F_SEAL_WRITE,
+    LOCK_EX,
+    LOCK_NB,
+    flock,
+)
 from fcntl import fcntl as control
 from pathlib import Path
 from typing import Protocol
@@ -30,6 +44,16 @@ CHILD = Path(__file__).with_name("child.py")
 
 MOST_FILE_BYTES = 20_000_000
 MOST_SECONDS = 20.0
+# gunicorn ends a worker that is silent for 30 seconds, and the person then
+# gets no answer at all. So long can a PDF take to arrive, and so long it and
+# the reading together.
+MOST_SECONDS_TO_ARRIVE = 20.0
+MOST_SECONDS_IN_ALL = 25.0
+# How long the bytes of a PDF that is not read are taken, so that the person
+# gets the answer: a connection that is closed on them loses it.
+_TO_LET_GO = 2.0
+# The file whose lock says that a PDF is being read. Nothing is written to it.
+LOCK = Path(__file__)
 MOST_ANSWER_BYTES = 2_000_000
 # A PDF says that it is one somewhere in so many of its first bytes.
 _SIGN, _SIGN_WITHIN = b"%PDF-", 1024
@@ -50,16 +74,35 @@ class Source(Protocol):
     def read(self, size: int, /) -> bytes: ...
 
 
-def read_pdf(source: Source, length: int) -> Reading | Refused:
+def read_pdf(
+    source: Source, length: int, connection: socket.socket | None = None
+) -> Reading | Refused:
     """What the PDF holds, or why it is refused. It reads at most `length`
-    bytes of the source, which the caller has held to the limit."""
+    bytes of the source, which the caller has held to the limit. `connection`
+    is what they come over, where it is known: gunicorn waits for the next of
+    them without an end, and from here the wait is ended."""
     started = time.monotonic()
-    with _in_memory(source, length) as pdf:
-        size = os.fstat(pdf).st_size
-        if _SIGN not in os.pread(pdf, _SIGN_WITHIN, 0):
-            found: Reading | Refused = Refused("not_a_pdf")
+    size = 0
+    with _alone() as is_alone:
+        if not is_alone:
+            with _hanging_up(connection, _TO_LET_GO):
+                for _ in _parts(source, length, started + _TO_LET_GO):
+                    pass
+            found: Reading | Refused = Refused("pdf_reader_busy")
         else:
-            found = _read(pdf)
+            with _in_memory() as pdf:
+                late = started + MOST_SECONDS_TO_ARRIVE
+                with _hanging_up(connection, MOST_SECONDS_TO_ARRIVE):
+                    for part in _parts(source, length, late):
+                        while part:
+                            part = part[os.write(pdf, part) :]
+                size = os.fstat(pdf).st_size
+                if size < length and time.monotonic() >= late:
+                    found = Refused("pdf_too_slow_to_arrive")
+                elif _SIGN not in os.pread(pdf, _SIGN_WITHIN, 0):
+                    found = Refused("not_a_pdf")
+                else:
+                    found = _read(pdf, started + MOST_SECONDS_IN_ALL)
     if isinstance(found, Refused):
         logger.warning(
             "a PDF was refused: %s, %.1f seconds, %d bytes",
@@ -71,29 +114,72 @@ def read_pdf(source: Source, length: int) -> Reading | Refused:
 
 
 @contextmanager
-def _in_memory(source: Source, length: int) -> Iterator[int]:
-    """The PDF as a file that is on no disk, which nobody can change once it
-    is whole."""
+def _alone() -> Iterator[bool]:
+    """Whether no other PDF is being read. The kernel lets go of the lock when
+    the file is closed, also where a worker is killed."""
+    held = os.open(LOCK, os.O_RDONLY | os.O_CLOEXEC)
+    try:
+        try:
+            flock(held, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+    finally:
+        os.close(held)
+
+
+@contextmanager
+def _hanging_up(connection: socket.socket | None, after: float) -> Iterator[None]:
+    """Takes nothing more from the other side once the seconds are over, unless
+    all was done before. The answer can still be sent."""
+    if connection is None:
+        yield
+        return
+
+    def hang_up() -> None:
+        # The other side can be gone already.
+        with suppress(OSError):
+            connection.shutdown(socket.SHUT_RD)
+
+    timer = threading.Timer(after, hang_up)
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
+
+
+def _parts(source: Source, length: int, ends: float) -> Iterator[bytes]:
+    left = length
+    while left > 0 and time.monotonic() < ends:
+        part = source.read(min(left, _PART))
+        if not part:
+            return
+        left -= len(part)
+        yield part
+
+
+@contextmanager
+def _in_memory() -> Iterator[int]:
+    """A file that is on no disk."""
     pdf = os.memfd_create("pdf", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
     try:
-        left = length
-        while left > 0 and (part := source.read(min(left, _PART))):
-            left -= len(part)
-            while part:
-                part = part[os.write(pdf, part) :]
-        control(
-            pdf,
-            F_ADD_SEALS,
-            F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL,
-        )
-        os.lseek(pdf, 0, os.SEEK_SET)
         yield pdf
     finally:
         os.close(pdf)
 
 
-def _read(pdf: int) -> Reading | Refused:
-    ends = time.monotonic() + MOST_SECONDS
+def _read(pdf: int, latest: float) -> Reading | Refused:
+    # Nobody can change the file from here on.
+    control(
+        pdf,
+        F_ADD_SEALS,
+        F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL,
+    )
+    os.lseek(pdf, 0, os.SEEK_SET)
+    ends = min(time.monotonic() + MOST_SECONDS, latest)
     # A session of its own, so that all of it can be ended at once; and no
     # variable, no folder and no open file of the product's.
     child = subprocess.Popen(

@@ -19,7 +19,9 @@ from django.urls import resolve
 
 from actions.tests.world import World, build_world, table_counts
 from conftest import ApiClient, TwoCompanies
+from onboarding import api
 from pdfreading import run
+from pdfreading.report import Refused
 from pdfreading.tests import pdfs
 from tenancy.context import set_company
 
@@ -150,6 +152,7 @@ def test_a_pdf_is_read_page_by_page(world: World, settings: Any) -> None:
         "state": "little",
         "doubts": [],
         "has_picture": False,
+        "raised": [],
     }
 
 
@@ -252,6 +255,32 @@ def test_nothing_of_a_pdf_is_kept(
     assert list(folder.iterdir()) == []
     if kind not in ("read", "off"):
         assert any(f"a PDF was refused: {detail}," in line for line in lines)
+
+
+def test_no_transaction_is_held_while_a_pdf_is_read(
+    world: World, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=a PDF that takes 25 seconds to arrive and to be read holds no
+    transaction of the database meanwhile: the view stands in none but those it
+    begins and ends itself;
+    fails_when=Django's own, around every other view, is around this one too;
+    no_claim=the test's own transaction is around all of it, and is counted
+    off.
+    """
+    settings.DOCUMENT_ENTRY = True
+    client = world.client("manager")
+    client.csrf_token()
+    depths: list[int] = []
+
+    def reads(*_given: Any) -> Refused:
+        depths.append(len(connection.atomic_blocks))
+        return Refused("pdf_reader_busy")
+
+    monkeypatch.setattr(api, "read_pdf", reads)
+    outside = len(connection.atomic_blocks)
+    answer = send(client, world.association_id, b"%PDF-1.4")
+    assert (answer.status_code, answer.json()["detail"]) == (503, "pdf_reader_busy")
+    assert depths == [outside]
 
 
 def test_the_middleware_knows_the_address_by_its_name(world: World) -> None:

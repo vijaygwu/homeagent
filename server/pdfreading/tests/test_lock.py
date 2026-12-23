@@ -252,9 +252,9 @@ def places(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[int]]:
     found: list[int] = []
     was = run._read
 
-    def reads(pdf: int) -> Any:
+    def reads(pdf: int, latest: float) -> Any:
         try:
-            return was(pdf)
+            return was(pdf, latest)
         finally:
             found.append(os.lseek(pdf, 0, os.SEEK_CUR))
 
