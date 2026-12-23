@@ -114,14 +114,14 @@ These run on made-up data, with no model behind them in daily use.
 ## What is missing
 
 - **PDFs and scans.** Documents and invoices come in as text, so a scanned declaration has to be turned into text first
-- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs
+- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs. [A first import is planned](docs/plans/2026-12-22-first-import.md): PDFs that hold text, then homes, owners and vendors from a spreadsheet
 - **Resale certificates and estoppels**, and filling in a lender's own form
 - **State law**, which a person has to know
 - **Fines and hearings**, and **returned (NSF) owner payments**
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
 
-**Next: what the real declarations showed.** The checks have to bear the wordings, second numbers, titles and lists of real documents, and the agent has to tell a rule for one kind of change from a rule for all. Then a new trial, on declarations it has not seen.
+**Next: what the real declarations showed.** Since the trial the checks accept one more wording of approval, always marked unconfirmed, and, for what to hand in and who maintains a part, some titles and plain lists. A sentence with a second number still gives no deadline. No real document has been tried with these changes. The agent still has to tell a rule for one kind of change from a rule for all, which needs a new test. Then a new trial, on declarations it has not seen.
 
 **Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 

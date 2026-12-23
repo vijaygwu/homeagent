@@ -7,8 +7,9 @@ Only the system calls it, for the runner and for the request that is read
 by the stand-in as it arrives. A request is read once. The payload has no
 field for a sentence a model wrote: it holds quotations, codes and numbers,
 and of a part that was dropped its name and the rule it broke. Each
-quotation is held here once more to the section it names, which must be one
-of the request's own association. What silence means is held once more too: a
+quotation is held here once more to the section it names, by the rule the agent
+holds it to, which must be one of the request's own
+association. What silence means is held once more too: a
 meaning the strict rule could not tell says so in the payload, which the
 audit entry keeps, and one that does not say so is refused.
 """
@@ -216,6 +217,13 @@ def _refuse_what_does_not_stand(
     silence the strict rule is against, or whose mark is not the one it has
     by that rule."""
     sources, silence = payload.sources, payload.silence
+    # What is asked for and who maintains a part may stand beside a title or in a
+    # list. A time and a meaning of silence are whole sentences.
+    edges: dict[int, Literal["asked", "upkeep"]] = {
+        id(asked.source): "asked" for asked in payload.asked
+    }
+    if payload.upkeep is not None:
+        edges[id(payload.upkeep.source)] = "upkeep"
     documents = {
         document_id: papers.read(document_id)
         for document_id in dict.fromkeys(source.document_id for source in sources)
@@ -227,7 +235,11 @@ def _refuse_what_does_not_stand(
         section = document.section(source.section_number)
         if section is None:
             raise CommandError("unknown_source")
-        if not stands_in(source.quotation, section.body):
+        if not (
+            stands_in(source.quotation, section.body)
+            or (part := edges.get(id(source))) is not None
+            and section.holds_beside_an_edge(source.quotation, part)
+        ):
             raise CommandError("false_quotation")
         if silence is not None and source is silence.source:
             held = held_meaning(silence.means, source.quotation, section.body)

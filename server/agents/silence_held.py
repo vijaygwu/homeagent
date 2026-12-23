@@ -11,8 +11,13 @@ model's meaning is unconfirmed: the staff see it marked, beside its sentence, an
 nothing takes it as settled. Everything else is `other`, and a person reads the
 sentence.
 
-So nothing is shown that the words alone would not have shown. What remains is a
-sentence that both the words and the model read backwards: it is shown, marked.
+A sentence that says that approval is not needed where nobody decided in time is
+borne by a step of its own, `approval_not_needed`, asked only where the words bear
+no meaning. It is an approval, always unconfirmed.
+
+So nothing else is shown that the words alone would not have shown. What remains
+is a sentence that both the words and the model read backwards: it is shown,
+marked.
 
 This is the one place that says so. The check of a reply and the command that
 stores it ask it, and so does whatever reads a stored meaning back: the mark
@@ -33,7 +38,7 @@ from agents.silence import (
     silence_meaning,
     silence_meaning_in,
 )
-from agents.silence_words import meaning_by_words
+from agents.silence_words import approval_not_needed, meaning_by_words
 
 _OTHER_SIDE: dict[str, Meaning] = {"approved": "denied", "denied": "approved"}
 
@@ -70,14 +75,16 @@ def held_meaning(said: str, quotation: str, body: str) -> HeldMeaning:
     section that plainly says the opposite, is for a person. So is a quotation
     that may be cut short, since what takes it back may stand right after it."""
     against = _OTHER_SIDE.get(said)
+    words = meaning_by_words(quotation)
+    not_needed = words == "other" and approval_not_needed(quotation)
     if (
         against is None
-        or meaning_by_words(quotation) != said
+        or ("approved" if not_needed else words) != said
         or _may_be_cut(quotation, body)
     ):
         return HeldMeaning("other", False)
     side = _OTHER_SIDE[against]
-    if silence_meaning_in(quotation, body) == side:
+    if not not_needed and silence_meaning_in(quotation, body) == side:
         return HeldMeaning(side, False)
     if against in (silence_meaning(quotation), silence_meaning(body)):
         return HeldMeaning("other", False)
