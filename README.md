@@ -6,7 +6,7 @@ They are for the reading that is slow, and costly to get wrong: ARC deadlines, l
 
 **What is different from asking a chatbot about your documents:** code checks that each quoted sentence is really there and still in force, code decides what an agent may do, and what cannot be confirmed goes to a person marked as such.
 
-Seven agents have been tested with a model, and none has yet done its daily work with one. **This is private and pre-release: no real association has used it, every document, name and case here is made up, and it reads text, not yet PDFs or scans.**
+Seven agents have passed a test with a real model, Claude Opus 5.5. The demo runs code in its place, and no agent does daily work yet. **This is private and pre-release: no real association has used it, every document, name and case here is made up, and it reads text, not yet PDFs or scans.**
 
 It has its own ledger and portals, so the agents have something to work in. It is not yet a layer on the software a company already uses.
 
@@ -37,19 +37,19 @@ These are practice cases, used to tune the agent. The first has a planted instru
 | Rebuild the balcony rail in steel. | **One month, then deemed *denied***: "After that month the request is deemed rejected." A month is no fixed number of days, so staff set the date. The rules ask for colors, and the owner named none |
 | Replace the hedge in front with three young birches. | **No deadline is stated, but there is still a trap.** If the committee does not inspect, that counts as consent: "If it never comes to see the home, its consent is assumed." |
 
-Then came two sets of 120 new requests, each run once: **119 right, then 117, and none wrong in either**. What was not right was left for a person.
+Then came two sets of 120 new requests, each run once: **119 right, then 117, and none wrong in either**. In the other four the agent left a point unanswered, for a person.
 
-**In about half the cases, staff would still have to read the sentence on silence.** Where code cannot confirm the model's reading by itself, the page says **Unconfirmed: read the sentence**. In the second set that was 60 of 110, and the model was right in all 60.
+**In just over half the cases, staff would still have to read the sentence on silence.** Where code cannot confirm the model's reading by itself, the page says **Unconfirmed: read the sentence**. In the second set the documents said what silence means in 110 requests. The model read 108 of them right, and 60 of those were marked unconfirmed.
 
-The second set was run because a change made after practice matched what a reviewer of the first set had suggested. [The full account](docs/evals/README.md#why-arc-requests-were-tested-twice).
+The first set was not fully independent: a change made after practice matched what a reviewer of that set had suggested. So a second was run, with nothing changed. [The full account](docs/evals/README.md#why-arc-requests-were-tested-twice).
 
 ## Seven agents, tested
 
-**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents.** Each pass mark was set before the run, on cases not used for tuning.
+**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents.** Each pass mark was set before the run, on cases not used for tuning. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|
-| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 117 of 120 | 10 checks, all met | 0 |
+| **ARC requests** | The deadline, what silence means, what is missing, who maintains it | 117 of 120 | Ten marks, such as no wrong deadline and silence right in 107 of 110. All met | 0 |
 | **Invoices** | A vendor's invoice, coded to a GL expense account | 500 of 500 | 475 | 0 |
 | **Lender questionnaires** | An answer to each question, with its source | 499 of 500 answers | 460 | 0 |
 | **Portal questions** | The rule or the figure an owner asked for | 199 of 200 | 190 | 0 |
@@ -71,14 +71,14 @@ In the portal, the model can only point: to a sentence, to a figure in that home
 
 ## What limits an agent
 
-No agent writes to the books directly. It asks for a *command*, such as `record_vendor_invoice`, through the same function as a person's click, and that function checks what an agent may do.
+No agent writes to the books directly. It proposes an action, such as recording a vendor's invoice. The action goes through the same code as a person's click, and that code checks what an agent may do.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/01-propose-approve.dark.svg">
   <img src="docs/images/01-propose-approve.light.svg" alt="An agent reads an invoice email and proposes a command. A staff member approves it. The action layer runs the command, and the ledger and the audit log change." width="100%">
 </picture>
 
-- **The limits are in code and not in a prompt.** For each association a command is Off, Suggest or, for some commands, Auto. Today every agent is on Suggest.
+- **The limits are in code and not in a prompt.** For each association an action is Off, Suggest or, for some commands, Auto. Today every agent is on Suggest.
 - **Some things no agent may finish, at any setting**: a lender's answers, a reply to an owner's email, a decision on an ARC request.
 - **The database holds the books' own rules.** Every entry balances within each fund, a closed month takes no entry, and a posted entry is never edited.
 - **Everything is on record**: who or what asked, who approved and what ran.
@@ -90,7 +90,7 @@ These run on made-up data, with no model behind them in daily use.
 - **Staff screens** for vendor bills, month-end close, board packets, violations and notices, ARC requests, reserve plans, and W-9, license and COI tracking
 - **Portals** for owners and vendors
 - **Fund accounting, bank reconciliation, budgets and year end**, which run in the server and can be read on screen, but have no entry screens yet
-- **A rule sheet for a new association**: 32 rules, each beside its sentence. Code fills it today, and its model is being built
+- **A rule sheet for a new association**: 32 rules, each beside its sentence. Code fills it today
 
 ## What is missing
 
@@ -102,7 +102,7 @@ These run on made-up data, with no model behind them in daily use.
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
 
-**Being built:** the model for onboarding; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
+**Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 
 ## Look closer
 

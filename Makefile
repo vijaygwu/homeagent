@@ -260,7 +260,8 @@ eval-homeowner-assistant: build
 # as the runner checks one, and grades what stood. It needs no database.
 # The requests and the documents are made up. It refuses every run while no
 # hash is pinned for the golden file. test and holdout-a are each run once,
-# and holdout-a only after a measurement on test that failed. LIMIT=1, for
+# and holdout-a only after a measurement on test that failed, but for the one
+# exception agreed on 2026-12-22, which is spent. LIMIT=1, for
 # SET=dev alone, takes the first case of the set and no more: it is how the
 # first live call is tried. The target sets no default for SET or MAX_USD.
 # dev is run with MAX_USD=2. test is run with 180 times the dearest call of

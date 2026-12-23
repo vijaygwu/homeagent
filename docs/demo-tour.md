@@ -10,7 +10,7 @@ No model runs in the demo. Code prepared the drafts, to show the review and the 
 
 ## Two more things to open
 
-**A new association's rules on one sheet.** Onboarding an association means somebody reads the declaration, bylaws, rules and amendments and writes down what they say. The rule sheet puts each of 32 rules beside its sentence, or marks it as needing a person. This late fee comes from an amendment, and the sheet says so. Code written for these made-up documents fills the sheet today, and a model is planned to replace it.
+**A new association's rules on one sheet.** Onboarding an association means somebody reads the declaration, bylaws, rules and amendments and writes down what they say. The rule sheet puts each of 32 rules beside its sentence, or marks it as needing a person. This late fee comes from an amendment, and the sheet says so. Code written for these made-up documents fills the sheet today, and a model to replace it is being built.
 
 <img src="images/screen-rule-sheet.png" alt="The rule sheet's group Money owed. Each rule has its value, the sentence it came from and a link to the section. The late fee of 50 dollars is marked Changed by an amendment." width="720">
 
