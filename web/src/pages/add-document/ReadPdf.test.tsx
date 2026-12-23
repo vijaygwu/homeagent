@@ -47,6 +47,7 @@ function page(
     state: "read",
     doubts: [],
     has_picture: false,
+    raised: [],
     ...given,
   };
 }
@@ -183,11 +184,21 @@ test("a PDF is shown page by page, and its text is used once the person says tha
   screen.getByText(/A boat <img src=x onerror=alert\(1\)> is green\./);
   expect(document.querySelector("img")).toBeNull();
 
-  screen.getByText(
-    /"Pond rules, page #" stands on 3 of 3 pages\.\s+Pages 1 to 3\./,
+  // Every line that goes is shown as it stands, and is marked in its page.
+  screen.getByText(/^These lines stand on 3 of 3 pages/);
+  for (const page of [1, 2, 3]) {
+    screen.getByText(`Page ${page}: "Pond rules, page ${page}"`);
+  }
+  expect(document.body.textContent).not.toContain("#");
+  const opened = document.querySelector(".add-document-text");
+  expect(opened?.textContent).toBe(
+    `Pond rules, page 1 left out\n1. Boats\nA boat ${MARKUP} is green.\n`,
   );
-  const leaveOut = screen.getByLabelText(/^Leave it out/) as HTMLInputElement;
+  const leaveOut = screen.getByLabelText(/^Leave them out/) as HTMLInputElement;
   expect(leaveOut.checked).toBe(true);
+  await userEvent.click(leaveOut);
+  expect(opened?.textContent).not.toContain("left out");
+  await userEvent.click(leaveOut);
   await press("1 word is broken at a line's end");
   expect(button("Leave it broken").getAttribute("aria-pressed")).toBe("true");
   await press("Join: assessment");
@@ -212,7 +223,7 @@ test("a text in the box goes only where the person says so", async () => {
   fireEvent.change(textBox(), { target: { value: "My own words." } });
   choose();
   await userEvent.click(await screen.findByLabelText(LOOKED));
-  await userEvent.click(screen.getByLabelText(/^Leave it out/));
+  await userEvent.click(screen.getByLabelText(/^Leave them out/));
   await press("Use this text");
   expect(textBox().value).toBe("My own words.");
   await press("Leave it as it is");
@@ -221,6 +232,149 @@ test("a text in the box goes only where the person says so", async () => {
   await press("Put it in the box");
   // The person kept the lines that repeat.
   expect(textBox().value).toMatch(/^Pond rules, page 1\n1\. Boats\n/);
+});
+
+// protects=what a person was told to look at stands above the box while they type in what is missing, and goes once the text is split;
+// fails_when=it goes with the list of the pages, or stays above a text that was split;
+// no_claim=whether what was typed in is right.
+test("the pages to look at stay above the box until the text is split", async () => {
+  show({ [`POST ${SPLIT_PATH}`]: () => json(200, TITLED.split) });
+  await openForm();
+  choose();
+  await userEvent.click(await screen.findByLabelText(LOOKED));
+  await press("Use this text");
+  expect(screen.queryByText(/^3 pages were read/)).toBeNull();
+  screen.getByText(/^Look at these in the PDF, and type in below/);
+  const named = screen.getByText("Page 3 gave little: 25 letters.");
+  expect(
+    named.compareDocumentPosition(textBox()) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.change(textBox(), { target: { value: TITLED.text } });
+  screen.getByText("Page 3 gave little: 25 letters.");
+  await press("Show the sections");
+  await press("Back to the text");
+  expect(screen.queryByText("Page 3 gave little: 25 letters.")).toBeNull();
+});
+
+// protects=what was read of one PDF, and what the person said of it, stays while another is read, and is replaced only by one that was read; and the keyboard goes to what came of it;
+// fails_when=a second file that is refused leaves nothing, or an answer comes in silence;
+// no_claim=what a screen reader says of it was not heard.
+test("a second PDF takes the place of the first only once it was read", async () => {
+  let answer = () => json(200, POND);
+  show({ [`POST ${PDF_PATH}`]: () => answer() });
+  await openForm();
+  choose();
+  const first = await screen.findByText(/^3 pages were read/);
+  await waitFor(() => expect(document.activeElement).toBe(first));
+  await userEvent.click(screen.getByLabelText(LOOKED));
+
+  answer = () => json(422, { detail: "pdf_protected", number: null });
+  choose();
+  const said = await screen.findByRole("alert");
+  expect(said.textContent).toMatch(
+    /^This PDF is protected\..* What was read before is still below\.$/,
+  );
+  expect(document.activeElement).toBe(button("Choose a PDF"));
+  screen.getByText(/^3 pages were read/);
+  expect((screen.getByLabelText(LOOKED) as HTMLInputElement).checked).toBe(
+    true,
+  );
+
+  answer = () =>
+    json(200, { ...POND, pages: POND.pages.slice(0, 1), hyphens: [] });
+  choose();
+  const second = await screen.findByText(/^1 page was read/);
+  await waitFor(() => expect(document.activeElement).toBe(second));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect((screen.getByLabelText(LOOKED) as HTMLInputElement).checked).toBe(
+    false,
+  );
+  // No line of so short a file is proposed to be left out.
+  screen.getByText(/^A PDF of one or two pages keeps its headers/);
+});
+
+// protects=a reading that takes too long can be stopped, and the form is as it was;
+// fails_when=there is no way out but to wait, or the answer that comes later is taken;
+// no_claim=the server goes on with what it began, for 25 seconds at most.
+test("a reading can be stopped", async () => {
+  let stopped = false;
+  show({
+    [`POST ${PDF_PATH}`]: (request) =>
+      new Promise<Response>((_, reject) => {
+        request.signal.addEventListener("abort", () => {
+          stopped = true;
+          reject(new DOMException("stopped", "AbortError"));
+        });
+      }),
+  });
+  await openForm();
+  choose();
+  await press("Stop reading");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The reading was stopped.",
+  );
+  expect(stopped).toBe(true);
+  expect(screen.queryByRole("button", { name: "Stop reading" })).toBeNull();
+  expect((button("Choose a PDF") as HTMLButtonElement).disabled).toBe(false);
+});
+
+// protects=many lines that go are each shown as they stand, by one press;
+// fails_when=only a pattern of them is shown;
+// no_claim=none.
+test("more than 20 lines that repeat open in place", async () => {
+  const pages = Array.from({ length: 21 }, (_, at) =>
+    page(at + 1, [`~Page ${at + 1} of 21`, "Words."]),
+  );
+  show({
+    [`POST ${PDF_PATH}`]: () => json(200, { ...POND, pages, hyphens: [] }),
+  });
+  await openForm();
+  choose();
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: 'All 21 lines, from "Page 1 of 21" to "Page 21 of 21"',
+    }),
+  );
+  const lines = screen.getAllByRole("listitem").map((one) => one.textContent);
+  expect(lines).toHaveLength(21);
+  expect(lines[11]).toBe('Page 12: "Page 12 of 21"');
+});
+
+// protects=a line that may go on from the one above it is asked about with both lines, and the answer is what is sent;
+// fails_when="5 Business Days" is a section and nothing is asked, or the answer is another;
+// no_claim=which lines are asked about is the server's.
+test("a line that may go on from the one above is asked about", async () => {
+  const asked: unknown[] = [];
+  show({
+    [`POST ${SPLIT_PATH}`]: async (request) => {
+      const { wrapped } = (await request.json()) as { wrapped: unknown[] };
+      asked.push(wrapped);
+      return json(200, {
+        ...TITLED.split,
+        question:
+          asked.length > 1
+            ? null
+            : {
+                kind: "wrapped",
+                number: "5",
+                line: 3,
+                heading: "Business Days of the notice",
+                above: "The Board must answer within",
+              },
+      });
+    },
+  });
+  await toSections();
+  const question = await screen.findByRole("region", { name: "A question" });
+  expect(question.textContent).toContain(
+    'Line 3 begins with 5: "Business Days of the notice". The line above it ends no sentence: "The Board must answer within".',
+  );
+  expect(save().disabled).toBe(true);
+  await press("No, it goes on from the line above");
+  await waitFor(() =>
+    expect(asked).toEqual([[], [{ line: 3, begins: false }]]),
+  );
+  await screen.findByRole("button", { name: "Answer the questions again" });
 });
 
 // protects=each refusal says why in plain words, and what the person can do;
@@ -236,7 +390,9 @@ test.each([
   [422, "pdf_too_many_pages", 412, "This PDF has 412 pages. At most 300"],
   [422, "pdf_too_much_text", 600_001, "This PDF holds 600001 bytes of text."],
   [422, "pdf_too_slow", null, "This PDF took too long to read"],
+  [422, "pdf_too_slow_to_arrive", null, "This PDF took too long to arrive"],
   [422, "pdf_reader_failed", null, "This PDF could not be read"],
+  [503, "pdf_reader_busy", null, "Another PDF is being read. Try again"],
   [503, "pdf_reader_unavailable", null, "PDFs cannot be read on this copy."],
   [413, "pdf_too_large", null, "This PDF is too large. At most 20 MB"],
   [403, "document_entry_off", null, "Documents cannot be added on this copy."],

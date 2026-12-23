@@ -18079,7 +18079,10 @@
               "enum": [
                 "picture_text",
                 "columns_or_table",
-                "not_read_parts"
+                "not_read_parts",
+                "signs_not_read",
+                "raised_number",
+                "may_be_missing"
               ],
               "type": "string"
             },
@@ -18101,6 +18104,13 @@
             "title": "Page",
             "type": "integer"
           },
+          "raised": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Raised",
+            "type": "array"
+          },
           "state": {
             "enum": [
               "read",
@@ -18118,7 +18128,8 @@
           "lines",
           "state",
           "doubts",
-          "has_picture"
+          "has_picture",
+          "raised"
         ],
         "title": "PdfPageOut",
         "type": "object"
@@ -27343,6 +27354,14 @@
             "maxItems": 200,
             "title": "Twice",
             "type": "array"
+          },
+          "wrapped": {
+            "items": {
+              "$ref": "#/components/schemas/WrappedAnswerIn"
+            },
+            "maxItems": 200,
+            "title": "Wrapped",
+            "type": "array"
           }
         },
         "required": [
@@ -27368,6 +27387,9 @@
               },
               {
                 "$ref": "#/components/schemas/TwiceQuestionOut"
+              },
+              {
+                "$ref": "#/components/schemas/WrappedQuestionOut"
               },
               {
                 "type": "null"
@@ -31908,6 +31930,60 @@
         ],
         "title": "WorkOutReservePlanBody",
         "type": "object"
+      },
+      "WrappedAnswerIn": {
+        "additionalProperties": false,
+        "description": "The answer to one question of a line that may go on from the one above\nit: whether it begins a section.",
+        "properties": {
+          "begins": {
+            "title": "Begins",
+            "type": "boolean"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "begins"
+        ],
+        "title": "WrappedAnswerIn",
+        "type": "object"
+      },
+      "WrappedQuestionOut": {
+        "properties": {
+          "above": {
+            "title": "Above",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "kind": {
+            "const": "wrapped",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "line",
+          "heading",
+          "above"
+        ],
+        "title": "WrappedQuestionOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -31922,6 +31998,11 @@
         "type": "apiKey"
       },
       "VendorSessionAuth": {
+        "in": "cookie",
+        "name": "sessionid",
+        "type": "apiKey"
+      },
+      "_BeforeAPdf": {
         "in": "cookie",
         "name": "sessionid",
         "type": "apiKey"
@@ -33075,7 +33156,7 @@
     },
     "/api/associations/{association_id}/document-pdf": {
       "post": {
-        "description": "The text of a PDF that holds text, page by page, with each page to\ndoubt. The body is the file and nothing else, so that no file name comes\nwith it. Stores nothing: the file is in memory while it is read.\n\nEvery refusal but the reader's own comes before the body is touched. The\nforgery check, before this, would look for its token among a form's\nfields: `homeagent/middleware.py` leaves it none to look through.",
+        "description": "The text of a PDF that holds text, page by page, with each page to\ndoubt. The body is the file and nothing else, so that no file name comes\nwith it. Stores nothing: the file is in memory while it is read.\n\nEvery refusal but the reader's own comes before the body is touched. The\nforgery check, before this, would look for its token among a form's\nfields: `homeagent/middleware.py` leaves it none to look through, and has\nDjango hold no transaction around this view.",
         "operationId": "onboarding_api_document_pdf",
         "parameters": [
           {
@@ -33184,7 +33265,7 @@
         },
         "security": [
           {
-            "StaffSessionAuth": []
+            "_BeforeAPdf": []
           }
         ],
         "summary": "Document Pdf"

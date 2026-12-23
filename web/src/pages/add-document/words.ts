@@ -31,6 +31,16 @@ export const FOR_GOOD =
 export const CONTENTS_QUESTION =
   "The numbers and headings begin again. Is what stands above a table of contents?";
 
+/** Asked where a line that a number begins stands under one that ended no
+ * sentence. */
+export function wrappedQuestion(
+  question: Extract<SplitQuestion, { kind: "wrapped" }>,
+): string {
+  return `Line ${question.line} begins with ${question.number}: "${question.heading}". The line above it ends no sentence: "${question.above}". Does section ${question.number} begin here?`;
+}
+export const IT_BEGINS_HERE = "Yes, the section begins here";
+export const IT_GOES_ON = "No, it goes on from the line above";
+
 export function twiceQuestion(
   question: Extract<SplitQuestion, { kind: "twice" }>,
 ): string {
@@ -254,6 +264,16 @@ export const DRAFT_KEPT =
 export const CHOOSE_A_PDF = "Choose a PDF";
 export const OR_PASTE =
   "Choose a PDF that holds text, or paste the text below. A scan cannot be read yet.";
+/** A line has to stand on three pages to be proposed. */
+export const FEW_PAGES =
+  "A PDF of one or two pages keeps its headers and its page numbers in the text. Take them out in the box below.";
+/** Above the box, once the text is in it. */
+export const TYPE_IN =
+  "Look at these in the PDF, and type in below what is missing:";
+export const STOP_READING = "Stop reading";
+export const READING_STOPPED = "The reading was stopped.";
+/** Where another file is refused or fails, and an earlier one was read. */
+export const EARLIER_STAYS = "What was read before is still below.";
 export const READING_PDF = "Reading the PDF. This can take 20 seconds.";
 /** The file goes nowhere: only the text is saved, by the person. */
 export const PDF_NOT_KEPT =
@@ -261,7 +281,7 @@ export const PDF_NOT_KEPT =
 
 /** Stands on every reading. */
 export function pagesRead(pages: number): string {
-  return `${pages === 1 ? "1 page was" : `${pages} pages were`} read. Compare this number with your PDF. Words that are struck out are read like any other, so check a marked-up document by eye.`;
+  return `${pages === 1 ? "1 page was" : `${pages} pages were`} read. Compare this number with your PDF. Words that are struck out, or hidden in the PDF, as in white or beside the page, are read like any other and are in this text. Check a marked-up document by eye.`;
 }
 export const LOOKED =
   "I looked at these pages in the PDF. What is missing I will type in, or it is not needed.";
@@ -283,9 +303,20 @@ export function otherPages(pages: number, isAll: boolean): string {
 
 export const REPEATED_LINES = "Lines that repeat";
 export const LEAVE_IT_OUT = "Leave it out";
-export function repeatedWords(name: string, on: number, pages: number): string {
-  const what = name.replace(/\W/g, "") === "" ? "A page's number" : `"${name}"`;
-  return `${what} stands on ${on} of ${pages} pages.`;
+export const LEAVE_THEM_OUT = "Leave them out";
+/** Beside a line of an opened page. */
+export const LEFT_OUT = "left out";
+/** Opens the lines, where there are many. */
+export function eachLine(lines: number, first: string, last: string): string {
+  return `All ${lines} lines, from "${first}" to "${last}"`;
+}
+/** A line that is the same wherever it stands. */
+export function repeatedWords(line: string, on: number, pages: number): string {
+  return `"${line}" stands on ${on} of ${pages} pages.`;
+}
+/** Lines that count with the pages. Each is shown below this. */
+export function countingWords(on: number, pages: number): string {
+  return `These lines stand on ${on} of ${pages} pages, and their number goes up with the pages:`;
 }
 
 export function brokenWords(words: number): string {
@@ -327,6 +358,9 @@ const PDF_REFUSED: Record<string, string> = {
     "This PDF is damaged and cannot be opened. Ask for another copy, or paste its text.",
   pdf_too_slow:
     "This PDF took too long to read, so nothing of it is shown. Paste its text below.",
+  pdf_too_slow_to_arrive:
+    "This PDF took too long to arrive, so nothing of it was read. Try again, or paste its text below.",
+  pdf_reader_busy: "Another PDF is being read. Try again in a moment.",
   pdf_reader_failed:
     "This PDF could not be read, so nothing of it is shown. Paste its text below.",
   pdf_reader_unavailable:

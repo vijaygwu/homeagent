@@ -25,6 +25,7 @@ function page(
     state: "read",
     doubts: [],
     has_picture: false,
+    raised: [],
     ...given,
   };
 }
@@ -60,10 +61,16 @@ const POND = pdf([
 // fails_when=a line that is not marked goes, a marked one stays unasked, or a line's page is another's;
 // no_claim=which lines repeat is the server's to say.
 test("repeated lines are left out, and stay where a person says so", () => {
-  expect(repeatedLines(POND)).toEqual([
-    { name: "#", pages: [1] },
-    { name: "Rules, page #", pages: [2, 3] },
-    { name: "- # -", pages: [2, 3] },
+  // Each line is given as it stands.
+  expect(
+    repeatedLines(POND).map(({ lines, isSame }) => [
+      isSame,
+      ...lines.map(({ page, text }) => `${page}: ${text}`),
+    ]),
+  ).toEqual([
+    [true, "1: 1"],
+    [false, "2: Rules, page 2", "3: Rules,  page 3"],
+    [false, "2: - 2 -", "3: - 3 -"],
   ]);
   const made = textOfReading(begunWith(POND));
   expect(made.text).toBe(
@@ -108,11 +115,14 @@ test("a broken word is put together only where that is said", () => {
   expect(textOfReading({ ...begun, staying: ["#", "Rules"] }).text).toBe(
     "Each assessment,\nonce due, is a thirty-day\n1\nRules\nmatter of self-govern-\nment",
   );
-  // A soft hyphen is no hyphen of the word.
-  const soft = pdf([page(1, ["A water\u00ad", "way."])], {
-    hyphens: [hyphen(1, 1, "waterway", "water-way", "joined")],
+  // Two numbers stay apart until a person says how they are written.
+  const days = pdf([page(1, ["within 10-", "15 days."])], {
+    hyphens: [hyphen(1, 1, "1015", "10-15")],
   });
-  expect(textOfReading(begunWith(soft)).text).toBe("A waterway.");
+  expect(textOfReading(begunWith(days)).text).toBe("within 10-\n15 days.");
+  expect(textOfReading({ ...begunWith(days), words: ["kept"] }).text).toBe(
+    "within 10-15\ndays.",
+  );
 });
 
 // protects=a word that is broken over three lines is put together whole;
@@ -160,12 +170,16 @@ test("each page to look at is named with why", () => {
         page(6, ["ok"], { doubts: ["picture_text", "columns_or_table"] }),
         page(7, ["ok"], { doubts: ["picture_text", "not_read_parts"] }),
         page(8, ["a"], { state: "little", has_picture: true }),
+        page(9, ["ok", "within 10 1 days"], {
+          doubts: ["signs_not_read", "raised_number", "may_be_missing"],
+          raised: [2],
+        }),
       ],
       { repaired: true, attachments: true },
     ),
   );
   expect(said).toEqual([
-    "This file is damaged. 8 pages were found. Check that the PDF has as many.",
+    "This file is damaged. 9 pages were found. Check that the PDF has as many.",
     "Page 4 could not be read.",
     "Page 2 gave no text.",
     "Page 3 gave no text and holds a picture.",
@@ -175,6 +189,10 @@ test("each page to look at is named with why", () => {
     "Pages 6 and 7 are pictures with text added by a scanner's software. Letters and numbers can be wrong. Compare every amount and number of days.",
     "Page 6 seems to hold columns or a table. Its words may be in the wrong order.",
     "Page 7 has notes or filled-in fields that are not in this text.",
+    "Page 9 holds signs that could not be read. Each is shown as \uFFFD. One can stand for a number.",
+    "Page 9 has a small raised number, as of a note, right behind another number. A space was put between the two.",
+    "Page 9 is drawn in a way that code reads only in part. Something may be missing or wrong. Compare every line.",
+    'Page 9, line 2: "within 10 1 days"',
     "Other files are attached to this PDF. They were not read.",
   ]);
   const many = Array.from({ length: 6 }, (_, at) =>

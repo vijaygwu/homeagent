@@ -494,7 +494,7 @@ def _hyphen_out(one: Hyphen) -> dict[str, Any]:
     }
 
 
-class _BeforeAPdf(StaffSessionAuth):
+class StaffSessionAuthBefore(StaffSessionAuth):
     """Who sends a PDF, asked in a transaction of its own: none is held while
     the file arrives and is read, which can take 25 seconds."""
 
@@ -519,7 +519,7 @@ _NOT_NOW = ("pdf_reader_unavailable", "pdf_reader_busy")
 
 @router.post(
     "/associations/{association_id}/document-pdf",
-    auth=_BeforeAPdf(),
+    auth=StaffSessionAuthBefore(),
     response={
         200: PdfOut,
         403: DetailOut,

@@ -45,6 +45,7 @@ export async function askSplit(
 export async function askPdf(
   associationId: string,
   file: File,
+  signal: AbortSignal,
 ): Promise<{ answer: Sent<Pdf>; number: number | null }> {
   try {
     // The bytes and nothing else: a file sent as it is would carry its name in
@@ -57,6 +58,7 @@ export async function askPdf(
         headers: { "Content-Type": "application/pdf" },
         body: "",
         bodySerializer: () => bytes,
+        signal,
       },
     );
     if (data) {

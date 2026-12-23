@@ -41,10 +41,6 @@ export function lettersOf(page: PdfPage): number {
     .reduce((sum, { text }) => sum + (text.match(/\S/gu)?.length ?? 0), 0);
 }
 
-export function textOfPage(page: PdfPage): string {
-  return page.lines.map(({ text }) => text).join("\n");
-}
-
 export function needsALook(page: PdfPage): boolean {
   return page.state !== "read" || page.doubts.length > 0;
 }
@@ -53,9 +49,12 @@ export function needsALook(page: PdfPage): boolean {
 
 /** A line that stands on many pages, and is the same but for its digits. */
 export type Repeated = {
-  /** The line, with "#" for each number. Two that are the same are one. */
+  /** What its lines have in common. A person is never shown it: each line is
+   * shown as it stands. */
   name: string;
-  pages: number[];
+  lines: { page: number; text: string }[];
+  /** Whether every one of them is the same. */
+  isSame: boolean;
 };
 
 function nameOf(line: string): string {
@@ -67,17 +66,28 @@ function nameOf(line: string): string {
 }
 
 export function repeatedLines(pdf: Pdf): Repeated[] {
-  const found = new Map<string, number[]>();
+  const found = new Map<string, Repeated["lines"]>();
   for (const { page, lines } of pdf.pages) {
     for (const { text, repeated } of lines) {
       if (repeated) {
         const name = nameOf(text);
-        const pages = found.get(name) ?? [];
-        found.set(name, pages.includes(page) ? pages : [...pages, page]);
+        found.set(name, [...(found.get(name) ?? []), { page, text }]);
       }
     }
   }
-  return [...found].map(([name, pages]) => ({ name, pages }));
+  return [...found].map(([name, lines]) => ({
+    name,
+    lines,
+    isSame: new Set(lines.map(({ text }) => text)).size === 1,
+  }));
+}
+
+/** Whether a line is not in the text as the person has it now. */
+export function isLeftOut(
+  line: PdfPage["lines"][number],
+  staying: readonly string[],
+): boolean {
+  return line.repeated && !staying.includes(nameOf(line.text));
 }
 
 // --- The text --------------------------------------------------------------------
@@ -97,7 +107,7 @@ export function textOfReading({ pdf, staying, words }: PdfReading): Made {
         text,
         repeated,
       }))
-      .filter((row) => !row.repeated || staying.includes(nameOf(row.text))),
+      .filter((row) => !isLeftOut(row, staying)),
   );
   const at = new Map(
     rows.map((row, place) => [`${row.page} ${row.place}`, place]),
@@ -224,6 +234,12 @@ const DOUBTS: Record<PdfDoubt, (pages: string, one: boolean) => string> = {
     `${pages} ${one ? "seems" : "seem"} to hold columns or a table. ${one ? "Its" : "Their"} words may be in the wrong order.`,
   not_read_parts: (pages, one) =>
     `${pages} ${one ? "has" : "have"} notes or filled-in fields that are not in this text.`,
+  signs_not_read: (pages, one) =>
+    `${pages} ${one ? "holds" : "hold"} signs that could not be read. Each is shown as \uFFFD. One can stand for a number.`,
+  raised_number: (pages, one) =>
+    `${pages} ${one ? "has" : "have"} a small raised number, as of a note, right behind another number. A space was put between the two.`,
+  may_be_missing: (pages, one) =>
+    `${pages} ${one ? "is" : "are"} drawn in a way that code reads only in part. Something may be missing or wrong. Compare every line.`,
 };
 
 /** Each thing that a person should look at in the PDF, with its pages. No page
@@ -270,6 +286,11 @@ export function doubtsOf(pdf: Pdf): string[] {
       pages.filter((page) => page.doubts.includes(doubt as PdfDoubt)),
       (found) => words(numbers(found), found.length === 1),
     );
+  }
+  for (const { page, lines, raised } of pages) {
+    for (const at of raised) {
+      said.push(`Page ${page}, line ${at}: "${lines[at - 1]?.text.trim()}"`);
+    }
   }
   if (pdf.attachments) {
     said.push("Other files are attached to this PDF. They were not read.");

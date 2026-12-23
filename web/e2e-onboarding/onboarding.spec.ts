@@ -375,14 +375,17 @@ test("a document is added from a PDF, and read", async ({ page }) => {
   });
 
   await expect(form).toContainText("3 pages were read.");
-  await expect(form).toContainText(
-    `"${POND_TITLE}, page #" stands on 3 of 3 pages.`,
-  );
+  for (const number of [1, 2, 3]) {
+    await expect(form).toContainText(
+      `Page ${number}: "${POND_TITLE}, page ${number}"`,
+    );
+  }
   const use = form.getByRole("button", { name: "Use this text" });
   await expect(use).toBeDisabled();
   await form.getByRole("button", { name: "Every page: 3 pages" }).click();
   await form.getByRole("button", { name: /^Page 2: / }).click();
   await expect(form).toContainText(MARKUP);
+  await expect(form).toContainText(`${POND_TITLE}, page 2 left out`);
   await expectFitsBoth(page, form, "what was read of a PDF");
   await form.getByLabel(/^I looked at these pages in the PDF\./).check();
   await use.click();

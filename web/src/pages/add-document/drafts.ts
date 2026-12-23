@@ -15,7 +15,7 @@ import { clean } from "../owner-emails/words";
 import type { Piece } from "./draft";
 import type { Made, PdfReading } from "./pdf";
 
-export type Answers = Pick<SplitAsked, "contents" | "twice">;
+export type Answers = Pick<SplitAsked, "contents" | "twice" | "wrapped">;
 
 /** The text as it was split, and what a person made of it since. */
 export type Draft = {
@@ -45,8 +45,13 @@ export type Held = {
   pdf: PdfReading | null;
   /** Whether a PDF is being read. */
   reading: boolean;
+  /** Stops that reading. */
+  stop: (() => void) | null;
   /** Why the last PDF was refused. */
   pdfSaid: string | null;
+  /** What to look at in the PDF whose text is in the box, until that text is
+   * split. */
+  missing: readonly string[];
   /** While the page asks whether the text in the box may go. */
   replacing: boolean;
   /** The text as it came from a PDF, with the page of each line. It says
@@ -89,6 +94,8 @@ function begun(): Held {
     text: "",
     pdf: null,
     reading: false,
+    stop: null,
+    missing: [],
     pdfSaid: null,
     replacing: false,
     source: null,

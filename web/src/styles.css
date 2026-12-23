@@ -7456,6 +7456,23 @@ h1 + .list-note {
   overflow-wrap: anywhere;
 }
 
+/* A line of a PDF's page that does not go into the box. */
+.add-document .add-document-left-out {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--head);
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+/* Each line that repeats, as it stands on its page. */
+.add-document .add-document-lines {
+  margin: 6px 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
 /* A line that looks like a title and waits for a person. */
 .add-document .add-document-title {
   background: var(--amber-tint);

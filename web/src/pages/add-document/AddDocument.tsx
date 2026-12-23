@@ -64,7 +64,13 @@ import {
   useHeld,
 } from "./drafts";
 import { useAskOnLeaving } from "./leaving";
-import { begunWith, MOST_FILE_BYTES, pagesOfSent, textOfReading } from "./pdf";
+import {
+  begunWith,
+  doubtsOf,
+  MOST_FILE_BYTES,
+  pagesOfSent,
+  textOfReading,
+} from "./pdf";
 import { ReadPdf } from "./ReadPdf";
 import {
   type Amended,
@@ -79,7 +85,10 @@ import {
   CONTENTS_QUESTION,
   DRAFT_KEPT,
   documentProblemWords,
+  EARLIER_STAYS,
   FOR_GOOD,
+  IT_BEGINS_HERE,
+  IT_GOES_ON,
   isToPutRight,
   LEAVE_AS_IT_IS,
   LEAVE_OUT_CONTENTS,
@@ -95,22 +104,26 @@ import {
   PDF_NOT_SENT,
   pdfRefusalWords,
   READING_PDF,
+  READING_STOPPED,
   refusalWords,
   SAVE,
   SHOW_SECTIONS,
   SPLIT_AGAIN,
   SPLITTING_LOSES,
+  STOP_READING,
   savedAs,
   THE_REST_ARE_PART,
+  TYPE_IN,
   titlesLeft,
   tooLargeWords,
   tooLongWords,
   twiceQuestion,
   waitsWords,
+  wrappedQuestion,
 } from "./words";
 
 type Item = components["schemas"]["DocumentItemOut"];
-const NOTHING_ANSWERED: Answers = { contents: null, twice: [] };
+const NOTHING_ANSWERED: Answers = { contents: null, twice: [], wrapped: [] };
 
 type Props = {
   user: StaffUser;
@@ -149,6 +162,8 @@ export function AddDocument({
     text,
     pdf,
     reading,
+    stop,
+    missing,
     pdfSaid,
     replacing,
     source,
@@ -174,6 +189,11 @@ export function AddDocument({
   const heading = useRef<HTMLHeadingElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const chooser = useRef<HTMLButtonElement>(null);
+  const firstLine = useRef<HTMLParagraphElement>(null);
+  // Where the keyboard goes once a reading ended and the page is drawn again:
+  // what was read, or the button to choose with.
+  const [readTo, setReadTo] = useState<"lines" | "button" | null>(null);
   // The piece that takes the keyboard's place once the page is drawn again.
   const [goTo, setGoTo] = useState<number | null>(null);
 
@@ -187,6 +207,12 @@ export function AddDocument({
       heading.current?.focus();
     }
   }, [open, step]);
+  useEffect(() => {
+    if (readTo !== null) {
+      (readTo === "lines" ? firstLine : chooser).current?.focus();
+      setReadTo(null);
+    }
+  }, [readTo]);
   useEffect(() => {
     if (goTo !== null) {
       document.getElementById(`draft-section-${goTo}`)?.focus();
@@ -292,26 +318,36 @@ export function AddDocument({
       put({ pdfSaid: tooLargeWords(chosen.size, MOST_FILE_BYTES) });
       return;
     }
+    const stopping = new AbortController();
     put({
       busy: true,
       reading: true,
-      pdf: null,
+      stop: () => stopping.abort(),
       pdfSaid: null,
-      replacing: false,
     });
-    const { answer, number } = await askPdf(associationId, chosen);
-    put({
-      busy: false,
-      reading: false,
-      ...(answer.kind === "done"
-        ? { pdf: begunWith(answer.result) }
-        : {
-            pdfSaid:
-              answer.kind === "refused"
-                ? pdfRefusalWords(answer.refused, number, MOST_FILE_BYTES)
-                : PDF_NOT_SENT,
-          }),
-    });
+    const { answer, number } = await askPdf(
+      associationId,
+      chosen,
+      stopping.signal,
+    );
+    const ended = { busy: false, reading: false, stop: null };
+    if (answer.kind === "done") {
+      put({ ...ended, pdf: begunWith(answer.result), replacing: false });
+    } else {
+      const why = stopping.signal.aborted
+        ? READING_STOPPED
+        : answer.kind === "refused"
+          ? pdfRefusalWords(answer.refused, number, MOST_FILE_BYTES)
+          : PDF_NOT_SENT;
+      // What was read of an earlier PDF is not lost to one that failed.
+      put((now) => ({
+        ...ended,
+        pdfSaid: now.pdf === null ? why : `${why} ${EARLIER_STAYS}`,
+      }));
+    }
+    if (here.current) {
+      setReadTo(answer.kind === "done" ? "lines" : "button");
+    }
   }
 
   /** Puts a PDF's text into the box. */
@@ -320,7 +356,14 @@ export function AddDocument({
       return;
     }
     const made = textOfReading(pdf);
-    put({ text: made.text, source: made, pdf: null, replacing: false });
+    put({
+      text: made.text,
+      source: made,
+      pdf: null,
+      pdfSaid: null,
+      missing: doubtsOf(pdf.pdf),
+      replacing: false,
+    });
     box.current?.focus();
   }
 
@@ -351,6 +394,7 @@ export function AddDocument({
       const { sections: found, question } = answer.result;
       put({
         busy: false,
+        missing: [],
         step: "sections",
         looks: new Map(
           found.flatMap((one) =>
@@ -639,6 +683,7 @@ export function AddDocument({
         <div className="form-buttons">
           <button
             type="button"
+            ref={chooser}
             disabled={held}
             onClick={() => file.current?.click()}
           >
@@ -663,9 +708,16 @@ export function AddDocument({
           />
         </div>
         {reading && (
-          <p className="add-document-note" role="status">
-            {READING_PDF}
-          </p>
+          <>
+            <p className="add-document-note" role="status">
+              {READING_PDF}
+            </p>
+            <div className="form-buttons">
+              <button type="button" className="quiet" onClick={() => stop?.()}>
+                {STOP_READING}
+              </button>
+            </div>
+          </>
         )}
         {pdfSaid !== null && (
           <p className="error" role="alert">
@@ -677,6 +729,7 @@ export function AddDocument({
             reading={pdf}
             asking={replacing}
             disabled={held}
+            firstLine={firstLine}
             onChange={(now) => put({ pdf: now })}
             onUse={() =>
               clean(text) === "" ? takeText() : put({ replacing: true })
@@ -684,6 +737,16 @@ export function AddDocument({
             onReplace={takeText}
             onLeave={() => put({ replacing: false })}
           />
+        )}
+        {missing.length > 0 && (
+          <div className="add-document-question">
+            <p className="add-document-line">{TYPE_IN}</p>
+            {missing.map((one) => (
+              <p key={one} className="add-document-line">
+                {one}
+              </p>
+            ))}
+          </div>
         )}
         <label>
           Text
@@ -721,7 +784,9 @@ export function AddDocument({
     }
     const { question, answers, pieces } = draft;
     const again = sections.filter((one) => one.article !== null).at(-1);
-    const answered = answers.contents !== null || answers.twice.length > 0;
+    const answered =
+      answers.contents !== null ||
+      (answers.twice ?? []).length + (answers.wrapped ?? []).length > 0;
     const of: Amended | null =
       ofAmendment && amended !== null
         ? { title: amended.title, kind: amended.kind }
@@ -867,28 +932,39 @@ export function AddDocument({
           : []),
       ],
     });
+    const goesOn = (line: number, begins: boolean): Answers => ({
+      ...answers,
+      wrapped: [...(answers.wrapped ?? []), { line, begins }],
+    });
     const choices: { label: string; answers: Answers }[] =
-      question.kind === "contents"
+      question.kind === "wrapped"
         ? [
-            { label: "Yes", answers: { ...answers, contents: true } },
-            { label: "No", answers: { ...answers, contents: false } },
+            { label: IT_BEGINS_HERE, answers: goesOn(question.line, true) },
+            { label: IT_GOES_ON, answers: goesOn(question.line, false) },
           ]
-        : [
-            {
-              label: `${question.first_heading}, line ${question.first_line}`,
-              answers: twice(question.first_line),
-            },
-            {
-              label: `${question.later_heading}, line ${question.later_line}`,
-              answers: twice(question.later_line),
-            },
-          ];
+        : question.kind === "contents"
+          ? [
+              { label: "Yes", answers: { ...answers, contents: true } },
+              { label: "No", answers: { ...answers, contents: false } },
+            ]
+          : [
+              {
+                label: `${question.first_heading}, line ${question.first_line}`,
+                answers: twice(question.first_line),
+              },
+              {
+                label: `${question.later_heading}, line ${question.later_line}`,
+                answers: twice(question.later_line),
+              },
+            ];
     return (
       <section className="add-document-question" aria-label="A question">
         <p className="add-document-line">
           {question.kind === "contents"
             ? CONTENTS_QUESTION
-            : twiceQuestion(question)}
+            : question.kind === "wrapped"
+              ? wrappedQuestion(question)
+              : twiceQuestion(question)}
         </p>
         <div className="form-buttons">
           {choices.map((one) => (

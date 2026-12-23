@@ -3,25 +3,31 @@
 // look at, every page's text, and what the text is made with. The text is a
 // stranger's and is data: it is shown as text, line by line, and nothing here
 // sets HTML. Nothing is sent.
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, type Ref, useState } from "react";
 import type { PdfHyphen, PdfPage } from "../../api/onboarding";
 import {
   doubtsOf,
+  isLeftOut,
   lettersOf,
   needsALook,
   type PdfReading,
   pagesWords,
+  type Repeated,
   repeatedLines,
-  textOfPage,
   type Written,
 } from "./pdf";
 import {
   brokenWords,
+  countingWords,
+  eachLine,
+  FEW_PAGES,
   JOIN,
   KEEP_THE_HYPHEN,
   LEAVE_AS_IT_IS,
   LEAVE_BROKEN,
   LEAVE_IT_OUT,
+  LEAVE_THEM_OUT,
+  LEFT_OUT,
   LOOKED,
   lettersWords,
   otherPages,
@@ -60,15 +66,91 @@ function Opens({
   );
 }
 
-function Pages({ pages }: { pages: readonly PdfPage[] }) {
+/** A page's text as it was read, with a word beside each line that does not
+ * go into the box. */
+function PageText({
+  page,
+  staying,
+}: {
+  page: PdfPage;
+  staying: readonly string[];
+}) {
+  return (
+    <div className="add-document-text">
+      {page.lines.map((line, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a page's lines never change, and two can be the same
+        <Fragment key={at}>
+          {line.text}
+          {isLeftOut(line, staying) && (
+            <>
+              {" "}
+              <span className="add-document-left-out">{LEFT_OUT}</span>
+            </>
+          )}
+          {"\n"}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+function Pages({
+  pages,
+  staying,
+}: {
+  pages: readonly PdfPage[];
+  staying: readonly string[];
+}) {
   return pages.map((page) => (
     <Opens
       key={page.page}
       title={`Page ${page.page}: ${lettersWords(lettersOf(page))}`}
     >
-      {() => <div className="add-document-text">{textOfPage(page)}</div>}
+      {() => <PageText page={page} staying={staying} />}
     </Opens>
   ));
+}
+
+/** More lines than this open in place: a PDF can have 300 pages. */
+const MOST_LINES_SHOWN = 20;
+
+/** Every line that is proposed to be left out, as it stands. */
+function RepeatedLines({ one, pages }: { one: Repeated; pages: number }) {
+  const on = one.lines.map(({ page }) => page);
+  if (one.isSame) {
+    return (
+      <p className="add-document-line">
+        {repeatedWords(one.lines[0]?.text.trim() ?? "", on.length, pages)}{" "}
+        {pagesWords(on)}.
+      </p>
+    );
+  }
+  const lines = () => (
+    <ul className="add-document-lines">
+      {one.lines.map(({ page, text }) => (
+        <li key={`${page} ${text}`}>{`Page ${page}: "${text.trim()}"`}</li>
+      ))}
+    </ul>
+  );
+  const [first, last] = [one.lines.at(0), one.lines.at(-1)];
+  return (
+    <>
+      <p className="add-document-line">{countingWords(on.length, pages)}</p>
+      {one.lines.length > MOST_LINES_SHOWN ? (
+        <Opens
+          title={eachLine(
+            one.lines.length,
+            first?.text.trim() ?? "",
+            last?.text.trim() ?? "",
+          )}
+        >
+          {lines}
+        </Opens>
+      ) : (
+        lines()
+      )}
+    </>
+  );
 }
 
 type WordsProps = {
@@ -115,6 +197,8 @@ type Props = {
   /** Whether the page asks if the text in the box may go. */
   asking: boolean;
   disabled: boolean;
+  /** The first line, which the keyboard goes to once the PDF was read. */
+  firstLine: Ref<HTMLParagraphElement>;
   onChange: (reading: PdfReading) => void;
   onUse: () => void;
   onReplace: () => void;
@@ -125,6 +209,7 @@ export function ReadPdf({
   reading,
   asking,
   disabled,
+  firstLine,
   onChange,
   onUse,
   onReplace,
@@ -147,7 +232,9 @@ export function ReadPdf({
   return (
     <fieldset className="add-document-section" disabled={disabled}>
       <legend className="add-document-hidden">What was read of the PDF</legend>
-      <p className="add-document-line">{pagesRead(pdf.pages.length)}</p>
+      <p className="add-document-line" ref={firstLine} tabIndex={-1}>
+        {pagesRead(pdf.pages.length)}
+      </p>
       <p className="add-document-line">{PDF_NOT_KEPT}</p>
       {doubts.length > 0 && (
         <div className="add-document-question">
@@ -158,37 +245,35 @@ export function ReadPdf({
           ))}
         </div>
       )}
-      <Pages pages={doubtful} />
+      <Pages pages={doubtful} staying={staying} />
       {others.length > 0 && (
         <Opens title={otherPages(others.length, doubtful.length === 0)}>
-          {() => <Pages pages={others} />}
+          {() => <Pages pages={others} staying={staying} />}
         </Opens>
       )}
+      {pdf.pages.length < 3 && <p className="add-document-note">{FEW_PAGES}</p>}
       {repeated.length > 0 && (
         <section className="add-document-choice" aria-label={REPEATED_LINES}>
           <p className="add-document-note">{REPEATED_LINES}</p>
-          {repeated.map(({ name, pages }) => (
-            <div key={name}>
-              <p className="add-document-line">
-                {repeatedWords(name, pages.length, pdf.pages.length)}{" "}
-                {pagesWords(pages)}.
-              </p>
+          {repeated.map((one) => (
+            <div key={one.name}>
+              <RepeatedLines one={one} pages={pdf.pages.length} />
               <label className="add-document-tick">
                 <input
                   className="add-document-box"
                   type="checkbox"
-                  checked={!staying.includes(name)}
-                  aria-label={`${LEAVE_IT_OUT}: ${name}`}
+                  checked={!staying.includes(one.name)}
+                  aria-label={`${one.isSame ? LEAVE_IT_OUT : LEAVE_THEM_OUT}: ${one.lines[0]?.text.trim()}`}
                   onChange={(event) =>
                     onChange({
                       ...reading,
                       staying: event.target.checked
-                        ? staying.filter((one) => one !== name)
-                        : [...staying, name],
+                        ? staying.filter((name) => name !== one.name)
+                        : [...staying, one.name],
                     })
                   }
                 />
-                {LEAVE_IT_OUT}
+                {one.isSame ? LEAVE_IT_OUT : LEAVE_THEM_OUT}
               </label>
             </div>
           ))}

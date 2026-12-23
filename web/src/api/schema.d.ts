@@ -457,7 +457,8 @@ export interface paths {
          *
          *     Every refusal but the reader's own comes before the body is touched. The
          *     forgery check, before this, would look for its token among a form's
-         *     fields: `homeagent/middleware.py` leaves it none to look through.
+         *     fields: `homeagent/middleware.py` leaves it none to look through, and has
+         *     Django hold no transaction around this view.
          */
         post: operations["onboarding_api_document_pdf"];
         delete?: never;
@@ -11407,13 +11408,15 @@ export interface components {
         /** PdfPageOut */
         PdfPageOut: {
             /** Doubts */
-            doubts: ("picture_text" | "columns_or_table" | "not_read_parts")[];
+            doubts: ("picture_text" | "columns_or_table" | "not_read_parts" | "signs_not_read" | "raised_number" | "may_be_missing")[];
             /** Has Picture */
             has_picture: boolean;
             /** Lines */
             lines: components["schemas"]["PdfLineOut"][];
             /** Page */
             page: number;
+            /** Raised */
+            raised: number[];
             /**
              * State
              * @enum {string}
@@ -14951,13 +14954,15 @@ export interface components {
             text: string;
             /** Twice */
             twice?: components["schemas"]["TwiceAnswerIn"][];
+            /** Wrapped */
+            wrapped?: components["schemas"]["WrappedAnswerIn"][];
         };
         /** SplitOut */
         SplitOut: {
             /** Outside */
             outside: components["schemas"]["OutsideOut"][];
             /** Question */
-            question: components["schemas"]["ContentsQuestionOut"] | components["schemas"]["TwiceQuestionOut"] | null;
+            question: components["schemas"]["ContentsQuestionOut"] | components["schemas"]["TwiceQuestionOut"] | components["schemas"]["WrappedQuestionOut"] | null;
             /** Sections */
             sections: components["schemas"]["SplitSectionOut"][];
         };
@@ -16488,6 +16493,33 @@ export interface components {
             raise_dues: components["schemas"]["ReserveRaiseDues"] | null;
             special_assessment: components["schemas"]["ReserveSpecialAssessment"] | null;
             wait: components["schemas"]["ReserveWait"] | null;
+        };
+        /**
+         * WrappedAnswerIn
+         * @description The answer to one question of a line that may go on from the one above
+         *     it: whether it begins a section.
+         */
+        WrappedAnswerIn: {
+            /** Begins */
+            begins: boolean;
+            /** Line */
+            line: number;
+        };
+        /** WrappedQuestionOut */
+        WrappedQuestionOut: {
+            /** Above */
+            above: string;
+            /** Heading */
+            heading: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "wrapped";
+            /** Line */
+            line: number;
+            /** Number */
+            number: string;
         };
     };
     responses: never;
