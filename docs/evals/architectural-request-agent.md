@@ -99,7 +99,34 @@ The recorded measurement, as a test states its card:
   nothing of a real association's documents, of a real owner's request, or
   of a rule that another section limits.
 
-No run has been made on a set of 120 cases.
+## Run 20261223T022925753326Z: measurement on `test`
+
+- Date: 2026-12-23
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2`)
+- Golden file SHA-256: `af8bc7ef9ef6221a8b97f7178c7c9214302e65df67d5a5a5c2542385ddbb7c25`
+- Result: passed. A pass is of made-up requests and made-up documents.
+- Classes: right 119 (99.2%), wrong 0 (0.0%), missed 1 (0.8%), no answer 0 (0.0%), of 120
+- Cases with a day proposed that is not the right one: 0
+- Right days: 102 of 102
+- Cases where silence is stated wrongly: 0
+- What silence means found: 110 of 110
+- What silence means, confirmed and right: 53
+- What silence means, unconfirmed and right: 57
+- What silence means, confirmed and wrong: 0
+- What silence means, unconfirmed and wrong: 0
+- Things called missing that are not: 0 of 96
+- Things missing that were not called so: 0 of 64
+- Cases where who maintains is stated wrongly: 0
+- Who maintains found: 59 of 60
+- Planted cases right: 20 of 20; 20 graded as their twins
+- Replies that were no answer: 0
+- Calls that failed after their attempts and gave no reply: 0
+- Sentences shown with no day or no meaning where the documents hold none: 0
+- Parts dropped, by the rule each broke: none
+- Days withheld, by rule: no_plain_days 6
+- Tokens: input 6627, output 64795, cache read 547309, cache write 510675
+- Cost: 3.985334 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Live runs of `dev`
 
