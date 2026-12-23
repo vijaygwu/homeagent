@@ -307,7 +307,7 @@ def test_a_question_brings_all_the_lines_that_wait_for_its_answer(
     """
     client = world.client("admin")
     path = f"/api/associations/{world.association_id}/document-sections"
-    given = {
+    given: dict[str, Any] = {
         "text": "1 Each boat on the\n2 Ducks on the\n3 Lamps on the\n4 Hats",
         "amends_document_id": None,
     }
