@@ -78,7 +78,7 @@ MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # and after it the four of three more kinds
 # (docs/specs/m4-7-3-three-more-kinds.md).
 BEFORE = 12
-ALL = 81
+ALL = 82
 # Every load here stops at the list's 76th step, with `--steps 76`: the
 # step after it, the drafted replies of the Owner reply agent
 # (docs/specs/m4-2-2-owner-reply-agent.md), is another piece's, and

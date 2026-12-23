@@ -11,6 +11,7 @@ from actions.api import add_command_operations, on_validation_error
 from actions.api import router as actions_router
 from agents.api import router as agents_router
 from agents.close_api import router as close_router
+from agents.track import router as track_router
 from architectural.api import router as architectural_router
 from assistant.api import router as assistant_router
 from audit.api import router as audit_router
@@ -42,6 +43,7 @@ api.add_router("", vendors_router)
 api.add_router("", liability_router)
 api.add_router("", agents_router)
 api.add_router("", close_router)
+api.add_router("", track_router)
 api.add_router("", portal_router)
 api.add_router("", vendor_portal_router)
 api.add_router("", packets_router)

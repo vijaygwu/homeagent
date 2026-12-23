@@ -889,7 +889,7 @@ def test_the_fixed_texts_are_the_ones_the_records_hold() -> None:
     assert len(hashes) >= 3 and set(hashes) == {REPORT_V1_SHA256}
     assert REPORT.fixed_text_sha256 == REPORT_V1_SHA256
     assert INVOICE.fixed_text_sha256 == (
-        "ae19109e607dfec867b1b699b4fcd68e1f1e1101c65da0fb1f1401106fbad6c7"
+        "e098bf4f9d9b80800ed776082203e0e8cc452786babba6b3d68a257f8cce1c80"
     )
     assert [agent.name for agent in AGENTS] == [
         "invoice-agent",

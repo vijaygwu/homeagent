@@ -300,6 +300,7 @@ test("a drafted reply's run is listed with its email as its subject and its emai
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([
+    ["Track record", "/agents/record"],
     ...REPLIES_LISTED.map((_, index) => [
       "Who repairs my roof · Mar 5, 2025",
       `/agents/${runId(index + 1)}`,

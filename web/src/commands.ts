@@ -82,6 +82,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     done: "Closed an owner's question without a reply",
   },
   close_period: { proposed: "Close a month", done: "Closed a month" },
+  check_invoice_coding: {
+    proposed: "Check the agent's bill",
+    done: "Checked the agent's bill",
+  },
   close_violation: {
     proposed: "Close a violation",
     done: "Closed a violation",
@@ -292,6 +296,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Ask for an association's documents to be read",
     done: "Asked for an association's documents to be read",
   },
+  report_invoice_mistake: {
+    proposed: "Report a mistake in a bill",
+    done: "Reported a mistake in a bill",
+  },
   return_vendor_submission: {
     proposed: "Return an invoice to a vendor",
     done: "Returned an invoice to a vendor",
@@ -354,6 +362,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   set_vendor_portal_access: {
     proposed: "Change a vendor's portal access",
     done: "Changed a vendor's portal access",
+  },
+  settle_invoice_check: {
+    proposed: "Settle a check",
+    done: "Settled a check",
   },
   start_inspection_round: {
     proposed: "Start an inspection round",

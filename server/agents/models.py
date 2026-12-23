@@ -36,7 +36,16 @@ email, and that a person called two emails different invoices
 (docs/specs/i2-a-next-step-in-the-inbox.md). An email's status puts what a
 person did first: `recorded_by_hand` or `set_aside`, by its row of
 `email_handling`, and otherwise what the three lines above give.
+
+The blind check has three tables, made by the app's eighth migration with
+the same fence, triggers and grants: what a person entered for an email
+before seeing what the agent wrote, who was right where the two differ, and
+a mistake found later in a bill that was recorded from an agent's reading
+(docs/specs/a1-agent-track-record.md). Whether an answer is covered, and
+what a check has come to, is not stored: `agents/checks.py` works both out.
 """
+
+from typing import TYPE_CHECKING, Any
 
 from django.db import models
 from django.db.models import Q
@@ -45,8 +54,8 @@ from django.db.models.functions import UUID7, Now
 from accounts.models import Company, StaffUser
 from actions.models import Agent, Proposal
 from audit.models import ACTOR_TYPES
-from ledger.models import Period, VendorBill
-from tenancy.models import Association, Unit
+from ledger.models import Account, Period, VendorBill
+from tenancy.models import Association, Unit, Vendor
 
 # How long each part of an email may be, in characters, after the
 # whitespace at its two ends is removed.
@@ -128,6 +137,11 @@ class InvoiceCoding(models.Model):
     output_tokens = models.BigIntegerField()
     cache_read_tokens = models.BigIntegerField()
     cache_write_tokens = models.BigIntegerField()
+    # Whether the proposal was picked for a blind check, by `actions/draw.py`.
+    # Null means that the coding is no part of any record of checks: an
+    # eval's, the stand-in's outside the demo's step, and every one made
+    # before there were checks. Never true for one that needs a person.
+    drawn = models.BooleanField(null=True)
 
     class Meta:
         db_table = "invoice_coding"
@@ -620,5 +634,146 @@ class DifferentInvoices(models.Model):
             models.UniqueConstraint(
                 fields=["company", "first_email", "second_email"],
                 name="different_invoices_pair_uniq",
+            ),
+        )
+
+
+# --- The blind check --------------------------------------------------------------
+
+# What a person's bill and the agent's can differ in, in the order a page
+# gives them. The last stands alone: the person says the email holds no
+# bill to record.
+CHECK_FIELDS = [
+    "association",
+    "vendor",
+    "invoice_number",
+    "invoice_date",
+    "amount",
+    "account",
+    "not_a_bill",
+]
+# Who was right where the two differ.
+VERDICTS = ["agent_right", "agent_wrong"]
+# How long the words about a mistake may be, in characters.
+MAX_MISTAKE_NOTE_LENGTH = 500
+
+if TYPE_CHECKING:
+    _TextArrayBase = models.Field[list[str], list[str]]
+else:
+    _TextArrayBase = models.Field
+
+
+class TextArrayField(_TextArrayBase):
+    """A `text[]` of PostgreSQL: a list of strings, read and written as
+    psycopg reads and writes one. Django's own array field asks for
+    `django.contrib.postgres` among the installed apps, which sends
+    statements of its own on every new connection; this needs neither. It
+    has no lookup of its own: nothing filters by what is in one."""
+
+    def db_type(self, connection: Any) -> str:
+        return "text[]"
+
+
+class InvoiceCheck(models.Model):
+    """What a person entered for one email before seeing what the agent
+    wrote, and in what the two differ. An email is checked once. Never
+    edited or deleted.
+
+    The migration holds the checks written in SQL: the six parts of a bill
+    are all null where the person says the email holds none and all set
+    otherwise, and `differs` holds names of CHECK_FIELDS, each once,
+    `not_a_bill` alone exactly where the person said so.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    email = models.ForeignKey(InboundEmail, on_delete=models.PROTECT)
+    coding = models.ForeignKey(InvoiceCoding, on_delete=models.PROTECT)
+    not_a_bill = models.BooleanField()
+    association = models.ForeignKey(Association, on_delete=models.PROTECT, null=True)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, null=True)
+    expense_account = models.ForeignKey(Account, on_delete=models.PROTECT, null=True)
+    invoice_number = models.TextField(null=True)
+    invoice_date = models.DateField(null=True)
+    amount_cents = models.BigIntegerField(null=True)
+    # Empty where the two are the same.
+    differs = TextArrayField()
+    # The person. Never an agent and never the system.
+    staff_user = models.ForeignKey(StaffUser, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "invoice_check"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "email"], name="invoice_check_email_uniq"
+            ),
+        )
+
+
+class InvoiceCheckRuling(models.Model):
+    """Who was right where a check differs. The one with the greatest
+    number stands, and a second is another person's. Never edited or
+    deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    # Django keeps `check` for a method of every model, so the reference
+    # has a longer name here; the column is `check_id`.
+    invoice_check = models.ForeignKey(
+        InvoiceCheck, on_delete=models.PROTECT, db_column="check_id"
+    )
+    # 1, or 2 for the ruling of another person.
+    number = models.SmallIntegerField()
+    verdict = models.TextField()
+    staff_user = models.ForeignKey(StaffUser, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "invoice_check_ruling"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "invoice_check", "number"],
+                name="invoice_check_ruling_number_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["company", "invoice_check", "staff_user"],
+                name="invoice_check_ruling_staff_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(number__in=[1, 2]),
+                name="invoice_check_ruling_number_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(verdict__in=VERDICTS),
+                name="invoice_check_ruling_verdict_check",
+            ),
+        )
+
+
+class InvoiceMistake(models.Model):
+    """A mistake a person found later in a bill that was recorded from an
+    agent's reading of an email. One for an email. It changes no bill.
+    Never edited or deleted.
+
+    The migration holds the checks written in SQL: `fields` holds names of
+    CHECK_FIELDS, each once, the note is 1 to 500 characters, and there is
+    a field or a note.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    email = models.ForeignKey(InboundEmail, on_delete=models.PROTECT)
+    fields = TextArrayField()
+    note = models.TextField(null=True)
+    # The person. Never an agent and never the system.
+    staff_user = models.ForeignKey(StaffUser, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "invoice_mistake"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "email"], name="invoice_mistake_email_uniq"
             ),
         )

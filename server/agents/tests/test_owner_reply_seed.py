@@ -7,7 +7,7 @@ on a copy that holds the first 76 steps of the demo at the small scale:
 the Owner reply agent drafts a reply to the world's own owners' emails
 that are not finished, with a stand-in for the model that knows what each
 email of the world's file asks and what the world's answer key gives it.
-What the whole list does, the step among its 81, is
+What the whole list does, the step among its 82, is
 server/world/tests/test_owner_reply_demo.py's.
 
 A small world has no `assoc-004`, so its file holds sixteen emails where
@@ -82,7 +82,7 @@ Json = dict[str, Any]
 # The steps a copy holds before this piece's, and the list's length with
 # it. Written out here, not taken from the code.
 BEFORE = 76
-ALL = 81
+ALL = 82
 SEED = "seed_owner_reply_drafts"
 AGENT = "Owner reply agent"
 STAND_IN = "stand-in"

@@ -52,6 +52,7 @@ ITEM_KEYS = {
     "error_code",
     "error_detail",
     "thing",
+    "withheld",
 }
 
 
@@ -184,6 +185,7 @@ def test_audit_list_is_scoped_to_the_company_and_newest_first(
             "rule_kind": None,
             "target": None,
         },
+        "withheld": False,
     }
     assert (agent_item["actor_type"], agent_item["actor_label"]) == (
         "agent",

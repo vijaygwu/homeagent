@@ -17,12 +17,25 @@
 // finished email says what a person did. The parts of that are drawn by
 // `InvoiceInboxNextStep.tsx`. The open form is kept in the page and not in
 // the address.
+//
+// One bill in five that the agent reads is picked for a check
+// (docs/specs/a1-agent-track-record.md). Until a person has entered it this
+// page shows nothing of what the agent wrote, whatever the server sent, and
+// offers neither Approve nor Reject. The parts of the check are drawn by
+// `InvoiceInboxCheck.tsx`, in a card beside the email in the place of the
+// list.
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
@@ -31,8 +44,19 @@ import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
-import { EMAIL, NOT_FINISHED, pillClass } from "../states";
+import { EMAIL, INVOICE_CHECK, NOT_FINISHED, pillClass } from "../states";
 import { NOT_ALLOWED, NOT_SAVED } from "./billRefusals";
+import {
+  CheckCard,
+  CheckResult,
+  CheckSaid,
+  foundWrong,
+  hasCheckCard,
+  Mistake,
+  recordsAfterRejection,
+  startValues,
+  useCheckWork,
+} from "./InvoiceInboxCheck";
 import {
   type Answer,
   accountLine,
@@ -324,9 +348,17 @@ function Decision({ proposal, user, approve, onRefresh }: DecisionProps) {
   );
 }
 
-function ProposalFields({ proposal }: { proposal: Proposal }) {
+function ProposalFields({
+  proposal,
+  wrong,
+}: {
+  proposal: Proposal;
+  /** Whether a person found this answer wrong. Its fields then stand with no
+   * tick beside them. */
+  wrong: boolean;
+}) {
   return (
-    <dl className="coding">
+    <dl className={wrong ? "coding check-wrong" : "coding"}>
       <dt>Association</dt>
       <dd>{proposal.association.name}</dd>
       <dt>Vendor</dt>
@@ -354,6 +386,9 @@ type DetailProps = {
    * the place of the list. */
   recording: boolean;
   onRecording: (open: boolean) => void;
+  /** Told whether the card of the email's check stands beside it, in the
+   * place of the list. */
+  onChecking: (open: boolean) => void;
   /** The address of the list, or of one email beside it, with the list's
    * filter kept. */
   pathOf: (id: string | undefined) => string;
@@ -361,9 +396,22 @@ type DetailProps = {
   onChanged: () => Promise<unknown>;
 };
 
+/** Whether text of the email is below the lower edge of its card, which has
+ * a height of its own on a small window. The empty space under the text is
+ * not text. */
+function textIsBelow(card: HTMLElement | null): boolean {
+  const body = card?.querySelector(".email-body");
+  if (card === null || !body) {
+    return false;
+  }
+  const under = Number.parseFloat(getComputedStyle(body).paddingBottom) || 0;
+  return card.scrollHeight - card.clientHeight > under;
+}
+
 // Where the keyboard's place goes once the page is drawn again: the
-// email's heading, or one of the three buttons of the next step.
-type Place = "heading" | "record" | "set-aside" | "finish";
+// email's heading, the heading of its check, or one of the three buttons of
+// the next step.
+type Place = "heading" | "check" | "record" | "set-aside" | "finish";
 
 /**
  * The open email: its pane, and beside it, while a person records its bill
@@ -378,7 +426,13 @@ type Place = "heading" | "record" | "set-aside" | "finish";
  * 3. of any status, with a bill recorded from it by hand that it does not
  *    name yet: "Finish this email", and Reject where its proposal waits;
  * 4. finished by a person while the agent's proposal still waits: Reject;
- * 5. every other email: nothing.
+ * 5. rejected, with no bill recorded from it by hand: "Record the bill by
+ *    hand" alone, also where a check said that there is no bill;
+ * 6. every other email: nothing.
+ *
+ * An email that was picked for a check is first checked, and settled where
+ * the two answers differ (docs/specs/a1-agent-track-record.md): until then
+ * neither Approve nor Reject is offered.
  *
  * The server decides: this only chooses what is drawn.
  */
@@ -387,10 +441,12 @@ function EmailView({
   user,
   recording,
   onRecording,
+  onChecking,
   pathOf,
   onChanged,
 }: DetailProps) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const checkHeading = useRef<HTMLHeadingElement>(null);
   const recordButton = useRef<HTMLButtonElement>(null);
   const setAsideButton = useRef<HTMLButtonElement>(null);
   const finishButton = useRef<HTMLButtonElement>(null);
@@ -428,6 +484,7 @@ function EmailView({
     }
     const wanted = {
       heading,
+      check: checkHeading,
       record: recordButton,
       "set-aside": setAsideButton,
       finish: finishButton,
@@ -497,10 +554,53 @@ function EmailView({
   const shown = email.data;
   // The person who may act on the email, or null for a reader who may not.
   const may = user !== null && MAY_DECIDE.includes(user.role) ? user : null;
+  const work = useCheckWork({
+    emailId,
+    rulingKey: shown?.check?.ruling_key ?? null,
+    user: may,
+    onRefresh: refresh,
+    onMoved: () => setPlace("check"),
+    onRecord: () => {
+      setNotice(null);
+      onRecording(true);
+    },
+  });
+  // The card of the check, beside the email and in the place of the list.
+  const checking =
+    !recording &&
+    shown !== undefined &&
+    shown !== null &&
+    may !== null &&
+    hasCheckCard(shown, work);
+  // Told before the page is painted, so that the list and the card are
+  // never seen side by side.
+  useLayoutEffect(() => {
+    onChecking(checking);
+    return () => onChecking(false);
+  }, [checking, onChecking]);
+
+  // Whether some of the email's text is below the edge of its card. It is
+  // measured each time the pane is drawn, and when the window changes.
+  const card = useRef<HTMLDivElement>(null);
+  const [longer, setLonger] = useState(false);
+  useLayoutEffect(() => {
+    const measure = () => setLonger(checking && textIsBelow(card.current));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  });
 
   return (
     <>
-      <div className="inbox-detail">
+      {/* Beside a check the pane scrolls by itself on a small window, so it
+          can be reached and moved with the keyboard, and has a name. */}
+      <div
+        ref={card}
+        className="inbox-detail"
+        {...(checking
+          ? { role: "region", "aria-label": "The email", tabIndex: 0 }
+          : {})}
+      >
         {/* The pane begins with the way back to the list. Its paragraph
             stands in a head of its own, so that it is none of the pane's
             own paragraphs, which say what became of the thing. */}
@@ -511,6 +611,11 @@ function EmailView({
         </div>
         {pane()}
       </div>
+      {longer && (
+        <p className="email-longer">
+          The email is longer than this box. Scroll inside it to read the rest.
+        </p>
+      )}
       {/* The form takes the list's place, in a second card beside the
           email, so that each field is checked by looking across. */}
       {recording && shown !== undefined && shown !== null && may !== null && (
@@ -518,10 +623,24 @@ function EmailView({
           <RecordForm
             key={shown.id}
             email={shown}
+            start={startValues(shown)}
             user={may}
             pathOf={pathOf}
             onRefresh={refresh}
             onClose={closed}
+          />
+        </div>
+      )}
+      {/* The check takes it too: the two answers and the email's own text
+          are read side by side. */}
+      {checking && (
+        <div className="inbox-check">
+          <CheckCard
+            key={shown.id}
+            email={shown}
+            user={may}
+            work={work}
+            heading={checkHeading}
           />
         </div>
       )}
@@ -546,7 +665,12 @@ function EmailView({
       return <p className="status">No such email.</p>;
     }
     const coding = shown.coding;
-    const proposal = coding?.proposal ?? null;
+    // Nothing of what the agent wrote is drawn before the check, even where
+    // the server sent it.
+    const proposal = shown.to_check ? null : (coding?.proposal ?? null);
+    // While the two answers wait to be settled they stand in the table, and
+    // the agent's answer is not drawn a second time.
+    const codingShown = !shown.to_check && !checking;
     const handled = shown.handling;
     // A bill a person recorded from this email, which the email does not
     // name yet: it comes before everything under it, whatever the status.
@@ -572,6 +696,14 @@ function EmailView({
           <dd className={pillClass(EMAIL[shown.status])}>
             {EMAIL[shown.status].text}
           </dd>
+          {shown.to_check && (
+            <>
+              <dt>Check</dt>
+              <dd className={pillClass(INVOICE_CHECK.to_check)}>
+                {INVOICE_CHECK.to_check.text}
+              </dd>
+            </>
+          )}
         </dl>
         {/* The due day's own line, under the head: it says its own
             failure and has its own button, and waits for nothing the
@@ -600,15 +732,31 @@ function EmailView({
         {handled !== null && (
           <Handled handling={handled} unlinked={shown.unlinked_bill} />
         )}
-        <h3>Coding</h3>
-        {coding === null && (
+        <CheckResult
+          email={shown}
+          may={may}
+          user={user}
+          work={work}
+          heading={checkHeading}
+        />
+        <Mistake
+          key={`mistake:${shown.id}`}
+          email={shown}
+          may={may}
+          work={work}
+        />
+        {/* What the check came to is said in its card while that stands. */}
+        {!checking && <CheckSaid work={work} />}
+        {codingShown && <h3>Coding</h3>}
+        {codingShown && coding === null && (
           <p className="status">
             {handled === null
               ? "Not coded yet."
               : "The agent did not code this email."}
           </p>
         )}
-        {coding !== null &&
+        {codingShown &&
+          coding !== null &&
           proposal === null &&
           (handled === null ? (
             <p className="needs-person">
@@ -623,8 +771,15 @@ function EmailView({
               {coding.reason ?? "no reason was recorded"}
             </p>
           ))}
-        {proposal !== null && <ProposalFields proposal={proposal} />}
-        {may !== null && proposal !== null && pending && (
+        {codingShown && proposal !== null && (
+          <ProposalFields
+            proposal={proposal}
+            wrong={foundWrong(shown) || shown.mistake !== null}
+          />
+        )}
+        {/* Where a check found the agent's answer wrong, the proposal can
+            only be rejected, and the part of the check offers that. */}
+        {may !== null && codingShown && pending && !foundWrong(shown) && (
           <>
             {handled !== null && (
               <p className="status">
@@ -665,22 +820,26 @@ function EmailView({
             onBusy={setFinishBusy}
           />
         )}
-        {waits && may !== null && !recording && (
-          <Waiting
-            key={`waiting:${shown.id}`}
-            email={shown}
-            user={may}
-            recordButton={recordButton}
-            setAsideButton={setAsideButton}
-            onRecord={() => {
-              setNotice(null);
-              onRecording(true);
-            }}
-            onRefresh={refresh}
-            onDone={done}
-            onCancelled={() => setPlace("set-aside")}
-          />
-        )}
+        {(waits || recordsAfterRejection(shown)) &&
+          may !== null &&
+          !recording &&
+          !checking && (
+            <Waiting
+              key={`waiting:${shown.id}`}
+              email={shown}
+              user={may}
+              recordButton={recordButton}
+              setAsideButton={setAsideButton}
+              onRecord={() => {
+                setNotice(null);
+                onRecording(true);
+              }}
+              onRefresh={refresh}
+              onDone={done}
+              onCancelled={() => setPlace("set-aside")}
+              maySetAside={waits}
+            />
+          )}
         {notice !== null && (
           <p className="error" role="alert">
             {notice}
@@ -707,6 +866,8 @@ export function InvoiceInbox() {
     setRecordingFor(null);
   }
   const recording = recordingFor !== null && recordingFor === emailId;
+  // Whether the check of the open email stands beside it.
+  const [checking, setChecking] = useState(false);
   const filter = filterOf(searchParams.get("status"));
   // What the list is asked with: `waiting` for the emails that are not
   // finished, a state's stored value, and no status for every email.
@@ -762,9 +923,9 @@ export function InvoiceInbox() {
         </label>
       </div>
       <div className="inbox">
-        {/* While a person records a bill by hand the list gives way: the
-            form stands in its place, beside the email. */}
-        {!recording && <div className="inbox-list">{list()}</div>}
+        {/* While a person records a bill by hand, or checks one, the list
+            gives way: the form stands in its place, beside the email. */}
+        {!recording && !checking && <div className="inbox-list">{list()}</div>}
         {/* The pane stands only while the address names an email. In the
             page it follows the list; where the two stand one under the
             other, the style sheet puts it before the list. */}
@@ -774,6 +935,7 @@ export function InvoiceInbox() {
             user={session.data ?? null}
             recording={recording}
             onRecording={(open) => setRecordingFor(open ? emailId : null)}
+            onChecking={setChecking}
             pathOf={pathOf}
             onChanged={() =>
               queryClient.invalidateQueries({ queryKey: ["invoice-emails"] })
@@ -871,6 +1033,16 @@ export function InvoiceInbox() {
                   <span className={pillClass(EMAIL[email.status])}>
                     {EMAIL[email.status].text}
                   </span>
+                  {/* It was picked for a check: a person enters the bill
+                      before seeing what the agent wrote. */}
+                  {email.to_check && (
+                    <>
+                      {" "}
+                      <span className={pillClass(INVOICE_CHECK.to_check)}>
+                        {INVOICE_CHECK.to_check.text}
+                      </span>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}

@@ -18,6 +18,7 @@ from actions.actor import Actor
 from actions.execute import NUL, CommandOutcome, execute, record_rejected
 from actions.models import Proposal
 from actions.registry import Command, registered_commands
+from agents import checks
 from audit.api import iso_utc, page_newest_first
 
 router = Router()
@@ -224,6 +225,10 @@ class ProposalOut(Schema):
     proposed_by: ProposedByOut
     status: Literal["pending", "approved", "rejected"]
     created_at: str
+    # Whether this is a bill the invoice agent read that waits for a
+    # person's blind check, by the one rule of `agents/checks.py`. Its
+    # `payload` and `association_id` are then null, whatever is stored.
+    withheld: bool
 
 
 class ProposalPage(Schema):
@@ -235,19 +240,24 @@ class ProposalPage(Schema):
 def list_proposals(
     request: StaffRequest, params: Query[ProposalListParams]
 ) -> dict[str, Any]:
-    """The company's proposals, newest first, one page at a time."""
+    """The company's proposals, newest first, one page at a time. One that
+    waits for its blind check is listed with its details withheld."""
     proposals = Proposal.objects.select_related("proposed_by_agent")
     if params.status is not None:
         proposals = proposals.filter(status=params.status)
     page, next_cursor = page_newest_first(
         proposals, "created_at", params.cursor, params.limit
     )
+    # One statement more for a page, whatever it holds.
+    covered = checks.covered_ids(proposal.id for proposal in page)
     items = [
         {
             "id": proposal.id,
             "command_name": proposal.command_name,
-            "association_id": proposal.association_id,
-            "payload": proposal.payload,
+            "association_id": None
+            if proposal.id in covered
+            else proposal.association_id,
+            "payload": None if proposal.id in covered else proposal.payload,
             "reason": proposal.reason,
             "proposed_by": {
                 "agent_id": proposal.proposed_by_agent_id,
@@ -255,6 +265,7 @@ def list_proposals(
             },
             "status": proposal.status,
             "created_at": iso_utc(proposal.created_at),
+            "withheld": proposal.id in covered,
         }
         for proposal in page
     ]

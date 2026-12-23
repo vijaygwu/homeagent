@@ -121,6 +121,8 @@ check:
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.insurance.config.ts
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 	scripts/check_return_by.sh
+	scripts/check_invoice_checks.sh
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.invoice-checks.config.ts
 	scripts/check_onboarding.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.onboarding.config.ts
 

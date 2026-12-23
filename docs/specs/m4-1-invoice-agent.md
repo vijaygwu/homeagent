@@ -161,7 +161,7 @@ The company fence is set per transaction, so the runner works in short transacti
 For one email:
 
 1. Find the company's agent named "Invoice agent", creating it with `create_agent` as the system actor if there is none.
-2. Stop the run with an error if the level of `record_vendor_invoice` for agents is `auto` for the company or for any association. In this version the agent may only suggest.
+2. Stop the run with an error if the level of `record_vendor_invoice` for agents is `auto` for the company or for any association. In this version the agent may only suggest. An email that has a coding is passed over before this is looked at (amended with `a1-agent-track-record.md`), so a run with nothing left to do ends well whatever the level is.
 3. Build the request and call the model. No database transaction is open during the call.
 4. Check, with no database, what can be checked from the answer and from the lists that were sent. The model is not trusted:
    - The answer must have the fields its outcome needs, as stated under the schema above.
@@ -323,7 +323,7 @@ Tuning and measuring are kept apart.
 - The instructions are tuned on the 100 `dev` cases only. Each version of them has a `prompt_version`.
 - A measurement is the first run of a `prompt_version` on a set of 500 that no earlier run has touched. The first measurement uses `test`.
 - If a measurement fails, the instructions may be changed, on `dev` again. What the failed set showed may be read to understand the failure, which spends that set: no later run on it is a measurement. The next measurement uses `holdout-a`, and a third `holdout-b`. There is no fourth.
-- A measurement counts as failed only once it has its closing line, written by the run itself or by `--finalize`, and that line says it did not pass. Until the measurement on `test` is closed as failed, a run on `holdout-a` is refused, and likewise `holdout-b` after `holdout-a`. A measurement that passed ends the measuring: no further set is opened.
+- A measurement counts as failed only once it has its closing line, written by the run itself or by `--finalize`, and that line says it did not pass. Until the measurement on `test` is closed as failed, a run on `holdout-a` is refused, and likewise `holdout-b` after `holdout-a`. A measurement that passed ends the measuring: no further set is opened. One exception was agreed on 2026-12-22 and used on 2026-12-23: one corrected sentence, `v3`, was measured once on `holdout-a`, and passed (`docs/specs/a1-agent-track-record.md`).
 - The score that is recorded as the agent's is the last measurement, and it is the one that has to pass. A rerun of a spent set is recorded as a rerun and never as the score.
 - Which sets are spent is kept in a tracked file, `docs/evals/invoice-agent-runs.jsonl`. Before a run on `test`, `holdout-a` or `holdout-b` does anything else with the set, and so before any of its emails is taken in, the command appends a line with the run id, the set, the model, the `prompt_version`, the SHA-256 of the instructions' text, and `measurement` if the file holds no earlier line for that set, otherwise `rerun`. It appends a second line with the counts when the run ends. A run that crashes leaves its first line, so the set is spent all the same. The command refuses a measurement on `holdout-a` unless the measurement on `test` is closed as failed, and on `holdout-b` unless the one on `holdout-a` is.
 - The stand-in model is accepted only with `--set dev` or in a fixture run. It never touches the three sets of 500 and writes no line.

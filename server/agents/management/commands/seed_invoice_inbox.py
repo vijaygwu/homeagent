@@ -10,9 +10,11 @@ from django.core.management.base import BaseCommand, CommandError
 
 from agents.evalrun import EvalError, company_of
 from agents.invoice import (
+    HELD_BACK,
     RunStopped,
     code_emails,
     coding_outcomes,
+    held_back_by_auto,
     take_in_email,
 )
 from agents.management.commands.code_invoice_emails import coded_line
@@ -96,8 +98,9 @@ class Command(BaseCommand):
         "Take in three hand-written emails dated 2025-03-10 for the company "
         "of the loaded world in a folder, and code them with the stand-in "
         "model, which calls nothing: one becomes a proposal and two need a "
-        "person, and the command exits 1 if they came to anything else. Run "
-        "again, it changes nothing."
+        "person, and the command exits 1 if they came to anything else. Where "
+        "one is not coded yet and record_vendor_invoice is at auto, it takes in "
+        "and reads nothing, says so and exits 0. Run again, it changes nothing."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -108,8 +111,12 @@ class Command(BaseCommand):
             company = company_of(options["dir"])
         except EvalError as exc:
             raise CommandError(exc.reason) from None
+        emails = demo_emails(company.world)
+        if held_back_by_auto(company.id, [email["source_key"] for email in emails]):
+            self.stdout.write(f"invoice inbox: {HELD_BACK}")
+            return
         email_ids = []
-        for email in demo_emails(company.world):
+        for email in emails:
             # The same key and payload on a second run returns the stored
             # result, so the email is not taken in twice.
             outcome = take_in_email(

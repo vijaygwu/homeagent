@@ -108,6 +108,8 @@ def test_the_list_shows_each_email_with_its_status(inbox: Inbox) -> None:
         "reason": None,
         # No other email has its sender and its invoice number.
         "possible_duplicates": [],
+        # Not picked for a blind check.
+        "to_check": False,
     }
     for status in STATUSES:
         items = listed(client, status=status)["items"]
@@ -191,6 +193,13 @@ def test_one_email_is_shown_with_its_coding(inbox: Inbox) -> None:
         "handling": None,
         "unlinked_bill": None,
         "duplicate_details": [],
+        # And no blind check, no mistake reported and none to report.
+        "to_check": False,
+        "check_state": None,
+        "check": None,
+        "mistake": None,
+        "can_report_mistake": False,
+        "books_differ": None,
     }
     assert new["body"].startswith(f"Bill to: {inbox.association_name}\nInvoice number")
 
@@ -357,6 +366,8 @@ def test_waiting_lists_the_emails_that_are_not_finished(inbox: Inbox) -> None:
         "amount_cents": 125_000,
         "reason": None,
         "possible_duplicates": [],
+        # Not picked for a blind check.
+        "to_check": False,
     }
     # Exactly the emails the three statuses list.
     of_three = [

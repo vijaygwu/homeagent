@@ -746,6 +746,7 @@ function email(number: number, status: Email["status"]): Email {
     association: null,
     vendor: null,
     amount_cents: null,
+    to_check: false,
     reason: null,
     possible_duplicates: [],
   };
@@ -762,6 +763,12 @@ function opened(item: Email) {
     handling: null,
     unlinked_bill: null,
     duplicate_details: [],
+    to_check: false,
+    check_state: null,
+    check: null,
+    mistake: null,
+    can_report_mistake: false,
+    books_differ: null,
   };
 }
 
@@ -1966,10 +1973,10 @@ const node = globalThis as unknown as {
   };
 };
 
-// protects=U4-38 and look rule 4: under its title a page has a line of links only where neither the tabs nor the side navigation has the link, or for a link back to the list the page is a part of: the line is written in five pages and in no other;
-// fails_when=a sixth file of the pages or of the shell writes `page-links`, as when the line "Associations" is put back under the title of the Audit log, the Invoice inbox or the Lender questionnaires, or one of the five no longer writes it;
-// no_claim=the sources are read as text: a class put together another way would not be seen. Which links each of the five holds is held by those pages' own tests.
-test("a line of links under a title is written in five pages and in no other", () => {
+// protects=U4-38 and look rule 4: under its title a page has a line of links only where neither the tabs nor the side navigation has the link, or for a link back to the list the page is a part of: the line is written in six pages and in no other;
+// fails_when=a seventh file of the pages or of the shell writes `page-links`, as when the line "Associations" is put back under the title of the Audit log, the Invoice inbox or the Lender questionnaires, or one of the six no longer writes it;
+// no_claim=the sources are read as text: a class put together another way would not be seen. Which links each of the six holds is held by those pages' own tests.
+test("a line of links under a title is written in six pages and in no other", () => {
   const files = node.process.getBuiltinModule("node:fs");
   const web = node.process.cwd();
   const sources = ["src/pages", "src/shell"].flatMap((folder) =>
@@ -1998,6 +2005,7 @@ test("a line of links under a title is written in five pages and in no other", (
     "src/pages/BoardPacket.tsx",
     "src/pages/BoardPackets.tsx",
     "src/pages/BoardReports.tsx",
+    "src/pages/TrackRecord.tsx",
     "src/pages/Vendor.tsx",
     "src/pages/Work.tsx",
   ]);

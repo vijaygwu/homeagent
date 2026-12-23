@@ -26,6 +26,7 @@ from uuid import UUID
 
 from actions.registry import registered_commands
 from actions.tests.world import World, post_command, table_counts, table_rows
+from agents.tests.check_rows import one_of_each as one_of_each_of_checks
 from architectural.tests.raw_rows import (
     one_of_each as one_of_each_of_architectural_requests,
 )
@@ -345,6 +346,9 @@ def test_no_command_of_the_inspections_reaches_another_company(
     # (docs/specs/f1-reserve-fund-planner.md): B is given one, from the
     # month it has closed.
     one_of_each_of_reserve_plans(b.id)
+    # Nor of the three tables of the invoice agent's track record
+    # (docs/specs/a1-agent-track-record.md): B is given one of each.
+    one_of_each_of_checks(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 

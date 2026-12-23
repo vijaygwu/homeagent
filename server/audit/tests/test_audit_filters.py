@@ -44,7 +44,7 @@ ACTORS = "/api/audit/actors"
 STAFF = "/api/staff"
 RUNS = "/api/agent-runs"
 CHANGING = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
-# The fifteen names of an item of the log, in the order the reading sends
+# The sixteen names of an item of the log, in the order the reading sends
 # them.
 ITEM_NAMES = [
     "id",
@@ -62,6 +62,7 @@ ITEM_NAMES = [
     "error_code",
     "error_detail",
     "thing",
+    "withheld",
 ]
 
 
@@ -920,7 +921,7 @@ def test_an_entry_holds_its_actors_address(
     an address; a name set after an entry was written does not change
     that entry's label, or changes its address; the address follows a
     function put in the place of `actor_labels` or of `staff_label`; an
-    item holds other names than the fifteen written out here, or in
+    item holds other names than the sixteen written out here, or in
     another order; the schema the server exports requires `actor_email`
     of an item; or the list's four new parameters do not stand after
     `outcome` and before `cursor`;
@@ -970,7 +971,7 @@ def test_an_entry_holds_its_actors_address(
     def who(item: dict[str, Any]) -> tuple[str, str | None]:
         return item["actor_label"], item["actor_email"]
 
-    assert len(ITEM_NAMES) == len(set(ITEM_NAMES)) == 15
+    assert len(ITEM_NAMES) == len(set(ITEM_NAMES)) == 16
     items = read()
     named = str(by_named.audit_id)
     unnamed = str(by_unnamed.audit_id)
@@ -1035,7 +1036,7 @@ def test_an_entry_holds_its_actors_address(
     assert who(replaced[unnamed]) == ("somebody", emails["accountant"])
     assert {entry: item["actor_email"] for entry, item in replaced.items()} == before
 
-    # The schema the server exports: an item's fifteen names in their
+    # The schema the server exports: an item's sixteen names in their
     # order, of which `actor_email` alone is not required; and the four
     # new parameters between `outcome` and `cursor`.
     schema = api.get_openapi_schema()

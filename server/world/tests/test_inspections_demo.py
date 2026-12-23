@@ -75,12 +75,12 @@ from world.tests.test_load_demo import expected_steps
 # more kinds (docs/specs/m4-7-3-three-more-kinds.md). Written out here,
 # not taken from the code.
 BEFORE = 66
-ALL = 81
+ALL = 82
 # What a load of the first two tests here is handed so that it stops at
 # the list's 76th step: the step after it, the drafted replies of the
 # Owner reply agent (docs/specs/m4-2-2-owner-reply-agent.md), is another
 # piece's, and server/world/tests/test_owner_reply_demo.py runs the whole
-# list, also on a copy a visitor has used. The last test here runs all 81.
+# list, also on a copy a visitor has used. The last test here runs all 82.
 THROUGH = ("--steps", "76")
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
@@ -165,7 +165,7 @@ UPKEEP_BUILDER = "world.upkeep"
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 # A step as `load_demo` announces it: its number, its command and what it
 # hands the command.
-STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 81: (.*)$")
+STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 82: (.*)$")
 # The file each step that says how many commands it executed says it in.
 # The loader's and the replays' hold one run for each time the step ran
 # since the generator's step last removed them; the five others hold the
@@ -318,7 +318,7 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     """protects=a copy that holds what the first 66 steps loaded gains the
     inspections at its next load, after its documents are recorded, since
     the two steps come after;
-    fails_when=the list holds another number of steps than 81, the two
+    fails_when=the list holds another number of steps than 82, the two
     steps are missing, stand anywhere but directly after the 66, as the
     67th and the 68th, with another number of steps than nine after them,
     the loader's command stands in the list another number of times than
@@ -351,7 +351,7 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
         ("build_inspections", ["--dir", str(folder)], None),
         ("load_inspections", ["--dir", str(folder)], "inspections-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 13
+    assert len(lines[BEFORE + 2 :]) == 14
     assert REPORT_FILE == "inspections-report.json"
     # The 66 before them are as they were, the two of who checked and what
     # was sent the 65th and the 66th.
@@ -703,13 +703,13 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
 
 
 @pytest.mark.django_db
-def test_all_81_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
+def test_all_82_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     tmp_path: Path, small_demo: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """protects=a release on a hosted copy that holds the whole demo, all
-    81 steps, changes nothing there: every step finds its work done, and
+    82 steps, changes nothing there: every step finds its work done, and
     the pictures the copy holds are not drawn again;
-    fails_when=on a database that holds all 81 steps the whole list, run
+    fails_when=on a database that holds all 82 steps the whole list, run
     under `--expect-replay`, exits other than 0; one of the twenty-three
     steps that write a report, the loader, the fifteen replays, the
     documents, the vendors' records, the staff's names, the inspections,
@@ -754,7 +754,7 @@ def test_all_81_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     assert by_step["step 74 (load_documents)"] == 2
     assert by_step["step 75 (load_inspections)"] == 16
 
-    # 2. The load after it finds all 81 steps there. Under the flag it
+    # 2. The load after it finds all 82 steps there. Under the flag it
     # exits 0, and every report says that nothing was executed. It gains
     # the 28 matchings, which no report counts, and nothing else.
     before = entries_by_command(company_id)

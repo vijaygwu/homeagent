@@ -44,15 +44,24 @@ SENDS = frozenset(
 SENDS_OF_THIS_PROJECT = (
     # Django's own way to send an email.
     "django.core.mail",
-    # Every module of the agents: each asks a model, sends what one was
-    # asked, or is a runner's. The vendor's portal takes one table of them
+    # Every module of the agents: most ask a model, send what one was asked,
+    # or are a runner's. The vendor's portal takes the two of READS_A_TABLE
     # and nothing else.
     "agents",
 )
-# The one import of the agents there is: the staff's page of a submission
-# names the email of a waiting proposal of the same invoice, which the table
-# of the codings says. A table is read; nothing is sent and no model asked.
-READS_A_TABLE = [("api.py", "agents.models", ("InvoiceCoding",))]
+# The two imports of the agents there are, both for the staff's page of a
+# submission, which names the email of a waiting proposal of the same invoice.
+# The table of the codings says which email that is. The rule of
+# `agents/checks.py` leaves out one whose answer is hidden until a person has
+# checked it (docs/specs/a1-agent-track-record.md): that it has this vendor
+# and this number is a part of that answer. Tables are read; nothing is sent
+# and no model asked. `agents/checks.py` takes the agent's name from
+# `agents/invoice.py`, so the code that asks a model is loaded with it.
+# Loading it asks nothing, and the rule calls none of it.
+READS_A_TABLE = [
+    ("api.py", "agents", ("checks",)),
+    ("api.py", "agents.models", ("InvoiceCoding",)),
+]
 
 # The files of the app that are neither a test nor a migration, written
 # out: a file that is added is read against this test by whoever adds it.
@@ -118,7 +127,8 @@ def test_no_file_of_the_app_imports_what_sends() -> None:
     fails_when=a file of the app that is no test and no migration imports
     a module that sends something out of the process or asks a model, of
     those written out here, as `smtplib`, `requests`, `django.core.mail`
-    or any module of the agents but the one table `READS_A_TABLE` names;
+    or anything of the agents but the one rule and the one table that
+    `READS_A_TABLE` names;
     or the app gains or loses a file and the list here is not brought to
     it;
     no_claim=imports are read and none is followed: a helper of another

@@ -317,7 +317,11 @@ def test_a_measurement_that_passes_ends_the_measuring(
 ) -> None:
     """A run of `test` that passes the bar on its 500 cases exits 0, and its
     closing line says so; after it no further set is opened."""
-    cases = cases_of(inbox, "test", 500) + cases_of(inbox, "holdout-a", 2)
+    cases = [
+        *cases_of(inbox, "test", 500),
+        *cases_of(inbox, "holdout-a", 2),
+        *cases_of(inbox, "holdout-b", 1),
+    ]
     world = write_fixture_world(tmp_path / "world", inbox, cases)
     # Five of the 500 are coded wrong, and five more cannot be used: the
     # edge of the bar.
@@ -357,10 +361,18 @@ def test_a_measurement_that_passes_ends_the_measuring(
     assert closing["cost_microusd"] == 500 * 2_260
     assert "- Result: passed." in files.runs_document.read_text()
 
-    ran = run(world, "holdout-a")
-    assert ran.exit_code == 1
-    assert "passed, which ends the measuring: no further set is opened" in ran.output
-    assert jsonl(files.runs_record)[-1] == closing
+    # The one run the founder allowed after a pass is of `v3`, the version in
+    # use, on `holdout-a` (test_invoice_permission.py). Every other is refused.
+    ends = "passed, which ends the measuring: no further set is opened"
+    for set_name, version, said in (
+        ("holdout-a", "v1", ends),
+        ("holdout-a", "v2", ends),
+        ("holdout-b", CURRENT_PROMPT.version, "no run is made on holdout-b before"),
+    ):
+        ran = run(world, set_name, **{"--prompt": version})
+        assert ran.exit_code == 1, (set_name, version)
+        assert said in ran.output, (set_name, version)
+        assert jsonl(files.runs_record)[-1] == closing
 
     # The cases of a run that passed are not shown, and looking at them is
     # not recorded: nothing is printed and no line is added.

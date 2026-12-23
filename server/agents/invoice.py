@@ -326,12 +326,18 @@ def _agent(company_id: UUID) -> Agent:
     return Agent.objects.get(pk=outcome.result["agent_id"])
 
 
+def _level_is_auto() -> bool:
+    """Whether the level of `record_vendor_invoice` for agents is `auto`,
+    for the company or for any association. The company must be set."""
+    return AutonomySetting.objects.filter(
+        command_name=RECORD_COMMAND, level="auto"
+    ).exists()
+
+
 def _only_suggests() -> None:
     """Stop the run if the level of `record_vendor_invoice` for agents is
     `auto`, for the company or for any association."""
-    if AutonomySetting.objects.filter(
-        command_name=RECORD_COMMAND, level="auto"
-    ).exists():
+    if _level_is_auto():
         raise RunStopped(
             f"the level of {RECORD_COMMAND} is auto, for the company or for an "
             "association; in this version the invoice agent may only suggest, "
@@ -383,19 +389,25 @@ def code_emails(
     on_coded: Callable[[Coded], None] | None = None,
     pause: Callable[[float], None] | None = None,
     prompt: Prompt = CURRENT_PROMPT,
+    draw: Callable[[UUID], bool] | None = None,
 ) -> list[Coded]:
     """Code exactly the emails given, one model call at a time, and return
     what became of each. An email that has a coding is passed over and the
     model is not called for it. `on_coded` is called as each email is done.
     `pause` waits between two attempts of one call; left out, it sleeps.
+    `draw` says of an email whether its proposal is picked for a blind check;
+    it is asked once the model has answered and the agent has proposed, so
+    nothing the model is sent can hold it. Left out, the codings are no part
+    of any record of checks, as those of an eval are not.
 
     Raises RunStopped, or the spend guard's own error, when the run cannot
-    go on; the emails not yet reached get no coding.
+    go on; the emails not yet reached get no coding. At the level `auto`
+    it stops at the first email that has no coding, before reading it.
     """
     wait = wait_between_attempts if pause is None else pause
     done = []
     for email_id in email_ids:
-        coded = _code_one(company_id, email_id, model, purpose_of, wait, prompt)
+        coded = _code_one(company_id, email_id, model, purpose_of, wait, prompt, draw)
         done.append(coded)
         if on_coded is not None:
             on_coded(coded)
@@ -409,17 +421,20 @@ def _code_one(
     purpose_of: Callable[[UUID], dict[str, str]] | None,
     pause: Callable[[float], None],
     prompt: Prompt,
+    draw: Callable[[UUID], bool] | None,
 ) -> Coded:
     # 1 and 2, and the reading: one transaction with the company set.
     with transaction.atomic():
         set_company(company_id)
+        # First, so that a run with nothing left to do ends well whatever the
+        # level is. Of an email that has no coding nothing is read at `auto`.
+        if InvoiceCoding.objects.filter(email_id=email_id).exists():
+            return Coded(email_id=email_id, state="skipped")
         agent = _agent(company_id)
         _only_suggests()
         email = InboundEmail.objects.filter(pk=email_id).first()
         if email is None:
             raise RunStopped(f"{email_id} is not an email of this company")
-        if InvoiceCoding.objects.filter(email_id=email_id).exists():
-            return Coded(email_id=email_id, state="skipped")
         purpose = (
             {"email": str(email_id)} if purpose_of is None else purpose_of(email_id)
         )
@@ -437,7 +452,7 @@ def _code_one(
     try:
         with transaction.atomic():
             set_company(company_id)
-            return _write(company_id, email_id, agent, reply, checked)
+            return _write(company_id, email_id, agent, reply, checked, draw)
     except _AlreadyCoded:
         return Coded(email_id=email_id, state="skipped")
 
@@ -452,6 +467,7 @@ def _write(
     agent: Agent,
     reply: ModelReply,
     checked: CheckedCoding | NeedsPerson,
+    draw: Callable[[UUID], bool] | None,
 ) -> Coded:
     """Propose the coding as the agent, if there is one, and log what became
     of the email as the system actor. The company must be set, inside the
@@ -471,22 +487,27 @@ def _write(
         )
     else:
         outcome, disposition, reason = "proposed", "coded", None
+    payload: dict[str, Any] = {
+        "email_id": str(email_id),
+        "agent_id": str(agent.id),
+        "outcome": outcome,
+        "disposition": disposition,
+        "proposal_id": proposal_id,
+        "reason": reason,
+        "model": reply.model,
+        "prompt_version": reply.prompt_version,
+        "input_tokens": reply.input_tokens,
+        "output_tokens": reply.output_tokens,
+        "cache_read_tokens": reply.cache_read_tokens,
+        "cache_write_tokens": reply.cache_write_tokens,
+    }
+    # An email the agent stopped at has no answer to check: nothing is said
+    # of a draw for it.
+    if draw is not None and outcome == "proposed":
+        payload["drawn"] = draw(email_id)
     logged = execute(
         "log_invoice_coding",
-        {
-            "email_id": str(email_id),
-            "agent_id": str(agent.id),
-            "outcome": outcome,
-            "disposition": disposition,
-            "proposal_id": proposal_id,
-            "reason": reason,
-            "model": reply.model,
-            "prompt_version": reply.prompt_version,
-            "input_tokens": reply.input_tokens,
-            "output_tokens": reply.output_tokens,
-            "cache_read_tokens": reply.cache_read_tokens,
-            "cache_write_tokens": reply.cache_write_tokens,
-        },
+        payload,
         f"invoice-agent:log:{email_id}",
         system_actor(company_id),
     )
@@ -534,7 +555,7 @@ def _propose(checked: CheckedCoding, agent: Agent, email_id: UUID) -> str | Need
         "description": checked.description,
     }
     outcome = execute(
-        RECORD_COMMAND, payload, f"invoice-agent:{email_id}", Actor.for_agent(agent)
+        RECORD_COMMAND, payload, handling.agent_key(email_id), Actor.for_agent(agent)
     )
     if outcome.outcome == "proposed" and outcome.result is not None:
         proposal_id: str = outcome.result["proposal_id"]
@@ -595,6 +616,25 @@ def coding_outcomes(company_id: UUID, email_ids: list[UUID]) -> list[str | None]
             )
         )
     return [outcomes.get(email_id) for email_id in email_ids]
+
+
+def held_back_by_auto(company_id: UUID, source_keys: Iterable[str]) -> bool:
+    """Whether a seed is to leave its emails alone: the level of
+    `record_vendor_invoice` is `auto` somewhere in the company, so the runner
+    would stop, and one of the emails, named by its source key, has no coding
+    yet or is not there. A demo's step asks this before it takes anything in,
+    since a setting a visitor changed must not fail a release."""
+    keys = set(source_keys)
+    with transaction.atomic():
+        set_company(company_id)
+        coded = InvoiceCoding.objects.filter(email__source_key__in=keys).count()
+        return coded < len(keys) and _level_is_auto()
+
+
+HELD_BACK = (
+    f"the level of {RECORD_COMMAND} is auto, for the company or for an "
+    "association; no email was taken in or read"
+)
 
 
 def take_in_email(

@@ -197,6 +197,31 @@ export const EMAIL: Record<Schemas["InvoiceEmailOut"]["status"], State> = {
 };
 
 /**
+ * The second mark of an invoice email that was picked for a check
+ * (docs/specs/a1-agent-track-record.md): a person enters its bill before
+ * seeing what the agent wrote. It stands beside "To decide", which the email
+ * keeps.
+ */
+export const INVOICE_CHECK: Record<"to_check", State> = {
+  to_check: { text: "To check", colour: "amber" },
+};
+
+/** A field in which a check and the agent can differ. */
+export type CheckField = Schemas["InvoiceCheckOut"]["differs"][number];
+
+/** What each such field is called, in the order the server gives them.
+ * Plain words with no pill. */
+export const CHECK_FIELD: Record<CheckField, string> = {
+  association: "Association",
+  vendor: "Vendor",
+  invoice_number: "Invoice number",
+  invoice_date: "Invoice date",
+  amount: "Amount",
+  account: "Account",
+  not_a_bill: "Not a bill",
+};
+
+/**
  * An owner's email, on its page (docs/specs/m4-2-1-owner-emails.md). One
  * that is new waits for a person, who answers it or sets it aside; one a
  * person replied to is done; one a person set aside is decided, and
@@ -898,6 +923,7 @@ export const RESERVE_YEAR: Record<"below_floor" | "below_zero", State> = {
 export const STATES = {
   bill: BILL,
   email: EMAIL,
+  invoiceCheck: INVOICE_CHECK,
   questionnaire: QUESTIONNAIRE,
   answerLabel: ANSWER_LABEL,
   answerSource: ANSWER_SOURCE,

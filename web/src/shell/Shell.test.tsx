@@ -227,6 +227,8 @@ const ROUTES: [string, string, string | null, string][] = [
   ["/today", "Today", null, "Today"],
   ["/work", "Work", null, "Work"],
   ["/agents", "Agents", null, "Agents"],
+  // The page Track record is part of the agents.
+  ["/agents/record", "Agents", null, "Track record"],
   // A run is under the list's address, and has its place.
   [`/agents/${RUN_ID}`, "Agents", null, "Agents"],
   ["/staff", "Staff", null, "Staff"],
@@ -578,7 +580,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(41);
+  expect(ROUTES).toHaveLength(42);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);

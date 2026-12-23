@@ -98,9 +98,18 @@ export const KIND_WORDS: Record<Kind, KindWords> = {
     one: "architectural request to decide",
     several: "architectural requests to decide",
   },
+  // The bills picked for a check that a person checks before seeing what the
+  // agent wrote, as one line of the company with their count: the
+  // association of each is part of the answer it hides
+  // (docs/specs/a1-agent-track-record.md).
+  bill_to_check: {
+    heading: "Bills to check",
+    one: "bill to check",
+    several: "bills to check",
+  },
 };
 
-/** The thirteen kinds, in the order the queue gives them. */
+/** The fourteen kinds, in the order the queue gives them. */
 export const KINDS = Object.keys(KIND_WORDS) as Kind[];
 
 /** The kind an address names; undefined when it names none, or one there

@@ -52,8 +52,8 @@ TABLES = (
 
 def _kind(client: Any, **query: Any) -> dict[str, Any]:
     kinds = client.get(QUEUE, query).json()["kinds"]
-    assert kinds[-1]["kind"] == KIND and len(kinds) == 13
-    found: dict[str, Any] = kinds[-1]
+    assert kinds[-2]["kind"] == KIND and len(kinds) == 14
+    found: dict[str, Any] = kinds[-2]
     return found
 
 

@@ -15,7 +15,7 @@ from agents.evalrun import (
     finalize,
     run_eval,
 )
-from agents.model import ModelError
+from agents.model import PROMPTS, ModelError
 from agents.spend import SpendError
 from world.mail import SET_NAMES
 
@@ -28,7 +28,11 @@ class Command(BaseCommand):
         "holdout-b marks that set spent in docs/evals/invoice-agent-runs.jsonl "
         "before it does anything else with it, and exits 0 only if it "
         "passes; a run on dev always exits 0 when it reaches its end. "
-        "--max-usd limits what the one run may reserve. --finalize <run id> "
+        "--max-usd limits what the one run may reserve. --prompt names the "
+        "version of the instructions to run, and left out it is the one in "
+        "use. After a measurement on test that passed, holdout-a and holdout-b "
+        "open only for a run agents/invoice_permission.py names. "
+        "--finalize <run id> "
         "closes a run that stopped: it calls nothing, grades the cases the "
         "run did not reach as errors and prints the same report. Under "
         "HA_TESTING, and only there, --golden names a fixture file in place "
@@ -40,6 +44,7 @@ class Command(BaseCommand):
         parser.add_argument("--set", choices=list(SET_NAMES))
         parser.add_argument("--max-usd")
         parser.add_argument("--model", default=settings.INVOICE_AGENT_MODEL)
+        parser.add_argument("--prompt", choices=list(PROMPTS))
         parser.add_argument("--golden", type=Path)
         parser.add_argument("--finalize", metavar="RUN_ID")
 
@@ -48,6 +53,8 @@ class Command(BaseCommand):
             if options["finalize"] is not None:
                 if options["set"] is not None or options["max_usd"] is not None:
                     raise CommandError("--finalize takes no --set and no --max-usd")
+                if options["prompt"] is not None:
+                    raise CommandError("--finalize takes no --prompt")
                 status = finalize(
                     run_id=options["finalize"],
                     world_dir=options["dir"],
@@ -64,6 +71,7 @@ class Command(BaseCommand):
                     model_id=options["model"],
                     golden=options["golden"],
                     write=self.stdout.write,
+                    prompt_version=options["prompt"],
                 )
         except (EvalError, RecordError, SpendError, ModelError) as exc:
             raise CommandError(exc.reason) from None

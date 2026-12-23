@@ -56,7 +56,7 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/m5-1-association-onboarding.md), is another piece's.
 BEFORE = 78
 THROUGH = ("--steps", "79")
-ALL = 81
+ALL = 82
 SEED = "seed_architectural_requests"
 SUBMIT = "submit_architectural_request"
 DAY = "record_architectural_decide_by_day"
@@ -150,7 +150,7 @@ def by_text() -> dict[str, ArchitecturalReading]:
 def test_the_step_is_the_demos_79th() -> None:
     """protects=hosting rule 4: `load_demo` holds its new step after every
     step a hosted copy holds, and no step that exists is changed;
-    fails_when=the list holds another number of steps than 81; the step is
+    fails_when=the list holds another number of steps than 82; the step is
     missing, stands twice or anywhere but as the 79th; it is given anything
     but the folder, writes a report or is handed `--expect-replay`; one of
     the 78 before it is changed or moved; or the help or the docstring of

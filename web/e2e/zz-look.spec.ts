@@ -878,6 +878,7 @@ const STUB_ENTRIES = [
   error_code: null,
   error_detail: null,
   thing: STUB_ENTRY_THINGS[place],
+  withheld: false,
 }));
 
 const stubTarget = (page: string, fields: Record<string, string> = {}) => ({
@@ -1077,6 +1078,7 @@ const STUB_EMAILS = [
     received_date: `2025-03-1${place}`,
     status,
     ...(found as Record<string, unknown>),
+    to_check: false,
     possible_duplicates:
       other === undefined
         ? []
@@ -2107,6 +2109,13 @@ const STUB_BY_HAND_DETAIL = {
   },
   unlinked_bill: null,
   duplicate_details: [],
+  // It was not picked for a check, and the agent proposed no bill.
+  to_check: false,
+  check_state: null,
+  check: null,
+  mistake: null,
+  can_report_mistake: false,
+  books_differ: null,
 };
 
 // protects=I2-35: the founder can look at the inbox's next step as it is drawn: the form that records a bill by hand beside the email it is typed from, every field empty, with the sentence that names the other email's bill; the form that sets an email aside; an email a person recorded by hand, with its bill, among emails of all seven states; and the form on a telephone, under its email, with the mark of a vendor that has no tax form beside the vendor chosen;

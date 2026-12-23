@@ -43,10 +43,12 @@ from world.tests.loading import read_id_map, run
 from world.tests.owner_mailing import MANAGER, person
 from world.tests.test_load_demo import expected_steps
 
-# The steps a hosted copy had run before this piece, and the list with its
-# own.
+# The steps a hosted copy had run before this piece, the steps with its own,
+# which is where the loads here stop, and the list. The step after it, three
+# bills to check (docs/specs/a1-agent-track-record.md), is another piece's.
 BEFORE = 80
-ALL = 81
+THROUGH = ("--steps", "81")
+ALL = 82
 SEED = "seed_reserve_plan"
 SAVE = "save_reserve_plan"
 ASSOCIATION = "assoc-002"
@@ -93,10 +95,10 @@ def sends_nothing(folder: Path, company_id: UUID, reason: str) -> None:
         assert entries(company_id) == before
 
 
-def test_the_step_is_the_demos_last() -> None:
+def test_the_step_is_the_demos_81st() -> None:
     """protects=hosting rule 4: `load_demo` holds its new step after every
     step a hosted copy holds, and no step that exists is changed;
-    fails_when=the list holds another number of steps than 81; the step is
+    fails_when=the list holds another number of steps than 82; the step is
     missing, stands twice or anywhere but as the 81st; it is given anything
     but the folder, writes a report or is handed `--expect-replay`; one of
     the 80 before it is changed or moved; or the help or the docstring of
@@ -117,10 +119,10 @@ def test_the_step_is_the_demos_last() -> None:
         for one in demo.DEMO_STEPS[:BEFORE]
     ] == expected_steps(folder)[:BEFORE]
     assert get_commands()[SEED] == "reserves"
-    assert "--steps 80 what it held before it gained its reserve plan." in " ".join(
+    assert "--steps 80 what it held before it gained its reserve plan," in " ".join(
         command.Command.help.split()
     )
-    assert "`--steps 80` what it held before it gained its reserve plan." in " ".join(
+    assert "`--steps 80` what it held before it gained its reserve plan," in " ".join(
         (command.__doc__ or "").split()
     )
 
@@ -213,7 +215,7 @@ def test_the_next_release_gains_the_plan_and_a_later_one_nothing(
     """protects=hosting rule 4 and criterion 35: a hosted copy that holds
     the first 80 steps gains one plan at its next load, once, and a release
     after that executes nothing;
-    fails_when=the whole list on that database gains other entries than the
+    fails_when=the first 81 steps on that database gain other entries than the
     28 matchings and this step's one; the plan is not version 1 of
     assoc-002, from December 2025, by the staff member the world assigns,
     with what the step's own payload holds and the balance sheet's fund; it
@@ -233,13 +235,13 @@ def test_the_next_release_gains_the_plan_and_a_later_one_nothing(
     before = entries(company_id)
     assert not ReservePlan.objects.exists()
 
-    ran = run("load_demo", folder, "--expect-replay")
+    ran = run("load_demo", folder, *THROUGH, "--expect-replay")
     assert ran.exit_code == 0, ran.output
     assert ran.output.splitlines()[-2:] == [
-        f"load_demo: step {ALL} ({SEED}) of {ALL}: --dir {folder}",
+        f"load_demo: step {BEFORE + 1} ({SEED}) of {ALL}: --dir {folder}",
         (
-            f"load_demo: all {ALL} steps ran; the company gained {MATCHINGS + 1} "
-            "audit entries"
+            f"load_demo: the first {BEFORE + 1} of {ALL} steps ran; the company "
+            f"gained {MATCHINGS + 1} audit entries"
         ),
     ]
     assert entries(company_id) - before == Counter({MATCHING: MATCHINGS, SAVE: 1})
@@ -271,7 +273,9 @@ def test_the_next_release_gains_the_plan_and_a_later_one_nothing(
     assert start["months_left"] == 0 and start["bills"] is not None
     assert plan.content == work_out(plan.content["inputs"], start)
 
-    again = run("load_demo", folder, "--expect-replay", "--expect-entries", "0")
+    again = run(
+        "load_demo", folder, *THROUGH, "--expect-replay", "--expect-entries", "0"
+    )
     assert again.exit_code == 0, again.output
     set_company(company_id)
     assert ReservePlan.objects.count() == 1

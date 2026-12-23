@@ -272,6 +272,13 @@ FENCED_TABLES = {
     # among its 57. reserves/tests/test_tables.py holds a row for each of
     # two companies and shows that neither reads the other's.
     "reserve_plan": ("company_id", 0),
+    # The agents' track record. The fixture gains nothing: no command of the
+    # three is among its 57. agents/tests/test_invoice_checks_tables.py holds
+    # a row of each for each of two companies and shows that neither reads
+    # the other's.
+    "invoice_check": ("company_id", 0),
+    "invoice_check_ruling": ("company_id", 0),
+    "invoice_mistake": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -535,6 +542,17 @@ SAME_COMPANY_REFERENCES = {
     # Reserve plans: every reference the table makes.
     ("reserve_plan", "association_id", "association"),
     ("reserve_plan", "period_id", "ledger_period"),
+    # The agents' track record: every reference the three tables make.
+    ("invoice_check", "email_id", "inbound_email"),
+    ("invoice_check", "coding_id", "invoice_coding"),
+    ("invoice_check", "association_id", "association"),
+    ("invoice_check", "vendor_id", "vendor"),
+    ("invoice_check", "expense_account_id", "ledger_account"),
+    ("invoice_check", "staff_user_id", "staff_user"),
+    ("invoice_check_ruling", "check_id", "invoice_check"),
+    ("invoice_check_ruling", "staff_user_id", "staff_user"),
+    ("invoice_mistake", "email_id", "inbound_email"),
+    ("invoice_mistake", "staff_user_id", "staff_user"),
 }
 
 

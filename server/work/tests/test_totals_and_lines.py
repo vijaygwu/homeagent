@@ -23,6 +23,7 @@ from django.test.utils import CaptureQueriesContext
 
 from actions.tests.world import ROLES, World, table_counts, table_rows
 from agents.models import InboundEmail
+from agents.tests.check_support import read_bill
 from agents.tests.support import Inbox
 from architectural.tests.raw_rows import request_row
 from assistant.tests.raw_rows import a_login, question_row
@@ -177,7 +178,8 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
 
     And in the fixture's first association, which is the admin's: one
     violation that waits for a notice, one photograph that needs a person
-    and one question an owner asked that nobody has finished.
+    and one question an owner asked that nobody has finished. And of no
+    association, one bill that was picked for a blind check.
     """
     world = inbox.world
     admin = world.admin
@@ -258,6 +260,9 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
             world.company.vendor_id,
         ),
     )
+    # A bill the agent read that was picked for a blind check and waits for
+    # it, of no association: its own is hidden.
+    read_bill(inbox, drawn=True)
     return {
         "admins": admins.association_id,
         "managers": managers.association_id,
@@ -319,6 +324,8 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "vendor_submission": 1,
         # The one request to change a home of that association.
         "architectural_request": 1,
+        # The one bill that waits for a blind check. It is no proposal here.
+        "bill_to_check": 1,
     }
     assert list(body["totals"]) == KINDS
     # Each kind: the sum over the squares, and the items of no association.
@@ -327,11 +334,12 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "invoice_email": 3,
         "owner_email": 1,
         "vendor_submission": 1,
+        "bill_to_check": 1,
     }
     for kind in KINDS:
         over_squares = sum(item["kinds"].get(kind, 0) for item in body["items"])
         assert body["totals"][kind] == over_squares + of_none.get(kind, 0), kind
-    assert body["unplaced"] == sum(of_none.values()) == 6
+    assert body["unplaced"] == sum(of_none.values()) == 7
     assert sum(body["totals"].values()) == (
         sum(item["waiting"] for item in body["items"]) + body["unplaced"]
     )
@@ -359,8 +367,9 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "owner_question": 1,
         "vendor_submission": 1,
         "architectural_request": 1,
+        "bill_to_check": 1,
     }
-    assert mine["unplaced"] == 6
+    assert mine["unplaced"] == 7
     assert sum(mine["totals"].values()) == (
         sum(item["waiting"] for item in mine["items"]) + mine["unplaced"]
     )
@@ -372,6 +381,7 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "bill_to_approve": 4,
         "owner_email": 1,
         "vendor_submission": 1,
+        "bill_to_check": 1,
     }
 
 
@@ -686,7 +696,7 @@ def test_an_item_holds_twelve_names_a_count_and_a_date_but_for_a_line(
     fails_when=an item of any kind holds another name than the twelve, as
     `invoice_number` or `amount_cents` sent as null; `count` is not 1 for a
     proposal, an email, a bank account, a month or a packet; a line of
-    bills or of violations has a date or another item has none; or for a
+    bills, of violations or of the bills to check has a date or another item has none; or for a
     kind that shows all it has the counts of its items do not add up to
     the kind's count;
     no_claim=one company with an item of every kind, each kind showing all
@@ -701,7 +711,7 @@ def test_an_item_holds_twelve_names_a_count_and_a_date_but_for_a_line(
         assert kind["items"], kind["kind"]
         for entry in kind["items"]:
             assert set(entry) == ITEM_NAMES, (kind["kind"], set(entry))
-            if kind["kind"] in (*BILL_KINDS, "violation_to_notice"):
+            if kind["kind"] in (*BILL_KINDS, "violation_to_notice", "bill_to_check"):
                 assert entry["date"] is None, entry
                 assert entry["title"] is None, entry
             else:

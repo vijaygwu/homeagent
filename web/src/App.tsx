@@ -27,6 +27,7 @@ import { SignIn } from "./pages/SignIn";
 import { Staff } from "./pages/Staff";
 import { Statements } from "./pages/Statements";
 import { Today } from "./pages/Today";
+import { TrackRecord } from "./pages/TrackRecord";
 import { TrialBalance } from "./pages/TrialBalance";
 import { Vendor } from "./pages/Vendor";
 import { Vendors } from "./pages/Vendors";
@@ -237,6 +238,9 @@ export function App() {
       <Route path="/today" element={signedInPage(<Today />)} />
       <Route path="/work" element={signedInPage(<Work />)} />
       <Route path="/agents" element={signedInPage(<AgentRuns />)} />
+      {/* Before the route of a run: "record" is no run's id
+          (docs/specs/a1-agent-track-record.md). */}
+      <Route path="/agents/record" element={signedInPage(<TrackRecord />)} />
       <Route path="/agents/:runId" element={signedInPage(<AgentRuns />)} />
       <Route path="/staff" element={signedInPage(<Staff />)} />
     </Routes>

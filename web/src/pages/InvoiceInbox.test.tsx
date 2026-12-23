@@ -48,6 +48,7 @@ function email(number: number, status: Email["status"]): Email {
     association: null,
     vendor: null,
     amount_cents: null,
+    to_check: false,
     reason: null,
     possible_duplicates: [],
   };
@@ -96,6 +97,12 @@ function detail(item: Email, body = BODY): Detail {
     handling: null,
     unlinked_bill: null,
     duplicate_details: [],
+    to_check: false,
+    check_state: null,
+    check: null,
+    mistake: null,
+    can_report_mistake: false,
+    books_differ: null,
     coding:
       item.status === "new"
         ? null
