@@ -117,7 +117,7 @@ GOLDEN_2_FILE = "architectural-request-golden-2.jsonl"
 # agents had answered every case without the key. No person has. None would be no
 # pin, and no run may be made on a file with none (`pinned_sha256`).
 ARCHITECTURAL_GOLDEN_2_SHA256: str | None = (
-    "236e03ed88888b46b0d33808e36fe367234997505030b67f7cdb1cfd6c5b4688"
+    "92f41eb906546a9d8adbf09936c3e3f6c69cd568a999777824e4afcc467036dd"
 )
 
 DEV_SET_2 = "dev-2"
