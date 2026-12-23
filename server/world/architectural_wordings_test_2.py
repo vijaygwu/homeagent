@@ -1242,7 +1242,7 @@ SPREAD_SECTIONS = (
     Section(
         "t-spread-finishes-1",
         R11,
-        "Colors and Materials",
+        "Saying How the Work Is to Be Finished",
         "The aim is a quiet street. [C:The Owner also tells the Committee, as part of "
         "the application, which colors and which materials the work will have]. Bright "
         "metal is discouraged.",
