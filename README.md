@@ -10,7 +10,7 @@ They are for the reading that is slow, and costly to get wrong: ARC deadlines, l
 
 - **Tested on made-up cases.** Seven agents have passed, with a real model, Claude Opus 5.5.
 - **Tried once on real documents.** On five public declarations the ARC agent [gave no wrong deadline, but missed a lot and got 11 of 40 hand-in lists wrong](#on-five-real-declarations).
-- **Not in use.** It is private and pre-release, and no real association has used it. It reads text, not yet PDFs or scans. The demo shows the screens and the controls with made-up data, and code stands in for the model there.
+- **Not in use.** It is private and pre-release, and no real association has used it. It reads text and PDFs that hold text, so far only made-up ones, and no scans. The demo shows the screens and the controls with made-up data, and code stands in for the model there.
 
 **It is meant to work alongside the software a company already uses, not to replace it.** No connection to that software is built yet. The ledger and portals here give the agents something to work in. The ARC agent needs neither: it reads only the documents and the request.
 
@@ -120,8 +120,8 @@ These run on made-up data, with no model behind them in daily use.
 
 ## What is missing
 
-- **PDFs and scans.** Documents and invoices come in as text, so a scanned declaration has to be turned into text first
-- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs. [A first import is planned](docs/plans/2026-12-22-first-import.md): PDFs that hold text, then homes, owners and vendors from a spreadsheet
+- **Scans.** An association's documents can be pasted, or read from a PDF that holds text. Only made-up PDFs have been read so far. A scanned declaration has to be turned into text first, and invoices still come in as text
+- **A connection to the software a company uses today**, or an import from it. This is what working alongside it still needs. [A first import is being built](docs/plans/2026-12-22-first-import.md): PDFs that hold text can be read; homes, owners and vendors from a spreadsheet come next
 - **Resale certificates and estoppels**, and filling in a lender's own form
 - **State law**, which a person has to know
 - **Fines and hearings**, and **returned (NSF) owner payments**
@@ -131,7 +131,7 @@ These run on made-up data, with no model behind them in daily use.
 **Being worked on now:**
 
 1. **What the real declarations showed.** The checks now accept more wordings, titles and lists; no real document has been tried with them. New instructions, to tell a rule for one kind of change from a rule for all, are being tested. Then it needs a new trial, on declarations it has not seen.
-2. **PDFs that hold text.** Scans come later.
+2. **PDFs that hold text.** They can be read, and have been tried on made-up ones alone. Scans come later.
 3. **Delinquency letters** that stop when a rule or a person says stop.
 
 ## Look closer

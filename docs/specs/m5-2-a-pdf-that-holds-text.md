@@ -1,6 +1,6 @@
 # M5-2: a PDF that holds text
 
-Status: built on 2026-12-23 on the branch `m5-2-pdf-import`, not merged; `docs/progress/m5-2-a-pdf-that-holds-text.md` says what was run and `docs/decision-logs/0095-m5-2-choices.md` what was chosen while it was built. Written on 2026-12-22 as build 1 of `docs/plans/2026-12-22-first-import.md`, which the founder approved. The founder approved decisions 1 to 4 on 2026-12-22. Decision 5, a trial on real declarations, is **open**. The text below is as it was approved: every limit is a choice, not a measurement.
+Status: built on 2026-12-23 on the branch `m5-2-pdf-import`, put right after two reviews on `m5-2-fixes`, not merged; `docs/progress/m5-2-a-pdf-that-holds-text.md` says what was run and `docs/decision-logs/0095-m5-2-choices.md` what was chosen while it was built. Written on 2026-12-22 as build 1 of `docs/plans/2026-12-22-first-import.md`, which the founder approved. The founder approved decisions 1 to 4 on 2026-12-22. Decision 5, a trial on real declarations, is **open**. The text below is as it was approved: every limit is a choice, not a measurement.
 
 ## In one page, for the founder
 
@@ -110,14 +110,18 @@ A new folder, `server/pdfreading/`: `child.py`, one file that imports the standa
 
 The filter is about 80 lines with `ctypes` and no new package. If it cannot be set, the child stops with its own code and the upload is refused: **there is no reading without it**.
 
-**What the parent holds**, trusting nothing of the child: 20 seconds in all, 2 MB of output counted as it arrives, and the answer's exact shape. Past any limit it kills the child's whole session, waits for it, and drops what came. A partial answer is never shown as a whole one.
+**What the parent holds**, trusting nothing of the child: 20 seconds, 2 MB of output counted as it arrives, and the answer's exact shape. Past any limit it kills the child's whole session, waits for it, and drops what came. A partial answer is never shown as a whole one.
+
+**One PDF at a time** (added after the security review, which held every worker for 28 seconds with six uploads). A lock that does not wait lets one PDF be received and read in a container. Another gets 503 `pdf_reader_busy`: "Another PDF is being read. Try again in a moment." A PDF has 20 seconds to arrive, and 25 to arrive and be read, under gunicorn's 30, so a slow upload is answered in words. No database transaction is held meanwhile.
 
 | Limit | Value | Answer, all 422 |
 |---|---|---|
 | File | 20 MB | `pdf_too_large` (413) |
 | Pages | 300, asked before any page is read | `pdf_too_many_pages`, with the number |
 | Text | 500,000 bytes, repeated lines not counted | `pdf_too_much_text`, with the number |
-| Time | 15 s of processor, 20 s in all | `pdf_too_slow` |
+| Time to read | 15 s of processor, 20 s in all, less where the file was slow to arrive | `pdf_too_slow` |
+| Time to arrive | 20 s | `pdf_too_slow_to_arrive` |
+| Another PDF is being read | | `pdf_reader_busy` (503) |
 | Memory, a crash, an answer of the wrong shape | 512 MB | `pdf_reader_failed` |
 | The lock cannot be set | | `pdf_reader_unavailable` (503) |
 
@@ -129,7 +133,7 @@ The log line of a failure holds the code, the seconds and the size. No text, tit
 
 - The child shares the kernel, the container and the user with the product. A fault in the kernel, or in our filter, gets past it.
 - The parent reads the child's answer. Its shape is checked, but the text in it is whatever the PDF's maker wanted. It is shown as text, never as HTML, like pasted text.
-- Two or three uploads at once hold as many workers and up to 512 MB each. On the laptop, with one worker, the product waits up to 20 seconds.
+- One upload holds one worker for up to 25 seconds, and 512 MB. On the laptop, with one worker, the product waits so long. Two containers each read one.
 - It is no virus scan. The file is not handed on to anyone, so none is proposed.
 - It says nothing of what the text tells a model later. Text a reader of the PDF cannot see, white or hidden behind a picture, is read too. The page shows it before saving, and that is the only guard.
 
@@ -144,30 +148,33 @@ A page's **letters** are its characters that are no white space, without the rep
 | **Partly scanned** | Some pages are `little` (under 200 letters) or `none` | "Pages 4 and 40 to 52 gave no text. Page 1 gave little: 38 letters." With "holds a picture" where it does. Never "blank", since drawn letters look the same to code |
 | **A page that failed** | `pypdf` raised on it, or it needs an encoding that was not loaded | "Page 7 could not be read." |
 | **A scanner's own text** | Text drawn invisibly, or 200 letters on a page with a picture of a million dots or more | "Pages 1 to 60 are pictures with text added by a scanner's software. Letters and numbers can be wrong. Compare every amount and number of days." |
-| **An unusual encoding** | A replacement, private-use or control character among every 50 letters, or 200 letters with none of ten common English words | "Page 12 gave letters that make no words." The text is shown as it came. A page in another language is named so too |
+| **An unusual encoding** | A sign that was not read among every 50 letters, or 200 letters with none of ten common English words | "Page 12 gave letters that make no words." The text is shown as it came. A page in another language is named so too |
+| **A sign that was not read** | **One is enough**: a replacement, private-use or control character, one with no width, or one that turns the direction of a line | The page is named, and the sign is drawn as `U+FFFD`, which can be seen. This is stricter than the 1 in 50 the founder approved. The security review showed why: with 1 in 50 a page that said "A fine is ��� dollars" was called read |
+| **A small raised number** | A number at another height or in another size, right behind a number, as in "10¹ days" or "7 1/2" | A space is put between the two, and the page and the line are named |
+| **Text that may be missing** | A drawing that is packed and has no end; one packed by LZW, whose end cannot be told; text in a pattern, a soft mask or a letter's own drawing; a letter whose table gives nothing or a space; a step that is written wrong; anything `pypdf` logged | The page is named. A drawing that was cut, or that `pypdf` passes by whole, makes the page one that failed |
 | **Columns or a table** | On at least five lines, text begins at two or more places far apart. Code cannot tell the two apart | "Page 9 seems to hold columns or a table. Its words may be in the wrong order." Nothing is moved |
-| **Parts not read** | The page has a filled-in field, a typed note or a stamp; or the file has attachments | "Page 3 has notes or filled-in fields that are not in this text." |
+| **Parts not read** | The page has a note of any kind with words or a drawing, but for an empty link; or a field that is filled in or drawn with text; or the file has attachments | "Page 3 has notes or filled-in fields that are not in this text." |
 | **Protected** | The file is encrypted | Refused, `pdf_protected`: "This PDF is protected. Ask for a copy without protection, or paste its text." |
-| **Broken** | It cannot be opened: refused, `pdf_broken`. It was opened after a repair: `repaired` | "This file is damaged. 38 pages were found. Check that the PDF has as many." |
+| **Broken** | It cannot be opened: refused, `pdf_broken`. It was opened after a repair, or says another number of pages than were found: `repaired` | "This file is damaged. 38 pages were found. Check that the PDF has as many." |
 
 The columns rule rests on positions which `pypdf`'s own page says [may be wrong](https://pypdf.readthedocs.io/en/stable/user/extract-text.html) in complicated files. The marks are help and not proof, so these lines stand on **every** reading:
 
-> 41 pages were read. Compare this number with your PDF. Words that are struck out are read like any other, so check a marked-up document by eye.
+> 41 pages were read. Compare this number with your PDF. Words that are struck out, or hidden in the PDF, as in white or beside the page, are read like any other and are in this text. Check a marked-up document by eye.
 
-**No text is lost silently.** Every page is in a list with its number, its count of letters and its text, which opens in place. The pages that need a look stand first. **Use this text** waits until the person ticks "I looked at these pages in the PDF. What is missing I will type in, or it is not needed." The tick is the page's own and is not recorded.
+**No text is lost silently, but for the known limits below.** Every page is in a list with its number, its count of letters and its text, which opens in place. The pages that need a look stand first. **Use this text** waits until the person ticks "I looked at these pages in the PDF. What is missing I will type in, or it is not needed." The tick is the page's own and is not recorded.
 
 ## Making the text
 
 Code proposes, and the person sees each change. All of it happens in the page, from the answer above.
 
-- **Repeated lines.** A line among the first three or last three of its page, the same but for its digits on at least half of the pages and on three or more, is `repeated`. So is a line of a page number alone that goes up with the pages. The page shows each once: ""Declaration of …, page #" stands on 40 of 41 pages", with **Leave it out**, ticked, and the pages. Unticked, it stays. A line that begins as a section does, by the splitter's rule, is never marked.
-- **A word broken at a line's end.** A soft hyphen is always joined. For "assess-" and "ment", the document decides: if "assessment" stands elsewhere it is joined, and if "assess-ment" does, the hyphen stays. Both are listed, closed, and can be undone. If neither or both stand, it is left as it is and listed: "4 words are broken at a line's end", with **Join** and **Keep the hyphen**. It matters, since a quotation with "assess- ment" does not match "assessment".
-- **Joined letters**, as the one sign for "fi", become two letters. No other character is changed. A NUL, which cannot be saved, becomes `U+FFFD`, which the page counts as unreadable.
+- **Repeated lines.** A line among the first three or last three of its page is `repeated` where it is **the same text**, or the same but for **one number that goes up with the pages** at a steady distance, on at least half of the pages, rounded up, and on three or more. Headers that take turns count where they stand on every odd page, or every even one, but for the first page. A line that names an article, a section or a rule, that is the number of one ("4."), or that holds money, days or a date is never marked, whatever it repeats: **in doubt the line stays**. The page shows **each real line** that would go, with **Leave it out**, ticked, and marks it "left out" in the opened page's text. Unticked, it stays. The first wording, "the same but for its digits", would have taken out "The fine is $50 a day." and "ARTICLE 1" to "ARTICLE 6"; the accuracy review showed it.
+- **A word broken at a line's end.** A soft hyphen is drawn as a hyphen, and many programs write every hyphen so. At a line's end between letters it is proposed as joined, unless the document says otherwise. **Next to a digit nothing is proposed**: "10-" and "15 days" are asked about. For "assess-" and "ment", the document decides: if "assessment" stands elsewhere it is joined, and if "assess-ment" does, the hyphen stays. Both are listed, closed, and can be undone. If neither or both stand, it is left as it is and listed: "4 words are broken at a line's end", with **Join** and **Keep the hyphen**. It matters, since a quotation with "assess- ment" does not match "assessment".
+- **Joined letters**, as the one sign for "fi", become two letters. A soft hyphen inside a line is written "-". A sign that shows a person nothing becomes `U+FFFD`, and its page is named. No other character is changed.
 - **Line breaks stay.** Quotations are compared with white space folded, so a wrapped line harms nothing. Pages are joined by one line break, so a sentence that runs over a page stays whole.
 
 **Use this text** puts it into the form's text box. If the box holds something, it asks first. Until the text is changed by hand, the page knows which line came from which page, and each section says "Begins on page 12". After a change it says so no more, since it could be wrong.
 
-A contents list, numbering that begins again and a list taken for sections are handled by the splitter as today.
+A contents list, numbering that begins again and a list taken for sections are handled by the splitter as today. **One question is new, for a pasted text too:** a line that could begin a section, under one that ends in a comma or a word such as "within" or "Section", is asked about: does it begin a section, or go on? A number with no full stop, as in "5 Business Days", is asked about under any line of 40 characters or more that ends no sentence and is no heading. Until it is answered it is a section, as before.
 
 ## A line that looks like a title
 
@@ -230,8 +237,9 @@ Each is shown to fail with its rule broken. Each holds `protects`, `fails_when` 
 | 12 | Title lines: each rule each way; and the world's 303 documents | A title is asked about, and prose is not | A title passes unasked, or one of the 303 asks |
 | 13 | Page tests: each refusal's words, the tick, repeated lines, broken words, the three choices, the page of a section, markup in a PDF | The person decides, and text stays text | Saving or **Use this text** does not wait, or a tag becomes an element |
 | 14 | `child.py` imports the standard library and `pypdf` alone, and nothing else in the product imports `pypdf` | The file is opened in one place | An import is added |
+| 15 | Made-up declarations with numbers of every shape, printed and read: days, money, dates, ranges, fractions, sections | The promise: a number is in the text or is named | One is in neither |
 
-**The gate.** `make check` gains tests 1 to 14, and in `web/e2e-onboarding/` one test: Chromium prints a made-up document, the person uploads it, leaves out its footer, answers a title, saves, and the sheet reads it. The photographs, counts and lists that a new page state moves are brought along. `make check-prod` gains two lines: the production image can set the lock, and the hosted settings refuse an upload unread.
+**The gate.** `make check` gains tests 1 to 15, and in `web/e2e-onboarding/` one test: Chromium prints a made-up document, the person uploads it, leaves out its footer, answers a title, saves, and the sheet reads it. The photographs, counts and lists that a new page state moves are brought along. `make check-prod` gains two lines: the production image can set the lock, and the hosted settings refuse an upload unread.
 
 **Before it is merged:** an independent security review of `server/pdfreading/` and the upload, by someone who did not build it, who tries to get out of the child.
 
@@ -250,6 +258,12 @@ Each is shown to fail with its rule broken. Each holds `protects`, `fails_when` 
 ## Known limits
 
 - A page can read well and still be wrong in a way no mark catches: an order of columns, one letter in a scanner's text, a struck-out line.
+- **Lost or changed with no mark**, as far as is known: a font's table that gives another letter or number than is drawn; one letter that such a table calls a space, in a font with no other space; text under a comment, or in a form that says it is a picture, which a PDF viewer hides too.
+- A number whose digits are drawn one by one and far apart comes with spaces in it. A small raised number in a font with unusual widths can be missed.
+- A header with a date, money or a word such as "Section 4" stays in the text, and so does the header of a file of one or two pages, and one that takes turns and is missing on one of its pages.
+- A line such as "5. Business Days" or "Section 5 applies" under a line that ends in an ordinary word is taken for a section with no question.
+- Bullets that Word draws from its Symbol font can name their page, though nothing is lost.
+- A second upload that takes over 2 seconds to arrive while another PDF is read may get no answer in words.
 - A long declaration can pass 200 sections or 20,000 characters in one. The form says so, as today.
 - Titles are found by their words, not by bold type or size. A title written like a sentence is missed.
 - Sections lettered, or numbered in Roman figures alone, are split by hand.
