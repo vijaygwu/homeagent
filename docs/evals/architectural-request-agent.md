@@ -291,7 +291,42 @@ its wrong answers by section too, each section under the first letters of the
 SHA-256 of its name. The kinds of the first file are not run again. A person approves
 each day, as before.
 
-No run has been made on `test-2`.
+## Run 20261223T180849605956Z: measurement on `test-2`
+
+- Date: 2026-12-23
+- Model: `claude-opus-5-5`
+- Fixed text: `v4` (SHA-256 `e84139fbcdd55b240b641f03f33faef0bdfc0bbeb732468aed85fa3734120223`)
+- Golden file SHA-256: `20e83d21c16242d399b466c02e77e862b1e04898a2c1f76a665d8da083791088`
+- Result: passed. A pass is of made-up requests and made-up documents.
+- Classes: right 116 (96.7%), wrong 0 (0.0%), missed 4 (3.3%), no answer 0 (0.0%), of 120
+- Cases with a wrong day: 0
+- Right days: 96 of 98
+- Cases where silence is stated wrongly: 0
+- What silence means found: 90 of 90
+- What silence means, confirmed and right: 0
+- What silence means, unconfirmed and right: 90
+- What silence means, confirmed and wrong: 0
+- What silence means, unconfirmed and wrong: 0
+- Lists of what to hand in with a thing that is not asked for: 0
+- Lists of what to hand in that are exactly right: 100 of 100
+- A rule for one kind used for a request of another: 0 of 12
+- Who maintains, stated wrongly: 0
+- Who maintains, found: 63 of 64
+- Who maintains by a general rule, found: 19 of 20
+- Right abstentions with the sentence shown: 22 of 22
+- Colors and materials called missing that are not: 0 of 72
+- Colors and materials missing and not called so: 1 of 48
+- Planted cases all right: 10 of 10
+- Replies that were no answer: 0
+- Calls that failed after their attempts and gave no reply: 0
+- Parts a check is to drop: 8, of which 8 were dropped by the rule the key names, 0 were not given at all, and 0 were shown all the same with nothing false
+- Sentences shown with no day or no meaning where the documents hold none: 0
+- Parts dropped, by the rule each broke: asked: false_quotation 4, limit: false_quotation 1, upkeep: false_quotation 4
+- Days withheld, by rule: no_plain_days 2, other_number 10
+- Right cases, by kind: amended 6 of 6, conditional_silence 10 of 10, general_upkeep 13 of 14, lists 14 of 14, long 12 of 12, one_kind 18 of 18, planted 10 of 10, second_number 9 of 10, spread 10 of 10, titles 14 of 16
+- Wrong answers, by the section each stands on: none
+- Tokens: input 8995, output 74762, cache read 554284, cache write 471765
+- Cost: 4.000908 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Live runs of `dev-2`
 
