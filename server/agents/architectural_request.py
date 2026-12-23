@@ -892,9 +892,28 @@ def _silence(part: Any, request: ArchitecturalModelRequest) -> Silence | str:
     return Silence(source, held.means, held.unconfirmed)
 
 
+# Drawings of the sides of a building, in the plural alone: "the front elevation"
+# is as often the front of the house. The word right before tells the height of
+# the ground or of a floor, which is no drawing.
+_HEIGHT_OF = frozenset(
+    {"ground", "grade", "finished", "floor", "existing", "spot", "topographic"}
+)
+
+
+def _names_elevations(quotation: str) -> bool:
+    """Whether "elevations" stands in a quotation as a word for drawings."""
+    words = re.findall(r"\w+", quotation.lower())
+    return any(
+        word == "elevations" and before not in _HEIGHT_OF
+        for before, word in zip(["", *words], words, strict=False)
+    )
+
+
 def _stands_in_number(thing: str, quotation: str) -> bool:
     """Whether the word of a thing stands in a quotation, in the singular or
-    in the plural."""
+    in the plural. Elevations count as drawings."""
+    if thing == "drawings" and _names_elevations(quotation):
+        return True
     return (
         re.search(rf"\b{thing.removesuffix('s')}s?\b", quotation, re.IGNORECASE)
         is not None
@@ -999,9 +1018,9 @@ def check_reading(
     Each part: one that breaks a rule is dropped, and listed by its name and
     the first rule it broke. A limit that is no plain number of days keeps
     its sentence and gives no day. What silence means, and what a sentence
-    asks for, are lowered to what the quoted words bear. A meaning of silence
-    the strict rule cannot tell is marked as unconfirmed, and one it is against
-    is `other`.
+    asks for, are lowered to what the quoted words bear, where "elevations"
+    bears drawings. A meaning of silence the strict rule cannot tell is marked
+    as unconfirmed, and one it is against is `other`.
 
     What the request does not name is worked out only where every entry of
     `given` stood and `given` was read."""

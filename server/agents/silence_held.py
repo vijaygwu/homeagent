@@ -13,7 +13,14 @@ sentence.
 
 A sentence that says that approval is not needed where nobody decided in time is
 borne by a step of its own, `approval_not_needed`, asked only where the words bear
-no meaning. It is an approval, always unconfirmed.
+no meaning or the next step takes theirs back. It is an approval, always
+unconfirmed.
+
+Where the words bear an approval and the sentence speaks of what is required,
+needed or to be obtained, with no word of result, `speaks_of_need` takes the
+approval back: "approval shall be required" is none. It stands only if
+`approval_not_needed` bears the sentence. This step can only withhold: a denial,
+and a sentence that the words call `other`, are not asked.
 
 So nothing else is shown that the words alone would not have shown. What remains
 is a sentence that both the words and the model read backwards: it is shown,
@@ -38,7 +45,11 @@ from agents.silence import (
     silence_meaning,
     silence_meaning_in,
 )
-from agents.silence_words import approval_not_needed, meaning_by_words
+from agents.silence_words import (
+    approval_not_needed,
+    meaning_by_words,
+    speaks_of_need,
+)
 
 _OTHER_SIDE: dict[str, Meaning] = {"approved": "denied", "denied": "approved"}
 
@@ -76,6 +87,8 @@ def held_meaning(said: str, quotation: str, body: str) -> HeldMeaning:
     that may be cut short, since what takes it back may stand right after it."""
     against = _OTHER_SIDE.get(said)
     words = meaning_by_words(quotation)
+    if words == "approved" and speaks_of_need(quotation):
+        words = "other"
     not_needed = words == "other" and approval_not_needed(quotation)
     if (
         against is None

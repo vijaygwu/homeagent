@@ -15,7 +15,11 @@ there cannot change this rule.
 
 `approval_not_needed` came later and is a step of its own. `meaning_by_words` does
 not ask it, so every answer it gave stands. It is asked only of a sentence that
-`meaning_by_words` calls `other`.
+`meaning_by_words` calls `other`, or `approved` where `speaks_of_need` is true.
+
+`speaks_of_need` is a step of its own too. "Approval shall be required" holds a
+word of approval and says nothing of silence, and `meaning_by_words` calls it
+`approved`. That answer stands as it was; whoever asks both takes it back.
 
 This module imports no model client and nothing that does. It reads no
 database.
@@ -94,6 +98,15 @@ MODALS = frozenset(
 # one word, and no word of approval.
 _WORD = re.compile(r"\w+(?:['’\-\u2010\u2011]\w+)*")
 _CLAUSE_MARKS = re.compile(r"[,;:]")
+
+# What says that something is needed, and so may speak of an approval that is
+# still to be asked for, or that some work does without.
+_NEED = re.compile(
+    r"\b(?:require[sd]?|requiring|requirements?|need(?:s|ed)?|(?:un)?necessary"
+    r"|pre[-\u2010\u2011]?requisite|mandatory|mandate[sd]?|mandating|compulsory"
+    r"|obtain(?:s|ed|ing)?|seek(?:s|ing)?|sought)\b",
+    re.IGNORECASE,
+)
 
 
 def _is_not(word: str) -> bool:
@@ -447,6 +460,20 @@ def meaning_by_words(quotation: str) -> Meaning:
     if sure == ends or _meaning(_Quotation(text, sure)) == meaning:
         return meaning
     return "other"
+
+
+def speaks_of_need(quotation: str) -> bool:
+    """Whether a quotation holds no word of result and says anywhere that
+    something is required, needed, compulsory or to be sought: "approval shall be
+    required", "owners seek approval before work begins", "approval of the committee
+    is not required for work inside a home".
+
+    With no word of result, any word of approval is taken for what silence does,
+    and in such a sentence it seldom is. A true one is lost with them: "if nobody
+    answers, approval is given and no hearing is required". It only says so, and
+    `agents/silence_held.py` withholds the meaning."""
+    text = one_spaced(quotation)
+    return _NEED.search(text) is not None and not _Quotation(text, []).results()
 
 
 # --- Approval that is not needed -----------------------------------------------------
