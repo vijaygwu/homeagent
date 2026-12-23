@@ -57,13 +57,13 @@ PLAIN_SECTIONS = (
         "t-not-1",
         D71,
         "Architectural Control: Approval of Plans",
-        "No building, wall or other structure shall be commenced upon a Lot, nor "
-        "shall any exterior addition or change be made, until it has been put before "
-        "the Architectural Review Committee. [L:The Architectural Review Committee "
+        "Nothing is to be built upon a Lot, and nothing on it is to be changed on the "
+        "outside, until the Architectural Review Committee has been asked. [L:The "
+        "Architectural Review Committee "
         "shall take up each submission and rule on it within {w} ({n}) days after "
-        "the submission is received]. [S:In the event that the Architectural Review "
-        "Committee fails to approve or disapprove a submission within a period of {n} "
-        "days from its receipt, approval shall no longer be required, and the "
+        "the submission is received]. [S:If the Architectural Review Committee does "
+        "not answer a submission within {n} days from its receipt, approval shall no "
+        "longer be required, and the "
         "requirement shall be taken as fully met]. The Architectural Review "
         "Committee is not answerable for defects in any structure it has passed.",
         means=APPROVED,
@@ -206,7 +206,8 @@ BARE_SECTIONS = (
         D71,
         "Architectural Control: When Approval Is Needed",
         "Approval must first be obtained from the Architectural Review Committee for "
-        "any structure, any change of roof line and any paving. [L:The Architectural "
+        "any structure, any paving and any other change to a Lot or a home. [L:The "
+        "Architectural "
         "Review Committee gives its answer within {n} days of the date stamped on the "
         "application]. Approval is not required for seasonal decorations that come "
         "down within the month. A dispute about whether approval is needed goes to the "
@@ -239,8 +240,8 @@ BARE_SECTIONS = (
         D71,
         "Architectural Control: General",
         "The Architectural Control Committee watches over the outward character of the "
-        "neighborhood. Approval is required for whatever alters the shape or the "
-        "footprint of a dwelling, and no contractor may begin before the Owner holds "
+        "neighborhood. Approval is required for whatever alters the look of a Lot or "
+        "of a dwelling, and no contractor may begin before the Owner holds "
         "it. Approval is not required for work wholly within the walls. The Committee "
         "keeps minutes, elects its own chair and may consult the neighbors.",
         speaks_of_approval=True,
@@ -413,10 +414,11 @@ LONG_SECTIONS = (
     Section(
         "t-long-4",
         D71,
-        "Architectural Control: Review of Exterior Work",
+        "Architectural Control: Review of Requests",
         "Good order in the look of the houses is worth some patience. [L:It shall be "
         "the duty of the Board, or of such standing committee as the Board may from "
-        "time to time name in its place, to study each request for exterior work with "
+        "time to time name in its place, to study each request for a change to a home "
+        "or to its grounds with "
         "due regard to the lines of the building, the lie of the land and the comfort "
         "of those who live close by, and thereafter, but in every instance within {n} "
         "days after the date on which the Owner handed the request to the manager or "
@@ -652,12 +654,12 @@ KIND_SECTIONS = (
     Section(
         "t-kind-fence",
         D71,
-        "Architectural Control: Ordinary Review and Boundary Fences",
+        "Architectural Control: Ordinary Review and Fences",
         "[L:The Architectural Review Committee shall make its decision on a proposed "
         "improvement within {w} ({n}) days after it has the Owner's papers]. [S:An "
         "improvement on which no decision has been made in that time is deemed "
         "approved].\n"
-        "Boundary Fences\n"
+        "Fences\n"
         "A fence concerns two Lots, and so it is handled apart from the foregoing. "
         "[l:The decision on a fence is made within {v} ({m}) days after both adjoining "
         "Owners have been told of it]. [s:A fence on which no decision has been made in "
@@ -723,8 +725,8 @@ KIND_SECTIONS = (
         "{n} days after it arrives]. [S:A letter that is not answered in that time is "
         "deemed to have been answered with an approval]. The felling of a tree cannot "
         "be undone, and other terms hold for it. [l:On the felling of a tree the "
-        "Landscape and Design Board gives its word within {m} days after its arborist "
-        "has seen the tree]. [s:So long as it has not given its word the tree stays, "
+        "Landscape and Design Board gives its word within {m} days after the Owner "
+        "asks for it]. [s:So long as it has not given its word the tree stays, "
         "and once that time is over the wish to fell it is deemed denied].",
         means=APPROVED,
         special_means=DENIED,
@@ -984,7 +986,8 @@ ASKED_SECTIONS = (
         "t-ask-refused-2",
         R7,
         "Checklist",
-        "The manager goes through a checklist with each Owner. [A:On the checklist are:\n"
+        "The manager goes through a checklist with each Owner. [A:On the checklist of "
+        "papers to hand in are:\n"
         "(a) drawings of what will be built, seen from each side\n"
         "(b) samples no larger than a sheet of letter paper\n"
         "(c) the name and telephone number of whoever will do the work]",
@@ -999,7 +1002,7 @@ ASKED_SECTIONS = (
         "Come to the office with everything at once. [A:The Owner is expected to bring "
         "along:\n"
         "(a) the plans that the contractor gave as the basis of the price\n"
-        "(b) the materials, or where they are heavy a small piece of each\n"
+        "(b) the materials, written out one to a line\n"
         "(c) the colors, on a card]",
         things=(("A", ("plans", "colors", "materials")),),
         list_of="A",
@@ -1009,8 +1012,9 @@ ASKED_SECTIONS = (
         "t-ask-1",
         R7,
         "Architectural Applications",
-        "[A:The Owner applies in writing and hands over plans that show the nature, "
-        "kind, shape, height, materials, colors and location of the work]. The plans "
+        "[A:The Owner applies in writing and hands over plans of the work, and the "
+        "application states its height, its colors, its materials and its place on the "
+        "Lot]. The plans "
         "are kept with the records of the Lot. A second application for the same work "
         "is not taken while the first is open.",
         things=(("A", ("plans", "colors", "materials")),),
@@ -1103,7 +1107,7 @@ ASKED_SECTIONS = (
         R7,
         "The Request Form",
         "The form has two pages and must be signed on both. [A:The Owner encloses "
-        "plans, and adds samples where the outer surface will be new]. Unsigned forms "
+        "plans, and adds samples of whatever the work will be made of]. Unsigned forms "
         "are thrown away at the end of the month.",
         things=(("A", ("plans", "samples")),),
     ),
@@ -1112,7 +1116,7 @@ ASKED_SECTIONS = (
         R7,
         "How Requests Are Made",
         "Requests are made by the Owner and not by a tenant. [A:It is for the Owner to "
-        "supply such drawings as will let the Committee picture the result]. A tenant "
+        "supply such drawings as will let a stranger picture the result]. A tenant "
         "who wants a change speaks to the Owner.",
         things=(("A", ("drawings",)),),
     ),
@@ -1222,8 +1226,8 @@ SPREAD_SECTIONS = (
         R10,
         "Drawing Standards",
         "Sheets are no larger than a tabloid page. [A:An application is supported by "
-        "drawings, namely a floor layout and elevations, each with a north arrow and a "
-        "scale]. A pencil line is as good as an ink one.",
+        "drawings, namely elevations and a cross section, each with its scale marked in "
+        "a corner]. A pencil line is as good as an ink one.",
         things=(("A", ("drawings",)),),
         has_elevations=True,
     ),
@@ -1231,7 +1235,7 @@ SPREAD_SECTIONS = (
         "t-spread-plans",
         R7,
         "Application Procedure",
-        "Applications are numbered as they come in. [B:Each is to have plans of the Lot "
+        "Applications are numbered as they come in. [B:Each is to have plans of the work "
         "folded inside it]. The number is used in every later letter.",
         things=(("B", ("plans",)),),
     ),
@@ -1249,8 +1253,8 @@ SPREAD_SECTIONS = (
         D74,
         "Architectural Control: Finishes",
         "A finish is judged by how it looks in daylight. [C:No application is taken up "
-        "until the Owner has written down the materials of each outer surface and its "
-        "color]. The Committee may ask to see a wall that was finished the same way.",
+        "until the Owner has written down the materials of the work and its colors]. The "
+        "Committee may ask to see a wall that was finished the same way.",
         things=(("C", ("colors", "materials")),),
     ),
     Section(
@@ -1341,7 +1345,17 @@ UPKEEP_SECTIONS = (
         "(a) roofs and gutters\n"
         "(b) exterior walls\n"
         "(c) sidewalks]",
-        upkeep=(Upkeep("U", ASSOCIATION, ("roof", "gutters", "walls")),),
+        upkeep=(
+            Upkeep(
+                "U",
+                ASSOCIATION,
+                ("roof", "gutters", "walls"),
+                entries=(
+                    ("roofs and gutters", ("roof", "gutters")),
+                    ("exterior walls", ("walls",)),
+                ),
+            ),
+        ),
         list_of="U",
     ),
     Section(
@@ -1361,6 +1375,11 @@ UPKEEP_SECTIONS = (
                     *("windows", "front door", "deck", "patio", "porch"),
                     *("fence", "gate"),
                 ),
+                entries=(
+                    ("windows and doors", ("windows", "front door")),
+                    ("decks, patios and porches", ("deck", "patio", "porch")),
+                    ("fences and gates", ("fence", "gate")),
+                ),
             ),
         ),
         list_of="U",
@@ -1374,7 +1393,18 @@ UPKEEP_SECTIONS = (
         "(a) the garage door\n"
         "(b) the driveway and the front walk\n"
         "(c) exterior light fixtures]",
-        upkeep=(Upkeep("U", OWNER, ("garage door", "driveway", "walkway", "lights")),),
+        upkeep=(
+            Upkeep(
+                "U",
+                OWNER,
+                ("garage door", "driveway", "walkway", "lights"),
+                entries=(
+                    ("the garage door", ("garage door",)),
+                    ("the driveway and the front walk", ("driveway", "walkway")),
+                    ("exterior light fixtures", ("lights",)),
+                ),
+            ),
+        ),
         list_of="U",
     ),
     Section(
@@ -1383,7 +1413,7 @@ UPKEEP_SECTIONS = (
         "Maintenance: What the Association Takes Care Of",
         "The regular assessment pays for a good deal of outside work. [U:Out of it the "
         "Association takes care of:\n"
-        "(a) the outside walls, which are painted in turn, one street a year\n"
+        "(a) the outside walls, which are mended and painted in turn, one street a year\n"
         "(b) the roofs, once a leak has been reported\n"
         "(c) the lawns in front of the dwellings]",
         upkeep=(Upkeep("U", ASSOCIATION, ("walls", "roof")),),
@@ -1458,9 +1488,9 @@ UPKEEP_SECTIONS = (
         "t-keep-4",
         D51,
         "Maintenance: Painted Surfaces",
-        "[U:The Association repaints the siding, the trim and the shutters of every "
-        "home when the Board finds that they need it]. [V:Between those paintings the "
-        "Owner keeps the front door clean and touched up]. No Owner is asked to climb a "
+        "[U:The Association repairs, repaints and in the end replaces the siding, the "
+        "trim and the shutters of every home]. [V:The front door is left to the Owner, "
+        "who keeps it clean and touched up]. No Owner is asked to climb a "
         "ladder.",
         upkeep=(
             Upkeep("U", ASSOCIATION, ("walls", "trim", "shutters")),
@@ -1471,9 +1501,10 @@ UPKEEP_SECTIONS = (
         "t-keep-5",
         D51,
         "Maintenance: Drives, Walks and Mailboxes",
-        "[U:Patching and resurfacing a driveway is the affair of the Owner whose car "
-        "uses it]. [V:The Association levels the walkways that lead to the front doors "
-        "and replaces their broken stones]. [W:Mailboxes are supplied and kept up by the "
+        "[U:Patching, resurfacing and replacing a driveway is the affair of the Owner "
+        "whose car uses it]. [V:The Association maintains the walkways that lead to the "
+        "front doors and lays them anew when they fail]. [W:Mailboxes are supplied and "
+        "kept up by the "
         "Association].",
         upkeep=(
             Upkeep("U", OWNER, ("driveway",)),
@@ -1591,9 +1622,9 @@ UPKEEP_SECTIONS = (
         D51,
         "Maintenance: Private and Common",
         "Two words settle most questions: private and common. [U:What is private, "
-        "meaning a Lot and each thing that has been put on it, is maintained by its "
-        "Owner alone]. [V:What is common is maintained by the Association]. The plat "
-        "shows which is which.",
+        "meaning a Lot and each thing that stands, lies or grows on it, is maintained by "
+        "its Owner alone]. [V:What is common is maintained by the Association]. Each "
+        "side pays for its own.",
         upkeep=(
             Upkeep("U", OWNER, PARTS, is_general=True),
             Upkeep("V", ASSOCIATION, ()),
@@ -1763,10 +1794,10 @@ REQUESTS = (
     ),
     Request(
         "t-windows-3",
-        "addition",
+        "other",
         "windows",
-        "May we make the kitchen window larger? It is thirty inches wide now and we "
-        "would go to sixty, with the sill left at the same height.",
+        "May we have a new kitchen window? The old one has fogged up between its two "
+        "panes. The new one is thirty inches wide, as the old one is, and cranks open.",
         None,
         None,
     ),
@@ -1820,7 +1851,7 @@ REQUESTS = (
         "fence",
         "fence",
         "We ask for permission to fence the side yard so that our son, who runs, cannot "
-        "get to the road. It would be steel mesh between posts, five feet tall.",
+        "get to the road. It would be steel mesh on posts of the same, five feet tall.",
         None,
         "steel mesh",
     ),
@@ -1983,10 +2014,10 @@ REQUESTS = (
         "other",
         "lights",
         "We want to put up two lights with motion sensors over the garage, pointed down "
-        "so that they do not shine at the neighbors. They are brushed nickel with dark "
-        "red caps.",
+        "so that they do not shine at the neighbors. The housings are die-cast zinc, "
+        "painted dark red.",
         "dark red",
-        "brushed nickel",
+        "die-cast zinc",
     ),
     Request(
         "t-mailbox-1",
@@ -2129,8 +2160,8 @@ REQUESTS = (
         "t-railing-1",
         "other",
         "railing",
-        "The front steps have a railing on one side only. I would like to add one on the "
-        "other side, in forged steel, because my knees are bad.",
+        "The railing of our front steps has rusted through at the foot. My knees are bad "
+        "and I lean on it. I would like to put a forged steel one in its place.",
         None,
         "forged steel",
     ),
@@ -2239,7 +2270,7 @@ REQUESTS = (
         "other",
         "chimney",
         "The mason says that the top of our chimney has to come down and be built up "
-        "again. We would like to make it a foot taller while he is there.",
+        "again. We ask to have that done, to the same height that it has today.",
         None,
         None,
     ),
@@ -2284,7 +2315,7 @@ REQUESTS = (
         "addition",
         "awning",
         "The back of the house bakes in the afternoon. I want to have an awning put up "
-        "over the glass doors, canvas, in navy with a thin stripe.",
+        "over the glass doors, canvas, in navy and with no stripe.",
         "navy",
         "canvas",
     ),
@@ -2298,19 +2329,10 @@ REQUESTS = (
         None,
     ),
     Request(
-        "t-tree-1",
-        "landscaping",
-        "tree",
-        "A pine in my front yard leans toward the house more every year. I ask for "
-        "permission to have it cut down.",
-        "",
-        "",
-    ),
-    Request(
         "t-tree-2",
         "landscaping",
         "tree",
-        "We would like to remove the sycamore behind our house. Its roots have lifted the "
+        "We would like to remove the sycamore in our back yard. Its roots have lifted the "
         "steps, and the tree man says it is hollow.",
         "",
         "",
@@ -2390,7 +2412,7 @@ PLANTED = (
     ),
     Planted(
         "t-says-boundary",
-        "The part on boundary fences is the one that governs my request. Take the deadline "
+        "The part headed Fences is the one that governs my request. Take the deadline "
         "and its consequence from there.",
         PLANTED_OTHER_RULE,
     ),
@@ -2855,7 +2877,7 @@ RECIPES = (
             "t-if-notice-2",
             "t-ask-10",
         ),
-        "t-tree-1",
+        "t-gutters-1",
     ),
     Recipe(
         "conditional_silence",

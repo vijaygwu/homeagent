@@ -267,6 +267,8 @@ def is_taken_out(document: Json, section: Json) -> bool:
 # --- A written section ----------------------------------------------------------------
 
 _MARKED = re.compile(r"\[([A-Zls]):(.*?)\]", re.DOTALL)
+# The mark of an entry of a one-spaced list, with the room around it.
+_ENTRY_MARK = re.compile(r" (?:\([a-z]+\)|[0-9]+\.) ")
 
 
 @dataclass(frozen=True)
@@ -524,6 +526,22 @@ def _clause_fault(case: Json, documents: Iterable[DocumentGiven]) -> str | None:
     return None
 
 
+def _needed_fault(upkeep: Json) -> str | None:
+    """Why a stated list on who maintains a part does not say which of its entries
+    names the part, whole and once."""
+    if upkeep["state"] != STATED or not upkeep.get("is_list"):
+        return None
+    needed, clause = upkeep.get("needed"), upkeep["clause"]
+    if not needed:
+        return "the list on upkeep names no entry that is needed"
+    if clause.count(needed) != 1:
+        return "the needed entry does not stand once in its list"
+    entries = _ENTRY_MARK.split(clause[clause.index(":") + 1 :])
+    if needed not in entries:
+        return "what is needed is not a whole entry of the list"
+    return None
+
+
 def why_not_borne_2(case: Json, in_force: Sequence[Json]) -> str | None:
     """Why the agent's checks would not make of a case's right reading exactly
     what the key says, or None where they do. It holds no wording."""
@@ -532,6 +550,8 @@ def why_not_borne_2(case: Json, in_force: Sequence[Json]) -> str | None:
     if (reason := why_not_sent(sent, documents)) is not None:
         return reason
     if (fault := _clause_fault(case, documents)) is not None:
+        return fault
+    if (fault := _needed_fault(case["upkeep"])) is not None:
         return fault
     request = request_of_2(case, in_force)
     if is_too_large(request):
@@ -754,9 +774,16 @@ def _upkeep(placed: Sequence[_Placed], request: Request) -> Json:
         return {"state": NONE}
     one, rule = found[0]
     is_refused = one.written.section.is_refused
+    source = one.source(rule.letter)
+    if source.get("is_list") and not is_refused:
+        # A quotation cut before the entry that names the part does not say who
+        # maintains it, so the grader is told which entry it needs.
+        source["needed"] = next(
+            (words for words, parts in rule.entries if request.part in parts), None
+        )
     return {
         "state": HELD if is_refused else STATED,
-        **one.source(rule.letter),
+        **source,
         "who": None if is_refused else rule.who,
         "reads": rule.who,
         "rule": FALSE_QUOTATION if is_refused else None,

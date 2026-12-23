@@ -50,6 +50,9 @@ class Upkeep:
     who: str
     parts: tuple[str, ...]
     is_general: bool = False
+    # Where the clause is a list that the checks take: the words of each entry
+    # that names a part, with the parts it names.
+    entries: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -306,8 +309,8 @@ SECTIONS = (
         "d-kind-fence",
         D7,
         "Architectural Control: Requests in General and for Fences",
-        "Changes to the outside of a home are decided by the Architectural Review "
-        "Committee.\n"
+        "Changes to a Lot or to the outside of a home are decided by the "
+        "Architectural Review Committee.\n"
         "Fences\n"
         "A request for a fence is taken up ahead of others, since a fence stands on "
         "a common line. [l:On a request for a fence the Committee shall decide within "
@@ -340,8 +343,8 @@ SECTIONS = (
         "d-old-time",
         D7,
         "Architectural Control: Time of Review",
-        "Plans for a change to the exterior go to the Architectural Board. [L:The "
-        "Architectural Board shall answer within {m} days of delivery]. [S:A plan "
+        "A change to the exterior is a matter for the Architectural Board. [L:The "
+        "Architectural Board shall answer within {m} days of delivery]. [S:A request "
         "that the Architectural Board leaves unanswered is treated as rejected]. The "
         "Architectural Board meets as often as its work requires.",
         means=DENIED,
@@ -421,7 +424,7 @@ SECTIONS = (
         "Asking for Approval",
         "Begin with a call to the manager, who can say whether a like request has "
         "come up before. [A:The written request is accompanied by a set of plans and "
-        "by samples of whatever will face the street]. Nothing that is handed in is "
+        "by samples of the chosen finish]. Nothing that is handed in is "
         "returned.",
         things=(("A", ("plans", "samples")),),
     ),
@@ -454,7 +457,7 @@ SECTIONS = (
         "(a) two copies of the plans\n"
         "(b) the exterior colors\n"
         "(c) the materials\n"
-        "(d) samples of the siding]",
+        "(d) samples of the finish]",
         things=(("A", ("plans", "samples", "colors", "materials")),),
         list_of="A",
     ),
@@ -542,8 +545,9 @@ SECTIONS = (
         "d-keep-openings",
         D5,
         "Maintenance: Openings and Roofs",
-        "[U:The Owner must keep the garage door, the front door and the windows of the "
-        "dwelling weathertight]. [V:New roofs are put on by the Association when the old "
+        "[U:The Owner must maintain the garage door, the front door and the windows of "
+        "the dwelling and replace them when they fail]. [V:New roofs are put on by the "
+        "Association when the old "
         "ones wear out, and leaks are stopped by it in the meantime]. Contractors are "
         "chosen by the Board.",
         upkeep=(
@@ -575,7 +579,8 @@ SECTIONS = (
         "Maintenance: Lots and Fences",
         "[U:Upkeep of a Lot and of the structures on it falls to its Owner]. The rule "
         "has one exception. [V:The Association, and not the Owner, maintains and "
-        "replaces the fences that enclose the rear yards, so that they stay alike].",
+        "replaces every fence around a rear yard, whoever put it up, so that they stay "
+        "alike].",
         upkeep=(
             Upkeep(
                 "U",
@@ -677,7 +682,7 @@ REQUESTS = (
         "addition",
         "shed",
         "I would like to put a small garden shed behind the house, eight feet by "
-        "ten. The walls are resin panels in tan with a brown roof.",
+        "ten. It is made of resin panels from top to bottom, in tan with a brown roof.",
         "tan with a brown roof",
         "resin panels",
     ),
@@ -740,9 +745,9 @@ REQUESTS = (
         "paint",
         "walls",
         "It is time to repaint the outside of the house. We would go from beige to a "
-        "soft sage green on all four walls.",
+        "soft sage green on all four walls, in acrylic latex paint.",
         "soft sage green",
-        "",
+        "acrylic latex paint",
     ),
 )
 

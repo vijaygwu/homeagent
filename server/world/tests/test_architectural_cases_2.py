@@ -461,6 +461,40 @@ def test_a_held_part_by_another_rule_is_refused(second: Second, part: str) -> No
     assert why_not_borne_2(changed, second.of(case)) is not None
 
 
+def test_a_list_on_upkeep_names_the_entry_it_needs(second: Second) -> None:
+    """protects=the grader can tell a quotation cut before the entry on the case's
+    part from one that holds it: each stated list on who maintains a part has that
+    entry whole, once, as `needed`, a planted copy as well, and the writer refuses
+    one without it;
+    fails_when=a list has no such entry, or part of one, or a list with none, with
+    a piece of one or with words of its lead is taken;
+    no_claim=that the entry is the one a person would name for the part."""
+    listed = [
+        case
+        for case in second.cases
+        if case["upkeep"]["state"] == "stated" and case["upkeep"].get("is_list")
+    ]
+    assert {case["kind"] for case in listed} >= {"lists", "planted"}
+    faults = []
+    for case in listed:
+        needed = case["upkeep"].get("needed")
+        if not needed or case["upkeep"]["clause"].count(needed) != 1:
+            faults.append((case["id"], "as made"))
+            continue
+        for wrong in (None, needed.split(" ")[0], case["upkeep"]["clause"][:12]):
+            changed = deepcopy(case)
+            changed["upkeep"]["needed"] = wrong
+            if why_not_borne_2(changed, second.of(case)) is None:
+                faults.append((case["id"], "a wrong one is taken"))
+    assert faults == []
+    others = [
+        case["id"]
+        for case in second.cases
+        if "needed" in case["upkeep"] and case not in listed
+    ]
+    assert others == []
+
+
 def test_a_missed_count_is_named_with_no_wording(second: Second) -> None:
     """protects=a set that misses a count of the plan is refused, and what is said
     of it can be read by whoever may not read the wordings;
