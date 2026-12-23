@@ -14,9 +14,15 @@ import pytest
 
 from agents.architectural_request_grading import MISSED, RIGHT
 from agents.architectural_request_grading_2 import Comparison, score_2
-from agents.architectural_request_model import ARCHITECTURAL_PROMPTS, fixed_text_sha256
+from agents.architectural_request_model import (
+    ARCHITECTURAL_PROMPTS,
+    CURRENT_ARCHITECTURAL_PROMPT,
+    fixed_text_sha256,
+)
 from agents.architectural_request_record import (
     DOCUMENT_HEAD_2,
+    SWITCHED_AFTER,
+    WHAT_CAME_OF_IT,
     append_measurement_closed,
     append_measurement_opened,
     append_tuning_closed,
@@ -334,6 +340,49 @@ def test_the_committed_record_reads_and_means_the_same() -> None:
         fixed_text_sha256=v2,
         golden_sha256=str(lines[3]["golden_sha256"]),
     )
+
+
+def test_the_page_says_what_came_of_the_second_file_as_the_record_has_it() -> None:
+    """protects=what the page says of the switch to version 4 is what the record holds,
+    its limits among it, and a record without that run says nothing of a switch;
+    fails_when=a figure of the paragraph is not the record's, version 2 is said to have
+    made no mistake it made, or another version than the one that passed is in use;
+    no_claim=what was seen on real declarations is told in the trial's own document.
+    """
+    lines = read_record(repository_files().architectural_request_runs_record)
+    (old,) = [
+        line
+        for line in lines
+        if line.get("run") == SWITCHED_AFTER and "numbers" in line
+    ]
+    told = old["comparison"]
+    (new,) = [
+        line for line in lines if line.get("run") == told["with"] and "numbers" in line
+    ]
+    opened = opening_of(lines, new["run"])
+    assert opened is not None
+    assert opened["prompt_version"] == CURRENT_ARCHITECTURAL_PROMPT.version == "v4"
+    assert (new["passed"], new["counts"]["right"], new["counts"]["wrong"]) == (
+        True,
+        116,
+        0,
+    )
+    assert told["better"] is True
+    counts = ("both", "only_new", "only_old", "neither")
+    for name, four in (
+        ("all", (51, 13, 1, 3)),
+        ("first_planned", (41, 0, 0, 1)),
+        ("added", (10, 13, 1, 2)),
+    ):
+        assert tuple(told[name][count] for count in counts) == four, name
+    of_old = old["numbers"]
+    assert (of_old["wrong_lists"], of_old["other_kind_used"]) == (0, 0)
+    assert (of_old["upkeep_found"], of_old["upkeep_cases"]) == (36, 37)
+    for line in (old, new):
+        assert line["numbers"]["silence_confirmed_right"] == 0
+    assert DOCUMENT_HEAD_2 + WHAT_CAME_OF_IT in render_document(lines)
+    before = [line for line in lines if line.get("run") != SWITCHED_AFTER]
+    assert "What came of it" not in render_document(before)
 
 
 def test_the_lines_and_the_page_of_the_second_files_runs(tmp_path: Path) -> None:

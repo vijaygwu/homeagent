@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from agents import measured as module
+from agents.architectural_request_model import CURRENT_ARCHITECTURAL_PROMPT
 from agents.measured import MEASUREMENTS, Closed, measured
 
 EVALS = Path(__file__).resolve().parents[3] / "docs" / "evals"
@@ -30,7 +31,8 @@ _MODEL = "claude-opus-5-5"
 
 def _closings(lines: Iterable[str]) -> tuple[Closed, ...]:
     """Every measurement a runs file closed, oldest first, with the version
-    its opening names. A report's usable drafts are its right cases."""
+    its opening names. A report's usable drafts are its right cases. A line that
+    closes a comparison of two versions is held to no mark, and is none."""
     opened: dict[str, tuple[str, str]] = {}
     closed = []
     for line in lines:
@@ -39,7 +41,7 @@ def _closings(lines: Iterable[str]) -> tuple[Closed, ...]:
             continue
         if entry["event"] == "opened":
             opened[entry["run"]] = (entry["model"], entry["prompt_version"])
-        elif entry["event"] == "closed":
+        elif entry["event"] == "closed" and "comparison" not in entry:
             counts = entry["counts"]
             closed.append(
                 Closed(
@@ -90,6 +92,24 @@ def test_one_closing_more_fails_the_comparison() -> None:
     assert _closings([*held, tuning]) == MEASUREMENTS["record_vendor_invoice"]
     more = _made(("2026-12-23", "v3", 498, 500, True))
     assert _closings([*held, *more]) != MEASUREMENTS["record_vendor_invoice"]
+
+
+def test_the_comparison_of_two_versions_is_no_measurement() -> None:
+    """protects=the architectural request agent's version in use is shown with its
+    own pass, and the comparison after it, of the older version, is told neither as
+    a pass nor as a miss;
+    fails_when=the version in use has no measurement of its own, or the comparison's
+    line counts as one;
+    no_claim=the record as it is in this tree.
+    """
+    command = "record_architectural_decide_by_day"
+    compared = [line for line in _lines(FILES[command]) if '"comparison"' in line]
+    assert len(compared) == 1 and json.loads(compared[0])["passed"] is None
+    found = measured(
+        MEASUREMENTS[command], _MODEL, CURRENT_ARCHITECTURAL_PROMPT.version
+    )
+    assert found is not None and found.missed_since is None
+    assert (found.passed.right, found.passed.of) == (116, 120)
 
 
 def _made(*runs: tuple[str, str, int, int, bool]) -> list[str]:

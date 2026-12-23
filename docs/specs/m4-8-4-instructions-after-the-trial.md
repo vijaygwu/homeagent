@@ -1,6 +1,6 @@
 # M4-8-4: the instructions after the trial
 
-Status: approved by the founder on 2026-12-22, with the decisions below. It is part 2 of `docs/plans/2026-12-22-arc-after-the-trial.md`. On 2026-12-23 versions 2 and 3 were run on `dev-2`; version 4 takes the place of version 3 (section 1a), and the founder approved a wider `compare-2` (below). `test-2` is not opened. What was settled while the instructions, the grader and the runner were built is in decision log `0094`.
+Status: approved by the founder on 2026-12-22, with the decisions below. It is part 2 of `docs/plans/2026-12-22-arc-after-the-trial.md`. On 2026-12-23 versions 2 and 3 were run on `dev-2`; version 4 took the place of version 3 (section 1a), and the founder approved a wider `compare-2` (below). **On the same day version 4 passed `test-2`, `compare-2` showed it better than version 2, and it is the version in use** (section 7, with what that does not show). What was settled while the instructions, the grader and the runner were built is in decision log `0094`.
 
 **Who may read what.** Sections 1 and 2 hold the words of the new instructions and of the new check. Whoever writes the measured wordings is handed section 3 alone, as a copy, and never this file.
 
@@ -45,7 +45,7 @@ The table below is what was put to the founder, as it stood, but for row 6, whic
 
 ## 1. Version 3 of the instructions
 
-Version 3 is version 2 with four places changed, by `_replaced`, which fails unless the old text stands exactly once. The effort stays `medium`. The schema and its descriptions do not change, so the hashes of versions 1 and 2 stay. `CURRENT_ARCHITECTURAL_PROMPT` stays `v2` until the test is passed.
+Version 3 is version 2 with four places changed, by `_replaced`, which fails unless the old text stands exactly once. The effort stays `medium`. The schema and its descriptions do not change, so the hashes of versions 1 and 2 stay. `CURRENT_ARCHITECTURAL_PROMPT` stayed `v2` until version 4 had passed the test, and is `v4` since 2026-12-23. Versions 2 and 3 stay in the code as they were run.
 
 Each text below is one line in the running text.
 
@@ -485,3 +485,35 @@ Each new test of a check is shown to fail with its rule taken out.
 - anything that would allow Auto. A person approves each day, as before.
 
 The second trial, on declarations nobody here has seen and with a key by a person who has managed associations, remains the real test and needs its own yes.
+
+## 7. The result, 2026-12-23
+
+**Version 4 is in use.** The full numbers are in `docs/evals/architectural-request-agent.md`.
+
+| Run | Version | Right | Wrong | Missed | Cost, in dollars |
+|---|---|---:|---:|---:|---:|
+| `dev-2`, again, with the wider file | 2 | 25 of 30 | 0 | 5 | 0.99 |
+| `dev-2` | 4 | 29 of 30 | 0 | 1 | 1.01 |
+| `test-2`, all 14 marks met | 4 | 116 of 120 | 0 | 4 | 4.00 |
+| `compare-2` | 2 | 52 of 68 | 0 | 16 | 2.30 |
+
+The four runs cost 8.29 dollars. All of this agent's measurements together have cost 22.18 of the 28.
+
+| Cases of `compare-2` | Both right | Only version 4 | Only version 2 | Neither |
+|---|---:|---:|---:|---:|
+| All 68, which decide | 51 | 13 | 1 | 3 |
+| The 42 first planned | 41 | 0 | 0 | 1 |
+| The 26 added on 2026-12-23 | 10 | 13 | 1 | 2 |
+
+With 1 that version 2 alone has right, at least 7 were asked, so version 4 is better by the rule.
+
+**What it does not show:**
+
+- **All cases are made up.** Nothing here says how version 4 does on a real declaration. It has read none.
+- **The whole gain is in the two added kinds**, `titles` (version 2 had 8 of 16 right, version 4 had 14) and `second_number` (3 of 10, and 9). They were added after the practice results were seen. Without them the rule would have said "not shown", and version 2 would have stayed.
+- **On the 42 cases first planned the two versions did the same.** Those are the kinds written for the mistakes of the trial: a rule for one kind beside a general one, a general rule on upkeep, and requirements spread over sections.
+- **The mistakes seen on real declarations were not reproduced.** On those cases version 2 used no rule for another kind, listed nothing wrong, and found who maintains the part in 36 of 37. A case that the older version gets right cannot show a mend. So nothing here shows those mistakes mended, and places 2 to 4 of version 3 are shown to do no harm on these cases, and no more.
+- **A sentence with a second number still gives no day.** What is gained in `second_number` is that the sentence is shown, so that a person reads it.
+- **Code confirmed no meaning of silence.** All 90 that version 4 found are marked "Unconfirmed: read the sentence".
+
+**What changes for whoever uses it.** A request that is read from now on with a model is read with version 4. A reading that is stored keeps the version it was made with, and no request is read again. The hosted demo calls no model for this agent, so its readings are the stand-in's, as before.

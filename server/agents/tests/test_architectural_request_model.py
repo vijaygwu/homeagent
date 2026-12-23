@@ -116,11 +116,13 @@ READING: Json = {
     "upkeep": None,
 }
 
+VERSION = CURRENT_ARCHITECTURAL_PROMPT.version
+
 
 def request(
     sent: RequestSent = SENT, name: str = "a-request", documents: Any = DOCUMENTS
 ) -> ArchitecturalModelRequest:
-    return build_request(sent, documents, purpose={"request": name}, prompt="v2")
+    return build_request(sent, documents, purpose={"request": name}, prompt=VERSION)
 
 
 # --- What a transport is sent ---------------------------------------------------------
@@ -163,7 +165,7 @@ def test_a_transport_is_sent_the_fixed_text_the_sections_and_the_request_alone(
         assert sent["output_config"]["effort"] == "medium"
     assert one["system"] == [
         {"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}
-        for text in (INSTRUCTIONS_V2, documents_text(first))
+        for text in (INSTRUCTIONS_V4, documents_text(first))
     ]
     assert json.dumps(two["system"]) == json.dumps(one["system"])
     assert one["messages"] == [{"role": "user", "content": REQUEST_AS_SENT}]
@@ -315,14 +317,14 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
         "v3": ArchitecturalPrompt("v3", "medium", INSTRUCTIONS_V3),
         "v4": ArchitecturalPrompt("v4", "medium", INSTRUCTIONS_V4),
     }
-    assert prompt is ARCHITECTURAL_PROMPTS["v2"]
+    assert prompt is ARCHITECTURAL_PROMPTS["v4"]
     text = fixed_text(prompt)
     for piece in FRAME:
         assert piece in text, piece
     for tag in TAGS:
         assert any(tag in piece for piece in FRAME), tag
     assert system_texts(request(), prompt) == [
-        INSTRUCTIONS_V2,
+        INSTRUCTIONS_V4,
         documents_text(request()),
     ]
     assert request_text(request()) == REQUEST_AS_SENT
@@ -367,6 +369,8 @@ V1_SHA256 = "a522e268980f1aa12a398802125f5cf14b7a85dc8b3893f6faaa462220171f74"
 V2_SHA256 = "a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2"
 # As the record names it for its run of `dev-2`.
 V3_SHA256 = "a08548ef0d4e131627056599b5fbd0833f7f766510a6836c8ad75768c67a779e"
+# As the record names it for its runs of `dev-2` and of `test-2`.
+V4_SHA256 = "e84139fbcdd55b240b641f03f33faef0bdfc0bbeb732468aed85fa3734120223"
 LIMIT_RULE = (
     "Quote only the one sentence that states the time to decide, even where it "
     "leans on the sentence before it: a second time in the quotation makes it "
@@ -383,7 +387,7 @@ def test_the_second_version_is_the_first_with_two_places_more() -> None:
     fails_when=the digest of either version is another; the second's
     instructions are not the first's with the two rules more, that the
     sentence of the limit is quoted alone and that silence needs no time
-    limit; its effort is another; or the version in use is not the second;
+    limit; its effort is another; or the version in use is not the last;
     no_claim=what a model makes of the text is the eval's to show.
     """
     first, second = ARCHITECTURAL_PROMPTS["v1"], ARCHITECTURAL_PROMPTS["v2"]
@@ -397,7 +401,7 @@ def test_the_second_version_is_the_first_with_two_places_more() -> None:
     ends = text.index(SILENCE_RULE_ENDS) + len(SILENCE_RULE_ENDS)
     assert text[:begins] + text[ends:] == first.instructions
     assert list(ARCHITECTURAL_PROMPTS) == ["v1", "v2", "v3", "v4"]
-    assert CURRENT_ARCHITECTURAL_PROMPT is second
+    assert CURRENT_ARCHITECTURAL_PROMPT is ARCHITECTURAL_PROMPTS["v4"]
 
 
 def _places_of_the_spec(begins: str, ends: str) -> list[tuple[str, str]]:
@@ -412,10 +416,10 @@ def _places_of_the_spec(begins: str, ends: str) -> list[tuple[str, str]]:
 
 def test_the_third_version_is_the_second_with_the_specs_places_changed() -> None:
     """protects=version 3 is version 2 with the spec's four places changed, by five
-    replacements, each to the letter; the effort is the same; and version 2 stays
+    replacements, each to the letter; the effort is the same; and version 3 is not
     in use;
     fails_when=a place is missing or worded otherwise than the spec, anything else
-    of the text moved, or version 3 is in use before it was measured;
+    of the text moved, or version 3, which was never measured, is in use;
     no_claim=whether the changes help is the eval's to show.
     """
     places = _places_of_the_spec("### Place 1", "### What is not changed")
@@ -431,15 +435,16 @@ def test_the_third_version_is_the_second_with_the_specs_places_changed() -> None
     assert third.effort == second.effort
     # The text that was run on `dev-2`: it is not edited any more.
     assert fixed_text_sha256(third) == V3_SHA256
-    assert CURRENT_ARCHITECTURAL_PROMPT is second
+    assert CURRENT_ARCHITECTURAL_PROMPT is not third
 
 
 def test_the_fourth_version_is_the_third_with_two_places_changed() -> None:
     """protects=version 4 is version 3 with the two places changed that the spec
     quotes, to the letter; what keeps a second sentence out of the quotation of
-    the time stays; the effort is the same; and version 2 stays in use;
-    fails_when=a place is worded otherwise than the spec, anything else moved, or
-    version 4 is in use before it was measured;
+    the time stays; the effort is the same; and version 4 is in use, to the byte
+    as it was measured;
+    fails_when=a place is worded otherwise than the spec, anything else moved, the
+    text is edited after its measurement, or another version is in use;
     no_claim=whether the changes help is the eval's to show.
     """
     places = _places_of_the_spec("## 1a. Version 4", "## 2. ")
@@ -457,7 +462,8 @@ def test_the_fourth_version_is_the_third_with_two_places_changed() -> None:
     assert alone in text and "never the other" in text
     second, fourth = ARCHITECTURAL_PROMPTS["v2"], ARCHITECTURAL_PROMPTS["v4"]
     assert fourth.effort == second.effort
-    assert CURRENT_ARCHITECTURAL_PROMPT is second
+    assert fixed_text_sha256(fourth) == V4_SHA256
+    assert CURRENT_ARCHITECTURAL_PROMPT is fourth
 
 
 # The spec's rules of "What the model returns", by the words the first
@@ -529,7 +535,7 @@ def _golden_wordings() -> list[tuple[str, str]]:
     return [(place, re.sub(r"\[[LSAU]:(.*?)\]", r"\1", text)) for place, text in texts]
 
 
-def test_the_instructions_say_the_rules_and_name_nothing_of_the_world_or_the_set(
+def test_version_2_says_the_rules_and_names_nothing_of_the_world_or_the_set(
     tmp_path: Path,
 ) -> None:
     """protects=the fixed text says each rule of the spec, and names nothing
@@ -547,7 +553,7 @@ def test_the_instructions_say_the_rules_and_name_nothing_of_the_world_or_the_set
     instructions = " ".join(INSTRUCTIONS_V2.split())
     for rule in RULES:
         assert rule in instructions, rule
-    whole = fixed_text(CURRENT_ARCHITECTURAL_PROMPT)
+    whole = fixed_text(ARCHITECTURAL_PROMPTS["v2"])
     lowered = " ".join(whole.lower().split())
     own = _runs(whole)
     wordings = _golden_wordings()
@@ -587,21 +593,27 @@ def test_the_instructions_say_the_rules_and_name_nothing_of_the_world_or_the_set
 def test_a_later_version_names_nothing_of_the_world_or_of_the_first_file(
     tmp_path: Path, version: str
 ) -> None:
-    """protects=each later version is as free of the made-up world and of the first golden
-    file as version 2 is, and still says each rule that no place of it changes;
-    fails_when=it holds six words in a row of any wording of the first file, a
-    heading of the world's documents or a name of a generated world, or lost a
-    rule;
+    """protects=each later version, the one in use among them, is as free of the
+    made-up world and of the first golden file as version 2 is, but for the one place
+    that is named here, and still says each rule that no place of it changes;
+    fails_when=its fixed text holds six words in a row of any wording of the first
+    file, a heading of the world's documents or a name of a generated world, says
+    "outside walls" anywhere but in that place, or lost a rule; or the version in use
+    is tested neither here nor above;
     no_claim=the second file's wordings are compared in a test of their own, since
-    they are another writer's.
+    they are another writer's. That the one place led no measured answer rests on
+    the second file, which takes the world's sections on upkeep out.
     """
+    assert CURRENT_ARCHITECTURAL_PROMPT.version in ("v3", "v4")
     instructions = ARCHITECTURAL_PROMPTS[version].instructions
     lowered = " ".join(instructions.lower().split())
     replaced = ("at most three", "Where no section says who maintains")
     for rule in RULES:
         if not rule.startswith(replaced):
             assert " ".join(rule.lower().split()) in lowered, rule
-    own = _runs(instructions)
+    whole = fixed_text(ARCHITECTURAL_PROMPTS[version])
+    lowered = " ".join(whole.lower().split())
+    own = _runs(whole)
     # Places alone, so that a failure prints no wording.
     led_by = [
         place
@@ -613,8 +625,12 @@ def test_a_later_version_names_nothing_of_the_world_or_of_the_first_file(
     headings = [one.heading for one in world_documents.SECTIONS if one.heading]
     headings += [heading for _, heading, _, _ in UPKEEP_SECTIONS]
     # "its outside walls" is in the spec's fourth place, and is also a heading of
-    # the world's documents on upkeep. The second golden file takes those out.
-    for heading in {UPKEEP_TITLE, *headings} - {"Painting", "Outside Walls"}:
+    # the world's documents on upkeep. The second golden file takes those out. It is
+    # let pass there, once, and nowhere else.
+    assert "Outside Walls" in headings
+    assert lowered.count("its outside walls") == 1
+    lowered = lowered.replace("its outside walls", "")
+    for heading in {UPKEEP_TITLE, *headings} - {"Painting"}:
         assert not found(heading.lower(), lowered), heading
     write_world(tmp_path, 1, "small")
     world = json.loads((tmp_path / WORLD_FILE).read_bytes())
@@ -622,5 +638,6 @@ def test_a_later_version_names_nothing_of_the_world_or_of_the_first_file(
     names += [entry["name"] for entry in world["associations"]]
     names += [entry["full_name"] for entry in world["persons"]]
     names += [entry["name"] for entry in world["vendors"]]
+    names += [unit["street"].split(" ", 1)[1] for unit in world["units"]]
     for name in names:
         assert name.lower() not in lowered, name

@@ -7,7 +7,9 @@ It is a constant, since those files are not in the image, and
 one of them with no change here fails that test. Whoever closes a
 measurement adds it here, passed or not. A tuning run is none, and neither
 is the repair of an owner's reply, which is measured apart and is no
-version of its agent.
+version of its agent. A comparison, as the architectural request agent's
+`compare-2`, is none either: it is held to no mark, so it was neither passed
+nor missed.
 
 The Close agent calls no model, and the Onboarding agent, the closings and
 the notices of a violation were never measured: they are not here.
@@ -59,6 +61,7 @@ MEASUREMENTS: dict[str, tuple[Closed, ...]] = {
     "record_architectural_decide_by_day": (
         Closed(datetime.date(2026, 12, 23), _OPUS, "v2", 119, 120, True),
         Closed(datetime.date(2026, 12, 23), _OPUS, "v2", 117, 120, True),
+        Closed(datetime.date(2026, 12, 23), _OPUS, "v4", 116, 120, True),
     ),
 }
 

@@ -812,7 +812,8 @@ def test_elevations_are_drawings(sentence: str) -> None:
     of a building, asks for drawings, where the model lists them;
     fails_when=code takes the drawings out again, or puts them in where the
     model did not list them, or takes the word for another thing;
-    no_claim=the fixed text in use, version 2, does not tell the model so.
+    no_claim=the fixed text tells the model so since version 3; that it does so is
+    the eval's to show.
     """
     assert things_of(sentence, "drawings") == ("drawings",)
     assert things_of(sentence) == ()

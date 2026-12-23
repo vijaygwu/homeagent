@@ -187,7 +187,7 @@ def test_a_set_of_the_second_file_names_its_text_and_no_other_set_takes_one(
         sent = json.loads(api.bodies[-1])
         assert sent["system"][0]["text"] == instructions
         assert record_of(files)[-1]["prompt_version"] == prompt["--prompt"]
-    assert CURRENT_ARCHITECTURAL_PROMPT.version == "v2"
+    assert CURRENT_ARCHITECTURAL_PROMPT.version == "v4"
 
 
 # --- The whole order ------------------------------------------------------------------

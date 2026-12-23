@@ -5,7 +5,7 @@ Decided by: the founder, who approved `docs/specs/m4-8-4-instructions-after-the-
 
 ## Decision
 
-1. **Versions 3 and 4 of the instructions are written and are not in use.** Version 3 is version 2 with the spec's four places changed, by five replacements; version 4 is point 13. `CURRENT_ARCHITECTURAL_PROMPT` stays `v2` until version 4 has passed `test-2` and `compare-2` shows it better.
+1. **A later version of the instructions is in use only after it has passed `test-2` and `compare-2` has shown it better.** Version 3 is version 2 with the spec's four places changed, by five replacements; version 4 is point 13. `CURRENT_ARCHITECTURAL_PROMPT` was `v2` until then, and is `v4` by point 15.
 2. **The order is held by code**: version 2 and then a later version on `dev-2`, that version once on `test-2`, version 2 once on `compare-2`. The version to be tested is version 4. A later version is refused on `dev-2`, under `LIMIT` too, until version 2 has completed it. A later version on `dev-2`, and `test-2`, are refused where version 2 had 27 or more of the 30 cases of `dev-2` right, and where a call of `dev-2` cost more than 7 cents. Any run that says so counts, not the latest alone, so that another try undoes nothing. There is no option to lift either: what the founder then decides is a change of `refusal_to_open_2`, in the open.
 3. **A set is run only over the numbers its marks are counted over.** "At least 94 of 98" means nothing over 97, so a `test-2` with other counts is refused before anything is paid.
 4. **The classes of `test-2` stand in the tracked record**, by case id. The comparison is made from the record and not from the run's folder, which git ignores.
@@ -23,6 +23,9 @@ Decided by: the founder, who approved `docs/specs/m4-8-4-instructions-after-the-
     - **Not changed:** the marks of `test-2`, and the table for "better". That table counts only the cases one version alone has right, so it does not depend on how many there are; the spec, section 4, has the working. Its cut-off, "4 or more: not shown", was chosen and not worked out. It stands, and is stricter over 68 cases than over 42.
     - **What it costs:** the code asks for 102 times the dearest call of version 2 on `dev-2`, and not 63: 5.89 dollars by the run so far.
     - **`dev-2` is run again with version 2, and then with version 4.** The golden file has a new hash and the checks a new digest, so by point 10 the two runs made so far open nothing, though the cases of `dev-2` are the same to the byte. The rule is not loosened for this. If version 2 then has 27 or more right, where it had 25, `test-2` stays shut. The two runs stay in the record with the old hash.
+15. **Version 4 is in use since 2026-12-23.** It passed `test-2`, 116 of 120 right and none wrong, and on `compare-2` it alone had 13 cases right and version 2 alone 1. By the rule set before, that is better. **What it rests on is told with it:** all cases are made up; the 13 and the 1 are all in `titles` and `second_number`, the kinds added after the practice results were seen; on the 42 first planned the two versions did the same, so without the widening version 2 would have stayed; and version 2 made none of the trial's mistakes on these cases, so nothing shows them mended.
+    - **A comparison is no measurement.** The page Track record shows the version in use with its own pass. `compare-2` is held to no mark, so `server/agents/measured.py` leaves it out: with it, the page would have told of a later miss of version 2 that never was.
+    - **"Outside Walls".** Version 4 says "its outside walls", which is also a heading of the made-up world's documents. The test that holds a version to name nothing of the world lets those words pass in that one place, once, and nowhere else. Version 2 is still held to none at all. The measured answers were not led by it, since the second file takes those sections out.
 
 ## What remains
 
@@ -31,4 +34,4 @@ Decided by: the founder, who approved `docs/specs/m4-8-4-instructions-after-the-
 - The digest does not hold `owner_reply_model.py`, whose words around a document the hash of the fixed text holds.
 - The 28 dollars are held by the builder and by no code.
 - Nobody but agents checked the key of the second file.
-- "its outside walls", in the fourth place of version 3, is also a heading of the made-up world's documents, "Outside Walls". The second file takes those sections out. The test that holds the version in use to name nothing of the world will fail on it on the day version 4, which keeps that place, is switched on, and has to be settled then.
+- Whether version 4 does better than version 2 on a real declaration. Only the second trial can say, and it needs its own yes. `try_real_documents` is still bound to version 2, which the first trial was made with.

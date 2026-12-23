@@ -351,9 +351,11 @@ ARCHITECTURAL_PROMPTS: dict[str, ArchitecturalPrompt] = {
         version="v4", effort="medium", instructions=INSTRUCTIONS_V4
     ),
 }
-# The version in use. A later one takes its place only once it has passed `test-2`
-# and `compare-2` shows it better, by a commit of its own.
-CURRENT_ARCHITECTURAL_PROMPT = ARCHITECTURAL_PROMPTS["v2"]
+# The version in use: version 4 since 2026-12-23, when it had passed `test-2` and
+# `compare-2` had shown it better than version 2. The earlier ones stay as they were
+# run. A later one takes its place only after a measurement of its own, by a commit
+# of its own.
+CURRENT_ARCHITECTURAL_PROMPT = ARCHITECTURAL_PROMPTS["v4"]
 
 
 # --- The request ---------------------------------------------------------------------

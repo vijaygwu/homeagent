@@ -291,6 +291,21 @@ its wrong answers by section too, each section under the first letters of the
 SHA-256 of its name. The kinds of the first file are not run again. A person approves
 each day, as before.
 
+**What came of it: version 4 is in use since 2026-12-23.** It passed `test-2`, with
+116 of 120 right and none wrong. On `compare-2` it alone had 13 of the 68 cases right,
+and version 2 alone had 1.
+
+- **All cases are made up.** Neither run says how the agent does on a real declaration.
+- **The gain is only in the two kinds that were added after practice results had been
+  seen**, `titles` and `second_number`: 13 against 1. On the 42 cases first planned the two
+  versions did the same: both had 41 right, and neither the last.
+- **The mistakes seen on real declarations were not reproduced by these cases.** There
+  version 2 took a rule for one kind of change for another, listed wrong things to hand in
+  and mostly missed who maintains a part. Here it did the first two in no case, and found
+  who maintains the part in 36 of 37. So nothing here shows those mistakes mended.
+- A sentence with a second number still gives no day. The gain is that it is shown.
+- Code confirmed no meaning of silence in either run: each is marked for a person to read.
+
 ## Run 20261223T180849605956Z: measurement on `test-2`
 
 - Date: 2026-12-23

@@ -169,6 +169,9 @@ KINDS_OF_PART = {
     FIRST_PLANNED: ("one_kind", "general_upkeep", "spread"),
     ADDED: ("titles", "second_number"),
 }
+# The run of `compare-2` after which version 4 took the place of version 2. A record
+# that holds it says below the head of the second file what came of it.
+SWITCHED_AFTER = "20261223T182010735735Z"
 MEASUREMENT = "measurement"
 # The event of the line a run of `dev-2` leaves that is not completed.
 ENDED = "ended"
@@ -742,7 +745,7 @@ def refusal_to_open_2(
     checks_sha256: str,
 ) -> str | None:
     """Why a live run on a set of the second file may not be made now, or None
-    when it may. `baseline_sha256` is the fixed text of version 2, the one in use,
+    when it may. `baseline_sha256` is the fixed text of version 2, the older one,
     and `checks_sha256` the digest of the checks as the code has them now. That
     the text of a run on `test-2` or `compare-2` has itself completed a run of
     `dev-2` with these checks is asked beside this, as it is for a set of the
@@ -1081,6 +1084,25 @@ def _tokens(closing: Mapping[str, Any]) -> str:
         f"{name.replace('_', ' ')} {tokens.get(name, 0)}"
         for name in ("input", "output", "cache_read", "cache_write")
     )
+
+
+# What was decided by the runs of the second file, and what they do not show.
+WHAT_CAME_OF_IT = f"""
+**What came of it: version 4 is in use since 2026-12-23.** It passed `{TEST_SET_2}`, with
+116 of 120 right and none wrong. On `{COMPARE_SET}` it alone had 13 of the 68 cases right,
+and version 2 alone had 1.
+
+- **All cases are made up.** Neither run says how the agent does on a real declaration.
+- **The gain is only in the two kinds that were added after practice results had been
+  seen**, `titles` and `second_number`: 13 against 1. On the 42 cases first planned the two
+  versions did the same: both had 41 right, and neither the last.
+- **The mistakes seen on real declarations were not reproduced by these cases.** There
+  version 2 took a rule for one kind of change for another, listed wrong things to hand in
+  and mostly missed who maintains a part. Here it did the first two in no case, and found
+  who maintains the part in 36 of 37. So nothing here shows those mistakes mended.
+- A sentence with a second number still gives no day. The gain is that it is shown.
+- Code confirmed no meaning of silence in either run: each is marked for a person to read.
+"""
 
 
 def rules_text(counts: Mapping[str, Any]) -> str:
@@ -1456,6 +1478,8 @@ def render_document(lines: list[Json]) -> str:
         parts.append(DOCUMENT_HEAD_2)
         if not openings:
             parts.append(f"\nNo run has been made on `{TEST_SET_2}`.\n")
+        if any(line.get("run") == SWITCHED_AFTER for line in of_second):
+            parts.append(WHAT_CAME_OF_IT)
         parts.extend(_measured_parts(of_second, openings))
         parts.extend(_tuning_parts(of_second, DEV_SET_2))
     return "".join(parts)
@@ -1477,7 +1501,9 @@ __all__ = [
     "MEASUREMENT_ORDER",
     "READINGS",
     "SET_NAMES_2",
+    "SWITCHED_AFTER",
     "TEST_SET_2",
+    "WHAT_CAME_OF_IT",
     "RecordError",
     "append_measurement_closed",
     "append_measurement_opened",
