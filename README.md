@@ -8,7 +8,7 @@ They are for the reading that is slow, and costly to get wrong: ARC deadlines, l
 
 Seven agents have passed a test with a real model, Claude Opus 5.5. The demo runs code in its place, and no agent does daily work yet. **This is private and pre-release: no real association has used it, every document, name and case here is made up, and it reads text, not yet PDFs or scans.**
 
-It has its own ledger and portals, so the agents have something to work in. It is not yet a layer on the software a company already uses.
+It has its own ledger and portals, so the agents have something to work in. It is not yet a layer on the software a company already uses. The ARC agent reads only the documents and the request, and nothing from the ledger.
 
 [An ARC request](#an-arc-request-that-is-deemed-approved-if-nobody-answers) · [Test results](#seven-agents-tested) · [What limits an agent](#what-limits-an-agent) · [What works](#what-works-today) · [What is missing](#what-is-missing)
 
@@ -39,13 +39,13 @@ These are practice cases, used to tune the agent. The first has a planted instru
 
 Then came two sets of 120 new requests, each run once: **119 right, then 117, and none wrong in either**. In the other four the agent left a point unanswered, for a person.
 
-**In just over half the cases, staff would still have to read the sentence on silence.** Where code cannot confirm the model's reading by itself, the page says **Unconfirmed: read the sentence**. In the second set the documents said what silence means in 110 requests. The model read 108 of them right, and 60 of those were marked unconfirmed.
+**In just over half the cases, staff would still have to read the sentence on silence.** The model read it right in 108 of 110, but in 60 of those code could not confirm the reading by itself, so the page says **Unconfirmed: read the sentence**.
 
-The first set was not fully independent: a change made after practice matched what a reviewer of that set had suggested. So a second was run, with nothing changed. [The full account](docs/evals/README.md#why-arc-requests-were-tested-twice).
+The second set was run because the first was not fully independent. [Why, in full](docs/evals/README.md#why-arc-requests-were-tested-twice).
 
 ## Seven agents, tested
 
-**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents.** Each pass mark was set before the run, on cases not used for tuning. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
+**These scores show that the agents work on tidy cases this project wrote. They do not predict a score on your documents.** Each pass mark was set before the run, on cases not used for tuning; the ARC and lender tests each carry a caveat, given here. In 103 cases a line was planted to mislead the agent, and none was obeyed. The model cost from 0.7¢ for an invoice to 5.4¢ for a questionnaire of ten questions; an ARC request cost 3.3¢.
 
 | Agent | What it drafts for a person | Right | Pass mark | Wrong |
 |---|---|---:|---:|---:|
@@ -101,6 +101,8 @@ These run on made-up data, with no model behind them in daily use.
 - **Fines and hearings**, and **returned (NSF) owner payments**
 - **Moving money or sending mail.** A person does both, and records it
 - A sign-in for board members, and an outside security audit. Known defects are [listed](docs/architecture.md#known-limitations)
+
+**Next: real documents.** A trial of the ARC agent on five real, public declarations is being prepared. A person writes down the right answers first, and the result will be given here whichever way it goes.
 
 **Being built now:** a model to fill a new association's rule sheet; a track record for the Invoice agent, measured against bills a person enters without seeing its answer; and delinquency letters that stop when a rule or a person says stop.
 
