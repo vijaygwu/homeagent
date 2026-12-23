@@ -178,6 +178,48 @@ you name. Where no section says who maintains that very part, "upkeep" is \
 null: do not take a sentence about another part. Landscaping means what \
 grows, such as grass, hedges and trees, and not a fence, a shed or a patio."""
 
+
+def _replaced(text: str, old: str, new: str) -> str:
+    """`text` with `old`, which it must hold exactly once, replaced by
+    `new`: a later version of the instructions is an earlier one with
+    named places changed, and a place that is not there is an error."""
+    if text.count(old) != 1:
+        raise ValueError(f"the instructions hold {old!r} {text.count(old)} times")
+    return text.replace(old, new)
+
+
+# Version 2, of 2026-12-22, after the first live run of `dev` with version 1,
+# which had 24 of the 30 cases right, 6 missed and nothing stated wrongly.
+# The six were two things, three cases each.
+#
+# The first: where the sentence of the limit leans on the one before it, the
+# reply quoted both, and the other one held a time of its own. Code withholds
+# a day beside a second number, as it must. So the limit says that its one
+# sentence is quoted alone.
+_LIMIT_V1 = '"days" is the number of days the sentence states, in figures.'
+_LIMIT_V2 = (
+    "Quote only the one sentence that states the time to decide, even where "
+    "it leans on the sentence before it: a second time in the quotation makes "
+    f"it useless. {_LIMIT_V1}"
+)
+# The second: where the documents set no length of time, and say what becomes
+# of a request when the association leaves out a step that comes before its
+# decision, the reply gave nothing, or "other" for a condition. That is a
+# request nobody decides. A condition of any other kind is still "other".
+_SILENCE_V1 = "One sentence can state both the limit and what silence means;"
+_SILENCE_V2 = (
+    "Silence needs no time limit: a sentence that says what a request counts "
+    "as where those who decide leave out a step they have to take before they "
+    "can decide is such a sentence too, and their leaving it out is the "
+    "silence itself, not a condition. A condition is something else that has "
+    'to be so as well, such as something the owner has to do, and is "other". '
+    f"{_SILENCE_V1}"
+)
+INSTRUCTIONS_V2 = _replaced(
+    _replaced(INSTRUCTIONS_V1, _LIMIT_V1, _LIMIT_V2), _SILENCE_V1, _SILENCE_V2
+)
+
+
 # A text that has completed a live run keeps its version. A change after such
 # a run is the next version, written below the one before it as that version
 # with named places changed and the reason beside each.
@@ -185,8 +227,11 @@ ARCHITECTURAL_PROMPTS: dict[str, ArchitecturalPrompt] = {
     "v1": ArchitecturalPrompt(
         version="v1", effort="medium", instructions=INSTRUCTIONS_V1
     ),
+    "v2": ArchitecturalPrompt(
+        version="v2", effort="medium", instructions=INSTRUCTIONS_V2
+    ),
 }
-CURRENT_ARCHITECTURAL_PROMPT = ARCHITECTURAL_PROMPTS["v1"]
+CURRENT_ARCHITECTURAL_PROMPT = ARCHITECTURAL_PROMPTS["v2"]
 
 
 # --- The request ---------------------------------------------------------------------

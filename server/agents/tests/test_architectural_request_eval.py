@@ -26,7 +26,7 @@ from agents.architectural_request import (
 )
 from agents.architectural_request_model import (
     CURRENT_ARCHITECTURAL_PROMPT,
-    INSTRUCTIONS_V1,
+    INSTRUCTIONS_V2,
     ArchitecturalPrompt,
     fixed_text_sha256,
     largest_call_micro,
@@ -529,7 +529,7 @@ def test_a_request_of_the_eval_holds_the_case_and_its_associations_documents(
         sent = json.loads(body)
         request = golden.request(case)
         assert [block["text"] for block in sent["system"]] == [
-            INSTRUCTIONS_V1,
+            INSTRUCTIONS_V2,
             documents_text(request),
         ]
         assert sent["messages"] == [{"role": "user", "content": request_text(request)}]
@@ -719,7 +719,7 @@ def test_only_dev_is_traced(
 
 
 # The second version, as a change on `dev` would give one.
-SECOND = ArchitecturalPrompt("v2", "medium", INSTRUCTIONS_V1 + "\n\nRead twice.")
+SECOND = ArchitecturalPrompt("v3", "medium", INSTRUCTIONS_V2 + "\n\nRead twice.")
 
 
 def _measure_holdout(
@@ -933,4 +933,4 @@ def test_the_second_version_is_another_text() -> None:
     no_claim=it is no version of the agent's.
     """
     assert fixed_text_sha256(SECOND) != TEXT_SHA256
-    assert dataclasses.replace(SECOND, version="v1") != CURRENT_ARCHITECTURAL_PROMPT
+    assert dataclasses.replace(SECOND, version="v2") != CURRENT_ARCHITECTURAL_PROMPT

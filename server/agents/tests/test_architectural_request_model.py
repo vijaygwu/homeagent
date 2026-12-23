@@ -35,6 +35,7 @@ from agents.architectural_request_model import (
     CURRENT_ARCHITECTURAL_PROMPT,
     FRAME,
     INSTRUCTIONS_V1,
+    INSTRUCTIONS_V2,
     AnthropicRequestReader,
     ArchitecturalPrompt,
     build_request_reader,
@@ -111,7 +112,7 @@ READING: Json = {
 def request(
     sent: RequestSent = SENT, name: str = "a-request", documents: Any = DOCUMENTS
 ) -> ArchitecturalModelRequest:
-    return build_request(sent, documents, purpose={"request": name}, prompt="v1")
+    return build_request(sent, documents, purpose={"request": name}, prompt="v2")
 
 
 # --- What a transport is sent ---------------------------------------------------------
@@ -154,7 +155,7 @@ def test_a_transport_is_sent_the_fixed_text_the_sections_and_the_request_alone(
         assert sent["output_config"]["effort"] == "medium"
     assert one["system"] == [
         {"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}
-        for text in (INSTRUCTIONS_V1, documents_text(first))
+        for text in (INSTRUCTIONS_V2, documents_text(first))
     ]
     assert json.dumps(two["system"]) == json.dumps(one["system"])
     assert one["messages"] == [{"role": "user", "content": REQUEST_AS_SENT}]
@@ -296,19 +297,22 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     fails_when=the digest stays the same when the instructions, the schema,
     the words around the data or the effort change, or a tag is in no piece
     of the frame;
-    no_claim=no version is pinned here: none has been run.
+    no_claim=the digests of the versions that were run are held by the test
+    below.
     """
     prompt = CURRENT_ARCHITECTURAL_PROMPT
     assert ARCHITECTURAL_PROMPTS == {
-        "v1": ArchitecturalPrompt("v1", "medium", INSTRUCTIONS_V1)
+        "v1": ArchitecturalPrompt("v1", "medium", INSTRUCTIONS_V1),
+        "v2": ArchitecturalPrompt("v2", "medium", INSTRUCTIONS_V2),
     }
+    assert prompt is ARCHITECTURAL_PROMPTS["v2"]
     text = fixed_text(prompt)
     for piece in FRAME:
         assert piece in text, piece
     for tag in TAGS:
         assert any(tag in piece for piece in FRAME), tag
     assert system_texts(request(), prompt) == [
-        INSTRUCTIONS_V1,
+        INSTRUCTIONS_V2,
         documents_text(request()),
     ]
     assert request_text(request()) == REQUEST_AS_SENT
@@ -346,6 +350,42 @@ def test_the_schema_has_no_field_for_a_models_own_words() -> None:
     assert sorted(schema["required"]) == sorted(READING)
     for length in ("maxLength", "minLength", "maxItems", "minItems", "pattern"):
         assert length not in output_schema(), length
+
+
+# The digests of the versions that a run of `dev` has named.
+V1_SHA256 = "a522e268980f1aa12a398802125f5cf14b7a85dc8b3893f6faaa462220171f74"
+V2_SHA256 = "a02e4484095a268d6e70302393c344042b562824ce4ca55458c368845da906b2"
+LIMIT_RULE = (
+    "Quote only the one sentence that states the time to decide, even where it "
+    "leans on the sentence before it: a second time in the quotation makes it "
+    "useless. "
+)
+SILENCE_RULE_BEGINS = "Silence needs no time limit: "
+SILENCE_RULE_ENDS = 'something the owner has to do, and is "other". '
+
+
+def test_the_second_version_is_the_first_with_two_places_more() -> None:
+    """protects=a later version of the fixed text is the one before it with
+    named places changed, none is changed once a run has named it, and the
+    version that runs is the latest;
+    fails_when=the digest of either version is another; the second's
+    instructions are not the first's with the two rules more, that the
+    sentence of the limit is quoted alone and that silence needs no time
+    limit; its effort is another; or the version in use is not the second;
+    no_claim=what a model makes of the text is the eval's to show.
+    """
+    first, second = ARCHITECTURAL_PROMPTS["v1"], ARCHITECTURAL_PROMPTS["v2"]
+    assert fixed_text_sha256(first) == V1_SHA256
+    assert fixed_text_sha256(second) == V2_SHA256
+    assert second.effort == first.effort
+    text = second.instructions
+    assert text.count(LIMIT_RULE) == 1
+    text = text.replace(LIMIT_RULE, "")
+    begins = text.index(SILENCE_RULE_BEGINS)
+    ends = text.index(SILENCE_RULE_ENDS) + len(SILENCE_RULE_ENDS)
+    assert text[:begins] + text[ends:] == first.instructions
+    assert list(ARCHITECTURAL_PROMPTS) == ["v1", "v2"]
+    assert CURRENT_ARCHITECTURAL_PROMPT is second
 
 
 # The spec's rules of "What the model returns", by the words the first
@@ -432,7 +472,7 @@ def test_the_instructions_say_the_rules_and_name_nothing_of_the_world_or_the_set
     one or two words is not looked for. Whether a model does as the text says
     is the eval's to show.
     """
-    instructions = " ".join(INSTRUCTIONS_V1.split())
+    instructions = " ".join(INSTRUCTIONS_V2.split())
     for rule in RULES:
         assert rule in instructions, rule
     whole = fixed_text(CURRENT_ARCHITECTURAL_PROMPT)
